@@ -21,6 +21,10 @@ Esta pasta guarda o **kit de marca v0.7** como foi entregue e explica onde ele
 | [manual/](manual/) | Manual de identidade visual em PDF |
 | `svg/` · `favicon/` · `tokens/` · `master/` · `scripts/` | Peças, tokens, geometria mestre e gerador |
 
+**Licença:** a licença MIT do repositório vale para o código. Os arquivos
+desta pasta (logotipo, símbolo, manual) identificam a empresa e seguem os
+[termos de uso da marca](TERMOS-DE-USO.md), não a MIT.
+
 A pasta `png/` do kit (3 MB) não foi versionada; os SVG cobrem os usos do
 repositório e os PNG podem ser gerados por `scripts/gerar_kit.py`.
 

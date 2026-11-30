@@ -15,7 +15,7 @@
 ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-14+-0D1B4B?logo=postgresql&logoColor=white)
 ![Testes](https://img.shields.io/badge/testes-2021-0891B2)
 ![Versão](https://img.shields.io/badge/vers%C3%A3o-3.2-1D4ED8)
-![Licença](https://img.shields.io/badge/licen%C3%A7a-Proprietary-5F6C88)
+[![Licença: MIT](https://img.shields.io/badge/licen%C3%A7a-MIT-5F6C88)](LICENSE)
 
 <img src="docs/screenshots/home.png" alt="Gestão de Contratos: plataforma de contratos, cobrança e reajustes" width="88%">
 
@@ -381,7 +381,7 @@ python manage.py createsuperuser
 **M&S do Brasil LTDA** · contato@msbrasil.inf.br · [msbrasil.inf.br](https://msbrasil.inf.br)<br>
 **Maxwell da Silva Oliveira** · maxwbh@gmail.com · [LinkedIn](https://www.linkedin.com/in/maxwbh/) · [GitHub](https://github.com/Maxwbh/)
 
-**Licença:** Proprietary · **Marca:** [guia de uso](docs/brand/README.md)
+**Licença:** [MIT](LICENSE), para o código. O nome e a marca M&S do Brasil não entram na licença: veja o [guia](docs/brand/README.md) e os [termos de uso da marca](docs/brand/TERMOS-DE-USO.md).
 
 ---
 
