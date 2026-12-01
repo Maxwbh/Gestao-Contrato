@@ -1171,10 +1171,15 @@ class ContaBancariaForm(forms.ModelForm):
             for campo, mensagem in erros_campos.items():
                 self.add_error(campo, mensagem)
 
-            # Validação do layout CNAB suportado pelo banco (CNAB 240/400)
-            erro_layout = _bancos.validar_layout_cnab(banco, layout_cnab)
-            if erro_layout:
-                self.add_error('layout_cnab', erro_layout)
+            # Layout CNAB e banco: só valem para o motor offline (provider vazio = pyCobrança)
+            _prov = (cleaned_data.get('provider') or '').strip() or 'pycobranca'
+            if _prov in ('pycobranca', 'brcobranca'):
+                erro_layout = _bancos.validar_layout_cnab(banco, layout_cnab)
+                if erro_layout:
+                    self.add_error('layout_cnab', erro_layout)
+            erro_banco = _bancos.validar_banco_offline(banco, _prov)
+            if erro_banco:
+                self.add_error('banco', erro_banco)
 
         # Provider: vazio = BRCobrança (fluxo CNAB padrão, sem dependência do gateway).
         # A integração C6/Sicoob via Boleto-API ainda está em validação — não é o default.
