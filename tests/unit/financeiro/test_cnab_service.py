@@ -47,9 +47,9 @@ class TestCNABServiceBasico(TestCase):
         self.assertEqual(resultado, 'itau')
 
     def test_get_banco_brcobranca_desconhecido(self):
-        """Testa mapeamento de banco desconhecido (deve retornar banco_brasil)"""
+        """Banco desconhecido não cai mais no layout do BB (remessa sairia errada)."""
         resultado = self.service._get_banco_brcobranca('999')
-        self.assertEqual(resultado, 'banco_brasil')
+        self.assertIsNone(resultado)
 
     def test_formatar_cpf_cnpj_com_formatacao(self):
         """Testa formatação de CPF/CNPJ removendo caracteres especiais"""

@@ -23,16 +23,16 @@ from financeiro.services.boleto_service import BoletoService
 SELECIONAVEIS_SEM_SUPORTE_BRCOBRANCA = frozenset({
     '084', '089', '208', '213', '246', '274', '637', '707',
     '290', '323', '197', '461', '000',
+    # Sem boleto no motor (GET /api/bancos, 2026-12): só por provedor on-line
+    '077', '133', '260', '389',
 })
 
 # Bancos com integração de boleto mas que NÃO constam no seletor de ContaBancaria.
-SUPORTADOS_NAO_SELECIONAVEIS = frozenset({'097', '212', '655'})
+SUPORTADOS_NAO_SELECIONAVEIS = frozenset({'097', '745'})
 
 # Bancos que GERAM boleto mas NÃO têm layout de remessa CNAB (layouts_cnab vazio).
 # Registro só via API/online → não entram em remessa (HU-23 RN-16).
-BOLETO_SEM_REMESSA_CNAB = frozenset({
-    '021', '077', '133', '212', '260', '389', '399', '422', '655',
-})
+BOLETO_SEM_REMESSA_CNAB = frozenset({'021', '399', '422'})
 
 _LAYOUTS_VALIDOS = {LayoutCNAB.CNAB_240, LayoutCNAB.CNAB_400, LayoutCNAB.CNAB_444}
 
@@ -192,9 +192,9 @@ def test_validar_layout_cnab_bradesco_so_400():
 
 
 def test_validar_layout_cnab_banco_sem_remessa_nao_restringe():
-    """Banco sem remessa CNAB (Inter 077) não restringe layout (registro online)."""
-    assert bancos.validar_layout_cnab('077', LayoutCNAB.CNAB_240) is None
-    assert bancos.validar_layout_cnab('077', LayoutCNAB.CNAB_400) is None
+    """Banco sem remessa CNAB no motor (Banestes 021) não restringe layout."""
+    assert bancos.validar_layout_cnab('021', LayoutCNAB.CNAB_240) is None
+    assert bancos.validar_layout_cnab('021', LayoutCNAB.CNAB_400) is None
 
 
 def test_validar_layout_cnab_concorda_com_layouts_cnab():
@@ -203,9 +203,61 @@ def test_validar_layout_cnab_concorda_com_layouts_cnab():
         layouts = spec['layouts_cnab']
         for layout in (LayoutCNAB.CNAB_240, LayoutCNAB.CNAB_400):
             erro = bancos.validar_layout_cnab(codigo, layout)
+            ciclo = bancos.layouts_ciclo(codigo)
             if not layouts:
                 assert erro is None  # sem remessa → nunca bloqueia
-            elif layout in layouts:
-                assert erro is None
+            elif layout not in layouts:
+                assert erro is not None  # motor não gera a remessa
+            elif ciclo and layout not in ciclo:
+                assert erro is not None  # gera remessa, mas o motor não lê o retorno
             else:
-                assert erro is not None
+                assert erro is None
+
+
+# ── Sincronia com o motor (GET /api/bancos, 2026-12) ─────────────────────────
+
+def test_tabela_traz_retorno_para_todo_banco():
+    """Todo banco declara os layouts de retorno (pode ser vazio) e eles são válidos."""
+    for codigo, spec in bancos.BANCOS_SUPORTADOS.items():
+        assert 'layouts_retorno' in spec, codigo
+        for layout in spec['layouts_retorno']:
+            assert layout in _LAYOUTS_VALIDOS, (codigo, layout)
+
+
+def test_identificadores_corrigidos_e_bancos_do_motor():
+    assert bancos.brcobranca_id('070') == 'banco_brasilia'   # era 'brb' (o motor não conhece)
+    assert bancos.suportado('745')                           # Citibank existe no motor
+    for fora in ('077', '133', '212', '260', '389', '655'):  # sem boleto no motor offline
+        assert not bancos.suportado(fora), fora
+
+
+def test_layouts_que_fecham_o_ciclo():
+    assert bancos.layouts_ciclo('001') == ('CNAB_400',)      # BB gera 240/400, lê retorno 400
+    assert bancos.layouts_ciclo('756') == ('CNAB_240',)      # Sicoob gera 240/400, lê retorno 240
+    assert bancos.layouts_ciclo('136') == ('CNAB_400',)      # Unicred
+    assert bancos.layouts_ciclo('033') == ('CNAB_240', 'CNAB_400')
+    assert bancos.layout_padrao('001') == 'CNAB_400'
+    assert bancos.layout_padrao('756') == 'CNAB_240'
+
+
+def test_layout_sem_retorno_e_recusado_com_sugestao():
+    erro = bancos.validar_layout_cnab('001', LayoutCNAB.CNAB_240)
+    assert erro and 'retorno' in erro and 'CNAB 400' in erro
+    assert bancos.validar_layout_cnab('001', LayoutCNAB.CNAB_400) is None
+    # Citibank gera remessa 400 e o motor não lê retorno: não há layout melhor → não bloqueia
+    assert bancos.validar_layout_cnab('745', LayoutCNAB.CNAB_400) is None
+
+
+def test_banco_fora_do_motor_so_com_provedor_online():
+    assert bancos.validar_banco_offline('077', 'pycobranca')
+    assert bancos.validar_banco_offline('077', '')            # vazio = pyCobrança
+    assert bancos.validar_banco_offline('077', 'c6') is None   # provedor on-line
+    assert bancos.validar_banco_offline('001', 'pycobranca') is None
+
+
+def test_validar_conta_agrega_regras():
+    erros = bancos.validar_conta('001', provider='pycobranca', layout_cnab='CNAB_240',
+                                 agencia='12345', conta='', carteira='')
+    assert set(erros) == {'agencia', 'layout_cnab'}
+    # provedor on-line não passa pelas regras de layout do motor offline
+    assert 'layout_cnab' not in bancos.validar_conta('756', provider='sicoob', layout_cnab='CNAB_400')
