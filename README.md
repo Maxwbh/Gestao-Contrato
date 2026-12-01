@@ -10,7 +10,7 @@
 ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-14+-4169E1?logo=postgresql&logoColor=white)
 ![Testes](https://img.shields.io/badge/testes-1842-2ea44f)
 ![Versão](https://img.shields.io/badge/vers%C3%A3o-3.2-0058be)
-![Licença](https://img.shields.io/badge/licen%C3%A7a-Proprietary-lightgrey)
+[![Licença: MIT](https://img.shields.io/badge/licen%C3%A7a-MIT-green)](LICENSE)
 
 <img src="docs/screenshots/home.png" alt="Gestão de Contratos — plataforma de contratos, cobrança e reajustes" width="88%">
 
@@ -376,7 +376,7 @@ python manage.py createsuperuser
 **Maxwell da Silva Oliveira** — M&S do Brasil LTDA
 📧 maxwbh@gmail.com · 🔗 [LinkedIn](https://www.linkedin.com/in/maxwbh/) · 🐙 [GitHub](https://github.com/Maxwbh/) · 🌐 [msbrasil.inf.br](https://msbrasil.inf.br)
 
-**Licença:** Proprietary
+**Licença:** [MIT](LICENSE), para o código. O nome e a marca M&S do Brasil não entram na licença.
 
 ---
 

@@ -347,7 +347,7 @@ SPECTACULAR_SETTINGS = {
         'name': 'Maxwell da Silva Oliveira',
         'email': 'maxwbh@gmail.com',
     },
-    'LICENSE': {'name': 'Proprietário — M&S do Brasil LTDA'},
+    'LICENSE': {'name': 'MIT', 'url': 'https://github.com/Maxwbh/Gestao-Contrato/blob/master/LICENSE'},
     # Assets servidos localmente (sem CDN) via drf-spectacular-sidecar.
     'SWAGGER_UI_DIST': 'SIDECAR',
     'SWAGGER_UI_FAVICON_HREF': 'SIDECAR',

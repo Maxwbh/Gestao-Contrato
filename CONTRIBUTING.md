@@ -1,7 +1,8 @@
 # Guia de Contribuição
 
-Projeto proprietário da **M&S do Brasil LTDA** — contribuições por colaboradores
-autorizados. Este guia documenta o fluxo de trabalho do repositório.
+Projeto de código aberto sob a [licença MIT](LICENSE), mantido pela
+**M&S do Brasil LTDA**. Este guia documenta o fluxo de trabalho do repositório;
+contribuições enviadas por PR ficam sob a mesma licença.
 
 ## Fluxo de branches
 
