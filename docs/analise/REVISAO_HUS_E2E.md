@@ -84,3 +84,28 @@ Testes de regressão: `tests/unit/test_revisao_hus_regressao.py` (26 casos).
 
 - HU-28 está implementada (índice marca ⬜). HU-07 (GET do carnê), HU-09 (`ANTECIPACAO`),
   HU-13 (token expira/rotaciona), HU-14 (`mes_vencimento`), HU-18 (`?formato=`), HU-25 (`?imobiliaria=`).
+
+## Revalidação em 01/12/2026
+
+Conferido no código da branch `docs/readme-msbrasil` (commit `6a4be32`), sem correções.
+
+| Pendência | Situação |
+|-----------|----------|
+| HU-10 OFX baixa só por valor (P2/P4) | Continua (`financeiro/services/ofx_service.py`, tolerância R$ 0,10) |
+| HU-16 retorno casa nosso número por sufixo | Continua (`cnab_service._buscar_parcela_por_nosso_numero`, `endswith`) |
+| Nosso número não atômico | Continua (`Parcela.obter_proximos_nosso_numero`, `+= 1` sem trava) |
+| HU-17 renegociação sem auditoria nem reemissão | Continua |
+| HU-05 acumulado com mês faltando | Continua (`IndiceReajuste`, método 2 multiplica os meses existentes) |
+| HU-25 remessa não vira "processada" | Continua (`marcar_processado()` sem chamada) |
+| HU-22 loteamento sem filtro de imobiliária | Continua (`core.views.loteamento_detalhe`) |
+| HU-20 `TEST_MODE` fixo | Continua (`settings.TEST_MODE = False`) |
+| HU-06 `bloqueio_boleto_reajuste` não lido | **Não é risco funcional**: a geração bloqueia pela regra de ciclos em `Contrato.pode_gerar_boleto` (cascata); o campo é só um indicador desatualizável |
+
+### Testes desatualizados
+
+`tests/test_views.py::TestGerarDadosTesteView::test_get_retorna_estatisticas` e
+`::test_post_requer_autenticacao` esperam acesso anônimo a `/api/gerar-dados-teste/`.
+Desde a v3.2 o endpoint só abre em DEBUG ou para administradores, e o Django
+desliga o DEBUG durante os testes; por isso falham em qualquer ambiente. Ficam
+fora de `tests/unit` e o CI não os executa. Correção proposta: esperar 403 para
+anônimo e 200/202 para administrador.
