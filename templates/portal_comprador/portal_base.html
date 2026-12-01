@@ -109,6 +109,10 @@
             align-items: center;
             gap: 8px;
         }
+        /* Título numa linha só: no celular, com nome longo, "Portal do Comprador"
+           quebrava e saía da barra de 56 px */
+        .portal-navbar .brand { white-space: nowrap; flex-shrink: 0; }
+        @media (max-width: 480px) { .portal-navbar .brand-sufixo { display: none; } }
         .portal-navbar .user-chip {
             color: rgba(255,255,255,.85);
             font-size: .8rem;
@@ -333,7 +337,7 @@
 <nav class="portal-navbar">
     <a href="{% url 'portal_comprador:dashboard' %}" class="brand">
         <img src="{% static 'img/ms-simbolo-claro.svg' %}" alt="M&S do Brasil" height="26">
-        Portal do Comprador
+        <span>Portal<span class="brand-sufixo"> do Comprador</span></span>
     </a>
     {% if request.user.is_authenticated %}
     <div class="user-chip">
