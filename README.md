@@ -328,9 +328,7 @@ Pendências confirmadas no código em 01/12/2026 e registradas em
 
 O código está sob a [licença MIT](LICENSE). O nome e a marca M&S do Brasil não
 entram na licença: veja o [guia de marca](docs/brand/README.md) e a
-[minuta dos termos de uso da marca](docs/brand/TERMOS-DE-USO.md). A identidade
-visual (kit v0.7) ainda não está homologada: faltam a busca de anterioridade no
-INPI e a prova de impressão.
+[minuta dos termos de uso da marca](docs/brand/TERMOS-DE-USO.md).
 
 Componentes de terceiros mantêm as próprias licenças: Materialize, AG Grid
 Community, Chart.js, flatpickr e JsBarcode (MIT), Leaflet (BSD-2-Clause),
