@@ -4,7 +4,9 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/).
 A versão `MAJOR.MINOR` vem do arquivo [`VERSION`](VERSION); o `PATCH` é calculado
 pelos commits que alteram código-fonte (ver [CONTRIBUTING](CONTRIBUTING.md)).
 
-## [Não lançado] — em homologação (branch `hml`)
+## [Não lançado] — em revisão
+
+Nos PRs #313 e #314, ainda não integrados em `hml` nem publicados.
 
 ### Adicionado
 - **Link de pagamento** (checkout da Cobrança-API V2.2): cartão em parcelas e Pix

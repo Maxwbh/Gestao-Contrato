@@ -48,7 +48,7 @@ conciliação Pix, a fila CIP e o Pix Automático não rodam.
 
 | Integração | Uso | Como conecta | Configuração |
 |-----------|-----|--------------|--------------|
-| **Motor offline pyCobrança** (sucessor do BRCobrança) | Boleto e carnê em PDF, remessa e retorno CNAB | REST; a tabela de bancos e layouts fica em `financeiro/services/bancos.py` | `BRCOBRANCA_URL` (nome histórico) |
+| **Motor offline de boleto e CNAB** (provedor *pyCobrança* no sistema) | Boleto e carnê em PDF, remessa e retorno CNAB | REST; implementação atual: boleto_cnab_api 1.5.0 (ver abaixo) | `BRCOBRANCA_URL` (nome histórico) |
 | **Cobrança-API** | Cobrança registrada C6, Sicoob e Inter: boleto, BoletoPix, Pix, Pix Automático, carnê, link de pagamento | REST com credenciais cifradas por conta; eventos por webhook HMAC (`/financeiro/webhooks/boleto-api/`) | `BOLETO_API_URL`, `EVENT_WEBHOOK_SECRET`, `CREDENTIALS_ENCRYPTION_KEY` |
 | **Pix (webhook)** | Recebimento de Pix | Webhook com token (`/financeiro/webhook/pix/`) | `PIX_WEBHOOK_TOKEN` |
 | **IBGE (SIDRA) e Banco Central (SGS)** | Índices IPCA, IGP-M, INCC, SELIC e outros | HTTP, sob demanda e por tarefa | — |
@@ -59,6 +59,25 @@ conciliação Pix, a fila CIP e o Pix Automático não rodam.
 | **Ferramentas de BI** | Posição de contratos (Power BI, Looker, Metabase) | `GET /financeiro/api/relatorios/posicao/` com Bearer | `BI_API_TOKEN` |
 
 Referência completa de variáveis: [ENV_PARAMETROS.md](../deployment/ENV_PARAMETROS.md).
+
+## Motor de cobrança offline
+
+| Item | Situação verificada em 01/12/2026 |
+|------|-----------------------------------|
+| Nome no sistema | Provedor `pycobranca` da conta bancária (o valor legado `brcobranca` é aceito) |
+| Como a aplicação conversa | REST em `BRCOBRANCA_URL`: `/api/boleto`, `/api/boleto/multi`, `/api/remessa`, `/api/retorno`, `/api/bancos`, `/api/health` |
+| Implementação construída por este repositório | `Dockerfile.brcobranca` (Ruby 3.3) clona [boleto_cnab_api](https://github.com/Maxwbh/boleto_cnab_api) e [brcobranca](https://github.com/Maxwbh/brcobranca); usado por `docker-compose.yml` e pelo serviço `brcobranca-api` do `render.yaml` |
+| Implementação publicada | `GET /api/info` responde `"Boleto CNAB API"`, versão 1.5.0 |
+| Bancos e layouts | Tabela em `financeiro/services/bancos.py`, conferida contra `GET /api/bancos` |
+
+O nome *pyCobrança* identifica o provedor offline na aplicação. Este repositório
+não traz uma implementação em Python desse motor. Qualquer serviço que siga o
+mesmo contrato REST pode ser apontado em `BRCOBRANCA_URL`, mas só o
+boleto_cnab_api foi testado aqui.
+
+Limitações observadas no motor: só o C6 recusa carteira fora da lista declarada;
+o Sicredi é recusado na geração (defeito do motor); alguns bancos geram remessa
+num layout e só leem o retorno em outro (BB e Unicred: retorno 400; Sicoob: 240).
 
 ## Cobrança bancária
 

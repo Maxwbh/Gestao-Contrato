@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Maxwbh/Gestao-Contrato/actions/workflows/ci.yml"><img src="https://github.com/Maxwbh/Gestao-Contrato/actions/workflows/ci.yml/badge.svg?branch=master" alt="CI"></a>
+  <a href="https://github.com/Maxwbh/Gestao-Contrato/actions/workflows/ci.yml"><img src="https://github.com/Maxwbh/Gestao-Contrato/actions/workflows/ci.yml/badge.svg?branch=master" alt="CI da branch master" title="Estado do CI na branch master"></a>
   <img src="https://img.shields.io/badge/vers%C3%A3o-3.2-1D4ED8" alt="Versão 3.2">
   <img src="https://img.shields.io/badge/Python%203.12%20%C2%B7%20Django%206.0-0D1B4B?logo=django&logoColor=white" alt="Python 3.12 e Django 6.0">
   <a href="LICENSE"><img src="https://img.shields.io/badge/licen%C3%A7a-MIT-5F6C88" alt="Licença MIT"></a>
@@ -52,8 +52,8 @@ cada usuário enxerga só as imobiliárias a que tem acesso.
 - **Do contrato à baixa no mesmo sistema**: cadastro, parcelas, reajuste, boleto,
   remessa, retorno e conciliação, sem planilhas intermediárias.
 - **Dois trilhos de cobrança por conta bancária**: CNAB tradicional com motor
-  offline, ou cobrança registrada on-line (C6, Sicoob, Inter) com Pix,
-  BoletoPix, Pix Automático e link de pagamento.
+  offline, ou cobrança registrada on-line (C6 e Sicoob) com Pix, BoletoPix e
+  Pix Automático. Banco Inter e link de pagamento estão em homologação.
 - **Reajuste com índice oficial e rastro**: IPCA, IGP-M, INCC e outros importados
   de IBGE e Banco Central, com histórico por ciclo e bloqueio de cobrança
   enquanto o reajuste do ciclo está pendente.
@@ -64,11 +64,15 @@ cada usuário enxerga só as imobiliárias a que tem acesso.
 
 ## Funcionalidades
 
+Itens marcados com *(em homologação)* estão no PR #313, ainda não publicados na versão 3.2
+([CHANGELOG](CHANGELOG.md)).
+
 <details open>
 <summary><strong>1. Cadastros e ambiente multi-imobiliária</strong></summary>
 
 - Contabilidades, imobiliárias, imóveis (com mapa de lotes) e compradores PF/PJ; CNPJ alfanumérico 2026.
-- Contas bancárias por imobiliária com provedor de cobrança e meios de pagamento (boleto, Pix, cartão).
+- Contas bancárias por imobiliária com provedor de cobrança.
+- Meios de pagamento por conta bancária (boleto, Pix, cartão), conforme banco e provedor *(em homologação)*.
 - Usuários internos cadastrados só por administradores, com acessos por imobiliária. Ver o [Manual de Usuários](docs/manual_usuarios.md).
 </details>
 
@@ -93,7 +97,8 @@ cada usuário enxerga só as imobiliárias a que tem acesso.
 
 - Boleto e carnê em PDF, 2ª via com encargos e link público para o comprador.
 - Remessa e retorno CNAB 240/400 por banco, conforme o que o motor de cobrança suporta.
-- Cobrança registrada on-line: boleto, BoletoPix, Pix, Pix Automático, carnê e link de pagamento (cartão em parcelas e Pix).
+- Cobrança registrada on-line (C6, Sicoob): boleto, BoletoPix, Pix, Pix Automático e carnê.
+- Banco Inter e link de pagamento com cartão em parcelas e Pix *(em homologação)*.
 </details>
 
 <details>
@@ -143,12 +148,17 @@ Histórias de usuário e critérios de aceite: [índice das HUs](docs/analise/hi
 
 ## Telas
 
-Capturas da aplicação com dados fictícios de demonstração.
+Capturas da aplicação rodando, com dados fictícios de demonstração. Mostram a
+versão em revisão no PR #313, já com a identidade visual nova.
 
 <table>
   <tr>
     <td valign="top" width="50%"><strong>Dashboard financeiro</strong><br><img src="docs/screenshots/dashboard.png" alt="Dashboard financeiro com contratos ativos, saldo, atraso e recebimentos por período"></td>
     <td valign="top" width="50%"><strong>Contratos</strong><br><img src="docs/screenshots/contratos.png" alt="Lista de contratos com comprador, imóvel, valor e progresso de pagamento"></td>
+  </tr>
+  <tr>
+    <td valign="top" width="50%"><strong>Novo contrato: revisão com parcela calculada</strong><br><img src="docs/screenshots/wizard-contrato.png" alt="Etapa 4 do wizard de contrato com valor total, entrada, financiado, 120 parcelas e parcela Price calculada"></td>
+    <td valign="top" width="50%"><strong>Conciliação e saúde da cobrança</strong><br><img src="docs/screenshots/painel-conciliacao.png" alt="Painel de conciliação com percentual conciliado, recebido, pendente, vencido e recebido por origem"></td>
   </tr>
   <tr>
     <td valign="top" width="50%"><strong>Contrato e parcelas</strong><br><img src="docs/screenshots/contrato-detalhe.png" alt="Detalhe do contrato com valores, progresso do pagamento e linha do tempo dos ciclos de reajuste"></td>
@@ -163,23 +173,35 @@ Capturas da aplicação com dados fictícios de demonstração.
 ## Ciclo de vida do contrato
 
 <picture>
+  <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="docs/assets/readme/ciclo-contrato-compacto-escuro.svg">
+  <source media="(max-width: 600px)" srcset="docs/assets/readme/ciclo-contrato-compacto-claro.svg">
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/readme/ciclo-contrato-escuro.svg">
   <img src="docs/assets/readme/ciclo-contrato-claro.svg" alt="Ciclo de vida do contrato: cadastro, planejamento das parcelas, reajuste, cobrança, conciliação e acompanhamento; reajuste, cobrança e conciliação se repetem a cada ciclo; renegociação, antecipação, 2ª via, rescisão e cessão a qualquer momento." width="100%">
 </picture>
 
+<sub>Ampliar: [tema claro](docs/assets/readme/ciclo-contrato-claro.svg) · [tema escuro](docs/assets/readme/ciclo-contrato-escuro.svg)</sub>
+
 ## Arquitetura e integrações
 
 <picture>
+  <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="docs/assets/readme/arquitetura-solucao-compacto-escuro.svg">
+  <source media="(max-width: 600px)" srcset="docs/assets/readme/arquitetura-solucao-compacto-claro.svg">
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/readme/arquitetura-solucao-escuro.svg">
-  <img src="docs/assets/readme/arquitetura-solucao-claro.svg" alt="Arquitetura: usuários acessam a aplicação Django (core, contratos, financeiro, notificacoes, portal_comprador, accounts), que usa PostgreSQL, Celery com Redis (opcional) e cron externo, e integra o motor pyCobrança, a Cobrança-API, IBGE e Banco Central, SMTP, Twilio, WhatsApp e IA." width="100%">
+  <img src="docs/assets/readme/arquitetura-solucao-claro.svg" alt="Arquitetura: usuários acessam a aplicação Django (core, contratos, financeiro, notificacoes, portal_comprador, accounts), que usa PostgreSQL, Celery com Redis (opcional) e cron externo, e integra o motor offline de boleto e CNAB, a Cobrança-API, IBGE e Banco Central, SMTP, Twilio, WhatsApp e IA." width="100%">
 </picture>
+
+<sub>Ampliar: [tema claro](docs/assets/readme/arquitetura-solucao-claro.svg) · [tema escuro](docs/assets/readme/arquitetura-solucao-escuro.svg)</sub>
 
 ### Fluxo de cobrança
 
 <picture>
+  <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="docs/assets/readme/fluxo-cobranca-compacto-escuro.svg">
+  <source media="(max-width: 600px)" srcset="docs/assets/readme/fluxo-cobranca-compacto-claro.svg">
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/readme/fluxo-cobranca-escuro.svg">
   <img src="docs/assets/readme/fluxo-cobranca-claro.svg" alt="Fluxo de cobrança: trilho offline (boleto, remessa CNAB, banco, retorno, baixa) e trilho registrado (registro na Cobrança-API, banco, eventos por webhook, polling e fila CIP, máquina de estados, baixa), convergindo no painel de conciliação." width="100%">
 </picture>
+
+<sub>Ampliar: [tema claro](docs/assets/readme/fluxo-cobranca-claro.svg) · [tema escuro](docs/assets/readme/fluxo-cobranca-escuro.svg)</sub>
 
 O provedor de cobrança é escolhido **por conta bancária**. Integrações,
 variáveis de ambiente e execução agendada estão em
@@ -193,10 +215,10 @@ variáveis de ambiente e execução agendada estão em
 
 ## Segurança e segregação de dados
 
-- **Isolamento por imobiliária**: cada usuário interno só alcança as imobiliárias a que tem acesso, inclusive em relatórios e exportações; o comprador só alcança o portal.
+- **Isolamento por imobiliária**: cada usuário interno só alcança as imobiliárias a que tem acesso, e o comprador só alcança o portal. A extensão a relatórios e exportações está em homologação (PR #313); a página de detalhe de loteamento ainda não filtra por imobiliária (ver [limitações](#limitações-conhecidas)).
 - **Credenciais bancárias cifradas** (Fernet) por conta; nunca devolvidas à interface.
 - **Webhooks autenticados** (HMAC-SHA256, token ou apikey), com comparação em tempo constante e recusa quando a chave não está configurada em produção.
-- **Operações financeiras atômicas** e deduplicação de eventos e de transações OFX.
+- **Pagamentos e baixas em transação**, com deduplicação de eventos da cobrança registrada e de transações OFX (pelo identificador da transação).
 - **Uploads validados** pelo conteúdo do arquivo; usuário criado com senha inicial troca a senha no primeiro acesso.
 - Chaves de IA lidas só do ambiente, fora do banco.
 
@@ -211,10 +233,17 @@ Como reportar uma vulnerabilidade: [SECURITY.md](SECURITY.md).
 | Assíncrono | Celery 5.6 + Redis (opcional) ou cron externo via HTTP |
 | Interface | Materialize CSS, AG Grid, Chart.js, Leaflet, PWA |
 | Documentos | ReportLab (PDF), openpyxl (Excel) |
-| Cobrança | Motor offline pyCobrança (sucessor do BRCobrança), Cobrança-API |
+| Cobrança | Motor offline de boleto e CNAB (boleto_cnab_api), Cobrança-API |
 
 MySQL e Oracle têm opções de conexão em `settings.py`, mas não são testados nem
 suportados oficialmente.
+
+**Motor de cobrança offline.** No sistema, a conta com provedor *pyCobrança* usa o
+serviço configurado em `BRCOBRANCA_URL` (nome histórico), por REST
+(`/api/boleto`, `/api/boleto/multi`, `/api/remessa`, `/api/retorno`, `/api/bancos`).
+O motor que este repositório constrói (`Dockerfile.brcobranca`, `docker-compose.yml`,
+`render.yaml`) e o publicado hoje são o **boleto_cnab_api 1.5.0**, em Ruby 3.3 com a
+gem brcobranca. Detalhes em [docs/architecture](docs/architecture/README.md#motor-de-cobrança-offline).
 
 ## Instalação rápida
 
@@ -234,7 +263,7 @@ python manage.py shell -c "from notificacoes.boleto_notificacao import criar_tem
 python manage.py createsuperuser
 python manage.py runserver                         # http://localhost:8000
 
-docker-compose up -d brcobranca                    # opcional: motor de boletos/CNAB
+docker-compose up -d brcobranca                    # opcional: motor de boleto/CNAB (boleto_cnab_api)
 ```
 
 > [!WARNING]
@@ -263,9 +292,15 @@ Guias completos: [instalação e desenvolvimento](docs/development/SETUP.md) ·
 
 ## Qualidade, testes e versionamento
 
-- **CI** ([ci.yml](.github/workflows/ci.yml)): a cada PR roda os testes unitários dos módulos alterados, em paralelo, e bloqueia commits com referências a ferramentas de IA. Mudanças só de documentação não executam testes.
-- **Testes**: suíte pytest em `tests/` (unit, integration, functional). Em 01/12/2026, no commit `d200678`: 2.021 testes coletados, 1.803 deles unitários; a suíte completa em PostgreSQL passou com 2 falhas conhecidas de ambiente em `tests/test_views.py`.
-- **Cobertura**: 63,9% medida na mesma execução. A meta de 80% está em `.coveragerc`, mas não é exigida no CI.
+- **CI** ([ci.yml](.github/workflows/ci.yml)): a cada PR roda só os testes de `tests/unit` dos módulos alterados, em paralelo e em SQLite, e bloqueia commits e descrições com referências a ferramentas de IA. Mudanças só de documentação não executam testes. O selo do topo mostra o CI da branch `master`, não o de outras branches.
+- **Testes**: suíte pytest em `tests/` (unit, integration, functional). Execução completa em PostgreSQL 16, em 01/12/2026, no commit `6a4be32`:
+
+  | Coletados | Aprovados | Falhas | Ignorados | Erros |
+  |---:|---:|---:|---:|---:|
+  | 2.021 | 2.018 | 2 | 1 | 0 |
+
+  As 2 falhas são de `tests/test_views.py::TestGerarDadosTesteView`: os testes esperam acesso anônimo a `/api/gerar-dados-teste/`, que desde a versão 3.2 só abre em DEBUG ou para administradores. Estão desatualizados frente a essa regra e ficam fora de `tests/unit`, por isso o CI não os executa. O teste ignorado exige a API do motor configurada.
+- **Cobertura**: **63,9%** medida nessa execução. A meta de 80% (`fail_under` em `.coveragerc`) não é atingida e não é exigida no CI.
 - **Versão**: `MAJOR.MINOR` em [`VERSION`](VERSION); o `PATCH` conta os commits de código-fonte. Novidades por versão no [CHANGELOG](CHANGELOG.md).
 
 ```bash
@@ -275,17 +310,39 @@ pytest --cov=. --cov-report=html       # suíte completa com cobertura
 
 Detalhes da suíte: [tests/README.md](tests/README.md).
 
+### Limitações conhecidas
+
+Pendências confirmadas no código em 01/12/2026 e registradas em
+[REVISAO_HUS_E2E.md](docs/analise/REVISAO_HUS_E2E.md#pendências-não-alteradas--precisam-de-decisão-ou-são-mudanças-maiores):
+
+- **Conciliação OFX**: sem referência ao contrato, pode baixar parcela só pelo valor (tolerância de R$ 0,10).
+- **Retorno CNAB**: o nosso número é procurado também por sufixo, o que pode casar títulos diferentes.
+- **Nosso número**: o sequencial da conta não é protegido contra geração simultânea.
+- **Renegociação**: não grava auditoria nem reemite o boleto já emitido.
+- **Índices**: sem o número-índice, o acumulado é calculado com os meses disponíveis, mesmo que falte algum.
+- **Hub de cobrança**: a remessa não passa a "processada" depois do retorno.
+- **Loteamento**: a página de detalhe não filtra por imobiliária.
+- **Notificações**: `TEST_MODE` é fixo e dois caminhos de envio não passam pela salvaguarda.
+
 ## Licença e contato
 
 O código está sob a [licença MIT](LICENSE). O nome e a marca M&S do Brasil não
-entram na licença: veja o [guia de marca](docs/brand/README.md) e os
-[termos de uso da marca](docs/brand/TERMOS-DE-USO.md).
+entram na licença: veja o [guia de marca](docs/brand/README.md) e a
+[minuta dos termos de uso da marca](docs/brand/TERMOS-DE-USO.md). A identidade
+visual (kit v0.7) ainda não está homologada: faltam a busca de anterioridade no
+INPI e a prova de impressão.
+
+Componentes de terceiros mantêm as próprias licenças: Materialize, AG Grid
+Community, Chart.js, flatpickr e JsBarcode (MIT), Leaflet (BSD-2-Clause),
+Font Awesome Free (ícones CC BY 4.0, fontes SIL OFL 1.1, código MIT),
+Material Icons (Apache 2.0) e Inter (SIL OFL 1.1), além das dependências Python
+listadas em `requirements.txt`.
 
 **M&S do Brasil LTDA** · [msbrasil.inf.br](https://msbrasil.inf.br) · contato@msbrasil.inf.br<br>
 Responsável técnico: **Maxwell da Silva Oliveira** · maxwbh@gmail.com
 
-O motor de cobrança offline é mantido em repositórios próprios:
-[boleto_cnab_api](https://github.com/Maxwbh/boleto_cnab_api) e
+O motor de cobrança offline vem de repositórios próprios, clonados pelo
+`Dockerfile.brcobranca`: [boleto_cnab_api](https://github.com/Maxwbh/boleto_cnab_api) e
 [brcobranca](https://github.com/Maxwbh/brcobranca).
 
 ---

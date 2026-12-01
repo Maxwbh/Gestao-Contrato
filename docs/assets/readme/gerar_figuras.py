@@ -3,16 +3,29 @@ Gera as figuras do README (banner e diagramas) em SVG.
 
 - Texto convertido em curvas (Inter, SIL Open Font License): o SVG não depende
   de fonte instalada nem de fonte remota.
-- Diagramas em duas variantes (clara/escura) para o <picture> do README.
+- Diagramas em variantes clara/escura e larga/compacta (celular) para o <picture> do README.
 - O logotipo é copiado do kit de marca (docs/brand/svg), sem redesenho.
 
+Versões usadas na geração atual (reproduzir com as mesmas):
+    - fontTools 4.68.0                      pip install fonttools==4.68.0
+    - Inter "Version 4.001;git-66647c0bb"   arquivo Inter[opsz,wght].ttf de
+      github.com/google/fonts (ofl/inter), SHA-256
+      29160a80ff49ddcab2c97711247e08b1fab27a484a329ce8b813d820dc559031
+      (o script avisa se o arquivo for outro)
+
 Uso (a fonte não é versionada):
-    pip install fonttools
-    # baixe Inter[opsz,wght].ttf (github.com/rsms/inter) para uma pasta
     python docs/assets/readme/gerar_figuras.py /caminho/da/pasta/da/fonte
+
+Validação: ao final, cada SVG é conferido (XML válido, sem <script>, sem
+recurso externo). Exibição não depende de rede nem de fonte instalada.
+
+Licenças: Inter sob SIL Open Font License 1.1 (o contorno das letras embutido
+no SVG é uso permitido pela licença). O logotipo vem de docs/brand e segue os
+termos de uso da marca (minuta), não a licença MIT do código.
 
 Nenhum SVG desta pasta é editado à mão: mude este script e gere de novo.
 """
+import hashlib
 import os
 import re
 import sys
@@ -25,6 +38,7 @@ from fontTools.varLib.instancer import instantiateVariableFont
 AQUI = os.path.dirname(os.path.abspath(__file__))
 RAIZ = os.path.abspath(os.path.join(AQUI, '..', '..', '..'))
 FONTE = os.path.join(sys.argv[1] if len(sys.argv) > 1 else '.', 'Inter[opsz,wght].ttf')
+FONTE_SHA256 = '29160a80ff49ddcab2c97711247e08b1fab27a484a329ce8b813d820dc559031'
 
 # ── Paleta (docs/brand/tokens/tokens.css, kit v0.7) ───────────────────────────
 TEMAS = {
@@ -76,7 +90,7 @@ def texto(s, x, y, tam, cor, peso=400, ancora='start', display=False):
             _glifos[chave] = (f'g{len(_glifos)}', pen.getCommands())
         gid, d = _glifos[chave]
         if d:
-            usos.append(f'<use href="#{gid}" transform="matrix({esc:.4f} 0 0 {-esc:.4f} {cx:.1f} {y:.1f})"/>')
+            usos.append(f'<use href="#{gid}" xlink:href="#{gid}" transform="matrix({esc:.4f} 0 0 {-esc:.4f} {cx:.1f} {y:.1f})"/>')
         cx += gs[g].width * esc
     return f'<g fill="{cor}">{"".join(usos)}</g>' if usos else ''
 
@@ -88,7 +102,7 @@ def linhas(ls, x, y, tam, cor, peso=400, ancora='start', entre=1.35):
 def svg(w, h, corpo, titulo, desc):
     defs = ''.join(f'<path id="{gid}" d="{d}"/>' for gid, d in _glifos.values() if d)
     _glifos.clear()
-    return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {w} {h}" width="{w}" height="{h}" '
+    return (f'<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 {w} {h}" width="{w}" height="{h}" '
             f'role="img" aria-labelledby="t d"><title id="t">{titulo}</title><desc id="d">{desc}</desc>'
             f'<defs>{defs}</defs>{corpo}</svg>\n')
 
@@ -210,8 +224,8 @@ def arquitetura(t):
         c += (linha(x + 60, ay + ah + 2, x + 60, y - 3, t['seta'], inicio=True) if ida_e_volta
               else linha(x + 60, y - 3, x + 60, ay + ah + 2, t['seta']))
     # integrações
-    integ = [('Motor offline pyCobrança', ['Boleto, remessa e retorno CNAB'], False),
-             ('Cobrança-API', ['C6, Sicoob, Inter · webhook'], True),
+    integ = [('Motor offline (boleto/CNAB)', ['boleto_cnab_api · remessa e retorno'], False),
+             ('Cobrança-API', ['C6, Sicoob · Inter em homologação'], True),
              ('IBGE e Banco Central', ['Índices de reajuste'], False),
              ('SMTP · Twilio · WhatsApp', ['Evolution/Meta · webhook'], True),
              ('IA (Claude, Gemini)', ['Importação de contratos, chatbot'], False)]
@@ -234,8 +248,8 @@ def arquitetura(t):
     return svg(W, H, c, 'Arquitetura e integrações',
                'Usuários (operação, comprador, BI) acessam a aplicação Django com os módulos core, contratos, '
                'financeiro, notificacoes, portal_comprador e accounts. Ela usa PostgreSQL, Celery com Redis '
-               '(opcional) e um cron externo, e integra o motor offline pyCobrança, a Cobrança-API (C6, Sicoob, '
-               'Inter), IBGE e Banco Central, SMTP, Twilio e WhatsApp, e serviços de IA.')
+               '(opcional) e um cron externo, e integra o motor offline de boleto e CNAB (boleto_cnab_api), a Cobrança-API (C6 e Sicoob; Inter '
+               'em homologação), IBGE e Banco Central, SMTP, Twilio e WhatsApp, e serviços de IA.')
 
 
 # ── Fluxo de cobrança ────────────────────────────────────────────────────────
@@ -261,15 +275,15 @@ def cobranca(t):
         s += texto(nota, 45, y + 212, 12, t['apoio'])
         return s
 
-    c += trilho(104, 'Cobrança offline — motor pyCobrança (CNAB)',
-                'Conta com provedor pyCobrança. Sem credencial do banco: o arquivo é que registra o título.',
+    c += trilho(104, 'Cobrança offline — motor de boleto e CNAB',
+                'Conta com provedor pyCobrança (offline). Sem credencial do banco: o arquivo é que registra o título.',
                 [('Boleto ou carnê', ['PDF gerado pelo', 'motor (multi-boleto)']),
                  ('Remessa CNAB', ['Arquivo 240 ou 400', 'por conta bancária']),
                  ('Banco', ['Registra e devolve', 'o arquivo de retorno']),
                  ('Retorno CNAB', ['Upload do .ret;', 'rejeição volta a Gerado']),
                  ('Baixa', ['Parcela paga, contrato', 'quitado no fim'])],
                 'Também: baixa manual, conciliação por extrato OFX e 2ª via com encargos.')
-    c += trilho(352, 'Cobrança registrada — Cobrança-API (C6 · Sicoob · Inter)',
+    c += trilho(352, 'Cobrança registrada — Cobrança-API (C6 · Sicoob; Inter em homologação)',
                 'Conta com provedor on-line. Registro na hora, credenciais cifradas por conta.',
                 [('Registro on-line', ['Boleto, BoletoPix, Pix,', 'Pix Automático, link']),
                  ('Banco / gateway', ['Liquidação pelo', 'pagador']),
@@ -345,12 +359,154 @@ def banner():
                'contratual imobiliária. Do contrato à baixa, num só lugar.')
 
 
+# ── Variantes compactas (celular) ────────────────────────────────────────────
+# Mesmo conteúdo, em coluna, para o <picture> servir em telas de até 600 px.
+CW = 480
+
+
+def cab_compacto(t, titulo, sub):
+    c = f'<rect width="{CW}" height="100%" rx="14" fill="{t["fundo"]}"/>'
+    c += texto(titulo, 20, 42, 23, t['titulo'], 700, display=True)
+    c += linhas(sub, 20, 68, 14, t['apoio'])
+    return c
+
+
+def ciclo_compacto(t):
+    etapas = [('Cadastro', ['Wizard, imóvel,', 'comprador']), ('Planejamento', ['Price/SAC,', 'intermediárias']),
+              ('Reajuste', ['Índice oficial,', 'ciclo de 12 meses']), ('Cobrança', ['Boleto, carnê,', 'Pix, link']),
+              ('Conciliação', ['Retorno CNAB,', 'webhook, OFX']), ('Acompanhamento', ['Dashboard, portal,', 'notificações'])]
+    c = seta_defs(t) + cab_compacto(t, 'Ciclo de vida do contrato', ['Reajuste, cobrança e conciliação', 'se repetem a cada ciclo.'])
+    w, h, gx, gy, y0 = 214, 112, 12, 12, 104
+    for i, (nome, desc) in enumerate(etapas):
+        x, y = 20 + (i % 2) * (w + gx), y0 + (i // 2) * (h + gy)
+        c += caixa(x, y, w, h, t)
+        c += f'<circle cx="{x + 24}" cy="{y + 26}" r="13" fill="{t["azul"] if i in (2, 3, 4) else t["apoio"]}"/>'
+        c += texto(str(i + 1), x + 24, y + 31.5, 14, t['numero_txt'], 700, 'middle')
+        c += texto(nome, x + 46, y + 31.5, 16, t['titulo'], 600)
+        c += linhas(desc, x + 14, y + 66, 14, t['texto'])
+    y = y0 + 3 * (h + gy) + 6
+    c += f'<rect x="20" y="{y}" width="{CW - 40}" height="44" rx="10" fill="none" stroke="{t["ciano"]}" stroke-width="1.6"/>'
+    c += texto('Etapas 3, 4 e 5 voltam a cada reajuste', CW / 2, y + 28, 14.5, t['ciano'], 600, 'middle')
+    y += 60
+    chips = ['Renegociação', 'Antecipação e quitação', '2ª via com encargos', 'Rescisão', 'Cessão de direitos']
+    c += f'<rect x="20" y="{y}" width="{CW - 40}" height="176" rx="10" fill="{t["faixa"]}"/>'
+    c += texto('A qualquer momento', 36, y + 30, 15.5, t['titulo'], 600)
+    cx, cy = 36, y + 46
+    for ch_ in chips:
+        lw = largura(ch_, 14) + 26
+        if cx + lw > CW - 36:
+            cx, cy = 36, cy + 40
+        c += f'<rect x="{cx}" y="{cy}" width="{lw:.1f}" height="30" rx="15" fill="{t["cartao"]}" stroke="{t["borda"]}"/>'
+        c += texto(ch_, cx + 13, cy + 20, 14, t['texto'])
+        cx += lw + 8
+    return svg(CW, y + 196, c, 'Ciclo de vida do contrato',
+               'Cadastro, planejamento, reajuste, cobrança, conciliação e acompanhamento; as etapas 3 a 5 voltam a '
+               'cada reajuste; renegociação, antecipação, 2ª via, rescisão e cessão a qualquer momento.')
+
+
+def _lista(t, itens, y, h=58, w=None, tracejados=()):
+    c = ''
+    w = w or CW - 40
+    for i, (n, d) in enumerate(itens):
+        c += caixa(20, y, w, h, t, tracejado=i in tracejados)
+        c += texto(n, 34, y + 25, 15.5, t['titulo'], 600)
+        c += texto(d, 34, y + 46, 13.5, t['apoio'])
+        y += h + 10
+    return c, y
+
+
+def arquitetura_compacta(t):
+    c = seta_defs(t) + cab_compacto(t, 'Arquitetura e integrações', ['Componentes conferidos no código.'])
+    y = 92
+    c += texto('Usuários', 20, y + 6, 14, t['apoio'], 600); y += 16
+    parte, y = _lista(t, [('Operação', 'Contabilidade e imobiliária'), ('Comprador', 'Portal PWA, Web Push'),
+                          ('Ferramentas de BI', 'API com token (Bearer)')], y)
+    c += parte + linha(CW / 2, y - 6, CW / 2, y + 16, t['seta']); y += 22
+    ah = 300
+    c += caixa(20, y, CW - 40, ah, t, preenchimento=t['destaque_cartao'], borda=t['destaque_cartao'], rx=14)
+    c += texto('Gestão de Contratos', 36, y + 34, 19, t['destaque_txt'], 700, display=True)
+    c += texto('Django 6 · Python 3.12', 36, y + 58, 14, t['destaque_apoio'])
+    mods = ['core', 'contratos', 'financeiro', 'notificacoes', 'portal_comprador', 'accounts']
+    for i, m in enumerate(mods):
+        mx, my = 36 + (i % 2) * 208, y + 78 + (i // 2) * 70
+        c += f'<rect x="{mx}" y="{my}" width="196" height="58" rx="8" fill="#FFFFFF" fill-opacity="0.08" stroke="#FFFFFF" stroke-opacity="0.25"/>'
+        c += texto(m, mx + 12, my + 35, 15, '#FFFFFF', 600)
+    y += ah + 16
+    c += texto('Infraestrutura', 20, y + 6, 14, t['apoio'], 600); y += 16
+    parte, y = _lista(t, [('PostgreSQL', 'Banco de dados'), ('Celery + Redis (opcional)', 'Rotinas da cobrança registrada'),
+                          ('Cron externo', 'HTTP em /api/tasks/')], y, tracejados=(1,))
+    c += parte; y += 8
+    c += texto('Integrações', 20, y + 6, 14, t['apoio'], 600); y += 16
+    parte, y = _lista(t, [('Motor offline (boleto/CNAB)', 'boleto_cnab_api · remessa e retorno'),
+                          ('Cobrança-API ↔ webhook', 'C6, Sicoob · Inter em homologação'),
+                          ('IBGE e Banco Central', 'Índices de reajuste'),
+                          ('SMTP · Twilio · WhatsApp ↔ webhook', 'Evolution e Meta'),
+                          ('IA (Claude, Gemini)', 'Importação de contratos, chatbot')], y)
+    c += parte
+    c += texto('Tracejado: opcional. ↔: também envia eventos.', 20, y + 14, 13, t['apoio'])
+    return svg(CW, y + 36, c, 'Arquitetura e integrações',
+               'Usuários, aplicação Django com seis módulos, PostgreSQL, Celery com Redis (opcional), cron externo '
+               'e integrações: motor offline, Cobrança-API, IBGE e Banco Central, mensageria e IA.')
+
+
+def cobranca_compacta(t):
+    c = seta_defs(t) + cab_compacto(t, 'Fluxo de cobrança bancária', ['Dois trilhos, conforme o provedor', 'da conta bancária.'])
+    y = 104
+
+    def trilho(y, titulo, sub, etapas, nota):
+        s = texto(titulo, 20, y + 18, 16, t['titulo'], 700, display=True)
+        s += texto(sub, 20, y + 40, 13.5, t['apoio']); y += 54
+        for i, (n, d) in enumerate(etapas):
+            s += caixa(20, y, CW - 40, 56, t)
+            s += texto(n, 34, y + 24, 15, t['titulo'], 600)
+            s += texto(d, 34, y + 44, 13.5, t['texto'])
+            y += 56
+            if i < len(etapas) - 1:
+                s += linha(CW / 2, y + 2, CW / 2, y + 14, t['seta']); y += 16
+        s += linhas(nota, 20, y + 22, 13, t['apoio'])
+        return s, y + 22 + 13 * 1.35 * len(nota) + 10
+
+    parte, y = trilho(y, 'Offline — motor de boleto e CNAB', 'Provedor pyCobrança, sem credencial do banco',
+                      [('Boleto ou carnê', 'PDF gerado pelo motor'), ('Remessa CNAB', 'Arquivo 240 ou 400 por conta'),
+                       ('Banco', 'Registra e devolve o retorno'), ('Retorno CNAB', 'Upload do .ret; rejeição volta a Gerado'),
+                       ('Baixa', 'Parcela paga')],
+                      ['Também: baixa manual, extrato OFX, 2ª via.'])
+    c += parte
+    parte, y = trilho(y, 'Registrada — Cobrança-API', 'C6 e Sicoob; Inter em homologação',
+                      [('Registro on-line', 'Boleto, BoletoPix, Pix, Pix Automático, link'),
+                       ('Banco / gateway', 'Liquidação pelo pagador'), ('Eventos', 'Webhook HMAC, polling e fila CIP*'),
+                       ('Máquina de estados', 'Idempotente, rejeita fora de ordem'), ('Baixa', 'Parcela paga')],
+                      ['* Polling, conciliação Pix e fila CIP', 'rodam no Celery beat.'])
+    c += parte
+    c += caixa(20, y, CW - 40, 74, t, preenchimento=t['destaque_cartao'], borda=t['destaque_cartao'])
+    c += texto('Conciliação e saúde da cobrança', 34, y + 30, 15.5, t['destaque_txt'], 700, display=True)
+    c += texto('% conciliado, recebido por origem, aging', 34, y + 54, 13.5, t['destaque_apoio'])
+    return svg(CW, y + 94, c, 'Fluxo de cobrança bancária',
+               'Trilho offline: boleto ou carnê, remessa CNAB, banco, retorno e baixa. Trilho registrado: registro na '
+               'Cobrança-API, banco, eventos por webhook, polling e fila CIP, máquina de estados e baixa. Os dois '
+               'terminam no painel de conciliação.')
+
+
+def validar(nome, conteudo):
+    import xml.dom.minidom
+    xml.dom.minidom.parseString(conteudo)
+    externos = re.findall(r'(?:href|src)="(?!#)([^"]+)"', conteudo)
+    assert '<script' not in conteudo, f'{nome}: contém <script>'
+    assert not externos, f'{nome}: referência externa {externos[:2]}'
+
+
 if __name__ == '__main__':
+    if hashlib.sha256(open(FONTE, 'rb').read()).hexdigest() != FONTE_SHA256:
+        print('AVISO: Inter diferente da versão registrada; o desenho pode mudar.')
     saidas = {'hero-gestao-contratos.svg': banner()}
-    for nome, fn in (('ciclo-contrato', ciclo), ('arquitetura-solucao', arquitetura), ('fluxo-cobranca', cobranca)):
+    for nome, fn, fn_c in (('ciclo-contrato', ciclo, ciclo_compacto),
+                           ('arquitetura-solucao', arquitetura, arquitetura_compacta),
+                           ('fluxo-cobranca', cobranca, cobranca_compacta)):
         for tema, t in TEMAS.items():
             saidas[f'{nome}-{tema}.svg'] = fn(t)
+            saidas[f'{nome}-compacto-{tema}.svg'] = fn_c(t)
     for nome, conteudo in saidas.items():
+        validar(nome, conteudo)
         with open(os.path.join(AQUI, nome), 'w', encoding='utf-8') as fh:
             fh.write(conteudo)
         print(f'{nome}: {len(conteudo) // 1024} KB')
