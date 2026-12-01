@@ -145,13 +145,20 @@ Histórias de usuário e critérios de aceite: [índice das HUs](docs/analise/hi
 
 Capturas da aplicação com dados fictícios de demonstração.
 
-| Dashboard financeiro | Contratos |
-|---|---|
-| ![Dashboard financeiro com contratos ativos, saldo, atraso e recebimentos por período](docs/screenshots/dashboard.png) | ![Lista de contratos com comprador, imóvel, valor e progresso de pagamento](docs/screenshots/contratos.png) |
-| **Contrato e parcelas** | **Cobrança do Mês** |
-| ![Detalhe do contrato com valores, progresso do pagamento e linha do tempo dos ciclos de reajuste](docs/screenshots/contrato-detalhe.png) | ![Hub de cobrança com os passos gerar boletos, remessa, retorno e conciliação](docs/screenshots/hub-cobranca.png) |
-| **Retorno bancário (CNAB)** | **Portal do comprador (celular)** |
-| ![Painel de retorno CNAB com arquivos processados, boletos liquidados e valor pago por banco](docs/screenshots/retorno-cnab.png) | <img src="docs/screenshots/portal-comprador.png" alt="Portal do comprador no celular com parcelas pagas, pendentes e em atraso" width="300"> |
+<table>
+  <tr>
+    <td valign="top" width="50%"><strong>Dashboard financeiro</strong><br><img src="docs/screenshots/dashboard.png" alt="Dashboard financeiro com contratos ativos, saldo, atraso e recebimentos por período"></td>
+    <td valign="top" width="50%"><strong>Contratos</strong><br><img src="docs/screenshots/contratos.png" alt="Lista de contratos com comprador, imóvel, valor e progresso de pagamento"></td>
+  </tr>
+  <tr>
+    <td valign="top" width="50%"><strong>Contrato e parcelas</strong><br><img src="docs/screenshots/contrato-detalhe.png" alt="Detalhe do contrato com valores, progresso do pagamento e linha do tempo dos ciclos de reajuste"></td>
+    <td valign="top" width="50%"><strong>Cobrança do Mês</strong><br><img src="docs/screenshots/hub-cobranca.png" alt="Hub de cobrança com os passos gerar boletos, remessa, retorno e conciliação"></td>
+  </tr>
+  <tr>
+    <td valign="top" width="50%"><strong>Retorno bancário (CNAB)</strong><br><img src="docs/screenshots/retorno-cnab.png" alt="Painel de retorno CNAB com arquivos processados, boletos liquidados e valor pago por banco"></td>
+    <td valign="top" width="50%"><strong>Portal do comprador (celular)</strong><br><img src="docs/screenshots/portal-comprador.png" alt="Portal do comprador no celular com parcelas pagas, pendentes e em atraso" width="220"></td>
+  </tr>
+</table>
 
 ## Ciclo de vida do contrato
 
