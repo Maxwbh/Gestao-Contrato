@@ -30,7 +30,8 @@ Integrado em `hml` pelos PRs #313, #314 e #316; ainda não publicado na `master`
   falha quando um modelo muda sem migração.
 
 ### Alterado
-- Licença do código: **MIT** (o nome e a marca M&S do Brasil não entram na licença).
+- Licença do código: **[MIT](LICENSE)**. O nome e a marca M&S do Brasil não entram
+  na licença ([guia de marca](docs/brand/README.md)).
 
 Detalhes: [docs/analise/REVISAO_HUS_E2E.md](docs/analise/REVISAO_HUS_E2E.md).
 
