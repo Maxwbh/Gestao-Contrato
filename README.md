@@ -64,8 +64,8 @@ cada usuário enxerga só as imobiliárias a que tem acesso.
 
 ## Funcionalidades
 
-Itens marcados com *(em homologação)* estão no PR #313, ainda não publicados na versão 3.2
-([CHANGELOG](CHANGELOG.md)).
+Itens marcados com *(em homologação)* já estão na branch `hml`, ainda não publicados
+na `master` nem na versão 3.2 ([CHANGELOG](CHANGELOG.md)).
 
 <details open>
 <summary><strong>1. Cadastros e ambiente multi-imobiliária</strong></summary>
@@ -149,7 +149,7 @@ Histórias de usuário e critérios de aceite: [índice das HUs](docs/analise/hi
 ## Telas
 
 Capturas da aplicação rodando, com dados fictícios de demonstração. Mostram a
-versão em revisão no PR #313, já com a identidade visual nova.
+versão em homologação (`hml`), já com a identidade visual nova.
 
 <table>
   <tr>
@@ -215,7 +215,7 @@ variáveis de ambiente e execução agendada estão em
 
 ## Segurança e segregação de dados
 
-- **Isolamento por imobiliária**: cada usuário interno só alcança as imobiliárias a que tem acesso, e o comprador só alcança o portal. A extensão a relatórios e exportações está em homologação (PR #313); a página de detalhe de loteamento ainda não filtra por imobiliária (ver [limitações](#limitações-conhecidas)).
+- **Isolamento por imobiliária**: cada usuário interno só alcança as imobiliárias a que tem acesso, e o comprador só alcança o portal. A extensão a relatórios e exportações está em homologação (`hml`); a página de detalhe de loteamento ainda não filtra por imobiliária (ver [limitações](#limitações-conhecidas)).
 - **Credenciais bancárias cifradas** (Fernet) por conta; nunca devolvidas à interface.
 - **Webhooks autenticados** (HMAC-SHA256, token ou apikey), com comparação em tempo constante e recusa quando a chave não está configurada em produção.
 - **Pagamentos e baixas em transação**, com deduplicação de eventos da cobrança registrada e de transações OFX (pelo identificador da transação).

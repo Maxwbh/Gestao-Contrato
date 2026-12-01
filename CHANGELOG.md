@@ -4,9 +4,9 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/).
 A versão `MAJOR.MINOR` vem do arquivo [`VERSION`](VERSION); o `PATCH` é calculado
 pelos commits que alteram código-fonte (ver [CONTRIBUTING](CONTRIBUTING.md)).
 
-## [Não lançado] — em revisão
+## [Não lançado] — em homologação
 
-Nos PRs #313 e #314, ainda não integrados em `hml` nem publicados.
+Integrado em `hml` pelos PRs #313, #314 e #316; ainda não publicado na `master`.
 
 ### Adicionado
 - **Link de pagamento** (checkout da Cobrança-API V2.2): cartão em parcelas e Pix
@@ -24,6 +24,10 @@ Nos PRs #313 e #314, ainda não integrados em `hml` nem publicados.
   (desconto em dobro, ordem dos ciclos), 2ª via e remessa CNAB (nosso número),
   percentual 0% em rescisão/cessão e campos do portal que não apareciam.
 - Contraste WCAG AA nas telas revisadas; breadcrumb; mapa de imóveis.
+- Tabela de bancos sincronizada com o motor offline: layouts de remessa e de
+  retorno e carteiras aceitos por banco, validados no cadastro da conta.
+- Migrações das novas opções de método de cobrança e de provedor, com teste que
+  falha quando um modelo muda sem migração.
 
 ### Alterado
 - Licença do código: **MIT** (o nome e a marca M&S do Brasil não entram na licença).
