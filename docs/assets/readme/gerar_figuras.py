@@ -225,7 +225,7 @@ def arquitetura(t):
               else linha(x + 60, y - 3, x + 60, ay + ah + 2, t['seta']))
     # integrações
     integ = [('Motor offline (boleto/CNAB)', ['boleto_cnab_api · remessa e retorno'], False),
-             ('Cobrança-API', ['C6, Sicoob · Inter em homologação'], True),
+             ('Cobrança-API', ['C6, Sicoob, Inter · webhook'], True),
              ('IBGE e Banco Central', ['Índices de reajuste'], False),
              ('SMTP · Twilio · WhatsApp', ['Evolution/Meta · webhook'], True),
              ('IA (Claude, Gemini)', ['Importação de contratos, chatbot'], False)]
@@ -248,8 +248,8 @@ def arquitetura(t):
     return svg(W, H, c, 'Arquitetura e integrações',
                'Usuários (operação, comprador, BI) acessam a aplicação Django com os módulos core, contratos, '
                'financeiro, notificacoes, portal_comprador e accounts. Ela usa PostgreSQL, Celery com Redis '
-               '(opcional) e um cron externo, e integra o motor offline de boleto e CNAB (boleto_cnab_api), a Cobrança-API (C6 e Sicoob; Inter '
-               'em homologação), IBGE e Banco Central, SMTP, Twilio e WhatsApp, e serviços de IA.')
+               '(opcional) e um cron externo, e integra o motor offline de boleto e CNAB (boleto_cnab_api), a Cobrança-API (C6, Sicoob e '
+               'Inter), IBGE e Banco Central, SMTP, Twilio e WhatsApp, e serviços de IA.')
 
 
 # ── Fluxo de cobrança ────────────────────────────────────────────────────────
@@ -283,7 +283,7 @@ def cobranca(t):
                  ('Retorno CNAB', ['Upload do .ret;', 'rejeição volta a Gerado']),
                  ('Baixa', ['Parcela paga, contrato', 'quitado no fim'])],
                 'Também: baixa manual, conciliação por extrato OFX e 2ª via com encargos.')
-    c += trilho(352, 'Cobrança registrada — Cobrança-API (C6 · Sicoob; Inter em homologação)',
+    c += trilho(352, 'Cobrança registrada — Cobrança-API (C6 · Sicoob · Inter)',
                 'Conta com provedor on-line. Registro na hora, credenciais cifradas por conta.',
                 [('Registro on-line', ['Boleto, BoletoPix, Pix,', 'Pix Automático, link']),
                  ('Banco / gateway', ['Liquidação pelo', 'pagador']),
@@ -438,7 +438,7 @@ def arquitetura_compacta(t):
     c += parte; y += 8
     c += texto('Integrações', 20, y + 6, 14, t['apoio'], 600); y += 16
     parte, y = _lista(t, [('Motor offline (boleto/CNAB)', 'boleto_cnab_api · remessa e retorno'),
-                          ('Cobrança-API ↔ webhook', 'C6, Sicoob · Inter em homologação'),
+                          ('Cobrança-API ↔ webhook', 'C6, Sicoob, Inter'),
                           ('IBGE e Banco Central', 'Índices de reajuste'),
                           ('SMTP · Twilio · WhatsApp ↔ webhook', 'Evolution e Meta'),
                           ('IA (Claude, Gemini)', 'Importação de contratos, chatbot')], y)
@@ -472,7 +472,7 @@ def cobranca_compacta(t):
                        ('Baixa', 'Parcela paga')],
                       ['Também: baixa manual, extrato OFX, 2ª via.'])
     c += parte
-    parte, y = trilho(y, 'Registrada — Cobrança-API', 'C6 e Sicoob; Inter em homologação',
+    parte, y = trilho(y, 'Registrada — Cobrança-API', 'C6 · Sicoob · Inter, registro na hora',
                       [('Registro on-line', 'Boleto, BoletoPix, Pix, Pix Automático, link'),
                        ('Banco / gateway', 'Liquidação pelo pagador'), ('Eventos', 'Webhook HMAC, polling e fila CIP*'),
                        ('Máquina de estados', 'Idempotente, rejeita fora de ordem'), ('Baixa', 'Parcela paga')],

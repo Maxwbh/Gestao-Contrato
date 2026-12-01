@@ -4,9 +4,10 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/).
 A versão `MAJOR.MINOR` vem do arquivo [`VERSION`](VERSION); o `PATCH` é calculado
 pelos commits que alteram código-fonte (ver [CONTRIBUTING](CONTRIBUTING.md)).
 
-## [Não lançado] — em homologação
+## [3.2.1] — 2026-12-01
 
-Integrado em `hml` pelos PRs #313, #314 e #316; ainda não publicado na `master`.
+Link de pagamento, revisão das HUs, identidade visual M&S do Brasil, licença MIT
+e tabela de bancos sincronizada com o motor (PRs #313 a #318).
 
 ### Adicionado
 - **Link de pagamento** (checkout da Cobrança-API V2.2): cartão em parcelas e Pix
@@ -31,7 +32,7 @@ Integrado em `hml` pelos PRs #313, #314 e #316; ainda não publicado na `master`
 
 ### Alterado
 - Licença do código: **[MIT](LICENSE)**. O nome e a marca M&S do Brasil não entram
-  na licença ([guia de marca](docs/brand/README.md)).
+  na licença.
 
 Detalhes: [docs/analise/REVISAO_HUS_E2E.md](docs/analise/REVISAO_HUS_E2E.md).
 

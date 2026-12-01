@@ -18,7 +18,6 @@ Desenvolvido por **Maxwell da Silva Oliveira** (maxwbh@gmail.com) — M&S do Bra
 - **[Índice Mestre das HUs](analise/historias-usuario/INDICE.md)** — matriz de rastreabilidade, personas e fluxo macro
 
 ### Principal
-- **[Guia de marca](brand/README.md)** — logotipo, cores, tipografia e regras de uso da M&S do Brasil
 - **[README.md](../README.md)** — Visão geral, telas, instalação rápida
 - **[CHANGELOG.md](../CHANGELOG.md)** — Histórico de versões
 - **[SISTEMA.md](../SISTEMA.md)** — Documentação técnica do sistema (o que está implementado)
@@ -73,6 +72,7 @@ Desenvolvido por **Maxwell da Silva Oliveira** (maxwbh@gmail.com) — M&S do Bra
 
 ## Histórico de Atualizações
 
+- **2026-12-01**: versão 3.2.1 publicada: link de pagamento, revisão das HUs, identidade visual M&S do Brasil, licença MIT e tabela de bancos ([CHANGELOG](../CHANGELOG.md))
 - **2026-12-01**: README institucional na identidade da M&S do Brasil (diagramas claro/escuro com variante compacta, galeria de telas, limitações conhecidas, resultado real da suíte e cobertura); seção do motor de cobrança offline em [Arquitetura](architecture/README.md#motor-de-cobrança-offline)
 - **2026-05-25**: CNPJ alfanumérico 2026 implementado (IN RFB 2229/2024); manuais do usuário final (Contador, Imobiliária, Comprador); Importação de Contratos via IA (34.7); 1335 testes passando
 - **2026-04-20**: Portal do Comprador expandido — historico unificado, simulador antecipação, upload comprovante, PWA, push notifications
