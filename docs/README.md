@@ -73,6 +73,7 @@ Desenvolvido por **Maxwell da Silva Oliveira** (maxwbh@gmail.com) — M&S do Bra
 
 ## Histórico de Atualizações
 
+- **2026-12-01**: README institucional na identidade da M&S do Brasil (diagramas claro/escuro com variante compacta, galeria de telas, limitações conhecidas, resultado real da suíte e cobertura); seção do motor de cobrança offline em [Arquitetura](architecture/README.md#motor-de-cobrança-offline)
 - **2026-05-25**: CNPJ alfanumérico 2026 implementado (IN RFB 2229/2024); manuais do usuário final (Contador, Imobiliária, Comprador); Importação de Contratos via IA (34.7); 1335 testes passando
 - **2026-04-20**: Portal do Comprador expandido — historico unificado, simulador antecipação, upload comprovante, PWA, push notifications
 - **2026-03-30**: Consolidação de TODOs em `ROADMAP.md`; remoção de arquivos defasados
