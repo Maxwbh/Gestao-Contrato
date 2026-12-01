@@ -95,7 +95,7 @@ class BoletoService:
     # =========================================================================
     # CAMPOS NAO SUPORTADOS POR BANCO (BRCobranca)
     # Baseado na analise do codigo-fonte oficial: https://github.com/kivanio/brcobranca
-    # Ver documentacao completa em: docs/BRCOBRANCA_CAMPOS_REFERENCIA.md
+    # Campos por banco: gem brcobrança (https://github.com/Maxwbh/brcobranca)
     #
     # IMPORTANTE: Todos os campos da classe Base do BRCobranca SAO ACEITOS por
     # todos os bancos. Isso inclui:
@@ -213,7 +213,7 @@ class BoletoService:
     # =========================================================================
     # CAMPOS ESPECIFICOS POR BANCO (devem ser adicionados)
     # Campos especificos alem dos campos comuns da classe Base
-    # Ver documentacao completa: docs/BRCOBRANCA_CAMPOS_REFERENCIA.md
+    # Campos por banco: gem brcobrança (https://github.com/Maxwbh/brcobranca)
     # =========================================================================
     CAMPOS_ESPECIFICOS = {
         # Banco do Brasil (001)
@@ -1371,7 +1371,7 @@ class BoletoService:
                 #   - type: formato de saida (pdf, jpg, png, tif)
                 #   - data: JSON stringificado com dados do boleto
                 #
-                # Ver documentacao completa: docs/BRCOBRANCA_CAMPOS_REFERENCIA.md
+                # Campos por banco: gem brcobrança (https://github.com/Maxwbh/brcobranca)
 
                 # Preparar dados do boleto incluindo TODOS os campos disponiveis
                 boleto_data = {

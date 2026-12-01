@@ -527,7 +527,6 @@ Antes de toda chamada à IA, `checar_limite()` é invocada. Se qualquer limite a
 ## 13. REFERÊNCIAS
 
 - **Documentação completa:** `/docs/README.md`
-- **API BRCobrança:** `/docs/api/BRCOBRANCA.md`
 - **Deploy Render:** `/docs/deployment/DEPLOY.md`
 - **Dados de teste:** `/docs/development/TEST_DATA.md`
 - **Testes:** `/tests/README.md`

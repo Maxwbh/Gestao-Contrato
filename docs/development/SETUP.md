@@ -282,9 +282,7 @@ python manage.py migrate
 ## 📚 Próximos Passos
 
 1. Leia a [documentação de testes](/tests/README.md)
-2. Explore a [API do BRCobranca](/docs/api/BRCOBRANCA.md)
-3. Veja exemplos de [uso do sistema](/docs/development/EXAMPLES.md)
-4. Contribua seguindo o [guia de contribuição](/docs/development/CONTRIBUTING.md)
+2. Contribua seguindo o [guia de contribuição](/CONTRIBUTING.md)
 
 ---
 

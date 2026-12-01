@@ -142,7 +142,7 @@ def suportado(codigo: str) -> bool:
 
 
 # ── Validação de campos da conta por banco (BRCobrança) ───────────────────────
-# Fonte: docs/api/BRCOBRANCA_CAMPOS_REFERENCIA.md (brcobrança v12.8.1).
+# Fonte: gem brcobrança v12.8.1 (https://github.com/Maxwbh/brcobranca).
 # Comprimentos referem-se ao NÚMERO (sem o dígito verificador), em semântica
 # 'max' (compatível com a validação anterior do formulário). 'valores' restringe
 # a carteira a um conjunto que o próprio BRCobrança valida na inclusão.

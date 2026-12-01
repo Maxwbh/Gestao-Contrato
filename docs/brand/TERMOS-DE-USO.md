@@ -25,4 +25,4 @@ Pedidos: [E-MAIL DE CONTATO].
 
 ## Governança
 - Responsável pela homologação: [NOME].
-- Os arquivos oficiais são gerados por `scripts/gerar_kit.py`; alterações entram no `CHANGELOG.md` com nova versão.
+- Os arquivos oficiais são gerados por `scripts/gerar_kit.py`; alterações geram nova versão do kit.
