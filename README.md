@@ -10,7 +10,7 @@
 
 <p align="center">
   <a href="https://github.com/Maxwbh/Gestao-Contrato/actions/workflows/ci.yml"><img src="https://github.com/Maxwbh/Gestao-Contrato/actions/workflows/ci.yml/badge.svg?branch=master" alt="CI da branch master" title="Estado do CI na branch master"></a>
-  <img src="https://img.shields.io/badge/vers%C3%A3o-3.2-1D4ED8" alt="Versão 3.2">
+  <img src="https://img.shields.io/badge/vers%C3%A3o-3.2.1-1D4ED8" alt="Versão 3.2.1">
   <img src="https://img.shields.io/badge/Python%203.12%20%C2%B7%20Django%206.0-0D1B4B?logo=django&logoColor=white" alt="Python 3.12 e Django 6.0">
   <a href="LICENSE"><img src="https://img.shields.io/badge/licen%C3%A7a-MIT-5F6C88" alt="Licença MIT"></a>
 </p>
@@ -52,8 +52,8 @@ cada usuário enxerga só as imobiliárias a que tem acesso.
 - **Do contrato à baixa no mesmo sistema**: cadastro, parcelas, reajuste, boleto,
   remessa, retorno e conciliação, sem planilhas intermediárias.
 - **Dois trilhos de cobrança por conta bancária**: CNAB tradicional com motor
-  offline, ou cobrança registrada on-line (C6 e Sicoob) com Pix, BoletoPix e
-  Pix Automático. Banco Inter e link de pagamento estão em homologação.
+  offline, ou cobrança registrada on-line (C6, Sicoob e Banco Inter) com Pix,
+  BoletoPix, Pix Automático e link de pagamento.
 - **Reajuste com índice oficial e rastro**: IPCA, IGP-M, INCC e outros importados
   de IBGE e Banco Central, com histórico por ciclo e bloqueio de cobrança
   enquanto o reajuste do ciclo está pendente.
@@ -64,15 +64,14 @@ cada usuário enxerga só as imobiliárias a que tem acesso.
 
 ## Funcionalidades
 
-Itens marcados com *(em homologação)* já estão na branch `hml`, ainda não publicados
-na `master` nem na versão 3.2 ([CHANGELOG](CHANGELOG.md)).
+Versão atual: 3.2.1 ([CHANGELOG](CHANGELOG.md)).
 
 <details open>
 <summary><strong>1. Cadastros e ambiente multi-imobiliária</strong></summary>
 
 - Contabilidades, imobiliárias, imóveis (com mapa de lotes) e compradores PF/PJ; CNPJ alfanumérico 2026.
 - Contas bancárias por imobiliária com provedor de cobrança.
-- Meios de pagamento por conta bancária (boleto, Pix, cartão), conforme banco e provedor *(em homologação)*.
+- Meios de pagamento por conta bancária (boleto, Pix, cartão), conforme banco e provedor.
 - Usuários internos cadastrados só por administradores, com acessos por imobiliária. Ver o [Manual de Usuários](docs/manual_usuarios.md).
 </details>
 
@@ -98,7 +97,7 @@ na `master` nem na versão 3.2 ([CHANGELOG](CHANGELOG.md)).
 - Boleto e carnê em PDF, 2ª via com encargos e link público para o comprador.
 - Remessa e retorno CNAB 240/400 por banco, conforme o que o motor de cobrança suporta.
 - Cobrança registrada on-line (C6, Sicoob): boleto, BoletoPix, Pix, Pix Automático e carnê.
-- Banco Inter e link de pagamento com cartão em parcelas e Pix *(em homologação)*.
+- Banco Inter e link de pagamento com cartão em parcelas e Pix.
 </details>
 
 <details>
@@ -149,7 +148,7 @@ Histórias de usuário e critérios de aceite: [índice das HUs](docs/analise/hi
 ## Telas
 
 Capturas da aplicação rodando, com dados fictícios de demonstração. Mostram a
-versão em homologação (`hml`), já com a identidade visual nova.
+versão 3.2.1, já com a identidade visual nova.
 
 <table>
   <tr>
@@ -215,7 +214,7 @@ variáveis de ambiente e execução agendada estão em
 
 ## Segurança e segregação de dados
 
-- **Isolamento por imobiliária**: cada usuário interno só alcança as imobiliárias a que tem acesso, e o comprador só alcança o portal. A extensão a relatórios e exportações está em homologação (`hml`); a página de detalhe de loteamento ainda não filtra por imobiliária (ver [limitações](#limitações-conhecidas)).
+- **Isolamento por imobiliária**: cada usuário interno só alcança as imobiliárias a que tem acesso, e o comprador só alcança o portal. O isolamento vale também em relatórios e exportações; a página de detalhe de loteamento ainda não filtra por imobiliária (ver [limitações](#limitações-conhecidas)).
 - **Credenciais bancárias cifradas** (Fernet) por conta; nunca devolvidas à interface.
 - **Webhooks autenticados** (HMAC-SHA256, token ou apikey), com comparação em tempo constante e recusa quando a chave não está configurada em produção.
 - **Pagamentos e baixas em transação**, com deduplicação de eventos da cobrança registrada e de transações OFX (pelo identificador da transação).
