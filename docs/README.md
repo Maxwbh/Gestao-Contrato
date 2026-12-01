@@ -18,7 +18,6 @@ Desenvolvido por **Maxwell da Silva Oliveira** (maxwbh@gmail.com) — M&S do Bra
 - **[Índice Mestre das HUs](analise/historias-usuario/INDICE.md)** — matriz de rastreabilidade, personas e fluxo macro
 
 ### Principal
-- **[Guia de marca](brand/README.md)** — logotipo, cores, tipografia e regras de uso da M&S do Brasil
 - **[README.md](../README.md)** — Visão geral, telas, instalação rápida
 - **[CHANGELOG.md](../CHANGELOG.md)** — Histórico de versões
 - **[SISTEMA.md](../SISTEMA.md)** — Documentação técnica do sistema (o que está implementado)

@@ -68,8 +68,7 @@ pytest tests/unit/financeiro      # um módulo específico
 
 ## Documentação e marca
 
-A documentação segue a identidade da **M&S do Brasil**
-([guia de marca](docs/brand/README.md)):
+A documentação segue a identidade da **M&S do Brasil**:
 
 - **Tom:** técnico, direto e verificável. Diga o que o sistema faz e mostre o
   comando ou o arquivo; sem adjetivo sobrando nem promessa vaga.
