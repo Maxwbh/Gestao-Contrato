@@ -250,10 +250,37 @@ Enviar `layout: '810'` nos dados de remessa para ativar.
 
 ### Unicred (136)
 
-**Suporte:** CNAB 240 + CNAB 400 (remessa e retorno).  
+**Suporte:** remessa CNAB 240 e 400; o motor só lê o retorno em CNAB 400.  
 **Carteiras:** `'21'`
 
 ---
+
+## Remessa e retorno no motor (dez/2026)
+
+Tabela sincronizada com `GET /api/bancos` do motor em produção e gravada em
+`financeiro/services/bancos.py`. O cadastro da conta só aceita layout que o motor
+gera **e** lê no retorno; banco fora desta lista não tem boleto no motor offline.
+
+| Banco | Remessa | Retorno | Layout aceito na conta |
+|-------|---------|---------|------------------------|
+| Banco do Brasil (001) | 240 / 400 | 400 | 400 |
+| Banco do Nordeste - BNB (004) | 400 | 400 | 400 |
+| Banestes (021) | — | — | — (sem CNAB) |
+| Santander (033) | 240 / 400 | 240 / 400 | 240 / 400 |
+| Banrisul (041) | 400 | 400 | 400 |
+| BRB - Banco de Brasília (070) | 400 | 400 | 400 |
+| Cecred / Ailos (085) | 240 | 240 | 240 |
+| Credisis (097) | 400 | 400 | 400 |
+| Caixa Econômica Federal (104) | 240 | 240 | 240 |
+| Unicred (136) | 240 / 400 | 400 | 400 |
+| Bradesco (237) | 400 | 400 | 400 |
+| C6 Bank (336) | 400 | 400 | 400 |
+| Itaú (341) | 400 | 400 | 400 |
+| HSBC (399) | — | — | — (sem CNAB) |
+| Safra (422) | — | — | — (sem CNAB) |
+| Citibank (745) | 400 | — | 400 (sem leitura de retorno) |
+| Sicredi (748) | 240 | 240 | 240 |
+| Sicoob (756) | 240 / 400 | 240 | 240 |
 
 ## Campos de Remessa por Banco (CNAB)
 
