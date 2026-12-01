@@ -1,17 +1,26 @@
-# Documentação — Sistema de Gestão de Contratos
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../docs/brand/svg/ms-assinatura-horizontal-fundo-escuro.svg">
+  <img src="../docs/brand/svg/ms-assinatura-horizontal-fundo-claro.svg" alt="M&S do Brasil" height="44">
+</picture>
 
-Desenvolvido por **Maxwell da Silva Oliveira** (maxwbh@gmail.com) — M&S do Brasil LTDA
+# Central de documentação — Gestão de Contratos
+
+Porta de entrada da documentação. A visão do produto está no [README](../README.md).
+
+Desenvolvido por **Maxwell da Silva Oliveira** (maxwbh@gmail.com) — M&S do Brasil LTDA (contato@msbrasil.inf.br)
 
 ---
 
 ## Índice
 
-### Análise de Produto (HUs + Mockups) ⭐ centralizado
+### Análise de Produto (HUs + Mockups) centralizado
 - **[Hub de Análise](analise/README.md)** — Histórias de Usuário, mockups/protótipos e análise de negócio em um só lugar
 - **[Índice Mestre das HUs](analise/historias-usuario/INDICE.md)** — matriz de rastreabilidade, personas e fluxo macro
 
 ### Principal
-- **[README.md](../README.md)** — Visão geral, instalação, funcionalidades
+- **[Guia de marca](brand/README.md)** — logotipo, cores, tipografia e regras de uso da M&S do Brasil
+- **[README.md](../README.md)** — Visão geral, telas, instalação rápida
+- **[CHANGELOG.md](../CHANGELOG.md)** — Histórico de versões
 - **[SISTEMA.md](../SISTEMA.md)** — Documentação técnica do sistema (o que está implementado)
 - **[ROADMAP.md](../ROADMAP.md)** — Pendentes, prioridades e plano de testes (novas implementações)
 
@@ -31,7 +40,7 @@ Desenvolvido por **Maxwell da Silva Oliveira** (maxwbh@gmail.com) — M&S do Bra
 ### Desenvolvimento
 - **[Setup Local](development/SETUP.md)** — Configuração do ambiente de desenvolvimento
 - **[Dados de Teste](development/TEST_DATA.md)** — Como gerar dados de teste
-- **[Histórias de Usuário](analise/README.md)** — centralizadas em `docs/analise/` ⭐
+- **[Histórias de Usuário](analise/README.md)** — centralizadas em `docs/analise/` 
 - **[Testes](../tests/README.md)** — Estrutura de testes e como executar
 
 ### APIs e Integrações
@@ -43,11 +52,13 @@ Desenvolvido por **Maxwell da Silva Oliveira** (maxwbh@gmail.com) — M&S do Bra
 - **[ViaCEP](api/VIACEP_INTEGRACAO.md)** — Busca de endereços por CEP
 
 ### Arquitetura
+- **[Arquitetura e integrações](architecture/README.md)** — Módulos, bancos suportados, integrações, execução agendada (cron × Celery), fluxo de cobrança
+- **[Figuras do README](assets/readme/gerar_figuras.py)** — Gerador do banner e dos diagramas (SVG)
 - **[Estrutura de Dados](architecture/ESTRUTURA_DADOS.md)** — Modelos e relacionamentos
 - **[Grids do Sistema](GRIDS_STATUS.md)** — Status de parcelas, boletos e CNAB nas tabelas AG Grid
 
 ### Compliance e Regulamentações
-- **[LGPD](compliance/LGPD.md)** — Tratamento de dados pessoais sensíveis
+- **[LGPD](compliance/LGPD.md)** — Tratamento de dados pessoais (documento de referência; não é certificação de conformidade)
 - **[CNPJ Alfanumérico 2026](compliance/CNPJ_2026.md)** — Formato IN RFB nº 2229/2024 — implementado ✅
 
 ### Portal do Comprador
@@ -62,9 +73,23 @@ Desenvolvido por **Maxwell da Silva Oliveira** (maxwbh@gmail.com) — M&S do Bra
 
 ## Histórico de Atualizações
 
+- **2026-12-01**: README institucional na identidade da M&S do Brasil (diagramas claro/escuro com variante compacta, galeria de telas, limitações conhecidas, resultado real da suíte e cobertura); seção do motor de cobrança offline em [Arquitetura](architecture/README.md#motor-de-cobrança-offline)
 - **2026-05-25**: CNPJ alfanumérico 2026 implementado (IN RFB 2229/2024); manuais do usuário final (Contador, Imobiliária, Comprador); Importação de Contratos via IA (34.7); 1335 testes passando
 - **2026-04-20**: Portal do Comprador expandido — historico unificado, simulador antecipação, upload comprovante, PWA, push notifications
 - **2026-03-30**: Consolidação de TODOs em `ROADMAP.md`; remoção de arquivos defasados
 - **2025-11-26**: Reorganização completa da documentação
 - **2025-11-24**: Correção de erros 500 na geração de boletos
 - **2025-11-23**: Implementação inicial
+
+---
+
+<div align="center">
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../docs/brand/svg/ms-assinatura-horizontal-fundo-escuro.svg">
+  <img src="../docs/brand/svg/ms-assinatura-horizontal-fundo-claro.svg" alt="M&S do Brasil" height="36">
+</picture>
+
+<sub>Um projeto **M&S do Brasil** · [msbrasil.inf.br](https://msbrasil.inf.br) · contato@msbrasil.inf.br</sub>
+
+</div>
