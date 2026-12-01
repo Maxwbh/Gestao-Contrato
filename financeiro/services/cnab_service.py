@@ -105,9 +105,13 @@ class CNABService:
         # instância para todas as contas).
         self._servico_acordado = False
 
-    def _get_banco_brcobranca(self, codigo_banco: str) -> str:
-        """Retorna o nome do banco para o BRCobranca"""
-        return BANCOS_BRCOBRANCA.get(codigo_banco, 'banco_brasil')
+    def _get_banco_brcobranca(self, codigo_banco: str) -> str | None:
+        """Identificador do banco no motor, ou None se o motor não atende o banco.
+
+        Antes caía em 'banco_brasil' para banco desconhecido — a remessa saía no
+        layout do BB para outro banco.
+        """
+        return BANCOS_BRCOBRANCA.get(codigo_banco)
 
     def _warm_up(self) -> bool:
         """
@@ -389,6 +393,28 @@ class CNABService:
                     f'Conta {conta_bancaria} usa cobrança registrada via Boleto-API '
                     f'({conta_bancaria.get_provider_display()}). Esses boletos não entram '
                     'em remessa CNAB — a baixa é conciliada automaticamente pelo banco.'
+                ),
+            }
+
+        # Banco e layout precisam ser atendidos pelo motor (remessa e retorno)
+        from . import bancos as _bancos
+        if not BANCOS_BRCOBRANCA.get(conta_bancaria.banco):
+            return {
+                'sucesso': False,
+                'erro': (
+                    f'O banco {conta_bancaria.banco or "(vazio)"} da conta {conta_bancaria} não é '
+                    'atendido pelo motor de cobrança offline — não há remessa CNAB para ele.'
+                ),
+            }
+        # Na geração bloqueia só o que o motor não gera; a exigência de layout que
+        # também lê o retorno vale no cadastro da conta (não trava contas antigas).
+        if _bancos.layouts_cnab(conta_bancaria.banco) and not _bancos.suporta_cnab(conta_bancaria.banco, layout):
+            disponiveis = ', '.join(l.replace('_', ' ') for l in _bancos.layouts_cnab(conta_bancaria.banco))
+            return {
+                'sucesso': False,
+                'erro': (
+                    f'{_bancos.nome(conta_bancaria.banco)} não gera remessa em {layout.replace("_", " ")} '
+                    f'no motor de cobrança. Layouts disponíveis: {disponiveis}.'
                 ),
             }
 
@@ -823,6 +849,25 @@ class CNABService:
             conta = arquivo_retorno.conta_bancaria
             banco = self._get_banco_brcobranca(getattr(conta, 'banco', '') or '')
             descricao_conta = getattr(conta, 'descricao', None) or str(conta)
+
+            from . import bancos as _bancos
+            _cod = getattr(conta, 'banco', '') or ''
+            _lidos = _bancos.layouts_retorno(_cod)
+            if not banco or layout_detectado not in _lidos:
+                if not banco:
+                    msg = f'O banco {_cod or "(vazio)"} não é atendido pelo motor de cobrança offline.'
+                elif not _lidos:
+                    msg = f'O motor de cobrança não lê arquivo de retorno do {_bancos.nome(_cod)}.'
+                else:
+                    msg = (
+                        f'O arquivo é {layout_detectado.replace("_", " ")}, mas o motor só lê o retorno do '
+                        f'{_bancos.nome(_cod)} em {", ".join(l.replace("_", " ") for l in _lidos)}. '
+                        'Peça ao banco o arquivo nesse layout.'
+                    )
+                arquivo_retorno.status = StatusArquivoRetorno.ERRO
+                arquivo_retorno.erro_mensagem = msg
+                arquivo_retorno.save()
+                return {'sucesso': False, 'erro': msg}
 
             logger.info(
                 "[Retorno] Enviando para BRCobrança — conta=%s banco=%s layout=%s bytes=%d",

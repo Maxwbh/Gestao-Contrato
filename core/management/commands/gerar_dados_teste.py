@@ -466,7 +466,7 @@ class Command(BaseCommand):
         """
         contas = []
 
-        # layout_cnab: BB → 240/400 | Sicoob → 240 | Bradesco → 400 | C6 → 400
+        # layout_cnab (remessa E retorno no motor): BB → 400 | Sicoob → 240 | Bradesco → 400 | C6 → 400
         bancos_config = [
             {
                 'banco': '001',  # Banco do Brasil — CNAB offline (pyCobrança)
@@ -477,7 +477,7 @@ class Command(BaseCommand):
                 'conta_dv': '9',
                 'convenio': '12345678',  # 8 dígitos — BB: convenio(8) + seq(9) = 17
                 'carteira': '18',
-                'layout_cnab': 'CNAB_240',
+                'layout_cnab': 'CNAB_400',  # motor gera 240/400, mas só lê retorno 400 do BB
                 'nosso_numero_atual': 1,
                 'provider': 'pycobranca',
                 'account_config': None,
@@ -581,6 +581,9 @@ class Command(BaseCommand):
                     if conta.carteira != config['carteira']:
                         conta.carteira = config['carteira']
                         update_fields.append('carteira')
+                    if conta.layout_cnab != config.get('layout_cnab', conta.layout_cnab):
+                        conta.layout_cnab = config['layout_cnab']
+                        update_fields.append('layout_cnab')
                     if conta.tenant_id != tenant_id:
                         conta.tenant_id = tenant_id
                         update_fields.append('tenant_id')

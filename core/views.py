@@ -1785,9 +1785,19 @@ def api_criar_conta_bancaria(request):
         account_config = _derivar_account_config(provider, data.get('account_config'),
                                                   data.get('conta', ''))
 
+        from financeiro.services import bancos as _bancos
+        banco = data.get('banco', '')
+        layout_cnab = data.get('layout_cnab') or _bancos.layout_padrao(banco)
+        erros = _bancos.validar_conta(
+            banco, provider=provider, layout_cnab=layout_cnab, agencia=data.get('agencia', ''),
+            conta=data.get('conta', ''), carteira=data.get('carteira', ''))
+        if erros:
+            return JsonResponse({'status': 'error', 'message': ' '.join(erros.values()),
+                                 'erros': erros}, status=400)
+
         conta = ContaBancaria.objects.create(
             imobiliaria=imobiliaria,
-            banco=data.get('banco', ''),
+            banco=banco,
             descricao=data.get('descricao', ''),
             provider=provider,
             tenant_id=tenant_id,
@@ -1808,7 +1818,7 @@ def api_criar_conta_bancaria(request):
             cobranca_registrada=data.get('cobranca_registrada', True),
             prazo_baixa=data.get('prazo_baixa', 0),
             prazo_protesto=data.get('prazo_protesto', 0),
-            layout_cnab=data.get('layout_cnab', 'CNAB_240'),
+            layout_cnab=layout_cnab,
             numero_remessa_cnab_atual=data.get('numero_remessa_cnab_atual', 0),
         )
 
@@ -1874,6 +1884,19 @@ def api_atualizar_conta_bancaria(request, conta_id):
         conta.prazo_protesto = data.get('prazo_protesto', conta.prazo_protesto)
         conta.layout_cnab = data.get('layout_cnab', conta.layout_cnab)
         conta.numero_remessa_cnab_atual = data.get('numero_remessa_cnab_atual', conta.numero_remessa_cnab_atual)
+
+        from financeiro.services import bancos as _bancos
+        erros = _bancos.validar_conta(
+            conta.banco, provider=conta.provider, layout_cnab=conta.layout_cnab,
+            agencia=conta.agencia, conta=conta.conta, carteira=conta.carteira)
+        # Só valida o que veio no pedido: editar outro campo de uma conta antiga
+        # não trava; trocar banco/layout/provedor exige combinação aceita pelo motor.
+        _gatilho = {'banco': ('banco', 'provider'), 'layout_cnab': ('banco', 'layout_cnab', 'provider')}
+        erros = {k: v for k, v in erros.items()
+                 if any(c in data for c in _gatilho.get(k, (k,)))}
+        if erros:
+            return JsonResponse({'status': 'error', 'message': ' '.join(erros.values()),
+                                 'erros': erros}, status=400)
         conta.save()
 
         return JsonResponse({

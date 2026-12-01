@@ -854,7 +854,11 @@ async function carregarBancos() {
                 option.textContent = banco.nome;
                 select.appendChild(option);
                 bancosLista[banco.codigo] = banco.nome;
-                bancosLayouts[banco.codigo] = banco.layouts_cnab || [];
+                // Oferece só o layout que o motor gera E lê no retorno (fecha o ciclo)
+                const _rem = banco.layouts_cnab || [];
+                const _ret = banco.layouts_retorno || [];
+                const _ciclo = _rem.filter(l => _ret.includes(l));
+                bancosLayouts[banco.codigo] = _ciclo.length ? _ciclo : _rem;
             });
 
             // Listener para mudança de banco
