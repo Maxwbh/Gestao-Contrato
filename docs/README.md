@@ -3,7 +3,9 @@
   <img src="../docs/brand/svg/ms-assinatura-horizontal-fundo-claro.svg" alt="M&S do Brasil" height="44">
 </picture>
 
-# Documentação — Sistema de Gestão de Contratos
+# Central de documentação — Gestão de Contratos
+
+Porta de entrada da documentação. A visão do produto está no [README](../README.md).
 
 Desenvolvido por **Maxwell da Silva Oliveira** (maxwbh@gmail.com) — M&S do Brasil LTDA (contato@msbrasil.inf.br)
 
@@ -17,7 +19,8 @@ Desenvolvido por **Maxwell da Silva Oliveira** (maxwbh@gmail.com) — M&S do Bra
 
 ### Principal
 - **[Guia de marca](brand/README.md)** — logotipo, cores, tipografia e regras de uso da M&S do Brasil
-- **[README.md](../README.md)** — Visão geral, instalação, funcionalidades
+- **[README.md](../README.md)** — Visão geral, telas, instalação rápida
+- **[CHANGELOG.md](../CHANGELOG.md)** — Histórico de versões
 - **[SISTEMA.md](../SISTEMA.md)** — Documentação técnica do sistema (o que está implementado)
 - **[ROADMAP.md](../ROADMAP.md)** — Pendentes, prioridades e plano de testes (novas implementações)
 
@@ -49,11 +52,13 @@ Desenvolvido por **Maxwell da Silva Oliveira** (maxwbh@gmail.com) — M&S do Bra
 - **[ViaCEP](api/VIACEP_INTEGRACAO.md)** — Busca de endereços por CEP
 
 ### Arquitetura
+- **[Arquitetura e integrações](architecture/README.md)** — Módulos, bancos suportados, integrações, execução agendada (cron × Celery), fluxo de cobrança
+- **[Figuras do README](assets/readme/gerar_figuras.py)** — Gerador do banner e dos diagramas (SVG)
 - **[Estrutura de Dados](architecture/ESTRUTURA_DADOS.md)** — Modelos e relacionamentos
 - **[Grids do Sistema](GRIDS_STATUS.md)** — Status de parcelas, boletos e CNAB nas tabelas AG Grid
 
 ### Compliance e Regulamentações
-- **[LGPD](compliance/LGPD.md)** — Tratamento de dados pessoais sensíveis
+- **[LGPD](compliance/LGPD.md)** — Tratamento de dados pessoais (documento de referência; não é certificação de conformidade)
 - **[CNPJ Alfanumérico 2026](compliance/CNPJ_2026.md)** — Formato IN RFB nº 2229/2024 — implementado ✅
 
 ### Portal do Comprador
