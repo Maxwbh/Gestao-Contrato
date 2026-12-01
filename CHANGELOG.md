@@ -32,7 +32,7 @@ e tabela de bancos sincronizada com o motor (PRs #313 a #318).
 
 ### Alterado
 - Licença do código: **[MIT](LICENSE)**. O nome e a marca M&S do Brasil não entram
-  na licença ([guia de marca](docs/brand/README.md)).
+  na licença.
 
 Detalhes: [docs/analise/REVISAO_HUS_E2E.md](docs/analise/REVISAO_HUS_E2E.md).
 

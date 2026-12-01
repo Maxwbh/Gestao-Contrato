@@ -287,7 +287,6 @@ Guias completos: [instalação e desenvolvimento](docs/development/SETUP.md) ·
 | [SISTEMA.md](SISTEMA.md) · [ROADMAP.md](ROADMAP.md) | O que está implementado · o que está planejado |
 | [CHANGELOG.md](CHANGELOG.md) | Histórico de versões |
 | [CONTRIBUTING.md](CONTRIBUTING.md) · [SECURITY.md](SECURITY.md) | Fluxo de trabalho · segurança |
-| [Guia de marca](docs/brand/README.md) | Identidade visual M&S do Brasil |
 
 ## Qualidade, testes e versionamento
 
@@ -326,8 +325,7 @@ Pendências confirmadas no código em 01/12/2026 e registradas em
 ## Licença e contato
 
 O código está sob a [licença MIT](LICENSE). O nome e a marca M&S do Brasil não
-entram na licença: veja o [guia de marca](docs/brand/README.md) e a
-[minuta dos termos de uso da marca](docs/brand/TERMOS-DE-USO.md).
+entram na licença: veja a [minuta dos termos de uso da marca](docs/brand/TERMOS-DE-USO.md).
 
 Componentes de terceiros mantêm as próprias licenças: Materialize, AG Grid
 Community, Chart.js, flatpickr e JsBarcode (MIT), Leaflet (BSD-2-Clause),
