@@ -224,7 +224,7 @@ def arquitetura(t):
         c += (linha(x + 60, ay + ah + 2, x + 60, y - 3, t['seta'], inicio=True) if ida_e_volta
               else linha(x + 60, y - 3, x + 60, ay + ah + 2, t['seta']))
     # integrações
-    integ = [('Motor offline (boleto/CNAB)', ['boleto_cnab_api · remessa e retorno'], False),
+    integ = [('Motor offline (boleto/CNAB)', ['Boleto, remessa e retorno'], False),
              ('Cobrança-API', ['C6, Sicoob, Inter · webhook'], True),
              ('IBGE e Banco Central', ['Índices de reajuste'], False),
              ('SMTP · Twilio · WhatsApp', ['Evolution/Meta · webhook'], True),
@@ -248,7 +248,7 @@ def arquitetura(t):
     return svg(W, H, c, 'Arquitetura e integrações',
                'Usuários (operação, comprador, BI) acessam a aplicação Django com os módulos core, contratos, '
                'financeiro, notificacoes, portal_comprador e accounts. Ela usa PostgreSQL, Celery com Redis '
-               '(opcional) e um cron externo, e integra o motor offline de boleto e CNAB (boleto_cnab_api), a Cobrança-API (C6, Sicoob e '
+               '(opcional) e um cron externo, e integra o motor offline de boleto e CNAB, a Cobrança-API (C6, Sicoob e '
                'Inter), IBGE e Banco Central, SMTP, Twilio e WhatsApp, e serviços de IA.')
 
 
@@ -437,7 +437,7 @@ def arquitetura_compacta(t):
                           ('Cron externo', 'HTTP em /api/tasks/')], y, tracejados=(1,))
     c += parte; y += 8
     c += texto('Integrações', 20, y + 6, 14, t['apoio'], 600); y += 16
-    parte, y = _lista(t, [('Motor offline (boleto/CNAB)', 'boleto_cnab_api · remessa e retorno'),
+    parte, y = _lista(t, [('Motor offline (boleto/CNAB)', 'Boleto, remessa e retorno'),
                           ('Cobrança-API ↔ webhook', 'C6, Sicoob, Inter'),
                           ('IBGE e Banco Central', 'Índices de reajuste'),
                           ('SMTP · Twilio · WhatsApp ↔ webhook', 'Evolution e Meta'),
