@@ -3911,7 +3911,9 @@ def detalhe_arquivo_retorno(request, hid):
             'conta_bancaria', 'conta_bancaria__imobiliaria', 'processado_por'
         ).prefetch_related(
             'itens', 'itens__parcela', 'itens__parcela__contrato',
-            'itens__parcela__contrato__comprador'
+            'itens__parcela__contrato__comprador',
+            'itens__parcelas_candidatas', 'itens__parcelas_candidatas__contrato',
+            'itens__parcelas_candidatas__contrato__comprador',
         ),
         pk=pk
     )
@@ -3929,8 +3931,60 @@ def detalhe_arquivo_retorno(request, hid):
         'arquivo': arquivo,
         'itens': arquivo.itens.all(),
         'itens_por_tipo': itens_por_tipo,
+        'itens_aguardando_conciliacao': [i for i in arquivo.itens.all() if i.aguardando_conciliacao],
     }
     return render(request, 'financeiro/cnab/detalhe_retorno.html', context)
+
+
+@login_required
+@require_POST
+def conciliar_item_retorno(request, item_id):
+    """
+    D16 — conciliação manual de um registro de retorno com nosso número ambíguo.
+
+    POST parcela_id: um dos boletos candidatos do registro. Registro ou boleto
+    fora das imobiliárias do usuário → 404. A ocorrência do registro é aplicada
+    só no boleto escolhido, com LogAuditoria; uma segunda confirmação não
+    altera nada (409).
+    """
+    from .models import ItemRetorno
+    from .services.cnab_service import ConciliacaoRetornoErro, conciliar_item_retorno_manual
+
+    imobs = _imobs_para_usuario(request.user)
+    item = get_object_or_404(
+        ItemRetorno.objects.select_related('arquivo_retorno__conta_bancaria'),
+        pk=item_id, arquivo_retorno__conta_bancaria__imobiliaria__in=imobs,
+    )
+    parcela_id = (request.POST.get('parcela_id') or '').strip()
+    if not parcela_id.isdigit():
+        return JsonResponse({'sucesso': False, 'erro': 'Selecione o boleto correspondente.'}, status=400)
+    parcela = get_object_or_404(
+        Parcela.objects.select_related('contrato'),
+        pk=int(parcela_id),
+        contrato__imobiliaria__in=imobs,
+        conta_bancaria_id=item.arquivo_retorno.conta_bancaria_id,
+    )
+
+    ip = request.META.get('HTTP_X_FORWARDED_FOR', request.META.get('REMOTE_ADDR', ''))
+    if ip and ',' in ip:
+        ip = ip.split(',')[0].strip()
+    try:
+        conciliar_item_retorno_manual(
+            item_id=item.pk, parcela_id=parcela.pk, usuario=request.user, ip=ip,
+        )
+    except ConciliacaoRetornoErro as e:
+        return JsonResponse({'sucesso': False, 'erro': str(e)}, status=409)
+    except Exception:
+        logger.exception('Retorno CNAB: falha na conciliação manual do item pk=%s', item.pk)
+        return JsonResponse(
+            {'sucesso': False, 'erro': 'Não foi possível concluir a conciliação. Nada foi gravado.'},
+            status=500)
+
+    return JsonResponse({
+        'sucesso': True,
+        'mensagem': (f'Ocorrência aplicada na parcela {parcela.numero_parcela} do contrato '
+                     f'{parcela.contrato.numero_contrato}.'),
+    })
 
 
 @login_required
