@@ -27,6 +27,7 @@ from .models import (
     usuario_tem_acesso_imobiliaria, usuario_tem_acesso_contabilidade,
     usuario_tem_permissao_total, registrar_auditoria, LogAuditoria,
     PerfilUsuario, pode_gerenciar_usuarios, ProviderBoleto, normalizar_provider,
+    ConviteUsuario, usuarios_elegiveis_para_acesso,
 )
 from .forms import (ContabilidadeForm, CompradorForm, ImovelForm, ImobiliariaForm,
                     AcessoUsuarioForm, NovoUsuarioForm)
@@ -2095,6 +2096,36 @@ def _msg_ultimo_admin(usuario, imobiliarias):
             'Defina outro administrador para essa imobiliária antes de prosseguir.')
 
 
+def _fmt_data_hora(dt):
+    """dd/mm/aaaa às HH:MM no fuso do sistema."""
+    return timezone.localtime(dt).strftime('%d/%m/%Y às %H:%M')
+
+
+def _snapshot_acesso(ac):
+    """Estado auditável de um AcessoUsuario (D11) — sem nenhum segredo."""
+    return {
+        'usuario_id': ac.usuario_id, 'contabilidade_id': ac.contabilidade_id,
+        'imobiliaria_id': ac.imobiliaria_id, 'pode_editar': ac.pode_editar,
+        'pode_excluir': ac.pode_excluir, 'ativo': ac.ativo,
+    }
+
+
+def _auditar_acesso(request, acao, acesso, antes, depois, descricao):
+    """Mecanismo único de auditoria de acessos (D13), com antes/depois (D11)."""
+    registrar_auditoria(
+        request, acao, entidade='AcessoUsuario', entidade_pk=acesso.pk, descricao=descricao,
+        dados={'usuario_id': acesso.usuario_id, 'imobiliaria_id': acesso.imobiliaria_id,
+               'antes': antes, 'depois': depois})
+
+
+def _auditar_conta(request, acao, user, antes, depois, descricao):
+    """Auditoria de eventos da conta (criação, desativação, reativação) — D11/D13."""
+    registrar_auditoria(
+        request, acao, entidade='User', entidade_pk=user.pk, descricao=descricao,
+        dados={'usuario_id': user.pk, 'imobiliaria_id': None,
+               'antes': antes, 'depois': depois})
+
+
 class UsuarioListView(GerenciaUsuariosMixin, PaginacaoMixin, ListView):
     """Lista os usuários internos do escopo do administrador (HU-28.6)."""
     template_name = 'core/usuario_list.html'
@@ -2116,6 +2147,15 @@ class UsuarioListView(GerenciaUsuariosMixin, PaginacaoMixin, ListView):
         ctx['search'] = self.request.GET.get('search', '')
         # Desativar a conta é global: só para o administrador global (HU-28.6).
         ctx['pode_desativar_conta'] = usuario_tem_permissao_total(self.request.user)
+        # D10: situação e expiração do convite mais recente de cada usuário.
+        usuarios = list(ctx['usuarios'])
+        convites = {}
+        for c in ConviteUsuario.objects.filter(
+                usuario__in=[u.pk for u in usuarios]).order_by('criado_em'):
+            convites[c.usuario_id] = c
+        for u in usuarios:
+            u.convite_atual = convites.get(u.pk)
+        ctx['usuarios'] = usuarios
         return ctx
 
 
@@ -2131,17 +2171,25 @@ class UsuarioCreateView(GerenciaUsuariosMixin, View):
         form = NovoUsuarioForm(request.POST, cadastrador=request.user)
         if form.is_valid():
             user = form.save()
-            registrar_auditoria(
-                request, 'USUARIO_CRIADO', entidade='User', entidade_pk=user.pk,
+            convite = bool(form.cleaned_data.get('enviar_convite'))
+            _auditar_conta(
+                request, 'USUARIO_CRIADO', user, antes=None,
+                depois={'username': user.get_username(), 'email': user.email,
+                        'first_name': user.first_name, 'last_name': user.last_name,
+                        'papel': user.perfil.papel, 'is_active': user.is_active,
+                        'por_convite': convite,
+                        'acessos': [_snapshot_acesso(a) for a in form.acessos_criados]},
                 descricao=f'{user.get_username()} · perfil={user.perfil.get_papel_display()} · '
-                          f'{len(form.acessos)} acesso(s)')
-            for ac in form.acessos:
-                registrar_auditoria(request, 'ACESSO_CONCEDIDO', entidade='Imobiliaria',
-                                    entidade_pk=ac['imobiliaria_id'],
-                                    descricao=f'para {user.get_username()}')
-            if form.cleaned_data.get('enviar_convite'):
-                _enviar_convite_definir_senha(request, user)
-                messages.success(request, f'Usuário criado. Convite enviado para {user.email}.')
+                          f'{len(form.acessos_criados)} acesso(s)')
+            for ac in form.acessos_criados:
+                _auditar_acesso(request, 'ACESSO_CONCEDIDO', ac, antes=None,
+                                depois=_snapshot_acesso(ac),
+                                descricao=f'para {user.get_username()} · imobiliária '
+                                          f'{ac.imobiliaria.nome}')
+            if convite:
+                conv = _enviar_convite_definir_senha(request, user)
+                messages.success(request, f'Usuário criado. Convite enviado para {user.email}, '
+                                          f'válido até {_fmt_data_hora(conv.expira_em)}.')
             else:
                 messages.success(request, f'Usuário {user.get_full_name() or user.email} criado. '
                                           'A senha deve ser trocada no primeiro acesso.')
@@ -2179,45 +2227,136 @@ class UsuarioDesativarView(GerenciaUsuariosMixin, View):
             return redirect('core:listar_usuarios')
         user.is_active = False
         user.save(update_fields=['is_active'])
-        registrar_auditoria(request, 'USUARIO_DESATIVADO', entidade='User', entidade_pk=user.pk,
-                            descricao=user.get_username())
+        _auditar_conta(request, 'USUARIO_DESATIVADO', user,
+                       antes={'is_active': True}, depois={'is_active': False},
+                       descricao=user.get_username())
         messages.success(request, f'Usuário {user.get_username()} desativado.')
         return redirect('core:listar_usuarios')
 
 
-class UsuarioReenviarConviteView(GerenciaUsuariosMixin, View):
-    """Reenvia o link de definição de senha (HU-28.2/28.6)."""
+class UsuarioReativarView(GerenciaUsuariosMixin, View):
+    """Reativa a conta de um usuário interno — ação global, espelho da desativação (D13)."""
     def post(self, request, pk):
-        user = get_object_or_404(_usuarios_internos_do_escopo(request.user), pk=pk)
-        _enviar_convite_definir_senha(request, user)
-        messages.success(request, f'Convite reenviado para {user.email}.')
+        if not usuario_tem_permissao_total(request.user):
+            _negar_fora_do_escopo(
+                request, f'Tentativa de reativar a conta do usuário {pk} sem ser administrador global')
+        User = get_user_model()
+        user = get_object_or_404(User, pk=pk, acesso_comprador__isnull=True)
+        if user.is_superuser and not request.user.is_superuser:
+            _negar_fora_do_escopo(
+                request, f'Tentativa de reativar o superusuário {user.get_username()}')
+        if user.is_active:
+            messages.info(request, f'Usuário {user.get_username()} já está ativo.')
+            return redirect('core:listar_usuarios')
+        user.is_active = True
+        user.save(update_fields=['is_active'])
+        _auditar_conta(request, 'USUARIO_REATIVADO', user,
+                       antes={'is_active': False}, depois={'is_active': True},
+                       descricao=user.get_username())
+        messages.success(request, f'Usuário {user.get_username()} reativado.')
         return redirect('core:listar_usuarios')
 
 
-def _enviar_convite_definir_senha(request, user):
-    """Envia e-mail com link do fluxo de reset (definição de senha) — HU-28.2."""
-    from django.contrib.auth.tokens import default_token_generator
-    from django.utils.http import urlsafe_base64_encode
-    from django.utils.encoding import force_bytes
+class UsuarioReenviarConviteView(GerenciaUsuariosMixin, View):
+    """Reenvia o convite de definição de senha (HU-28.2/28.6, D10).
+
+    O novo envio invalida o link anterior. Vale também para convite expirado.
+    Só para usuário ativo que ainda não definiu senha.
+    """
+    def post(self, request, pk):
+        user = get_object_or_404(_usuarios_internos_do_escopo(request.user), pk=pk)
+        if not user.is_active or user.has_usable_password():
+            messages.error(request, 'Só é possível reenviar o convite para usuário ativo '
+                                    'que ainda não definiu a senha.')
+            return redirect('core:listar_usuarios')
+        convite = _enviar_convite_definir_senha(request, user, reenvio=True)
+        messages.success(request, f'Convite reenviado para {user.email}. O link anterior deixou '
+                                  f'de valer; o novo vale até {_fmt_data_hora(convite.expira_em)}.')
+        return redirect('core:listar_usuarios')
+
+
+def _enviar_convite_definir_senha(request, user, reenvio=False):
+    """Emite um convite (D10) e envia o link por e-mail — HU-28.2.
+
+    O convite tem validade própria (`USER_INVITATION_TIMEOUT_HOURS`), é de uso
+    único e invalida os anteriores. O token só existe em claro no link do
+    e-mail; a auditoria registra o convite sem ele. Retorna o ConviteUsuario.
+    """
     from django.core.mail import send_mail
     from django.conf import settings as _s
-    uid = urlsafe_base64_encode(force_bytes(user.pk))
-    token = default_token_generator.make_token(user)
+    convite, token, invalidados = ConviteUsuario.emitir(user, enviado_por=request.user)
+    caminho = reverse('core:convite_definir_senha', kwargs={'token': token})
     try:
-        link = request.build_absolute_uri(
-            reverse('password_reset_confirm', kwargs={'uidb64': uid, 'token': token}))
+        link = request.build_absolute_uri(caminho)
     except Exception:
-        link = f'/accounts/reset/{uid}/{token}/'
+        link = caminho
+    validade = _fmt_data_hora(convite.expira_em)
     try:
         send_mail(
             subject='Bem-vindo ao Gestão de Contratos — defina sua senha',
             message=(f'Olá {user.first_name or user.get_username()},\n\n'
-                     f'Uma conta foi criada para você. Defina sua senha pelo link '
-                     f'(válido por 72h):\n\n{link}\n'),
+                     f'Uma conta foi criada para você. Defina sua senha pelo link abaixo.\n'
+                     f'O link pode ser usado uma única vez e vale até {validade} '
+                     f'(horário de Brasília):\n\n{link}\n\n'
+                     f'Se o link expirar, peça um novo envio ao administrador do sistema.\n'),
             from_email=getattr(_s, 'DEFAULT_FROM_EMAIL', None),
             recipient_list=[user.email], fail_silently=True)
     except Exception:
-        pass
+        logger.exception('Falha ao enviar convite para o usuário %s', user.pk)
+    registrar_auditoria(
+        request, 'CONVITE_REENVIADO' if reenvio else 'CONVITE_ENVIADO',
+        entidade='ConviteUsuario', entidade_pk=convite.pk,
+        descricao=f'para {user.get_username()} ({user.email}) · válido até {validade}',
+        dados={'usuario_id': user.pk, 'imobiliaria_id': None,
+               'antes': {'convites_pendentes': invalidados} if reenvio else None,
+               'depois': {'convite_id': convite.pk, 'expira_em': convite.expira_em,
+                          'convites_invalidados': invalidados}})
+    return convite
+
+
+class ConviteDefinirSenhaView(View):
+    """Página pública do convite: o usuário define a senha (D10).
+
+    Recusa convite inexistente, já usado, substituído por um novo envio,
+    expirado ou de conta desativada — com a data/hora de expiração e a
+    orientação de pedir novo envio.
+    """
+    template_name = 'core/convite_definir_senha.html'
+
+    def _contexto(self, convite, form=None):
+        situacao = 'INVALIDO' if convite is None else convite.situacao
+        if convite is not None and situacao == ConviteUsuario.SITUACAO_PENDENTE \
+                and not convite.usuario.is_active:
+            situacao = 'INVALIDO'
+        return {'convite': convite, 'situacao': situacao, 'form': form,
+                'expira_em_txt': _fmt_data_hora(convite.expira_em) if convite else ''}
+
+    def get(self, request, token):
+        from django.contrib.auth.forms import SetPasswordForm
+        convite = ConviteUsuario.localizar(token)
+        form = SetPasswordForm(convite.usuario) if convite and convite.esta_valido else None
+        return render(request, self.template_name, self._contexto(convite, form))
+
+    def post(self, request, token):
+        from django.contrib.auth.forms import SetPasswordForm
+        from django.db import transaction
+        convite = ConviteUsuario.localizar(token)
+        if not (convite and convite.esta_valido):
+            return render(request, self.template_name, self._contexto(convite), status=400)
+        form = SetPasswordForm(convite.usuario, request.POST)
+        if not form.is_valid():
+            return render(request, self.template_name, self._contexto(convite, form))
+        with transaction.atomic():
+            # Uso único mesmo com dois envios simultâneos do formulário.
+            travado = ConviteUsuario.objects.select_for_update().get(pk=convite.pk)
+            if not travado.esta_valido:
+                return render(request, self.template_name, self._contexto(travado), status=400)
+            user = form.save()
+            travado.usado_em = timezone.now()
+            travado.save(update_fields=['usado_em'])
+            PerfilUsuario.objects.filter(usuario=user).update(deve_trocar_senha=False)
+        messages.success(request, 'Senha definida. Entre com seu e-mail e a nova senha.')
+        return redirect('accounts:login')
 
 
 class AcessoUsuarioListView(GerenciaUsuariosMixin, PaginacaoMixin, ListView):
@@ -2227,8 +2366,18 @@ class AcessoUsuarioListView(GerenciaUsuariosMixin, PaginacaoMixin, ListView):
     context_object_name = 'acessos'
     paginate_by = 20
 
+    def _incluir_desativados(self):
+        return self.request.GET.get('desativados') == '1'
+
+    def _base(self):
+        # D12: só acessos de usuários que a tela pode exibir para este gestor.
+        elegiveis = usuarios_elegiveis_para_acesso(
+            self.request.user, incluir_desativados=self._incluir_desativados())
+        return _acessos_do_escopo(self.request.user).filter(
+            usuario__in=elegiveis.values('pk'))
+
     def get_queryset(self):
-        queryset = _acessos_do_escopo(self.request.user).select_related(
+        queryset = self._base().select_related(
             'usuario', 'contabilidade', 'imobiliaria'
         ).order_by('usuario__username', 'contabilidade__nome', 'imobiliaria__nome')
 
@@ -2242,23 +2391,26 @@ class AcessoUsuarioListView(GerenciaUsuariosMixin, PaginacaoMixin, ListView):
                 Q(imobiliaria__nome__icontains=search)
             )
 
-        usuario_id = self.request.GET.get('usuario')
+        usuario_id = (self.request.GET.get('usuario') or '').strip()
         if usuario_id:
-            queryset = queryset.filter(usuario_id=usuario_id)
+            queryset = queryset.filter(usuario_id=usuario_id) if usuario_id.isdigit() \
+                else queryset.none()
 
-        contabilidade_id = self.request.GET.get('contabilidade')
+        contabilidade_id = (self.request.GET.get('contabilidade') or '').strip()
         if contabilidade_id:
-            queryset = queryset.filter(contabilidade_id=contabilidade_id)
+            queryset = queryset.filter(contabilidade_id=contabilidade_id) \
+                if contabilidade_id.isdigit() else queryset.none()
 
         return queryset
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         user = self.request.user
-        context['total_acessos'] = _acessos_do_escopo(user).count()
+        context['total_acessos'] = self._base().count()
         context['search'] = self.request.GET.get('search', '')
-        context['usuarios'] = _usuarios_internos_do_escopo(user).filter(
-            is_active=True).order_by('username')
+        context['incluir_desativados'] = self._incluir_desativados()
+        context['usuarios'] = usuarios_elegiveis_para_acesso(
+            user, incluir_desativados=self._incluir_desativados()).order_by('username')
         context['contabilidades'] = get_contabilidades_usuario(user).order_by('nome')
         return context
 
@@ -2276,11 +2428,16 @@ class AcessoUsuarioCreateView(GerenciaUsuariosMixin, CreateView):
         return kw
 
     def form_valid(self, form):
+        resposta = super().form_valid(form)
+        _auditar_acesso(self.request, 'ACESSO_CONCEDIDO', self.object, antes=None,
+                        depois=_snapshot_acesso(self.object),
+                        descricao=f'para {self.object.usuario.get_username()} · imobiliária '
+                                  f'{self.object.imobiliaria.nome}')
         messages.success(
             self.request,
             f'Acesso de {form.instance.usuario.username} a {form.instance.imobiliaria.nome} criado com sucesso!'
         )
-        return super().form_valid(form)
+        return resposta
 
     def form_invalid(self, form):
         _auditar_acesso_fora_do_escopo(self.request, form)
@@ -2314,8 +2471,16 @@ class AcessoUsuarioUpdateView(GerenciaUsuariosMixin, UpdateView):
             if ultimos:
                 form.add_error(None, _msg_ultimo_admin(original.usuario, ultimos))
                 return self.form_invalid(form)
+        antes = _snapshot_acesso(original)
+        resposta = super().form_valid(form)
+        depois = _snapshot_acesso(self.object)
+        if antes != depois:
+            _auditar_acesso(self.request, 'ACESSO_ALTERADO', self.object, antes=antes,
+                            depois=depois,
+                            descricao=f'de {self.object.usuario.get_username()} · imobiliária '
+                                      f'{self.object.imobiliaria.nome}')
         messages.success(self.request, 'Acesso atualizado com sucesso!')
-        return super().form_valid(form)
+        return resposta
 
     def form_invalid(self, form):
         _auditar_acesso_fora_do_escopo(self.request, form)
@@ -2324,12 +2489,28 @@ class AcessoUsuarioUpdateView(GerenciaUsuariosMixin, UpdateView):
 
 
 class AcessoUsuarioDeleteView(GerenciaUsuariosMixin, DeleteView):
-    """Desativa um acesso de usuário (soft delete)"""
+    """Revoga um acesso de usuário (soft delete).
+
+    GET mostra a confirmação (usuário, imobiliária, outros vínculos e a
+    consequência); POST revoga. Antes não havia template e o GET dava 500.
+    """
     model = AcessoUsuario
+    template_name = 'core/acesso_confirm_delete.html'
+    context_object_name = 'acesso'
     success_url = reverse_lazy('core:listar_acessos')
 
     def get_queryset(self):
-        return _acessos_do_escopo(self.request.user)
+        return _acessos_do_escopo(self.request.user).select_related(
+            'usuario', 'contabilidade', 'imobiliaria')
+
+    def get_context_data(self, **kwargs):
+        ctx = super().get_context_data(**kwargs)
+        ac = self.object
+        ctx['outros_acessos'] = _acessos_do_escopo(self.request.user).filter(
+            usuario_id=ac.usuario_id).exclude(pk=ac.pk).select_related('imobiliaria')
+        ctx['ultimo_admin'] = bool(
+            _imobiliarias_onde_e_ultimo_admin(ac.usuario, [ac.imobiliaria_id]))
+        return ctx
 
     def form_valid(self, form):
         self.object = self.get_object()
@@ -2338,13 +2519,14 @@ class AcessoUsuarioDeleteView(GerenciaUsuariosMixin, DeleteView):
         if ultimos:
             messages.error(self.request, _msg_ultimo_admin(alvo, ultimos))
             return redirect(self.success_url)
+        antes = _snapshot_acesso(self.object)
         self.object.ativo = False
         self.object.save()
         perfil = PerfilUsuario.objects.filter(usuario=alvo).first()
         papel = perfil.get_papel_display() if perfil else 'sem perfil'
-        registrar_auditoria(
-            self.request, 'ACESSO_REVOGADO', entidade='AcessoUsuario',
-            entidade_pk=self.object.pk,
+        _auditar_acesso(
+            self.request, 'ACESSO_REVOGADO', self.object,
+            antes=antes, depois=_snapshot_acesso(self.object),
             descricao=(f'Vínculo revogado: usuário {alvo.get_username()} · imobiliária '
                        f'{self.object.imobiliaria.nome} (id {self.object.imobiliaria_id}) · '
                        f'perfil {papel} · pode_editar={self.object.pode_editar} · '
@@ -2389,9 +2571,15 @@ def api_listar_imobiliarias_por_contabilidade(request, contabilidade_id):
 @require_http_methods(["GET"])
 def api_listar_acessos_usuario(request, usuario_id):
     """Lista todos os acessos de um usuário específico"""
+    if not pode_gerenciar_usuarios(request.user):
+        _negar_fora_do_escopo(request, f'Tentativa de consultar os acessos do usuário '
+                                       f'{usuario_id} sem perfil admin')
     try:
-        User = get_user_model()
-        usuario = get_object_or_404(User, pk=usuario_id)
+        # D12: comprador do portal, superusuário (para gestor local) ou usuário
+        # fora do escopo → 404.
+        usuario = get_object_or_404(
+            usuarios_elegiveis_para_acesso(request.user, incluir_desativados=True),
+            pk=usuario_id)
         # Só os acessos a imobiliárias do escopo de quem consulta (HU-28.3);
         # usuário sem nenhum acesso no escopo → 404.
         acessos = _acessos_do_escopo(request.user).filter(

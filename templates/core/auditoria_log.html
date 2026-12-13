@@ -81,7 +81,13 @@
                                     {{ log.entidade }}{% if log.entidade_pk %} #{{ log.entidade_pk }}{% endif %}
                                 {% else %}—{% endif %}
                             </td>
-                            <td>{{ log.descricao|default:"—" }}</td>
+                            <td>{{ log.descricao|default:"—" }}
+                                {% if log.dados %}
+                                <details class="small mt-1"><summary class="text-muted">Antes e depois</summary>
+                                    <pre class="mb-0 small">{{ log.dados_formatados }}</pre>
+                                </details>
+                                {% endif %}
+                            </td>
                             <td class="text-muted text-nowrap">{{ log.ip_address|default:"—" }}</td>
                         </tr>
                         {% empty %}

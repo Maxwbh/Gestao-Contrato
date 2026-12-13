@@ -86,7 +86,9 @@ urlpatterns = [
     path('usuarios/', views.UsuarioListView.as_view(), name='listar_usuarios'),
     path('usuarios/novo/', views.UsuarioCreateView.as_view(), name='criar_usuario'),
     path('usuarios/<int:pk>/desativar/', views.UsuarioDesativarView.as_view(), name='desativar_usuario'),
+    path('usuarios/<int:pk>/reativar/', views.UsuarioReativarView.as_view(), name='reativar_usuario'),
     path('usuarios/<int:pk>/reenviar-convite/', views.UsuarioReenviarConviteView.as_view(), name='reenviar_convite_usuario'),
+    path('convite/<str:token>/', views.ConviteDefinirSenhaView.as_view(), name='convite_definir_senha'),
 
     # CRUD Acesso de Usuários
     path('acessos/', views.AcessoUsuarioListView.as_view(), name='listar_acessos'),

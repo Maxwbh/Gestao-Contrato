@@ -1,0 +1,49 @@
+{% extends 'base.html' %}
+{% block title %}Revogar acesso — Gestão de Contratos{% endblock %}
+
+{% block content %}
+<div class="container py-4" style="max-width:640px">
+  <h3 class="mb-3"><i class="fas fa-user-minus me-2 text-danger"></i>Revogar acesso</h3>
+
+  <div class="card mb-3">
+    <div class="card-body">
+      <dl class="row mb-0">
+        <dt class="col-sm-4">Usuário</dt>
+        <dd class="col-sm-8">{{ acesso.usuario.get_full_name|default:acesso.usuario.username }}
+          <span class="text-muted">({{ acesso.usuario.username }})</span></dd>
+        <dt class="col-sm-4">Contabilidade</dt>
+        <dd class="col-sm-8">{{ acesso.contabilidade.nome }}</dd>
+        <dt class="col-sm-4">Imobiliária</dt>
+        <dd class="col-sm-8">{{ acesso.imobiliaria.nome }}</dd>
+        <dt class="col-sm-4">Outros vínculos</dt>
+        <dd class="col-sm-8">
+          {% for outro in outros_acessos %}{{ outro.imobiliaria.nome }}{% if not forloop.last %}, {% endif %}
+          {% empty %}<span class="text-muted">nenhum outro no seu escopo</span>{% endfor %}
+        </dd>
+      </dl>
+    </div>
+  </div>
+
+  {% if ultimo_admin %}
+  <div class="alert alert-danger">
+    {{ acesso.usuario.username }} é o último administrador ativo de {{ acesso.imobiliaria.nome }}.
+    Defina outro administrador para essa imobiliária antes de revogar este acesso.
+  </div>
+  <a href="{% url 'core:listar_acessos' %}" class="btn btn-outline-secondary">
+    <i class="fas fa-arrow-left me-1"></i>Voltar</a>
+  {% else %}
+  <div class="alert alert-warning">
+    O usuário deixa de acessar <strong>{{ acesso.imobiliaria.nome }}</strong>.
+    A conta continua ativa{% if outros_acessos %} e os outros vínculos são mantidos{% endif %}.
+    A revogação fica registrada na auditoria.
+  </div>
+  <form method="post" class="d-flex justify-content-between">
+    {% csrf_token %}
+    <a href="{% url 'core:listar_acessos' %}" class="btn btn-outline-secondary">
+      <i class="fas fa-arrow-left me-1"></i>Cancelar</a>
+    <button type="submit" class="btn btn-danger">
+      <i class="fas fa-user-minus me-1"></i>Revogar acesso</button>
+  </form>
+  {% endif %}
+</div>
+{% endblock %}
