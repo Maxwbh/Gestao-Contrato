@@ -17,7 +17,7 @@ from django.utils import timezone
 
 from .models import (
     TemplateNotificacao, TipoTemplate, TipoNotificacao,
-    Notificacao, StatusNotificacao
+    Notificacao, StatusNotificacao, OrigemNotificacao,
 )
 from .modo_teste import EnvioBloqueadoModoTeste
 from .services import ServicoSMS, _destinatario_email_teste, _destinatario_telefone_teste
@@ -207,6 +207,7 @@ class BoletoNotificacaoService:
             # Criar registro de notificação com o destinatário real
             notificacao = Notificacao.objects.create(
                 parcela=parcela,
+                origem=OrigemNotificacao.PARCELA,
                 tipo=TipoNotificacao.EMAIL,
                 destinatario=comprador.email,
                 assunto=assunto,
@@ -348,6 +349,7 @@ class BoletoNotificacaoService:
             # Criar registro de notificação com o número real
             notificacao = Notificacao.objects.create(
                 parcela=parcela,
+                origem=OrigemNotificacao.PARCELA,
                 tipo=TipoNotificacao.SMS,
                 destinatario=numero,
                 assunto=f'SMS Boleto Parcela {parcela.numero_parcela}',
@@ -411,6 +413,7 @@ class BoletoNotificacaoService:
 
                 notif = Notificacao.objects.create(
                     parcela=parcela,
+                    origem=OrigemNotificacao.PARCELA,
                     tipo=TipoNotificacao.EMAIL,
                     destinatario=comprador.email,
                     assunto=assunto,
@@ -458,6 +461,7 @@ class BoletoNotificacaoService:
 
                         notif = Notificacao.objects.create(
                             parcela=parcela,
+                            origem=OrigemNotificacao.PARCELA,
                             tipo=TipoNotificacao.SMS,
                             destinatario=numero,
                             assunto=f'SMS Boleto Parcela {parcela.numero_parcela}',
@@ -505,6 +509,7 @@ class BoletoNotificacaoService:
 
                         notif = Notificacao.objects.create(
                             parcela=parcela,
+                            origem=OrigemNotificacao.PARCELA,
                             tipo=TipoNotificacao.WHATSAPP,
                             destinatario=numero,
                             assunto=f'WhatsApp Boleto Parcela {parcela.numero_parcela}',

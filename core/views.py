@@ -1221,8 +1221,10 @@ class CompradorUpdateView(LoginRequiredMixin, UpdateView):
             bc('Compradores', 'core:listar_compradores'),
             bc(self.object.nome),
         ]
+        # D18: só as notificações que o usuário pode ver (escopo da organização).
         context['notificacoes_recentes'] = (
             Notificacao.objects
+            .visiveis_para(self.request.user)
             .filter(parcela__contrato__comprador=self.object)
             .select_related('parcela')
             .order_by('-data_agendamento')[:10]

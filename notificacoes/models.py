@@ -26,6 +26,43 @@ class StatusNotificacao(models.TextChoices):
     BLOQUEADA = 'BLOQUEADA', 'Bloqueada (modo de teste)'
 
 
+class OrigemNotificacao(models.TextChoices):
+    """D18 (HU-20): de onde a notificação partiu — define quem pode vê-la."""
+    PARCELA = 'PARCELA', 'Parcela'
+    CONTRATO = 'CONTRATO', 'Contrato'
+    COMPRADOR = 'COMPRADOR', 'Comprador'
+    IMOBILIARIA = 'IMOBILIARIA', 'Imobiliária'
+    CONTABILIDADE = 'CONTABILIDADE', 'Contabilidade'
+    SISTEMA = 'SISTEMA', 'Sistema'
+
+
+class NotificacaoQuerySet(models.QuerySet):
+    def visiveis_para(self, user):
+        """
+        D18 (HU-20): escopo de visualização pela organização gravada na criação.
+
+        - staff/superuser: todas;
+        - com imobiliária: quem tem acesso a essa imobiliária;
+        - só com contabilidade: quem tem acesso a essa contabilidade
+          (AcessoUsuario ativo nela — ``get_contabilidades_usuario``);
+        - sem organização (sistema ou sem vínculo identificável): ninguém além
+          do administrador global.
+        """
+        from core.models import (
+            get_contabilidades_usuario, get_imobiliarias_usuario,
+            usuario_tem_permissao_total,
+        )
+        if not getattr(user, 'is_authenticated', False):
+            return self.none()
+        if usuario_tem_permissao_total(user):
+            return self.all()
+        return self.filter(
+            models.Q(imobiliaria__in=get_imobiliarias_usuario(user))
+            | models.Q(imobiliaria__isnull=True,
+                       contabilidade__in=get_contabilidades_usuario(user))
+        )
+
+
 class StatusEntrega(models.TextChoices):
     """Status de entrega retornado pelo provedor ou detectado localmente."""
     # Twilio SMS/WhatsApp
@@ -194,6 +231,37 @@ class Notificacao(TimeStampedModel):
         choices=TipoNotificacao.choices,
         verbose_name='Tipo'
     )
+
+    # D18 (HU-20): organização responsável, gravada na criação e preservada
+    # como histórico (não acompanha mudanças posteriores do contrato).
+    # PROTECT: uma organização com histórico de comunicação não é apagada
+    # (o projeto desativa com `ativo=False`); SET_NULL esconderia o registro
+    # de quem o enviou e o deixaria visível só ao administrador global.
+    origem = models.CharField(
+        max_length=20,
+        choices=OrigemNotificacao.choices,
+        blank=True,
+        default='',
+        verbose_name='Origem',
+        help_text='De onde partiu a notificação. Vazio: sem vínculo identificável'
+    )
+    imobiliaria = models.ForeignKey(
+        'core.Imobiliaria',
+        on_delete=models.PROTECT,
+        related_name='notificacoes',
+        verbose_name='Imobiliária responsável',
+        null=True,
+        blank=True
+    )
+    contabilidade = models.ForeignKey(
+        'core.Contabilidade',
+        on_delete=models.PROTECT,
+        related_name='notificacoes',
+        verbose_name='Contabilidade responsável',
+        null=True,
+        blank=True
+    )
+
     destinatario = models.CharField(
         max_length=255,
         verbose_name='Destinatário',
@@ -278,8 +346,38 @@ class Notificacao(TimeStampedModel):
             models.Index(fields=['parcela', 'status'], name='notif_parcela_status_idx'),
         ]
 
+    objects = NotificacaoQuerySet.as_manager()
+
     def __str__(self):
         return f"{self.get_tipo_display()} - {self.destinatario} - {self.get_status_display()}"
+
+    def preencher_organizacao(self):
+        """
+        D18: completa origem e organização responsável de uma notificação nova.
+
+        - com parcela e sem origem: origem PARCELA;
+        - sem imobiliária informada: a do contrato da parcela (contexto que
+          disparou), exceto para as origens SISTEMA e CONTABILIDADE;
+        - SISTEMA: nunca tem organização;
+        - imobiliária sem contabilidade: a contabilidade da imobiliária.
+        Chamado no ``save()`` de criação; ``bulk_create`` deve chamar antes.
+        """
+        if self.parcela_id and not self.origem:
+            self.origem = OrigemNotificacao.PARCELA
+        if self.origem == OrigemNotificacao.SISTEMA:
+            self.imobiliaria = None
+            self.contabilidade = None
+            return
+        if (self.imobiliaria_id is None and self.parcela_id
+                and self.origem != OrigemNotificacao.CONTABILIDADE):
+            self.imobiliaria_id = self.parcela.contrato.imobiliaria_id
+        if self.imobiliaria_id and self.contabilidade_id is None:
+            self.contabilidade_id = self.imobiliaria.contabilidade_id
+
+    def save(self, *args, **kwargs):
+        if self._state.adding:
+            self.preencher_organizacao()
+        super().save(*args, **kwargs)
 
     def marcar_como_enviada(self, external_id=''):
         """Marca a notificação como enviada, armazenando o ID externo se fornecido."""
