@@ -23,6 +23,7 @@ class StatusNotificacao(models.TextChoices):
     ENVIADA = 'ENVIADA', 'Enviada'
     ERRO = 'ERRO', 'Erro'
     CANCELADA = 'CANCELADA', 'Cancelada'
+    BLOQUEADA = 'BLOQUEADA', 'Bloqueada (modo de teste)'
 
 
 class StatusEntrega(models.TextChoices):
@@ -231,6 +232,20 @@ class Notificacao(TimeStampedModel):
         verbose_name='Mensagem de Erro'
     )
 
+    # Auditoria do modo de teste (D01): `destinatario` guarda o destinatário
+    # original; aqui fica para onde a mensagem foi de fato.
+    modo_teste = models.BooleanField(
+        default=False,
+        verbose_name='Modo de teste',
+        help_text='Envio feito (ou bloqueado) com o modo de teste ativo'
+    )
+    destino_efetivo = models.CharField(
+        max_length=255,
+        blank=True,
+        verbose_name='Destino efetivo',
+        help_text='Para onde a mensagem foi enviada. Em modo de teste, o destinatário de teste'
+    )
+
     # Rastreamento de entrega
     external_id = models.CharField(
         max_length=255,
@@ -268,10 +283,14 @@ class Notificacao(TimeStampedModel):
 
     def marcar_como_enviada(self, external_id=''):
         """Marca a notificação como enviada, armazenando o ID externo se fornecido."""
+        from .modo_teste import destino_para_registro
         self.status = StatusNotificacao.ENVIADA
         self.data_envio = timezone.now()
         if external_id:
             self.external_id = external_id
+        self.modo_teste, self.destino_efetivo = destino_para_registro(
+            self.tipo, self.destinatario
+        )
         self.save()
 
     def marcar_erro(self, mensagem_erro):
@@ -280,6 +299,22 @@ class Notificacao(TimeStampedModel):
         self.erro_mensagem = mensagem_erro
         self.tentativas += 1
         self.save()
+
+    def marcar_bloqueada(self, motivo):
+        """Envio bloqueado pelo modo de teste (sem destinatário de teste)."""
+        self.status = StatusNotificacao.BLOQUEADA
+        self.erro_mensagem = str(motivo)
+        self.modo_teste = True
+        self.destino_efetivo = ''
+        self.save()
+
+    def registrar_falha(self, erro):
+        """Bloqueio do modo de teste vira BLOQUEADA; qualquer outra falha, ERRO."""
+        from .modo_teste import EnvioBloqueadoModoTeste
+        if isinstance(erro, EnvioBloqueadoModoTeste):
+            self.marcar_bloqueada(erro)
+        else:
+            self.marcar_erro(str(erro))
 
 
 class TipoGatilho(models.TextChoices):

@@ -8683,20 +8683,36 @@ def _link_publico_boleto(parcela):
     return ''
 
 
-def _registrar_notificacao_direta(parcela, tipo, destinatario, assunto, mensagem, sucesso, external_id=''):
-    """Registra o envio direto em Notificacao para rastreamento unificado."""
+def _registrar_notificacao_direta(parcela, tipo, destinatario, assunto, mensagem, sucesso,
+                                  external_id='', erro=None):
+    """
+    Registra o envio direto em Notificacao para rastreamento unificado.
+    Bloqueio do modo de teste (``erro`` EnvioBloqueadoModoTeste) vira BLOQUEADA.
+    """
     try:
         from notificacoes.models import Notificacao, StatusNotificacao
+        from notificacoes.modo_teste import EnvioBloqueadoModoTeste, destino_para_registro
         from django.utils import timezone as _tz
+        if isinstance(erro, EnvioBloqueadoModoTeste):
+            status = StatusNotificacao.BLOQUEADA
+            modo_teste, destino_efetivo = True, ''
+        else:
+            status = StatusNotificacao.ENVIADA if sucesso else StatusNotificacao.ERRO
+            modo_teste, destino_efetivo = destino_para_registro(tipo, destinatario)
+            if not sucesso:
+                destino_efetivo = ''
         Notificacao.objects.create(
             parcela=parcela,
             tipo=tipo,
             destinatario=destinatario,
             assunto=assunto,
             mensagem=mensagem,
-            status=StatusNotificacao.ENVIADA if sucesso else StatusNotificacao.ERRO,
+            status=status,
             data_envio=_tz.now() if sucesso else None,
             external_id=external_id or '',
+            erro_mensagem=str(erro) if erro else '',
+            modo_teste=modo_teste,
+            destino_efetivo=destino_efetivo,
         )
     except Exception:
         logger.exception('Falha ao registrar notificação direta (parcela pk=%s)', parcela.pk)
@@ -8725,7 +8741,11 @@ def enviar_boleto_email(request, hid):
     )
     if resultado.get('sucesso'):
         logger.info('E-mail boleto enviado: parcela pk=%s', pk)
-        return JsonResponse({'sucesso': True, 'destinatario': parcela.contrato.comprador.email})
+        # Destino efetivo: em modo de teste, o destinatário de teste
+        return JsonResponse({
+            'sucesso': True,
+            'destinatario': resultado.get('destinatario') or parcela.contrato.comprador.email,
+        })
     return JsonResponse(
         {'sucesso': False, 'erro': resultado.get('erro', 'Falha no envio')}, status=400
     )
@@ -8776,6 +8796,7 @@ def enviar_boleto_whatsapp(request, hid):
 
     from notificacoes.services import ServicoWhatsApp
     from notificacoes.models import TipoNotificacao
+    from notificacoes.modo_teste import EnvioBloqueadoModoTeste, destino_para_registro
     try:
         resultado = ServicoWhatsApp.enviar(telefone, mensagem)
         ok, external_id = resultado if isinstance(resultado, tuple) else (bool(resultado), '')
@@ -8783,8 +8804,15 @@ def enviar_boleto_whatsapp(request, hid):
             parcela, TipoNotificacao.WHATSAPP, telefone,
             f'Boleto parcela {parcela.numero_parcela}', mensagem, ok, external_id,
         )
-        logger.info('WhatsApp boleto enviado: parcela pk=%s → %s', pk, telefone)
-        return JsonResponse({'sucesso': True, 'destinatario': telefone})
+        logger.info('WhatsApp boleto enviado: parcela pk=%s', pk)
+        _, destino_efetivo = destino_para_registro(TipoNotificacao.WHATSAPP, telefone)
+        return JsonResponse({'sucesso': True, 'destinatario': destino_efetivo})
+    except EnvioBloqueadoModoTeste as e:
+        _registrar_notificacao_direta(
+            parcela, TipoNotificacao.WHATSAPP, telefone,
+            f'Boleto parcela {parcela.numero_parcela}', mensagem, False, erro=e,
+        )
+        return JsonResponse({'sucesso': False, 'bloqueado': True, 'erro': str(e)}, status=409)
     except Exception as e:
         _registrar_notificacao_direta(
             parcela, TipoNotificacao.WHATSAPP, telefone,
@@ -8833,6 +8861,7 @@ def enviar_boleto_sms(request, hid):
 
     from notificacoes.services import ServicoSMS
     from notificacoes.models import TipoNotificacao
+    from notificacoes.modo_teste import EnvioBloqueadoModoTeste, destino_para_registro
     try:
         resultado = ServicoSMS.enviar(telefone, mensagem)
         ok, external_id = resultado if isinstance(resultado, tuple) else (bool(resultado), '')
@@ -8840,8 +8869,15 @@ def enviar_boleto_sms(request, hid):
             parcela, TipoNotificacao.SMS, telefone,
             f'Boleto parcela {parcela.numero_parcela}', mensagem, ok, external_id,
         )
-        logger.info('SMS boleto enviado: parcela pk=%s → %s', pk, telefone)
-        return JsonResponse({'sucesso': True, 'destinatario': telefone})
+        logger.info('SMS boleto enviado: parcela pk=%s', pk)
+        _, destino_efetivo = destino_para_registro(TipoNotificacao.SMS, telefone)
+        return JsonResponse({'sucesso': True, 'destinatario': destino_efetivo})
+    except EnvioBloqueadoModoTeste as e:
+        _registrar_notificacao_direta(
+            parcela, TipoNotificacao.SMS, telefone,
+            f'Boleto parcela {parcela.numero_parcela}', mensagem, False, erro=e,
+        )
+        return JsonResponse({'sucesso': False, 'bloqueado': True, 'erro': str(e)}, status=409)
     except Exception as e:
         _registrar_notificacao_direta(
             parcela, TipoNotificacao.SMS, telefone,

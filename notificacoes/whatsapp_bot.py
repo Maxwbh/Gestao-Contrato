@@ -749,14 +749,21 @@ class WhatsAppBotService:
 
     def _responder(self, telefone, texto, config_wa):
         from notificacoes.services import ServicoWhatsApp
+        from notificacoes.modo_teste import (
+            CANAL_WHATSAPP, EnvioBloqueadoModoTeste, resolver_destino,
+        )
         try:
             if config_wa and config_wa.provedor == 'EVOLUTION':
-                ServicoWhatsApp._enviar_evolution(telefone, texto, config_wa)
+                # Modo de teste (D01): este caminho não passa por ServicoWhatsApp.enviar
+                destino = resolver_destino(CANAL_WHATSAPP, telefone)
+                ServicoWhatsApp._enviar_evolution(destino, texto, config_wa)
             else:
                 logger.warning(
                     '[ChatbotWA] resposta ignorada — provedor %s não suportado',
                     config_wa.provedor if config_wa else 'None',
                 )
+        except EnvioBloqueadoModoTeste:
+            pass  # já registrado no log (destinatário mascarado)
         except Exception:
             logger.exception('[ChatbotWA] falha ao responder para %s', telefone)
 
@@ -766,11 +773,21 @@ class WhatsAppBotService:
             return
         if not all([config_wa.api_url, config_wa.api_key, config_wa.instancia]):
             return
+        from notificacoes.modo_teste import (
+            CANAL_WHATSAPP, EnvioBloqueadoModoTeste, resolver_destino,
+        )
+        try:
+            # Modo de teste (D01): o PDF vai só ao telefone de teste
+            destino = resolver_destino(CANAL_WHATSAPP, telefone)
+        except EnvioBloqueadoModoTeste:
+            return  # já registrado no log (destinatário mascarado)
+        if destino != telefone:
+            destino = re.sub(r'\D', '', destino)
         try:
             pdf_b64 = base64.b64encode(pdf_bytes).decode()
             url = f"{config_wa.api_url.rstrip('/')}/message/sendMedia/{config_wa.instancia}"
             payload = {
-                'number': telefone,
+                'number': destino,
                 'mediatype': 'document',
                 'mimetype': 'application/pdf',
                 'media': pdf_b64,

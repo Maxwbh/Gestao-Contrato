@@ -82,6 +82,7 @@ class NotificacaoAdmin(admin.ModelAdmin):
     list_filter = [
         'tipo',
         'status',
+        'modo_teste',
         'data_agendamento',
         'data_envio'
     ]
@@ -92,7 +93,8 @@ class NotificacaoAdmin(admin.ModelAdmin):
         'parcela__contrato__numero_contrato',
         'parcela__contrato__comprador__nome'
     ]
-    readonly_fields = ['criado_em', 'atualizado_em', 'data_envio', 'tentativas']
+    readonly_fields = ['criado_em', 'atualizado_em', 'data_envio', 'tentativas',
+                       'modo_teste', 'destino_efetivo']
     date_hierarchy = 'data_agendamento'
 
     fieldsets = (
@@ -100,7 +102,9 @@ class NotificacaoAdmin(admin.ModelAdmin):
             'fields': (
                 'parcela',
                 'tipo',
-                'destinatario'
+                'destinatario',
+                'modo_teste',
+                'destino_efetivo',
             )
         }),
         ('Conteúdo', {
@@ -148,7 +152,8 @@ class NotificacaoAdmin(admin.ModelAdmin):
             StatusNotificacao.PENDENTE: '#ffc107',
             StatusNotificacao.ENVIADA: '#28a745',
             StatusNotificacao.ERRO: '#dc3545',
-            StatusNotificacao.CANCELADA: '#6c757d'
+            StatusNotificacao.CANCELADA: '#6c757d',
+            StatusNotificacao.BLOQUEADA: '#B54708',
         }
         color = colors.get(obj.status, '#6c757d')
         text_color = 'black' if obj.status == StatusNotificacao.PENDENTE else 'white'

@@ -47,6 +47,7 @@
                         <option value="ENVIADA"   {% if request.GET.status == 'ENVIADA' %}selected{% endif %}>Enviada</option>
                         <option value="ERRO"      {% if request.GET.status == 'ERRO' %}selected{% endif %}>Erro</option>
                         <option value="CANCELADA" {% if request.GET.status == 'CANCELADA' %}selected{% endif %}>Cancelada</option>
+                        <option value="BLOQUEADA" {% if request.GET.status == 'BLOQUEADA' %}selected{% endif %}>Bloqueada (modo de teste)</option>
                     </select>
                 </div>
                 <div class="col-md-3">
@@ -158,6 +159,7 @@ function statusNotifRenderer(params) {
         'ENVIADA':   '<span class="badge bg-success">Enviada</span>',
         'ERRO':      '<span class="badge bg-danger">Erro</span>',
         'CANCELADA': '<span class="badge bg-secondary">Cancelada</span>',
+        'BLOQUEADA': '<span class="badge bg-warning text-dark" title="Modo de teste ativo sem destinatário de teste: nada foi enviado">Bloqueada (modo de teste)</span>',
     };
     return m[params.value] || '<span class="badge bg-secondary">—</span>';
 }

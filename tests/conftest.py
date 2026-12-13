@@ -76,6 +76,18 @@ register(AcessoUsuarioFactory)
 # FIXTURES GLOBAIS
 # =============================================================================
 
+@pytest.fixture(autouse=True)
+def _modo_teste_notificacoes_desligado(settings):
+    """
+    TEST_MODE vem do ambiente e, na falta dele, vale True (padrão seguro, D01).
+    A suíte verifica os envios aos destinatários reais (outbox/mocks), então
+    desliga o modo de teste por padrão. Testes do modo de teste o ligam.
+    """
+    settings.TEST_MODE = False
+    settings.TEST_RECIPIENT_EMAIL = ''
+    settings.TEST_RECIPIENT_PHONE = ''
+
+
 @pytest.fixture
 def api_client():
     """Cliente HTTP do Django (sem DRF)"""

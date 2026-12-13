@@ -62,12 +62,9 @@ PARAMETROS = [
      'Pasta IMAP monitorada'),
 
     # ── Modo de Teste ────────────────────────────────────────────────────────
-    ('TEST_MODE',            'teste', 'bool',  'False',
-     'Redireciona todos os envios para destinatários de teste. Nunca True em produção'),
-    ('TEST_RECIPIENT_EMAIL', 'teste', 'str',   'receber@msbrasil.inf.br',
-     'E-mail de destino em modo de teste'),
-    ('TEST_RECIPIENT_PHONE', 'teste', 'str',   '+5531993257479',
-     'Telefone de destino em modo de teste (E.164)'),
+    # TEST_MODE, TEST_RECIPIENT_EMAIL e TEST_RECIPIENT_PHONE NÃO são
+    # sincronizados: vêm só do ambiente (settings) e o banco não os sobrescreve
+    # (core.parametros.CHAVES_SOMENTE_AMBIENTE). Decisão D01.
 
     # ── Notificações ─────────────────────────────────────────────────────────
     ('NOTIFICACAO_DIAS_ANTECEDENCIA',  'notificacao', 'int', '5',

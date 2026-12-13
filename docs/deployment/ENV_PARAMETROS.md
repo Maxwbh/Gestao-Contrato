@@ -103,13 +103,21 @@ A tabela abaixo documenta todos os parâmetros com seus grupos, tipos e defaults
 | `BOUNCE_IMAP_PASSWORD` | secret | `""` | Senha IMAP |
 | `BOUNCE_IMAP_FOLDER` | str | `INBOX` | Pasta monitorada |
 
-### Grupo: Modo de Teste (`teste`)
+### Modo de Teste (somente variável de ambiente)
+
+Estas três chaves vêm **só do `.env`**: não são sincronizadas para
+`ParametroSistema` e linhas antigas no banco são ignoradas.
 
 | Chave | Tipo | Padrão | Descrição |
 |-------|------|--------|-----------|
-| `TEST_MODE` | bool | `False` | Redireciona todos os envios para os destinatários abaixo. **Nunca `True` em produção** |
-| `TEST_RECIPIENT_EMAIL` | str | `receber@msbrasil.inf.br` | E-mail de destino em modo de teste |
-| `TEST_RECIPIENT_PHONE` | str | `+5531993257479` | Telefone de destino em modo de teste (E.164) |
+| `TEST_MODE` | bool | `True` | Dev e homologação: `True`. **Produção: `False` explícito** (sem a variável, o sistema fica em modo de teste e não notifica compradores) |
+| `TEST_RECIPIENT_EMAIL` | str | `""` | Único destino de e-mail em modo de teste. Vazio: envio de e-mail bloqueado |
+| `TEST_RECIPIENT_PHONE` | str | `""` | Único destino de SMS/WhatsApp em modo de teste (E.164). Vazio: envio bloqueado |
+
+Em modo de teste o destinatário real nunca é usado. O envio bloqueado fica com
+status "Bloqueada (modo de teste)" no histórico, e as telas internas mostram uma
+faixa de aviso. O log registra o destinatário original mascarado
+(`jo***@dominio.com`, `(31) 9****-1234`) e o destino efetivo.
 
 ### Grupo: Notificações (`notificacao`)
 

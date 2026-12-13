@@ -319,7 +319,6 @@ Pendências confirmadas no código em 01/12/2026 e registradas em
 - **Índices**: sem o número-índice, o acumulado é calculado com os meses disponíveis, mesmo que falte algum.
 - **Hub de cobrança**: a remessa não passa a "processada" depois do retorno.
 - **Loteamento**: a página de detalhe não filtra por imobiliária.
-- **Notificações**: `TEST_MODE` é fixo e dois caminhos de envio não passam pela salvaguarda.
 
 ## Licença e contato
 
