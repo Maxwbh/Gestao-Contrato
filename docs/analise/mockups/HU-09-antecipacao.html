@@ -1,0 +1,238 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HU-09 · Quitação e antecipação</title>
+<link rel="stylesheet" href="assets/mockup.css">
+</head>
+<body>
+<div class="mk-doc">
+
+  <header class="mk-header">
+    <div>
+      <div class="mk-id">HU-09 · Contratos / Financeiro</div>
+      <h1>Quitação manual e simulador de antecipação</h1>
+      <div class="mk-meta">Modelo de tela <span class="mk-tag">proposta para validação</span>
+        <a href="../historias-usuario/HU-09.md">Abrir a HU</a><a href="index.html">Todos os modelos</a></div>
+    </div>
+  </header>
+
+  <ul class="mk-screens">
+    <li><a href="#t1">1. Escolher parcelas e desconto</a></li>
+    <li><a href="#t2">2. Prévia com memória de cálculo</a></li>
+    <li><a href="#t3">3. Desconto inválido</a></li>
+    <li><a href="#t4">4. Recibo</a></li>
+    <li><a href="#t5">5. Sem parcelas em aberto</a></li>
+  </ul>
+
+  <!-- ═══════════════ 1. Seleção ═══════════════ -->
+  <div class="mk-screen" id="t1"><h2>1. Escolher parcelas e desconto</h2><span class="mk-route">GET /financeiro/contrato/&lt;id&gt;/simulador/</span></div>
+  <div class="app">
+    <nav class="app-nav">
+      <span class="brand"><img src="assets/ms-simbolo-claro.svg" alt="">Gestão de Contratos</span>
+      <span class="item caret">Cobrança</span>
+      <span class="item caret">Financeiro</span>
+      <span class="item active caret">Contratos</span>
+      <span class="item caret">Cadastros</span>
+      <span class="item caret">Notificações</span>
+      <span class="item caret">Ana Souza</span>
+    </nav>
+    <div class="app-body">
+      <div class="breadcrumb"><span>Contratos</span><span>VV-2022-012</span><span>Antecipar parcelas</span></div>
+      <div class="page-head">
+        <div><h1>Antecipar parcelas</h1><p>VV-2022-012 · Helena Cardoso Ribeiro · Quadra 2, Lote 7 · só parcelas mensais em aberto</p></div>
+        <div class="actions"><button class="btn">Voltar ao contrato</button></div>
+      </div>
+
+      <div class="filters">
+        <div class="field"><label for="dref">Data do pagamento</label><input class="input" id="dref" type="text" value="13/12/2026" readonly></div>
+        <div class="field"><label for="tipo">Desconto padrão</label><select class="select" id="tipo"><option>Percentual (%)</option><option>Valor fixo (R$)</option></select></div>
+        <div class="field"><label for="pad">Valor</label><input class="input" id="pad" value="10,00"></div>
+        <span class="pin">1</span>
+      </div>
+
+      <div class="card">
+        <div class="table-wrap">
+          <table class="table">
+            <thead><tr><th>Incluir</th><th>Parcela</th><th>Vencimento</th><th class="right">Valor atual</th><th>Desconto desta parcela <span class="pin">2</span></th><th class="right">Desconto</th><th class="right">A pagar</th></tr></thead>
+            <tbody>
+              <tr><td><input type="checkbox" aria-label="Selecionar parcela 58"></td><td>58</td><td>15/01/2027</td><td class="right money">R$ 1.500,00</td><td class="muted">—</td><td class="right muted">—</td><td class="right muted">—</td></tr>
+              <tr class="sel"><td><input type="checkbox" checked aria-label="Selecionar parcela 59"></td><td>59</td><td>15/02/2027</td><td class="right money">R$ 1.500,00</td><td><span class="badge">10% (padrão)</span></td><td class="right money ok">− R$ 150,00</td><td class="right money strong">R$ 1.350,00</td></tr>
+              <tr class="sel"><td><input type="checkbox" checked aria-label="Selecionar parcela 60"></td><td>60</td><td>15/03/2027</td><td class="right money">R$ 1.500,00</td><td><input class="input" id="d60" aria-label="Desconto da parcela 60" value="R$ 200,00" style="max-width:120px"></td><td class="right money ok">− R$ 200,00</td><td class="right money strong">R$ 1.300,00</td></tr>
+            </tbody>
+            <tfoot><tr><td colspan="3">2 selecionadas</td><td class="right money">R$ 3.000,00</td><td></td><td class="right money">− R$ 350,00</td><td class="right money">R$ 2.650,00</td></tr></tfoot>
+          </table>
+        </div>
+        <div class="card-foot"><span class="small muted">Prestações intermediárias são tratadas em outra tela. <span class="pin">3</span></span><button class="btn btn-primary">Ver prévia</button></div>
+      </div>
+    </div>
+  </div>
+  <section class="mk-notes">
+    <h3>Anotações</h3>
+    <ol>
+      <li>Desconto em percentual ou em valor fixo (hoje a tela só aceita %). A data do pagamento é a data de referência da memória de cálculo. Ainda está <strong>a definir</strong> se ela pode ser alterada ou se é sempre hoje (hoje é sempre a data atual). <span class="ref">CA-1 · RN-01</span> <span class="novo">PROPOSTA</span></li>
+      <li>Cada parcela recebe o desconto padrão e pode ter um valor próprio. Assim é possível ter duas parcelas com descontos diferentes, como pede o cenário de revisão. <span class="ref">Cenário de revisão HU-09 · RN-01</span> <span class="novo">PROPOSTA</span></li>
+      <li>Só entram parcelas mensais (NORMAL) não pagas. A quitação não é bloqueada por reajuste pendente. <span class="ref">RN-02 · RN-05 · CA-7</span></li>
+    </ol>
+  </section>
+
+  <!-- ═══════════════ 2. Prévia ═══════════════ -->
+  <div class="mk-screen" id="t2"><h2>2. Prévia com memória de cálculo (nada gravado ainda)</h2><span class="mk-route">POST /financeiro/contrato/&lt;id&gt;/simulador/ · action=preview</span></div>
+  <div class="app">
+    <nav class="app-nav">
+      <span class="brand"><img src="assets/ms-simbolo-claro.svg" alt="">Gestão de Contratos</span>
+      <span class="item caret">Cobrança</span>
+      <span class="item caret">Financeiro</span>
+      <span class="item active caret">Contratos</span>
+      <span class="item caret">Cadastros</span>
+      <span class="item caret">Notificações</span>
+      <span class="item caret">Ana Souza</span>
+    </nav>
+    <div class="app-body">
+      <div class="breadcrumb"><span>Contratos</span><span>VV-2022-012</span><span>Antecipar parcelas</span></div>
+      <div class="alert a-info"><span class="ico">i</span><div><strong>Isto é só uma simulação.</strong> Nenhuma parcela foi baixada. Confira e confirme abaixo. <span class="pin">1</span></div></div>
+      <div class="grid g-3" style="margin-bottom:16px">
+        <div class="kpi"><div class="label">Valor das parcelas</div><div class="value">R$ 3.000,00</div><div class="sub">2 parcelas</div></div>
+        <div class="kpi sucesso"><div class="label">Desconto total</div><div class="value">R$ 350,00</div></div>
+        <div class="kpi destaque"><div class="label">A receber</div><div class="value">R$ 2.650,00</div></div>
+      </div>
+      <div class="grid g-2">
+        <div class="card">
+          <div class="card-head"><h3>Parcela 59 <span class="pin">2</span></h3><span class="badge">10%</span></div>
+          <div class="card-body">
+            <table class="calc">
+              <tr><td>Base (valor atual)</td><td>R$ 1.500,00</td></tr>
+              <tr><td>Vencimento original</td><td>15/02/2027</td></tr>
+              <tr><td>Data do pagamento</td><td>13/12/2026</td></tr>
+              <tr><td>Desconto: 10% × R$ 1.500,00</td><td>− R$ 150,00</td></tr>
+              <tr class="total"><td>Líquido</td><td>R$ 1.350,00</td></tr>
+            </table>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-head"><h3>Parcela 60</h3><span class="badge">R$ 200,00</span></div>
+          <div class="card-body">
+            <table class="calc">
+              <tr><td>Base (valor atual)</td><td>R$ 1.500,00</td></tr>
+              <tr><td>Vencimento original</td><td>15/03/2027</td></tr>
+              <tr><td>Data do pagamento</td><td>13/12/2026</td></tr>
+              <tr><td>Desconto: valor fixo</td><td>− R$ 200,00</td></tr>
+              <tr class="total"><td>Líquido</td><td>R$ 1.300,00</td></tr>
+            </table>
+          </div>
+        </div>
+      </div>
+      <div class="card" style="margin-top:16px">
+        <div class="card-body">
+          <dl class="dl">
+            <dt>Continua em aberto</dt><dd>Parcela 58 · R$ 1.500,00 · vence 15/01/2027 <span class="pin">3</span></dd>
+            <dt>Situação do contrato</dt><dd>Continua <span class="badge b-azul">Ativo</span></dd>
+          </dl>
+        </div>
+        <div class="card-foot"><button class="btn">Alterar seleção</button><button class="btn btn-success">Confirmar e registrar R$ 2.650,00</button></div>
+      </div>
+    </div>
+  </div>
+  <section class="mk-notes">
+    <h3>Anotações</h3>
+    <ol>
+      <li>A prévia nunca grava nada. Confirmar registra um pagamento manual antecipado por parcela (origem manual, antecipado = sim), aplica o desconto, marca a parcela como paga e o boleto, se houver, como pago. <span class="ref">CA-2 · CA-3 · CA-4 · RN-03 · CT-01 · CT-02</span></li>
+      <li>Memória de cálculo por parcela: base, data de referência, desconto (regra e valor) e líquido. Os mesmos números vão para o recibo. <span class="ref">Proposta HU-09</span> <span class="novo">PROPOSTA</span></li>
+      <li>Mostra o que fica em aberto e se o contrato será quitado. Quando todas as parcelas mensais forem quitadas, aqui aparece “Passa para <strong>Quitado</strong>”. <span class="ref">CA-6 · CT-03 · Cenário de revisão HU-09</span> <span class="novo">PROPOSTA</span></li>
+    </ol>
+  </section>
+
+  <!-- ═══════════════ 3. Erro ═══════════════ -->
+  <div class="mk-screen" id="t3"><h2>3. Desconto maior que a parcela</h2><span class="mk-route">POST /financeiro/contrato/&lt;id&gt;/simulador/ · action=preview</span></div>
+  <div class="app">
+    <nav class="app-nav">
+      <span class="brand"><img src="assets/ms-simbolo-claro.svg" alt="">Gestão de Contratos</span>
+      <span class="item caret">Cobrança</span>
+      <span class="item caret">Financeiro</span>
+      <span class="item active caret">Contratos</span>
+      <span class="item caret">Cadastros</span>
+      <span class="item caret">Notificações</span>
+      <span class="item caret">Ana Souza</span>
+    </nav>
+    <div class="app-body">
+      <div class="alert a-err"><span class="ico">✕</span><div>Corrija o desconto da parcela 60 para continuar.</div></div>
+      <div class="card">
+        <div class="table-wrap">
+          <table class="table">
+            <thead><tr><th>Parcela</th><th class="right">Valor atual</th><th>Desconto desta parcela</th></tr></thead>
+            <tbody>
+              <tr><td>59</td><td class="right money">R$ 1.500,00</td><td>10% (padrão)</td></tr>
+              <tr class="linha-erro"><td>60</td><td class="right money">R$ 1.500,00</td><td>
+                <input class="input invalid" id="d60e" aria-label="Desconto da parcela 60" value="R$ 2.000,00" style="max-width:120px" aria-describedby="e60">
+                <div class="field-error" id="e60">Desconto não pode superar o valor da parcela. <span class="pin">1</span></div>
+              </td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="card-foot"><button class="btn btn-primary" disabled>Ver prévia</button></div>
+      </div>
+    </div>
+  </div>
+  <section class="mk-notes">
+    <h3>Anotações</h3>
+    <ol>
+      <li>Desconto maior que o valor atual é recusado, com a mensagem ao lado do campo. Hoje o sistema corta o percentual em 100% sem avisar. <span class="ref">RN-01 · CT-04</span> <span class="novo">PROPOSTA</span></li>
+    </ol>
+  </section>
+
+  <!-- ═══════════════ 4. Recibo ═══════════════ -->
+  <div class="mk-screen" id="t4"><h2>4. Recibo de quitação antecipada</h2><span class="mk-route">GET /financeiro/contrato/&lt;id&gt;/recibo-antecipacao.pdf</span></div>
+  <div class="paper" style="max-width:760px">
+    <h3 style="color:#111">RECIBO DE QUITAÇÃO ANTECIPADA</h3>
+    <p class="small">Recebemos de <strong>Helena Cardoso Ribeiro</strong>, CPF 123.456.789-00, a quantia de <strong>R$ 2.650,00</strong> (dois mil, seiscentos e cinquenta reais), referente à quitação antecipada das parcelas abaixo do contrato <strong>VV-2022-012</strong> (Residencial Vale Verde, Quadra 2, Lote 7). <span class="pin">1</span></p>
+    <p class="small">Vendedora: <strong>Imobiliária Horizonte</strong>, CNPJ 12.345.678/0001-00 · Data do pagamento: 13/12/2026</p>
+    <table class="table" style="margin:10px 0">
+      <thead><tr><th>Parcela</th><th>Vencimento</th><th class="right">Base</th><th>Regra</th><th class="right">Desconto</th><th class="right">Líquido pago</th></tr></thead>
+      <tbody>
+        <tr><td>59</td><td>15/02/2027</td><td class="right money">R$ 1.500,00</td><td>10%</td><td class="right money">R$ 150,00</td><td class="right money">R$ 1.350,00</td></tr>
+        <tr><td>60</td><td>15/03/2027</td><td class="right money">R$ 1.500,00</td><td>R$ 200,00 fixo</td><td class="right money">R$ 200,00</td><td class="right money">R$ 1.300,00</td></tr>
+      </tbody>
+      <tfoot><tr><td colspan="2">Total</td><td class="right money">R$ 3.000,00</td><td></td><td class="right money">R$ 350,00</td><td class="right money">R$ 2.650,00</td></tr></tfoot>
+    </table>
+    <p class="small">Permanecem em aberto: parcela 58 (R$ 1.500,00, vencimento 15/01/2027). <span class="pin">2</span></p>
+    <div class="grid g-2" style="margin-top:36px">
+      <div class="center small" style="border-top:1px solid #111;padding-top:4px">Imobiliária Horizonte</div>
+      <div class="center small" style="border-top:1px solid #111;padding-top:4px">Helena Cardoso Ribeiro</div>
+    </div>
+  </div>
+  <section class="mk-notes">
+    <h3>Anotações</h3>
+    <ol>
+      <li>Recibo com identificação das partes, parcelas quitadas, desconto, valor pago, data e espaço para assinaturas. Fica disponível logo após confirmar. <span class="ref">CA-5 · RN-04</span></li>
+      <li>Colunas de base, regra e líquido por parcela, iguais à prévia; a soma dos líquidos fecha com o total recebido. A linha “permanecem em aberto” está <strong>a definir</strong> (não é exigida pela HU). <span class="ref">Proposta HU-09 · Cenário de revisão HU-09</span> <span class="novo">PROPOSTA</span></li>
+    </ol>
+  </section>
+
+  <!-- ═══════════════ 5. Vazio ═══════════════ -->
+  <div class="mk-screen" id="t5"><h2>5. Sem parcelas em aberto</h2><span class="mk-route">GET /financeiro/contrato/&lt;id&gt;/simulador/</span></div>
+  <div class="app">
+    <nav class="app-nav">
+      <span class="brand"><img src="assets/ms-simbolo-claro.svg" alt="">Gestão de Contratos</span>
+      <span class="item caret">Cobrança</span>
+      <span class="item caret">Financeiro</span>
+      <span class="item active caret">Contratos</span>
+      <span class="item caret">Cadastros</span>
+      <span class="item caret">Notificações</span>
+      <span class="item caret">Ana Souza</span>
+    </nav>
+    <div class="app-body">
+      <div class="page-head"><div><h1>Antecipar parcelas</h1><p>VV-2021-004 · Rogério Tavares Lima · <span class="badge b-ok">Quitado</span></p></div></div>
+      <div class="card"><div class="empty"><div class="ico">✓</div><h3>Não há parcelas em aberto para antecipação</h3><p>Todas as parcelas mensais deste contrato já foram pagas. <span class="pin">1</span></p><button class="btn">⤓ Recibos anteriores</button></div></div>
+    </div>
+  </div>
+  <section class="mk-notes">
+    <h3>Anotações</h3>
+    <ol>
+      <li>Mensagem da HU no lugar da tabela. O atalho para recibos anteriores usa o download existente, sem lista de antecipações. <span class="ref">CT-05 · CA-5</span></li>
+    </ol>
+  </section>
+
+</div>
+</body>
+</html>

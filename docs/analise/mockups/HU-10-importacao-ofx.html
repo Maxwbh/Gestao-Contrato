@@ -1,0 +1,279 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HU-10 · Baixa pelo extrato OFX</title>
+<link rel="stylesheet" href="assets/mockup.css">
+</head>
+<body>
+<div class="mk-doc">
+
+  <header class="mk-header">
+    <div>
+      <div class="mk-id">HU-10 · Financeiro</div>
+      <h1>Quitação via OFX (extrato bancário)</h1>
+      <div class="mk-meta">Modelo de tela <span class="mk-tag">proposta para validação</span>
+        <a href="../historias-usuario/HU-10.md">Abrir a HU</a><a href="index.html">Todos os modelos</a></div>
+    </div>
+  </header>
+
+  <ul class="mk-screens">
+    <li><a href="#t1">1. Enviar extrato</a></li>
+    <li><a href="#t2">2. Envio recusado</a></li>
+    <li><a href="#t3">3. Resultado: conciliadas</a></li>
+    <li><a href="#t4">4. Ambíguas e não encontradas</a></li>
+    <li><a href="#t5">5. Mesmo arquivo de novo</a></li>
+  </ul>
+
+  <!-- ═══════════════ 1. Envio ═══════════════ -->
+  <div class="mk-screen" id="t1"><h2>1. Enviar o extrato do banco</h2><span class="mk-route">GET /financeiro/cnab/ofx/upload/</span></div>
+  <div class="app">
+    <nav class="app-nav">
+      <span class="brand"><img src="assets/ms-simbolo-claro.svg" alt="">Gestão de Contratos</span>
+      <span class="item caret">Cobrança</span>
+      <span class="item active caret">Financeiro</span>
+      <span class="item caret">Contratos</span>
+      <span class="item caret">Cadastros</span>
+      <span class="item caret">Notificações</span>
+      <span class="item caret">Ana Souza</span>
+    </nav>
+    <div class="app-body">
+      <div class="breadcrumb"><span>Financeiro</span><span>Conciliação bancária</span><span>Baixar pagamentos pelo extrato</span></div>
+      <div class="page-head">
+        <div><h1>Baixar pagamentos pelo extrato</h1><p>Envie o extrato do banco (arquivo OFX) para dar baixa nas parcelas pagas por PIX, TED ou depósito.</p></div>
+        <div class="actions"><button class="btn">Arquivos já importados</button></div>
+      </div>
+      <div class="split">
+        <div class="card">
+          <div class="card-body stack">
+            <div class="field">
+              <label for="imob">Imobiliária <span class="req">*</span> <span class="pin">1</span></label>
+              <select class="select" id="imob"><option>Imobiliária Horizonte</option></select>
+              <span class="hint">O extrato é comparado só com as parcelas desta imobiliária.</span>
+            </div>
+            <div class="field">
+              <label for="arq">Arquivo do extrato (OFX) <span class="req">*</span></label>
+              <input class="input" id="arq" type="file" accept=".ofx">
+              <span class="hint">extrato_dez2026.ofx · até 5 MB</span>
+            </div>
+            <label class="check"><input type="checkbox"> Só simular (conferir sem dar baixa) <span class="pin">2</span></label>
+          </div>
+          <div class="card-foot"><button class="btn btn-primary">Processar extrato</button></div>
+        </div>
+        <div class="card">
+          <div class="card-head"><h3>Como tirar o OFX no banco</h3></div>
+          <div class="card-body small">
+            <p><strong>Sicoob:</strong> Internet Banking → Extrato → Exportar → OFX</p>
+            <p><strong>Itaú:</strong> Extrato → Exportar OFX</p>
+            <p><strong>Banco do Brasil:</strong> Extrato → Exportar → Arquivo OFX</p>
+            <p><strong>Caixa:</strong> Extrato → Salvar → Formato OFX</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <section class="mk-notes">
+    <h3>Anotações</h3>
+    <ol>
+      <li>A imobiliária passa a ser obrigatória. Hoje o campo é opcional e aceita “Todas as imobiliárias”, o que permite casar um PIX com a parcela de outra imobiliária de mesmo valor. Quem atende uma só imobiliária já vê o campo preenchido. <span class="ref">Pré-condições · RN-03</span> <span class="novo">PROPOSTA</span></li>
+      <li>A simulação já existe: lê o arquivo e mostra as transações sem dar baixa. <span class="ref">CA-1</span></li>
+    </ol>
+  </section>
+
+  <!-- ═══════════════ 2. Recusado ═══════════════ -->
+  <div class="mk-screen" id="t2"><h2>2. Envio recusado</h2><span class="mk-route">POST /financeiro/cnab/ofx/upload/</span></div>
+  <div class="app">
+    <nav class="app-nav">
+      <span class="brand"><img src="assets/ms-simbolo-claro.svg" alt="">Gestão de Contratos</span>
+      <span class="item caret">Cobrança</span>
+      <span class="item active caret">Financeiro</span>
+      <span class="item caret">Contratos</span>
+      <span class="item caret">Cadastros</span>
+      <span class="item caret">Notificações</span>
+      <span class="item caret">Ana Souza</span>
+    </nav>
+    <div class="app-body">
+      <div class="grid g-2">
+        <div class="card">
+          <div class="card-head"><h3>a) Sem imobiliária</h3></div>
+          <div class="card-body">
+            <div class="field">
+              <label for="imob2">Imobiliária <span class="req">*</span></label>
+              <select class="select invalid" id="imob2" aria-describedby="e-imob"><option>Escolha a imobiliária…</option></select>
+              <span class="field-error" id="e-imob">Escolha a imobiliária do extrato. <span class="pin">1</span></span>
+            </div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-head"><h3>b) Arquivo com defeito</h3></div>
+          <div class="card-body">
+            <div class="alert a-err" style="margin:0"><span class="ico">✕</span><div><strong>Arquivo OFX inválido.</strong> Nada foi processado. Baixe o extrato de novo no banco, no formato OFX. <span class="pin">2</span></div></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <section class="mk-notes">
+    <h3>Anotações</h3>
+    <ol>
+      <li>Sem imobiliária, o formulário não é enviado. <span class="ref">Escopo da revisão</span> <span class="novo">PROPOSTA</span></li>
+      <li>Arquivo corrompido ou em formato não suportado: nenhuma transação é gravada. Se o serviço de leitura externo estiver fora do ar, o sistema usa o leitor interno sem avisar a pessoa (fica só a etiqueta de qual leitor foi usado). <span class="ref">RN-05 · CA-2 · CT-06</span></li>
+    </ol>
+  </section>
+
+  <!-- ═══════════════ 3. Resultado ═══════════════ -->
+  <div class="mk-screen" id="t3"><h2>3. Resultado: o que foi baixado automaticamente</h2><span class="mk-route">POST /financeiro/cnab/ofx/upload/ → resultado</span></div>
+  <div class="app">
+    <nav class="app-nav">
+      <span class="brand"><img src="assets/ms-simbolo-claro.svg" alt="">Gestão de Contratos</span>
+      <span class="item caret">Cobrança</span>
+      <span class="item active caret">Financeiro</span>
+      <span class="item caret">Contratos</span>
+      <span class="item caret">Cadastros</span>
+      <span class="item caret">Notificações</span>
+      <span class="item caret">Ana Souza</span>
+    </nav>
+    <div class="app-body">
+      <div class="breadcrumb"><span>Financeiro</span><span>Conciliação bancária</span><span>extrato_dez2026.ofx</span></div>
+      <div class="page-head">
+        <div><h1>Resultado do extrato</h1><p>Imobiliária Horizonte · 01/12/2026 a 12/12/2026 · 14 lançamentos (12 entradas, 2 saídas)</p></div>
+        <div class="actions"><span class="badge">Leitor: serviço de boletos</span></div>
+      </div>
+      <div class="grid g-4" style="margin-bottom:16px">
+        <div class="kpi sucesso"><div class="label">Baixadas</div><div class="value">8</div><div class="sub">R$ 13.583,40</div></div>
+        <div class="kpi atencao"><div class="label">Escolha manual</div><div class="value">2</div><div class="sub">R$ 2.150,00 · mais de uma parcela possível</div></div>
+        <div class="kpi perigo"><div class="label">Não encontradas</div><div class="value">1</div><div class="sub">R$ 437,50</div></div>
+        <div class="kpi"><div class="label">Ignoradas</div><div class="value">3</div><div class="sub">2 saídas · 1 já importada</div></div>
+      </div>
+      <p class="small muted">Entradas: 8 + 2 + 1 + 1 já importada = 12 · R$ 13.583,40 + R$ 2.150,00 + R$ 437,50 + R$ 1.854,00 = R$ 18.024,90. <span class="pin">1</span></p>
+
+      <div class="tabs"><span class="tab active">Baixadas (8)</span><span class="tab">Escolha manual (2)</span><span class="tab">Não encontradas (1)</span><span class="tab">Ignoradas (3)</span></div>
+      <div class="card">
+        <div class="table-wrap">
+          <table class="table">
+            <thead><tr><th>Data</th><th class="right">Valor</th><th>Histórico do banco</th><th>Como foi encontrada <span class="pin">2</span></th><th>Parcela</th></tr></thead>
+            <tbody>
+              <tr><td>02/12/2026</td><td class="right money">R$ 1.854,00</td><td class="mono">PAG 00004188 REF CONTRATO</td><td><span class="badge b-ok">Nosso número</span></td><td>VV-2025-019 · parcela 18</td></tr>
+              <tr><td>03/12/2026</td><td class="right money">R$ 2.100,00</td><td class="mono">TED CONTRATO VV-2024-007</td><td><span class="badge b-ok">Nº do contrato</span></td><td>VV-2024-007 · parcela 25</td></tr>
+              <tr><td>05/12/2026</td><td class="right money">R$ 1.375,40</td><td class="mono">PIX RECEBIDO</td><td><span class="badge b-info">Valor e data</span></td><td>VV-2025-022 · parcela 11</td></tr>
+              <tr><td>05/12/2026</td><td class="right money">R$ 1.854,00</td><td class="mono">PAG 00004203</td><td><span class="badge b-ok">Nosso número</span></td><td>VV-2025-031 · parcela 23</td></tr>
+              <tr><td>08/12/2026</td><td class="right money">R$ 980,00</td><td class="mono">DEP DINHEIRO CONTRATO VV-2023-015</td><td><span class="badge b-ok">Nº do contrato</span></td><td>VV-2023-015 · parcela 40</td></tr>
+              <tr><td>09/12/2026</td><td class="right money">R$ 1.620,00</td><td class="mono">PIX RECEBIDO</td><td><span class="badge b-info">Valor e data</span></td><td>VV-2024-030 · parcela 21</td></tr>
+              <tr><td>10/12/2026</td><td class="right money">R$ 2.300,00</td><td class="mono">PAG 00004211</td><td><span class="badge b-ok">Nosso número</span></td><td>VV-2022-003 · parcela 49</td></tr>
+              <tr><td>11/12/2026</td><td class="right money">R$ 1.500,00</td><td class="mono">TED CONTRATO VV-2021-009</td><td><span class="badge b-ok">Nº do contrato</span></td><td>VV-2021-009 · parcela 60 <span class="badge b-ok">Contrato quitado</span> <span class="pin">3</span></td></tr>
+            </tbody>
+            <tfoot><tr><td>8 baixas</td><td class="right money">R$ 13.583,40</td><td colspan="3"></td></tr></tfoot>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+  <section class="mk-notes">
+    <h3>Anotações</h3>
+    <ol>
+      <li>Resultado em quatro grupos: baixadas, escolha manual (mais de uma parcela possível), não encontradas e ignoradas. Hoje a tela mostra só “reconciliadas / não reconciliadas”. <span class="ref">CA-6 · Proposta HU-10</span> <span class="novo">PROPOSTA</span></li>
+      <li>Ordem de busca: nosso número no histórico, depois número do contrato, depois valor (± R$ 0,10) com data até 5 dias do vencimento. Cada baixa grava o pagamento com origem OFX e o identificador único da transação no banco (FITID). <span class="ref">CA-3 · CA-4 · CT-01 · CT-02</span></li>
+      <li>Se a baixa pagar a última parcela, o contrato passa para Quitado. Baixa por extrato não é bloqueada por reajuste pendente. <span class="ref">CA-8 · RN-04</span></li>
+    </ol>
+  </section>
+
+  <!-- ═══════════════ 4. Ambíguas ═══════════════ -->
+  <div class="mk-screen" id="t4"><h2>4. Escolha manual e não encontradas</h2><span class="mk-route">POST (rota a definir) · confirmar escolha</span></div>
+  <div class="app">
+    <nav class="app-nav">
+      <span class="brand"><img src="assets/ms-simbolo-claro.svg" alt="">Gestão de Contratos</span>
+      <span class="item caret">Cobrança</span>
+      <span class="item active caret">Financeiro</span>
+      <span class="item caret">Contratos</span>
+      <span class="item caret">Cadastros</span>
+      <span class="item caret">Notificações</span>
+      <span class="item caret">Ana Souza</span>
+    </nav>
+    <div class="app-body">
+      <div class="tabs"><span class="tab">Baixadas (8)</span><span class="tab active">Escolha manual (2)</span><span class="tab">Não encontradas (1)</span><span class="tab">Ignoradas (3)</span></div>
+      <div class="alert a-warn"><span class="ico">⚠</span><div>Estas entradas servem para mais de uma parcela. <strong>Nenhuma foi baixada</strong>; as parcelas continuam em aberto até você escolher. <span class="pin">1</span></div></div>
+
+      <div class="card" style="margin-bottom:16px">
+        <div class="card-head"><h3>10/12/2026 · R$ 1.200,00 · <span class="mono">PIX RECEBIDO JOSE C LIMA</span></h3></div>
+        <fieldset class="card-body" style="border:0;margin:0">
+          <legend class="small strong">A qual parcela este pagamento pertence? <span class="pin">2</span></legend>
+          <label class="check"><input type="radio" name="amb1" checked> VV-2025-044 · José Carlos Lima · parcela 18 · vence 10/12/2026 · R$ 1.200,00</label>
+          <label class="check"><input type="radio" name="amb1"> VV-2025-052 · Joana Lima Prado · parcela 7 · vence 08/12/2026 · R$ 1.200,00</label>
+          <label class="check"><input type="radio" name="amb1"> Nenhuma destas (deixar sem baixa)</label>
+        </fieldset>
+        <div class="card-foot"><button class="btn">Decidir depois</button><button class="btn btn-primary">Confirmar escolha</button></div>
+      </div>
+
+      <div class="card" style="margin-bottom:16px">
+        <div class="card-head"><h3>11/12/2026 · R$ 950,00 · <span class="mono">DEP 0012 AG 3344</span></h3></div>
+        <fieldset class="card-body" style="border:0;margin:0">
+          <legend class="small strong">A qual parcela este pagamento pertence?</legend>
+          <label class="check"><input type="radio" name="amb2"> VV-2024-021 · Sílvia Moura Reis · parcela 30 · vence 10/12/2026 · R$ 950,00</label>
+          <label class="check"><input type="radio" name="amb2"> VV-2024-026 · Paulo Henrique Sá · parcela 29 · vence 12/12/2026 · R$ 950,00</label>
+          <label class="check"><input type="radio" name="amb2"> Nenhuma destas (deixar sem baixa)</label>
+        </fieldset>
+        <div class="card-foot"><button class="btn">Decidir depois</button><button class="btn btn-primary" disabled>Confirmar escolha</button></div>
+      </div>
+
+      <h3 style="margin:8px 0">Não encontradas (1)</h3>
+      <div class="card">
+        <div class="table-wrap">
+          <table class="table">
+            <thead><tr><th>Data</th><th class="right">Valor</th><th>Histórico do banco</th><th>Ação <span class="pin">3</span></th></tr></thead>
+            <tbody><tr><td>12/12/2026</td><td class="right money">R$ 437,50</td><td class="mono">PIX RECEBIDO M SOUZA</td><td><button class="btn btn-sm">Procurar parcela…</button> <button class="btn btn-sm btn-ghost">Não é pagamento de parcela</button></td></tr></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+  <section class="mk-notes">
+    <h3>Anotações</h3>
+    <ol>
+      <li>Empate (duas parcelas com o mesmo valor na mesma semana) nunca é baixado sozinho. As parcelas candidatas ficam abertas até alguém decidir. <span class="ref">RN-03 · CT-05 · Cenário de revisão HU-10</span></li>
+      <li>A escolha é explícita: ao confirmar, a baixa é feita na parcela escolhida e a decisão fica registrada (quem, quando, qual transação e qual parcela). <span class="ref">CA-7 · Proposta HU-10</span> <span class="novo">PROPOSTA</span></li>
+      <li>Para as não encontradas, a pessoa procura a parcela à mão ou marca a entrada como “não é pagamento de parcela”. Não está definido se essa marcação fica guardada para as próximas importações (<strong>a definir</strong>). <span class="ref">CA-7</span> <span class="novo">PROPOSTA</span></li>
+    </ol>
+  </section>
+
+  <!-- ═══════════════ 5. Reenvio ═══════════════ -->
+  <div class="mk-screen" id="t5"><h2>5. Mesmo arquivo enviado de novo</h2><span class="mk-route">POST /financeiro/cnab/ofx/upload/ → resultado</span></div>
+  <div class="app">
+    <nav class="app-nav">
+      <span class="brand"><img src="assets/ms-simbolo-claro.svg" alt="">Gestão de Contratos</span>
+      <span class="item caret">Cobrança</span>
+      <span class="item active caret">Financeiro</span>
+      <span class="item caret">Contratos</span>
+      <span class="item caret">Cadastros</span>
+      <span class="item caret">Notificações</span>
+      <span class="item caret">Ana Souza</span>
+    </nav>
+    <div class="app-body">
+      <div class="alert a-info"><span class="ico">i</span><div><strong>Este extrato já foi importado.</strong> Nenhuma baixa nova foi feita e nenhum pagamento foi duplicado. <span class="pin">1</span></div></div>
+      <div class="grid g-4" style="margin-bottom:16px">
+        <div class="kpi"><div class="label">Baixadas agora</div><div class="value">0</div></div>
+        <div class="kpi"><div class="label">Já importadas</div><div class="value">10</div><div class="sub">9 antes + 1 escolha manual</div></div>
+        <div class="kpi atencao"><div class="label">Escolha manual</div><div class="value">1</div><div class="sub">R$ 950,00 ainda pendente</div></div>
+        <div class="kpi perigo"><div class="label">Não encontradas</div><div class="value">1</div></div>
+      </div>
+      <div class="card">
+        <div class="card-head"><h3>Decisões já registradas <span class="pin">2</span></h3></div>
+        <div class="card-body">
+          <ul class="timeline">
+            <li><div class="quando">13/12/2026 14:32 · Ana Souza</div>PIX de R$ 1.200,00 de 10/12/2026 baixado em VV-2025-044, parcela 18 (escolha entre 2 parcelas).</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </div>
+  <section class="mk-notes">
+    <h3>Anotações</h3>
+    <ol>
+      <li>Reimportação não duplica pagamentos: a transação com identificador (FITID) já usado é ignorada. As 12 entradas fecham assim: 10 já importadas + 1 escolha pendente + 1 não encontrada. <span class="ref">CA-5 · RN-01 · CT-03</span></li>
+      <li>A escolha manual feita antes é respeitada: a transação já decidida aparece como importada e não volta para “escolha manual”. Lista de arquivos importados em <span class="mono">GET /financeiro/cnab/retorno/</span>. <span class="ref">CA-9 · Cenário de revisão HU-10</span> <span class="novo">PROPOSTA</span></li>
+    </ol>
+  </section>
+
+</div>
+</body>
+</html>

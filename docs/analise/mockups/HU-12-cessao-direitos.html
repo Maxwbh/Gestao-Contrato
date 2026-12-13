@@ -1,0 +1,234 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HU-12 · Cessão de direitos</title>
+<link rel="stylesheet" href="assets/mockup.css">
+</head>
+<body>
+<div class="mk-doc">
+
+  <header class="mk-header">
+    <div>
+      <div class="mk-id">HU-12 · Contratos</div>
+      <h1>Calcular cessão de direitos</h1>
+      <div class="mk-meta">Modelo de tela <span class="mk-tag">proposta para validação</span>
+        <a href="../historias-usuario/HU-12.md">Abrir a HU</a><a href="index.html">Todos os modelos</a></div>
+    </div>
+  </header>
+
+  <ul class="mk-screens">
+    <li><a href="#t1">1. Calcular a taxa</a></li>
+    <li><a href="#t2">2. Registrar a cessão</a></li>
+    <li><a href="#t3">3. Confirmar</a></li>
+    <li><a href="#t4">4. Histórico de titulares</a></li>
+  </ul>
+
+  <!-- ═══════════════ 1. Cálculo ═══════════════ -->
+  <div class="mk-screen" id="t1"><h2>1. Calcular a taxa de cessão</h2><span class="mk-route">GET · POST /contratos/&lt;hid&gt;/cessao/</span></div>
+  <div class="app">
+    <nav class="app-nav">
+      <span class="brand"><img src="assets/ms-simbolo-claro.svg" alt="">Gestão de Contratos</span>
+      <span class="item caret">Cobrança</span>
+      <span class="item caret">Financeiro</span>
+      <span class="item active caret">Contratos</span>
+      <span class="item caret">Cadastros</span>
+      <span class="item caret">Notificações</span>
+      <span class="item caret">Ana Souza</span>
+    </nav>
+    <div class="app-body">
+      <div class="breadcrumb"><span>Contratos</span><span>VV-2025-040</span><span>Cessão de direitos</span></div>
+      <div class="page-head">
+        <div><h1>Cessão de direitos</h1><p>VV-2025-040 · Marcelo Antunes Rocha · Quadra 9, Lote 15 · <span class="badge b-azul">Ativo</span> · Tabela Price</p></div>
+        <div class="actions"><button class="btn">Voltar ao contrato</button></div>
+      </div>
+      <div class="filters">
+        <div class="field"><label for="dc">Data de referência</label><input class="input" id="dc" value="13/12/2026"><span class="hint">Se ficar vazio, usa hoje.</span></div>
+        <button class="btn btn-primary">Calcular <span class="pin">1</span></button>
+      </div>
+      <div class="split">
+        <div class="card">
+          <div class="card-head"><h3>Resultado · referência 13/12/2026</h3><span class="badge">Só informativo</span></div>
+          <div class="card-body">
+            <table class="calc">
+              <tr><td>Saldo devedor (60 parcelas em aberto × R$ 1.000,00)</td><td>R$ 60.000,00</td></tr>
+              <tr><td>Percentual de cessão</td><td>3,00%</td></tr>
+              <tr class="total"><td>Taxa de cessão a pagar ao vendedor</td><td>R$ 1.800,00</td></tr>
+            </table>
+            <p class="small muted" style="margin-top:10px">Depois do pagamento da taxa, o saldo de R$ 60.000,00 continua no contrato e passa ao novo titular. Percentual em <a href="#">Editar contrato</a>. <span class="pin">2</span></p>
+          </div>
+          <div class="card-foot"><button class="btn btn-primary">Registrar cessão… <span class="pin">3</span></button></div>
+        </div>
+        <div class="card">
+          <div class="card-head"><h3>Titulares do contrato</h3></div>
+          <div class="card-body">
+            <ul class="timeline">
+              <li><div class="quando">desde 20/11/2025 · assinatura</div><strong>Marcelo Antunes Rocha</strong> · CPF 123.456.789-00 <span class="badge b-ok">Atual</span></li>
+            </ul>
+            <p class="small muted">Nenhuma cessão registrada.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <section class="mk-notes">
+    <h3>Anotações</h3>
+    <ol>
+      <li>Data de referência opcional (padrão: hoje). O saldo considera as parcelas que vencem depois dela. Na Tabela Price o saldo é a soma do valor atual das parcelas mensais em aberto. No SAC é a soma da amortização (ex.: R$ 45.000,00 × 3% = R$ 1.350,00). <span class="ref">CA-1 · CA-2 · CA-3 · RN-01 · RN-02 · CT-01 · CT-02 · CT-03</span></li>
+      <li>O cálculo não gera cobrança nem muda o contrato. O percentual padrão é 3% e pode ser alterado por contrato (0 a 100%). <span class="ref">CA-4 · CA-5 · CA-6 · RN-03 · RN-04 · CT-04</span></li>
+      <li>Novo passo, separado do cálculo: registrar a cessão aprovada. Só aparece para contrato Ativo. <span class="ref">Proposta HU-12</span> <span class="novo">PROPOSTA</span></li>
+    </ol>
+  </section>
+
+  <!-- ═══════════════ 2. Registrar ═══════════════ -->
+  <div class="mk-screen" id="t2"><h2>2. Registrar a cessão conforme o termo</h2><span class="mk-route">GET · POST (rota a definir)</span></div>
+  <div class="app">
+    <nav class="app-nav">
+      <span class="brand"><img src="assets/ms-simbolo-claro.svg" alt="">Gestão de Contratos</span>
+      <span class="item caret">Cobrança</span>
+      <span class="item caret">Financeiro</span>
+      <span class="item active caret">Contratos</span>
+      <span class="item caret">Cadastros</span>
+      <span class="item caret">Notificações</span>
+      <span class="item caret">Ana Souza</span>
+    </nav>
+    <div class="app-body">
+      <div class="breadcrumb"><span>Contratos</span><span>VV-2025-040</span><span>Registrar cessão</span></div>
+      <div class="alert a-err"><span class="ico">✕</span><div>Falta informar o termo aprovado.</div></div>
+      <div class="card" style="margin-bottom:16px">
+        <div class="card-body grid g-2">
+          <div class="field"><label for="ant">Titular atual (cedente)</label><input class="input" id="ant" value="Marcelo Antunes Rocha · 123.456.789-00" readonly></div>
+          <div class="field"><label for="novo">Novo titular (cessionário) <span class="req">*</span></label><select class="select" id="novo"><option>Beatriz Nogueira Alves · 987.654.321-99</option></select><span class="hint">Comprador já cadastrado. <a href="#">Cadastrar novo</a></span></div>
+          <div class="field"><label for="ef">Data de efeito <span class="req">*</span> <span class="pin">1</span></label><input class="input" id="ef" value="01/01/2027"></div>
+          <div class="field"><label for="termo">Termo de cessão aprovado <span class="req">*</span> <span class="pin">2</span></label><input class="input invalid" id="termo" value="" placeholder="Nº do termo e data da aprovação" aria-describedby="e-termo"><span class="field-error" id="e-termo">Informe o termo aprovado.</span></div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-head"><h3>Quem responde pelas parcelas em aberto <span class="pin">3</span></h3></div>
+        <div class="card-body">
+          <fieldset style="border:0;margin:0 0 12px;padding:0">
+            <legend class="small strong">Regra do termo</legend>
+            <label class="check"><input type="radio" name="regra" checked> Parcelas que vencem antes da data de efeito ficam com o titular atual; as demais passam ao novo</label>
+            <label class="check"><input type="radio" name="regra"> Todas as parcelas em aberto passam ao novo titular</label>
+          </fieldset>
+          <div class="table-wrap">
+            <table class="table">
+              <thead><tr><th>Parcela</th><th>Vencimento</th><th class="right">Valor</th><th>Situação</th><th>Responsável depois da cessão</th></tr></thead>
+              <tbody>
+                <tr><td>12</td><td>20/11/2026</td><td class="right money">R$ 1.000,00</td><td><span class="badge b-ok">Paga em 18/11/2026</span></td><td class="muted">Marcelo Antunes Rocha (pagamento mantido)</td></tr>
+                <tr><td>13</td><td>20/12/2026</td><td class="right money">R$ 1.000,00</td><td><span class="badge">Em aberto</span></td><td>Marcelo Antunes Rocha</td></tr>
+                <tr><td>14</td><td>20/01/2027</td><td class="right money">R$ 1.000,00</td><td><span class="badge">Em aberto</span></td><td class="strong">Beatriz Nogueira Alves</td></tr>
+                <tr><td colspan="5" class="muted">Parcelas 15 a 72 · em aberto · Beatriz Nogueira Alves</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+        <div class="card-foot"><button class="btn">Cancelar</button><button class="btn btn-primary" disabled>Revisar e confirmar</button></div>
+      </div>
+    </div>
+  </div>
+  <section class="mk-notes">
+    <h3>Anotações</h3>
+    <ol>
+      <li>A data de efeito marca a troca de titular. Ainda está <strong>a definir</strong> se ela pode ser anterior à data de hoje. <span class="ref">Proposta HU-12</span> <span class="novo">PROPOSTA</span></li>
+      <li>A cessão só é registrada com o termo aprovado. A forma de informar o termo (número, data, arquivo anexado) está <strong>a definir</strong>; o modelo usa o mais simples: um campo de texto obrigatório. <span class="ref">Proposta HU-12</span> <span class="novo">PROPOSTA</span></li>
+      <li>A atribuição das obrigações em aberto segue o termo e aparece parcela a parcela antes de confirmar. As duas regras mostradas são exemplos; a lista de regras aceitas está <strong>a definir</strong>. Parcelas pagas mantêm o histórico do pagamento com o titular anterior. <span class="ref">Proposta HU-12 · Cenário de revisão HU-12</span> <span class="novo">PROPOSTA</span></li>
+    </ol>
+  </section>
+
+  <!-- ═══════════════ 3. Confirmar ═══════════════ -->
+  <div class="mk-screen" id="t3"><h2>3. Confirmar a troca de titular</h2><span class="mk-route">POST (rota a definir) · diálogo</span></div>
+  <div class="app">
+    <nav class="app-nav">
+      <span class="brand"><img src="assets/ms-simbolo-claro.svg" alt="">Gestão de Contratos</span>
+      <span class="item caret">Cobrança</span>
+      <span class="item caret">Financeiro</span>
+      <span class="item active caret">Contratos</span>
+      <span class="item caret">Cadastros</span>
+      <span class="item caret">Notificações</span>
+      <span class="item caret">Ana Souza</span>
+    </nav>
+    <div class="app-body">
+      <div class="modal-stage">
+        <div class="modal lg" role="dialog" aria-labelledby="t3-tit">
+          <div class="modal-head"><h3 id="t3-tit">Registrar cessão do contrato VV-2025-040?</h3><span class="muted">✕</span></div>
+          <div class="modal-body">
+            <div class="compare" style="margin-bottom:12px">
+              <div>
+                <h3>Antes</h3>
+                <dl class="dl"><dt>Titular</dt><dd>Marcelo Antunes Rocha</dd><dt>Responde por</dt><dd>parcelas 13 a 72</dd></dl>
+              </div>
+              <div>
+                <h3>A partir de 01/01/2027</h3>
+                <dl class="dl"><dt>Titular</dt><dd>Beatriz Nogueira Alves</dd><dt>Responde por</dt><dd>parcelas 14 a 72 (59 parcelas · R$ 59.000,00)</dd><dt>Fica com o anterior</dt><dd>parcela 13 · R$ 1.000,00</dd></dl>
+              </div>
+            </div>
+            <dl class="dl">
+              <dt>Termo</dt><dd>TC-2026-003 · aprovado em 12/12/2026</dd>
+              <dt>Taxa de cessão</dt><dd>R$ 1.800,00 (3% de R$ 60.000,00) <span class="pin">1</span></dd>
+            </dl>
+          </div>
+          <div class="modal-foot"><button class="btn">Voltar</button><button class="btn btn-primary">Registrar cessão</button></div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <section class="mk-notes">
+    <h3>Anotações</h3>
+    <ol>
+      <li>A taxa calculada aparece como referência. A HU não prevê cobrança automática dela; se ela vai virar cobrança está <strong>a definir</strong>. <span class="ref">CA-5</span> <span class="novo">PROPOSTA</span></li>
+    </ol>
+  </section>
+
+  <!-- ═══════════════ 4. Histórico ═══════════════ -->
+  <div class="mk-screen" id="t4"><h2>4. Contrato depois da cessão: histórico de titulares</h2><span class="mk-route">GET /contratos/&lt;hid&gt;/</span></div>
+  <div class="app">
+    <nav class="app-nav">
+      <span class="brand"><img src="assets/ms-simbolo-claro.svg" alt="">Gestão de Contratos</span>
+      <span class="item caret">Cobrança</span>
+      <span class="item caret">Financeiro</span>
+      <span class="item active caret">Contratos</span>
+      <span class="item caret">Cadastros</span>
+      <span class="item caret">Notificações</span>
+      <span class="item caret">Ana Souza</span>
+    </nav>
+    <div class="app-body">
+      <div class="alert a-ok"><span class="ico">✓</span><div>Cessão registrada. Beatriz Nogueira Alves passa a ser a titular em 01/01/2027.</div></div>
+      <div class="split">
+        <div class="card">
+          <div class="card-head"><h3>Parcelas</h3></div>
+          <div class="table-wrap">
+            <table class="table">
+              <thead><tr><th>Parcela</th><th>Vencimento</th><th class="right">Valor</th><th>Situação</th><th>Responsável <span class="pin">1</span></th></tr></thead>
+              <tbody>
+                <tr><td>12</td><td>20/11/2026</td><td class="right money">R$ 1.000,00</td><td><span class="badge b-ok">Paga</span></td><td>Marcelo Antunes Rocha</td></tr>
+                <tr><td>13</td><td>20/12/2026</td><td class="right money">R$ 1.000,00</td><td><span class="badge">Em aberto</span></td><td>Marcelo Antunes Rocha</td></tr>
+                <tr><td>14</td><td>20/01/2027</td><td class="right money">R$ 1.000,00</td><td><span class="badge">Em aberto</span></td><td>Beatriz Nogueira Alves</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-head"><h3>Titulares do contrato <span class="pin">2</span></h3></div>
+          <div class="card-body">
+            <ul class="timeline">
+              <li><div class="quando">a partir de 01/01/2027 · cessão TC-2026-003</div><strong>Beatriz Nogueira Alves</strong> · CPF 987.654.321-99 <span class="badge b-info">Agendada</span><br><span class="small muted">Registrada por Ana Souza em 13/12/2026</span></li>
+              <li><div class="quando">20/11/2025 a 31/12/2026 · assinatura</div><strong>Marcelo Antunes Rocha</strong> · CPF 123.456.789-00 <span class="badge b-ok">Atual</span></li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <section class="mk-notes">
+    <h3>Anotações</h3>
+    <ol>
+      <li>Cada parcela mostra quem responde por ela. O pagamento da parcela 12 continua no nome de quem pagou, e a parcela 13 fica com o titular anterior, conforme o termo. Ainda está <strong>a definir</strong> se boletos já emitidos para as parcelas do novo titular precisam ser reemitidos com o nome dele (ver HU-08). <span class="ref">Cenário de revisão HU-12</span> <span class="novo">PROPOSTA</span></li>
+      <li>Histórico de titulares com período, origem (assinatura ou cessão), termo e quem registrou. Até a data de efeito, o titular atual continua sendo o anterior. <span class="ref">Proposta HU-12</span> <span class="novo">PROPOSTA</span></li>
+    </ol>
+  </section>
+
+</div>
+</body>
+</html>
