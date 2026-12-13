@@ -304,8 +304,9 @@ class TestCarneViaGateway:
         from tests.fixtures.factories import ImobiliariaFactory, ContaBancariaFactory
         from financeiro.services.carne_service import gerar_carne_pdf
         imob = ImobiliariaFactory()
-        ContaBancariaFactory(imobiliaria=imob, principal=True)  # brcobranca
-        p = _parcela(imob)
+        conta = ContaBancariaFactory(imobiliaria=imob, principal=True)  # brcobranca
+        # Parcela com boleto já emitido: o carnê só reimprime (HU-07/08)
+        p = _parcela(imob, conta_bancaria=conta, nosso_numero='7', status_boleto='GERADO')
         with patch('financeiro.services.boleto_service.BoletoService.gerar_carne',
                    return_value={'sucesso': True, 'pdf_content': b'%PDF-br'}) as m:
             pdf = gerar_carne_pdf([p], p.contrato)

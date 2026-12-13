@@ -9821,6 +9821,23 @@ def download_boleto_publico(request, token):
     if not parcela.tem_boleto:
         return HttpResponse('Boleto não disponível.', status=404)
 
+    # HU-13: boleto pago ou cancelado não é servido — o link antigo não pode
+    # levar a um pagamento indevido.
+    from .models import StatusBoleto, StatusCobranca
+    if (parcela.pago or parcela.status_boleto == StatusBoleto.PAGO
+            or parcela.status_cobranca == StatusCobranca.LIQUIDADA):
+        response = HttpResponse(
+            'Este boleto já foi pago. Não é necessário pagá-lo novamente.', status=410)
+        response['X-Robots-Tag'] = 'noindex, nofollow'
+        return response
+    if (parcela.status_boleto in (StatusBoleto.CANCELADO, StatusBoleto.BAIXADO)
+            or parcela.status_cobranca in (StatusCobranca.BAIXADA, StatusCobranca.ESTORNADA)):
+        response = HttpResponse(
+            'Este boleto foi cancelado e não deve ser pago. '
+            'Entre em contato com a imobiliária para obter um boleto válido.', status=410)
+        response['X-Robots-Tag'] = 'noindex, nofollow'
+        return response
+
     filename = f'boleto_parcela_{parcela.numero_parcela}.pdf'
 
     if parcela.boleto_pdf_db:

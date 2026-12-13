@@ -91,6 +91,21 @@ def contrato_com_parcelas(db, dominio):
     return contrato
 
 
+def _com_boletos_emitidos(contrato, qtd=None):
+    """Parcelas com boleto já emitido — o carnê reimprime, não emite (HU-07/08)."""
+    from financeiro.models import StatusBoleto
+    conta = contrato.imobiliaria.contas_bancarias.get(principal=True)
+    parcelas = list(contrato.parcelas.order_by('numero_parcela'))
+    if qtd:
+        parcelas = parcelas[:qtd]
+    for p in parcelas:
+        p.conta_bancaria = conta
+        p.nosso_numero = str(p.numero_parcela)
+        p.status_boleto = StatusBoleto.GERADO
+        p.save()
+    return parcelas
+
+
 # ---------------------------------------------------------------------------
 # Helpers
 # ---------------------------------------------------------------------------
@@ -553,7 +568,7 @@ class TestCarneService:
         """gerar_carne_pdf chama BRCobrança e retorna o PDF recebido."""
         from financeiro.services.carne_service import gerar_carne_pdf
         from financeiro.services.boleto_service import BoletoService
-        parcelas = list(contrato_com_parcelas.parcelas.order_by('numero_parcela')[:6])
+        parcelas = _com_boletos_emitidos(contrato_com_parcelas, 6)
 
         pdf_brcobranca = b'%PDF-1.4 BRCOBRANCA'
         with patch.object(BoletoService, 'gerar_carne', return_value={'sucesso': True, 'pdf_content': pdf_brcobranca}):
@@ -565,7 +580,7 @@ class TestCarneService:
         """gerar_carne_pdf levanta RuntimeError quando BRCobrança retorna erro."""
         from financeiro.services.carne_service import gerar_carne_pdf
         from financeiro.services.boleto_service import BoletoService
-        parcelas = list(contrato_com_parcelas.parcelas.order_by('numero_parcela')[:6])
+        parcelas = _com_boletos_emitidos(contrato_com_parcelas, 6)
 
         with patch.object(BoletoService, 'gerar_carne', return_value={'sucesso': False, 'erro': 'API indisponível'}):
             with pytest.raises(RuntimeError, match='BRCobrança'):
@@ -582,7 +597,7 @@ class TestCarneService:
         """Carnê de 6 parcelas retorna PDF válido via BRCobrança."""
         from financeiro.services.carne_service import gerar_carne_pdf
         from financeiro.services.boleto_service import BoletoService
-        parcelas = list(contrato_com_parcelas.parcelas.order_by('numero_parcela')[:6])
+        parcelas = _com_boletos_emitidos(contrato_com_parcelas, 6)
 
         pdf_mock = b'%PDF-1.4 MOCK6'
         with patch.object(BoletoService, 'gerar_carne', return_value={'sucesso': True, 'pdf_content': pdf_mock}):
@@ -594,7 +609,7 @@ class TestCarneService:
         """Carnê de 12 parcelas retorna PDF válido via BRCobrança."""
         from financeiro.services.carne_service import gerar_carne_pdf
         from financeiro.services.boleto_service import BoletoService
-        parcelas = list(contrato_com_parcelas.parcelas.order_by('numero_parcela'))
+        parcelas = _com_boletos_emitidos(contrato_com_parcelas)
 
         pdf_mock = b'%PDF-1.4 MOCK12'
         with patch.object(BoletoService, 'gerar_carne', return_value={'sucesso': True, 'pdf_content': pdf_mock}):
@@ -615,7 +630,7 @@ class TestBoletoServiceGeraCarne:
         """gerar_carne chama POST /api/boleto/multi com dados corretos."""
         from financeiro.services.boleto_service import BoletoService
         imob, conta, imovel, comprador = dominio
-        parcelas = list(contrato_com_parcelas.parcelas.order_by('numero_parcela')[:6])
+        parcelas = _com_boletos_emitidos(contrato_com_parcelas, 6)
 
         pdf_mock = b'%PDF-1.4 MULTI'
 
@@ -647,7 +662,7 @@ class TestBoletoServiceGeraCarne:
         """Banco sem código no mapeamento retorna erro."""
         from financeiro.services.boleto_service import BoletoService
         imob, conta, imovel, comprador = dominio
-        parcelas = list(contrato_com_parcelas.parcelas.order_by('numero_parcela')[:3])
+        parcelas = _com_boletos_emitidos(contrato_com_parcelas, 3)
 
         service = BoletoService()
         with patch.object(service, '_get_banco_brcobranca', return_value=None):
@@ -661,7 +676,7 @@ class TestBoletoServiceGeraCarne:
         import requests as req_lib
         from financeiro.services.boleto_service import BoletoService
         imob, conta, imovel, comprador = dominio
-        parcelas = list(contrato_com_parcelas.parcelas.order_by('numero_parcela')[:3])
+        parcelas = _com_boletos_emitidos(contrato_com_parcelas, 3)
 
         service = BoletoService()
         with patch.object(service, '_montar_dados_boleto', return_value=({

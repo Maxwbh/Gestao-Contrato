@@ -1058,8 +1058,19 @@ class Contrato(TimeStampedModel):
 
         taxa = TabelaJurosContrato.get_juros_para_ciclo(self, 1) or Decimal('0')
 
+        # HU-14: parcela paga nunca muda de valor. O recálculo distribui só o
+        # saldo ainda não amortizado (base − amortização já paga) pelas
+        # parcelas NORMAL em aberto.
+        pagas = list(self.parcelas.filter(tipo_parcela=TipoParcela.NORMAL, pago=True))
+        if pagas:
+            amortizado = sum(
+                (p.amortizacao if p.amortizacao is not None else p.valor_original)
+                for p in pagas
+            )
+            pv = max(pv - amortizado, Decimal('0.01'))
+
         parcelas_qs = self.parcelas.filter(
-            tipo_parcela=TipoParcela.NORMAL
+            tipo_parcela=TipoParcela.NORMAL, pago=False
         ).order_by('numero_parcela')
 
         n = parcelas_qs.count()
@@ -1085,8 +1096,9 @@ class Contrato(TimeStampedModel):
             updates, ['valor_original', 'valor_atual', 'amortizacao', 'juros_embutido']
         )
 
-        # Atualizar valor_parcela_original no contrato
-        if updates:
+        # Atualizar valor_parcela_original no contrato (só quando a 1ª parcela
+        # foi recalculada — com parcelas pagas, o PMT original é histórico)
+        if updates and not pagas:
             self.valor_parcela_original = updates[0].valor_original
             type(self).objects.filter(pk=self.pk).update(
                 valor_parcela_original=self.valor_parcela_original
