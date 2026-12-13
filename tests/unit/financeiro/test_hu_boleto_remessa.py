@@ -823,16 +823,19 @@ class TestOFXReconciliacao:
     """Testa reconciliação OFX com parcelas do banco."""
 
     def test_reconcilia_por_numero_contrato_no_memo(self, contrato_com_parcelas):
-        """P2: número do contrato no MEMO com uma única parcela em aberto → match ALTA.
+        """Critério 2: contrato no MEMO, valor e vencimento (±5 dias) compatíveis
+        com uma única parcela → baixa automática (MEDIA).
 
-        Com mais de uma parcela em aberto o passo é empate (RN-03) — ver
-        tests/unit/financeiro/test_ofx_conciliacao.py.
+        Os demais critérios estão em tests/unit/financeiro/test_ofx_conciliacao.py.
         """
         from financeiro.services.ofx_service import OFXService
         abertas = contrato_com_parcelas.parcelas.filter(pago=False).order_by('numero_parcela')
-        contrato_com_parcelas.parcelas.filter(
-            pk__in=list(abertas.values_list('pk', flat=True)[1:])
-        ).update(pago=True)
+        primeira = abertas.first()
+        contrato_com_parcelas.parcelas.exclude(pk=primeira.pk).update(
+            data_vencimento=date(2027, 1, 5))
+        primeira.data_vencimento = date(2026, 4, 3)
+        primeira.valor_atual = Decimal('8333.33')
+        primeira.save()
         service = OFXService(contrato=contrato_com_parcelas)
 
         with patch('financeiro.services.ofx_service.requests.post',
@@ -840,8 +843,10 @@ class TestOFXReconciliacao:
             resultado = service.processar(OFX_SAMPLE)
 
         reconciliadas = [r for r in resultado['resultados'] if r.reconciliada]
-        assert len(reconciliadas) >= 1
-        assert reconciliadas[0].confianca == 'ALTA'
+        assert len(reconciliadas) == 1
+        assert reconciliadas[0].confianca == 'MEDIA'
+        assert reconciliadas[0].criterio == 2
+        assert reconciliadas[0].parcela.pk == primeira.pk
 
     def test_reconcilia_por_nosso_numero(self, contrato_com_parcelas):
         """P1: nosso_numero no MEMO → match ALTA."""
@@ -898,7 +903,7 @@ class TestOFXReconciliacao:
         assert resultado['resultados'] == []
 
     def test_dry_run_nao_quita(self, contrato_com_parcelas):
-        """dry_run=True: parseia via BRCobrança sem marcar parcelas como pagas."""
+        """dry_run=True: identifica as parcelas sem marcá-las como pagas."""
         from financeiro.services.ofx_service import processar_ofx_upload
 
         with patch('financeiro.services.ofx_service.requests.post',
@@ -910,7 +915,7 @@ class TestOFXReconciliacao:
             )
 
         assert resultado['dry_run'] is True
-        assert 'transacoes' in resultado
+        assert len(resultado['resultados']) == 3
         # Parcelas não devem ter sido quitadas
         assert contrato_com_parcelas.parcelas.filter(pago=True).count() == 0
 

@@ -56,7 +56,7 @@
                         <div class="mb-3 form-check">
                             <input type="checkbox" class="form-check-input" id="dry_run" name="dry_run" value="1">
                             <label class="form-check-label" for="dry_run">
-                                <strong>Simulação</strong> — reconciliar sem quitar parcelas
+                                <strong>Simulação</strong> — mostra o que seria baixado, sem gravar nada
                             </label>
                         </div>
 
@@ -66,6 +66,22 @@
                             </button>
                         </div>
                     </form>
+                </div>
+            </div>
+
+            <!-- Critérios -->
+            <div class="card mb-4">
+                <div class="card-header">
+                    <h6 class="mb-0"><i class="fas fa-list-ol"></i> Como os créditos são identificados</h6>
+                </div>
+                <div class="card-body small">
+                    <ol class="mb-0 ps-3">
+                        <li>Nosso número do boleto e valor compatível — <strong>baixa automática</strong>.</li>
+                        <li>Contrato no histórico, valor e vencimento compatíveis com uma única parcela — <strong>baixa automática</strong>.</li>
+                        <li>Valor com diferença de até R$ 0,10 e vencimento até 5 dias antes ou depois do crédito — <strong>apenas sugere</strong>; confirme a parcela.</li>
+                        <li>Mais de uma parcela possível — <strong>escolha a parcela</strong>.</li>
+                        <li>Nenhuma parcela compatível — <strong>pendente de identificação</strong>; pesquise a parcela.</li>
+                    </ol>
                 </div>
             </div>
 
@@ -103,12 +119,18 @@
                             </div>
                             <div class="col-4">
                                 <div class="fs-3 fw-bold text-success" id="totalReconciliadas">—</div>
-                                <div class="text-muted small">Reconciliadas</div>
+                                <div class="text-muted small" id="rotuloReconciliadas">Baixadas</div>
                             </div>
                             <div class="col-4">
                                 <div class="fs-3 fw-bold text-warning" id="totalNaoReconciliadas">—</div>
-                                <div class="text-muted small">Não reconciliadas</div>
+                                <div class="text-muted small">Não baixadas</div>
                             </div>
+                        </div>
+                        <div class="d-flex flex-wrap gap-2 justify-content-center mt-3 small">
+                            <span class="badge bg-info text-dark">Sugeridas: <span id="totalSugeridas">0</span></span>
+                            <span class="badge bg-warning text-dark">Escolha manual: <span id="totalAmbiguas">0</span></span>
+                            <span class="badge bg-danger">Pendentes de identificação: <span id="totalPendentes">0</span></span>
+                            <span class="badge bg-secondary">Já registradas: <span id="totalJaRegistradas">0</span></span>
                         </div>
                     </div>
                 </div>
@@ -116,7 +138,8 @@
                 <!-- Alerta de simulação -->
                 <div id="alertaDryRun" class="alert alert-warning d-none">
                     <i class="fas fa-exclamation-triangle"></i>
-                    <strong>Modo simulação</strong> — nenhuma parcela foi quitada.
+                    <strong>Modo simulação</strong> — nada foi gravado. As linhas marcadas como
+                    "seria baixada" mostram o que a importação real faria.
                 </div>
 
                 <!-- Detalhes das transações -->
@@ -131,9 +154,10 @@
                                     <tr>
                                         <th>Data</th>
                                         <th>Valor</th>
-                                        <th>MEMO</th>
-                                        <th>Confiança</th>
+                                        <th>Histórico</th>
+                                        <th>Situação</th>
                                         <th>Parcela</th>
+                                        <th></th>
                                     </tr>
                                 </thead>
                                 <tbody id="tabelaTransacoes"></tbody>
@@ -151,19 +175,230 @@
         </div>
     </div>
 </div>
+
+<!-- Escolha manual da parcela (D05) -->
+<div class="modal fade" id="modalEscolha" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title"><i class="fas fa-hand-pointer me-2"></i>Escolher a parcela deste crédito</h5>
+                <button type="button" class="btn-close modal-close"></button>
+            </div>
+            <div class="modal-body">
+                <p class="mb-2" id="escolhaCredito"></p>
+                <p class="text-muted small mb-3" id="escolhaMotivo"></p>
+
+                <div class="table-responsive mb-3">
+                    <table class="table table-sm table-hover mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                <th>Selecionar</th>
+                                <th>Contrato</th>
+                                <th>Parcela</th>
+                                <th>Vencimento</th>
+                                <th class="text-end">Valor</th>
+                            </tr>
+                        </thead>
+                        <tbody id="escolhaCandidatas"></tbody>
+                    </table>
+                </div>
+
+                <label class="form-label small mb-1" for="escolhaBusca">Pesquisar outra parcela em aberto desta imobiliária</label>
+                <div class="input-group input-group-sm mb-2">
+                    <input type="text" class="form-control" id="escolhaBusca"
+                           placeholder="Número do contrato ou nome do comprador">
+                    <button type="button" class="btn btn-outline-secondary" id="btnEscolhaBuscar">
+                        <i class="fas fa-search"></i> Pesquisar
+                    </button>
+                </div>
+                <div class="small text-muted" id="escolhaBuscaInfo"></div>
+                <div class="alert alert-danger small d-none mt-2" id="escolhaErro"></div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary modal-close">Cancelar</button>
+                <button type="button" class="btn btn-success" id="btnEscolhaConfirmar" disabled>
+                    <i class="fas fa-check"></i> Confirmar baixa
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
 {% endblock %}
 
 {% block extra_js %}
 <script>
-const CONFIANCA_BADGES = {
-    'ALTA':           'bg-success',
-    'MEDIA':          'bg-warning text-dark',
-    'BAIXA':          'bg-secondary',
-    'NAO_ENCONTRADA': 'bg-danger',
-    'AMBIGUA':        'bg-warning text-dark',
-    'DUPLICADA':      'bg-secondary',
-    'ERRO':           'bg-danger',
+const SITUACOES = {
+    'ALTA':           ['bg-success', 'Baixa automática (nosso número)'],
+    'MEDIA':          ['bg-success', 'Baixa automática (contrato)'],
+    'SUGERIDA':       ['bg-info text-dark', 'Sugerida — confirme'],
+    'AMBIGUA':        ['bg-warning text-dark', 'Escolha manual'],
+    'NAO_ENCONTRADA': ['bg-danger', 'Pendente de identificação'],
+    'JA_PAGA':        ['bg-secondary', 'Parcela já paga'],
+    'DUPLICADA':      ['bg-secondary', 'Já importada'],
+    'ERRO':           ['bg-danger', 'Erro na baixa'],
+    'MANUAL':         ['bg-success', 'Baixada por escolha manual'],
 };
+const URL_BUSCA = "{% url 'financeiro:ofx_buscar_parcelas' %}";
+const URL_CONFIRMAR = "{% url 'financeiro:ofx_conciliar_manual' %}";
+const CSRF = document.querySelector('#ofxForm [name=csrfmiddlewaretoken]').value;
+
+let ultimoResultado = null;
+let escolhaAtual = null;  // índice da transação em ultimoResultado.resultados
+
+function esc(texto) {
+    const div = document.createElement('div');
+    div.textContent = texto == null ? '' : String(texto);
+    return div.innerHTML;
+}
+function brl(valor) {
+    return Number(valor || 0).toLocaleString('pt-BR', {style: 'currency', currency: 'BRL'});
+}
+function dataBr(iso) {
+    if (!iso) return '';
+    const [a, m, d] = iso.split('-');
+    return `${d}/${m}/${a}`;
+}
+function descParcela(p) {
+    const total = p.total_parcelas ? `/${p.total_parcelas}` : '';
+    return `Contrato ${esc(p.numero_contrato)} — Parcela ${esc(p.numero_parcela)}${total}`;
+}
+
+function renderResultado(data) {
+    ultimoResultado = data;
+    document.getElementById('alertaDryRun').classList.toggle('d-none', !data.dry_run);
+    document.getElementById('rotuloReconciliadas').textContent = data.dry_run ? 'Seriam baixadas' : 'Baixadas';
+    document.getElementById('totalTransacoes').textContent = data.total_transacoes;
+    document.getElementById('totalReconciliadas').textContent = data.reconciliadas;
+    document.getElementById('totalNaoReconciliadas').textContent = data.nao_reconciliadas;
+    document.getElementById('totalSugeridas').textContent = data.sugeridas || 0;
+    document.getElementById('totalAmbiguas').textContent = data.ambiguas || 0;
+    document.getElementById('totalPendentes').textContent = data.pendentes || 0;
+    document.getElementById('totalJaRegistradas').textContent = (data.duplicadas || 0) + (data.ja_pagas || 0);
+    document.getElementById('badgeParser').textContent = 'Parser: BRCobrança';
+
+    const tbody = document.getElementById('tabelaTransacoes');
+    tbody.innerHTML = (data.resultados || []).map((r, i) => {
+        const conf = r.confianca || 'NAO_ENCONTRADA';
+        const [badge, rotulo] = SITUACOES[conf] || ['bg-secondary', conf];
+        let parcela = r.parcela ? descParcela(r.parcela) : esc(r.motivo || '—');
+        if (r.simulada) parcela += ' <span class="badge bg-light text-dark border">seria baixada</span>';
+        else if (r.parcela) parcela += `<div class="text-muted">${esc(r.motivo || '')}</div>`;
+        const acao = r.token_escolha
+            ? `<button type="button" class="btn btn-sm btn-outline-primary" onclick="abrirEscolha(${i})">
+                   <i class="fas fa-hand-pointer"></i> Escolher parcela</button>`
+            : '';
+        const linha = r.reconciliada ? 'table-success' : (conf === 'AMBIGUA' || conf === 'SUGERIDA' ? 'table-warning' : '');
+        return `<tr class="${linha}" id="linhaTx${i}">
+            <td>${esc(dataBr(r.data))}</td>
+            <td>${esc(brl(r.valor))}</td>
+            <td class="text-truncate" style="max-width:180px" title="${esc(r.memo)}">${esc(r.memo)}</td>
+            <td><span class="badge ${badge}">${esc(rotulo)}</span></td>
+            <td class="small">${parcela}</td>
+            <td>${acao}</td>
+        </tr>`;
+    }).join('');
+    document.getElementById('resultado').classList.remove('d-none');
+}
+
+function linhaCandidata(p, marcada) {
+    return `<tr>
+        <td><input type="radio" class="form-check-input" name="parcelaEscolhida" value="${Number(p.id)}"
+                   ${marcada ? 'checked' : ''} onchange="document.getElementById('btnEscolhaConfirmar').disabled=false"></td>
+        <td>${esc(p.numero_contrato)}<div class="text-muted small">${esc(p.comprador)}</div></td>
+        <td>${esc(p.numero_parcela)}${p.total_parcelas ? '/' + esc(p.total_parcelas) : ''}</td>
+        <td>${esc(dataBr(p.vencimento))}</td>
+        <td class="text-end">${esc(brl(p.valor))}</td>
+    </tr>`;
+}
+
+function abrirEscolha(indice) {
+    const r = ultimoResultado.resultados[indice];
+    escolhaAtual = indice;
+    document.getElementById('escolhaCredito').innerHTML =
+        `Crédito de <strong>${esc(brl(r.valor))}</strong> em <strong>${esc(dataBr(r.data))}</strong>` +
+        (r.memo ? ` — ${esc(r.memo)}` : '');
+    document.getElementById('escolhaMotivo').textContent = r.motivo || '';
+    const cands = r.candidatas || [];
+    document.getElementById('escolhaCandidatas').innerHTML = cands.length
+        ? cands.map(p => linhaCandidata(p, false)).join('')
+        : '<tr><td colspan="5" class="text-muted small">Nenhuma parcela candidata. Pesquise abaixo.</td></tr>';
+    document.getElementById('escolhaBusca').value = '';
+    document.getElementById('escolhaBuscaInfo').textContent = '';
+    document.getElementById('escolhaErro').classList.add('d-none');
+    document.getElementById('btnEscolhaConfirmar').disabled = true;
+    bootstrap.Modal.getOrCreateInstance('#modalEscolha').show();
+}
+
+async function buscarParcelas() {
+    const termo = document.getElementById('escolhaBusca').value.trim();
+    const info = document.getElementById('escolhaBuscaInfo');
+    if (termo.length < 2) { info.textContent = 'Digite ao menos 2 caracteres.'; return; }
+    info.textContent = 'Pesquisando…';
+    const params = new URLSearchParams({imobiliaria_id: ultimoResultado.imobiliaria_id, q: termo});
+    try {
+        const resp = await fetch(`${URL_BUSCA}?${params}`, {headers: {'X-Requested-With': 'XMLHttpRequest'}});
+        const data = await resp.json();
+        if (!data.sucesso) { info.textContent = data.erro || 'Falha na pesquisa.'; return; }
+        const r = ultimoResultado.resultados[escolhaAtual];
+        const ja = new Set((r.candidatas || []).map(p => p.id));
+        const novas = data.parcelas.filter(p => !ja.has(p.id));
+        const tbody = document.getElementById('escolhaCandidatas');
+        if (!(r.candidatas || []).length) tbody.innerHTML = '';
+        tbody.insertAdjacentHTML('beforeend', novas.map(p => linhaCandidata(p, false)).join(''));
+        (r.candidatas = r.candidatas || []).push(...novas);
+        info.textContent = novas.length
+            ? `${novas.length} parcela(s) adicionada(s) à lista.` + (data.mais_resultados ? ' Refine a pesquisa para ver outras.' : '')
+            : 'Nenhuma outra parcela em aberto encontrada.';
+    } catch (err) {
+        info.textContent = 'Erro de comunicação: ' + err.message;
+    }
+}
+
+async function confirmarEscolha() {
+    const marcada = document.querySelector('input[name=parcelaEscolhida]:checked');
+    if (!marcada) return;
+    const r = ultimoResultado.resultados[escolhaAtual];
+    const btn = document.getElementById('btnEscolhaConfirmar');
+    const erro = document.getElementById('escolhaErro');
+    btn.disabled = true;
+    erro.classList.add('d-none');
+    const body = new FormData();
+    body.append('token', r.token_escolha);
+    body.append('parcela_id', marcada.value);
+    try {
+        const resp = await fetch(URL_CONFIRMAR, {method: 'POST', body, headers: {'X-CSRFToken': CSRF}});
+        let data = {};
+        try { data = await resp.json(); } catch (e) { data = {}; }
+        if (!resp.ok || !data.sucesso) {
+            erro.textContent = data.erro || (resp.status === 404
+                ? 'Parcela não encontrada para esta imobiliária.'
+                : 'Não foi possível baixar a parcela.');
+            erro.classList.remove('d-none');
+            btn.disabled = false;
+            return;
+        }
+        r.reconciliada = true;
+        r.confianca = 'MANUAL';
+        r.token_escolha = null;
+        r.parcela = data.parcela;
+        r.motivo = 'Escolha manual registrada na auditoria';
+        ultimoResultado.reconciliadas += 1;
+        ultimoResultado.nao_reconciliadas -= 1;
+        renderResultado(ultimoResultado);
+        bootstrap.Modal.getOrCreateInstance('#modalEscolha').hide();
+        if (window.showToast) window.showToast(data.mensagem, 'success');
+    } catch (err) {
+        erro.textContent = 'Erro de comunicação: ' + err.message;
+        erro.classList.remove('d-none');
+        btn.disabled = false;
+    }
+}
+
+document.getElementById('btnEscolhaBuscar').addEventListener('click', buscarParcelas);
+document.getElementById('escolhaBusca').addEventListener('keydown', e => {
+    if (e.key === 'Enter') { e.preventDefault(); buscarParcelas(); }
+});
+document.getElementById('btnEscolhaConfirmar').addEventListener('click', confirmarEscolha);
 
 document.getElementById('ofxForm').addEventListener('submit', async function(e) {
     e.preventDefault();
@@ -190,50 +425,7 @@ document.getElementById('ofxForm').addEventListener('submit', async function(e) 
             alert('Erro: ' + (data.erro || 'Falha desconhecida'));
             return;
         }
-
-        // Dry-run retorna estrutura diferente
-        if (data.dry_run) {
-            document.getElementById('alertaDryRun').classList.remove('d-none');
-            document.getElementById('totalTransacoes').textContent = data.total_transacoes || 0;
-            document.getElementById('totalReconciliadas').textContent = '—';
-            document.getElementById('totalNaoReconciliadas').textContent = '—';
-            const tbody = document.getElementById('tabelaTransacoes');
-            tbody.innerHTML = (data.transacoes || []).map(t =>
-                `<tr>
-                    <td>${t.data || ''}</td>
-                    <td>R$ ${parseFloat(t.valor).toFixed(2)}</td>
-                    <td class="text-truncate" style="max-width:200px" title="${t.memo}">${t.memo}</td>
-                    <td>—</td>
-                    <td>—</td>
-                </tr>`
-            ).join('');
-        } else {
-            document.getElementById('alertaDryRun').classList.add('d-none');
-            document.getElementById('totalTransacoes').textContent = data.total_transacoes;
-            document.getElementById('totalReconciliadas').textContent = data.reconciliadas;
-            document.getElementById('totalNaoReconciliadas').textContent = data.nao_reconciliadas;
-
-            document.getElementById('badgeParser').textContent = 'Parser: BRCobrança';
-
-            const tbody = document.getElementById('tabelaTransacoes');
-            tbody.innerHTML = (data.resultados || []).map(r => {
-                const conf = r.confianca || 'NAO_ENCONTRADA';
-                const badge = CONFIANCA_BADGES[conf] || 'bg-secondary';
-                const parcela = r.parcela
-                    ? `Contrato ${r.parcela.numero_contrato} — Parcela ${r.parcela.numero_parcela}`
-                    : (r.motivo || '—');
-                return `<tr class="${r.reconciliada ? 'table-success' : ''}">
-                    <td>${r.data || ''}</td>
-                    <td>R$ ${parseFloat(r.valor || 0).toFixed(2)}</td>
-                    <td class="text-truncate" style="max-width:180px" title="${r.memo}">${r.memo || ''}</td>
-                    <td><span class="badge ${badge}">${conf}</span></td>
-                    <td class="small">${parcela}</td>
-                </tr>`;
-            }).join('');
-        }
-
-        document.getElementById('resultado').classList.remove('d-none');
-
+        renderResultado(data);
     } catch (err) {
         document.getElementById('loading').classList.add('d-none');
         alert('Erro de comunicação: ' + err.message);

@@ -128,6 +128,8 @@ urlpatterns = [
     # OFX — Importação de Extrato Bancário
     # ==========================================================================
     path('cnab/ofx/upload/', views.upload_ofx, name='upload_ofx'),
+    path('cnab/ofx/parcelas/', views.ofx_buscar_parcelas, name='ofx_buscar_parcelas'),
+    path('cnab/ofx/conciliar-manual/', views.ofx_conciliar_manual, name='ofx_conciliar_manual'),
 
     # CNAB - Arquivos de Retorno
     path('cnab/retorno/', views.listar_arquivos_retorno, name='listar_retornos'),
