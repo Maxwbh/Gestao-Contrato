@@ -38,6 +38,7 @@ urlpatterns = [
     # ==========================================================================
     path('boletos/', views.meus_boletos, name='meus_boletos'),
     path('boletos/<int:parcela_id>/download/', views.download_boleto, name='download_boleto'),
+    path('boletos/<int:parcela_id>/segunda-via/', views.download_segunda_via, name='download_segunda_via'),
     path('boletos/<int:parcela_id>/visualizar/', views.visualizar_boleto, name='visualizar_boleto'),
 
     # ==========================================================================
