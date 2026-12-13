@@ -37,6 +37,239 @@ def _tem_boleto_ativo(parcela) -> bool:
     return bool(parcela.nosso_numero or parcela.cobranca_id)
 
 
+class CarneIndisponivel(RuntimeError):
+    """
+    D19 — o carnê não pôde ser montado, sem nenhum efeito bancário a mais.
+
+    `parcelas` identifica as parcelas com problema (contrato e número) e
+    `contingencia_zip` indica que os PDFs individuais podem ser baixados em ZIP.
+    """
+
+    def __init__(self, mensagem, parcelas=None, contingencia_zip=True):
+        super().__init__(mensagem)
+        self.parcelas = list(parcelas or [])
+        self.contingencia_zip = contingencia_zip
+
+
+class ConsolidacaoIndisponivel(CarneIndisponivel):
+    """Biblioteca de PDF (pypdf) ausente: não dá para juntar vários PDFs em um."""
+
+
+class PdfInvalidoParcela(CarneIndisponivel):
+    """PDF vazio, corrompido ou indisponível de uma ou mais parcelas."""
+
+
+MSG_CONSOLIDACAO_INDISPONIVEL = (
+    'A consolidação dos boletos em um único carnê está indisponível neste servidor. '
+    'Nenhuma nova cobrança foi registrada. Baixe os PDFs individuais dos boletos em ZIP.'
+)
+
+
+def _pypdf_disponivel() -> bool:
+    try:
+        import pypdf  # noqa: F401
+    except ImportError:
+        return False
+    return True
+
+
+def _identificar(parcelas, contrato=None):
+    """[{'contrato': numero, 'numero_parcela': n}] e o rótulo legível."""
+    itens = []
+    for p in parcelas:
+        c = contrato or p.contrato
+        itens.append({'contrato': str(c.numero_contrato), 'numero_parcela': p.numero_parcela})
+    if len(itens) == 1:
+        rotulo = f'parcela {itens[0]["numero_parcela"]} do contrato {itens[0]["contrato"]}'
+    else:
+        nums = ', '.join(str(i['numero_parcela']) for i in itens)
+        contratos = sorted({i['contrato'] for i in itens})
+        rotulo = f'parcelas {nums} do contrato {", ".join(contratos)}'
+    return itens, rotulo
+
+
+def _pdf_valido(pdf) -> bool:
+    """True se `pdf` é um PDF legível com ao menos uma página."""
+    if not pdf:
+        return False
+    pdf = bytes(pdf)
+    if not _pypdf_disponivel():
+        # Sem a biblioteca só dá para conferir a assinatura do arquivo.
+        return b'%PDF' in pdf[:1024]
+    import io
+    from pypdf import PdfReader
+    try:
+        return len(PdfReader(io.BytesIO(pdf)).pages) > 0
+    except Exception:  # noqa: BLE001 — qualquer erro de leitura = PDF inválido
+        return False
+
+
+def _validar_pdf(pdf, parcelas, contrato, emitidas_agora=False):
+    if _pdf_valido(pdf):
+        return bytes(pdf)
+    itens, rotulo = _identificar(parcelas, contrato)
+    if emitidas_agora:
+        detalhe = ('O carnê não foi montado. Os boletos já emitidos serão reaproveitados '
+                   'na próxima tentativa, sem nova cobrança.')
+    else:
+        detalhe = 'O carnê não foi montado e nenhuma nova cobrança foi registrada.'
+    if len(itens) == 1:
+        inicio, fim = f'O PDF do boleto da {rotulo} está', 'dessa parcela'
+    else:
+        inicio, fim = f'O PDF dos boletos das {rotulo} está', 'dessas parcelas'
+    raise PdfInvalidoParcela(
+        f'{inicio} vazio ou corrompido. {detalhe} '
+        f'Baixe os PDFs individuais em ZIP ou a segunda via {fim}.',
+        parcelas=itens,
+    )
+
+
+def _conta_principal(contrato):
+    imob = getattr(contrato, 'imobiliaria', None)
+    return imob.contas_bancarias.filter(ativo=True, principal=True).first() if imob else None
+
+
+class _PlanoCarne:
+    """
+    Carnê de um contrato em duas etapas, para que uma falha de PDF nunca deixe
+    cobrança nova registrada (D19):
+
+    1. `preparar()` — sem efeito bancário: filtra as parcelas, confere conta e
+       bloqueios, e monta e valida o PDF de todos os títulos JÁ emitidos.
+    2. `concluir()` — emite (uma única vez) as parcelas ainda sem boleto e
+       devolve a lista de PDFs na ordem das parcelas.
+    """
+
+    def __init__(self, parcelas, contrato):
+        self.contrato = contrato
+        self.parcelas = list(parcelas)
+        self.segmentos = []    # [(chave, conta, [parcelas])]
+        self.pdfs = {}         # índice do segmento -> PDF validado
+        self.sem_boleto = []
+
+    def _conta(self, parcela):
+        return parcela.conta_bancaria or self.conta_principal
+
+    def preparar(self):
+        contrato = self.contrato
+        if not self.parcelas:
+            raise ValueError('Nenhuma parcela informada para gerar o carnê')
+        self.parcelas = [p for p in self.parcelas if _parcela_entra_no_carne(p)]
+        if not self.parcelas:
+            raise ValueError(
+                'Nenhuma parcela em aberto para o carnê: parcelas pagas ou com boleto '
+                'cancelado não entram no carnê.'
+            )
+
+        self.conta_principal = _conta_principal(contrato)
+        if any(not self._conta(p) for p in self.parcelas):
+            raise RuntimeError(
+                f'Sem conta bancária ativa para o contrato {contrato.pk}. '
+                'Configure uma conta bancária principal para a imobiliária.'
+            )
+
+        self.sem_boleto = [p for p in self.parcelas if not _tem_boleto_ativo(p)]
+        bloqueadas = []
+        if self.sem_boleto and hasattr(contrato, 'pode_gerar_boleto'):
+            for p in self.sem_boleto:
+                pode, motivo = contrato.pode_gerar_boleto(p.numero_parcela)
+                if not pode:
+                    bloqueadas.append(f'parcela {p.numero_parcela}: {motivo}')
+        if bloqueadas:
+            raise RuntimeError(
+                'Não é possível emitir o boleto de parcelas do carnê — ' + '; '.join(bloqueadas)
+            )
+
+        # Trechos contíguos de mesma origem, na ordem das parcelas. Títulos já
+        # emitidos e a emitir ficam em trechos separados: os primeiros são
+        # montados e validados aqui, antes de qualquer emissão.
+        novos = {p.pk for p in self.sem_boleto}
+        for p in self.parcelas:
+            conta = self._conta(p)
+            api = _e_conta_api(conta)
+            if p.pk in novos:
+                chave = ('carne_api', conta.pk) if api else ('novo_offline', conta.pk)
+            else:
+                chave = ('pdf_registrado', p.pk) if api else ('offline', conta.pk)
+            if self.segmentos and self.segmentos[-1][0] == chave:
+                self.segmentos[-1][2].append(p)
+            else:
+                self.segmentos.append((chave, conta, [p]))
+
+        from financeiro.services.boleto_service import BoletoService
+        self.service = BoletoService()
+        for i, (chave, conta, lista) in enumerate(self.segmentos):
+            if chave[0] == 'pdf_registrado':
+                try:
+                    pdf = _pdf_boleto_registrado(lista[0], conta)
+                except RuntimeError as exc:
+                    itens, _ = _identificar(lista, contrato)
+                    raise PdfInvalidoParcela(
+                        f'{exc} Nenhuma nova cobrança foi registrada.', parcelas=itens,
+                    ) from exc
+                self.pdfs[i] = _validar_pdf(pdf, lista, contrato)
+            elif chave[0] == 'offline':
+                pdf = _reimprimir_offline(self.service, lista, conta, contrato)
+                self.pdfs[i] = _validar_pdf(pdf, lista, contrato)
+        return self
+
+    @property
+    def total_pdfs(self) -> int:
+        """Quantos PDFs o carnê terá (o POST /carne de uma conta gera um só)."""
+        vistos = set()
+        total = 0
+        for chave, _, _ in self.segmentos:
+            if chave[0] == 'carne_api':
+                if chave in vistos:
+                    continue
+                vistos.add(chave)
+            total += 1
+        return total
+
+    def concluir(self) -> list:
+        contrato = self.contrato
+        # ── Emite (uma única vez) apenas as parcelas ainda sem boleto ────────
+        pdf_carne_api = {}  # conta.pk -> PDF do carnê registrado
+        novos_api = {}      # conta.pk -> (conta, [parcelas])
+        falhas = []
+        for p in self.sem_boleto:
+            conta = self._conta(p)
+            if _e_conta_api(conta):
+                novos_api.setdefault(conta.pk, (conta, []))[1].append(p)
+                continue
+            try:
+                r = p.gerar_boleto(conta_bancaria=conta, enviar_email=False)
+            except Exception as exc:  # noqa: BLE001 — reportado ao usuário abaixo
+                logger.exception('[Carnê] erro ao emitir boleto da parcela pk=%s', p.pk)
+                r = {'sucesso': False, 'erro': str(exc)}
+            if not r or not r.get('sucesso'):
+                falhas.append(f'parcela {p.numero_parcela}: {(r or {}).get("erro", "erro desconhecido")}')
+
+        for conta_pk, (conta, lista) in novos_api.items():
+            pdf_carne_api[conta_pk] = (_gerar_carne_via_boleto_api(lista, contrato, conta), lista)
+
+        if falhas:
+            raise RuntimeError(
+                'Não foi possível emitir o boleto de parcelas do carnê — ' + '; '.join(falhas)
+            )
+
+        # ── PDFs dos títulos recém-emitidos, na ordem das parcelas ───────────
+        pdfs = []
+        carnes_api_incluidos = set()
+        for i, (chave, conta, lista) in enumerate(self.segmentos):
+            if i in self.pdfs:
+                pdfs.append(self.pdfs[i])
+            elif chave[0] == 'carne_api':
+                if chave not in carnes_api_incluidos:
+                    carnes_api_incluidos.add(chave)
+                    pdf, emitidas = pdf_carne_api[conta.pk]
+                    pdfs.append(_validar_pdf(pdf, emitidas, contrato, emitidas_agora=True))
+            else:  # novo_offline
+                pdf = _reimprimir_offline(self.service, lista, conta, contrato)
+                pdfs.append(_validar_pdf(pdf, lista, contrato, emitidas_agora=True))
+        return pdfs
+
+
 def gerar_carne_pdf(parcelas, contrato) -> bytes:
     """
     Gera o carnê PDF das parcelas em aberto do contrato.
@@ -54,103 +287,20 @@ def gerar_carne_pdf(parcelas, contrato) -> bytes:
       registradas via POST /carne (BAPI-37); as que já têm usam o PDF do título
       registrado (gravado na parcela ou consultado no gateway).
 
-    Levanta ValueError se não houver parcela elegível e RuntimeError se a API
-    estiver indisponível ou a emissão for bloqueada/falhar.
+    D19: um único PDF é entregue como está; vários são consolidados com pypdf.
+    Antes de emitir qualquer parcela, confere se a consolidação é possível e
+    monta/valida os PDFs dos títulos existentes — falha aí levanta
+    CarneIndisponivel sem nenhuma cobrança nova.
+
+    Levanta ValueError se não houver parcela elegível, CarneIndisponivel
+    (subclasse de RuntimeError) se a montagem falhar sem efeito bancário e
+    RuntimeError se a API estiver indisponível ou a emissão for bloqueada/falhar.
     """
-    from financeiro.services.boleto_service import BoletoService
-
-    parcelas_list = list(parcelas)
-    if not parcelas_list:
-        raise ValueError('Nenhuma parcela informada para gerar o carnê')
-
-    parcelas_list = [p for p in parcelas_list if _parcela_entra_no_carne(p)]
-    if not parcelas_list:
-        raise ValueError(
-            'Nenhuma parcela em aberto para o carnê: parcelas pagas ou com boleto '
-            'cancelado não entram no carnê.'
-        )
-
-    imob = getattr(contrato, 'imobiliaria', None)
-    conta_principal = (imob.contas_bancarias.filter(ativo=True, principal=True).first()
-                       if imob else None)
-
-    def _conta_da_parcela(parcela):
-        return parcela.conta_bancaria or conta_principal
-
-    if any(not _conta_da_parcela(p) for p in parcelas_list):
-        raise RuntimeError(
-            f'Sem conta bancária ativa para o contrato {contrato.pk}. '
-            'Configure uma conta bancária principal para a imobiliária.'
-        )
-
-    # ── 1. Emite (uma única vez) apenas as parcelas ainda sem boleto ─────────
-    sem_boleto = [p for p in parcelas_list if not _tem_boleto_ativo(p)]
-    bloqueadas = []
-    if sem_boleto and hasattr(contrato, 'pode_gerar_boleto'):
-        for p in sem_boleto:
-            pode, motivo = contrato.pode_gerar_boleto(p.numero_parcela)
-            if not pode:
-                bloqueadas.append(f'parcela {p.numero_parcela}: {motivo}')
-    if bloqueadas:
-        raise RuntimeError(
-            'Não é possível emitir o boleto de parcelas do carnê — ' + '; '.join(bloqueadas)
-        )
-
-    pdf_carne_api = {}  # parcela.pk -> (chave do segmento, PDF do carnê registrado)
-    novos_api = {}      # conta.pk -> (conta, [parcelas])
-    falhas = []
-    for p in sem_boleto:
-        conta = _conta_da_parcela(p)
-        if _e_conta_api(conta):
-            novos_api.setdefault(conta.pk, (conta, []))[1].append(p)
-            continue
-        try:
-            r = p.gerar_boleto(conta_bancaria=conta, enviar_email=False)
-        except Exception as exc:  # noqa: BLE001 — reportado ao usuário abaixo
-            logger.exception('[Carnê] erro ao emitir boleto da parcela pk=%s', p.pk)
-            r = {'sucesso': False, 'erro': str(exc)}
-        if not r or not r.get('sucesso'):
-            falhas.append(f'parcela {p.numero_parcela}: {(r or {}).get("erro", "erro desconhecido")}')
-
-    for conta_pk, (conta, lista) in novos_api.items():
-        pdf = _gerar_carne_via_boleto_api(lista, contrato, conta)
-        for p in lista:
-            pdf_carne_api[p.pk] = (('carne_api', conta_pk), pdf)
-
-    if falhas:
-        raise RuntimeError(
-            'Não foi possível emitir o boleto de parcelas do carnê — ' + '; '.join(falhas)
-        )
-
-    # ── 2. Monta o PDF reimprimindo os títulos, na ordem das parcelas ────────
-    segmentos = []  # [(chave, conta, [parcelas])] — trechos contíguos de mesma origem
-    for p in parcelas_list:
-        conta = _conta_da_parcela(p)
-        if p.pk in pdf_carne_api:
-            chave = pdf_carne_api[p.pk][0]
-        elif _e_conta_api(conta):
-            chave = ('pdf_registrado', p.pk)
-        else:
-            chave = ('offline', conta.pk)
-        if segmentos and segmentos[-1][0] == chave:
-            segmentos[-1][2].append(p)
-        else:
-            segmentos.append((chave, conta, [p]))
-
-    pdfs = []
-    carnes_api_incluidos = set()
-    service = BoletoService()
-    for chave, conta, lista in segmentos:
-        if chave[0] == 'carne_api':
-            if chave not in carnes_api_incluidos:
-                carnes_api_incluidos.add(chave)
-                pdfs.append(pdf_carne_api[lista[0].pk][1])
-        elif chave[0] == 'pdf_registrado':
-            pdfs.append(_pdf_boleto_registrado(lista[0], conta))
-        else:
-            pdfs.append(_reimprimir_offline(service, lista, conta, contrato))
-
-    pdfs = [pdf for pdf in pdfs if pdf]
+    plano = _PlanoCarne(parcelas, contrato)
+    plano.preparar()
+    if plano.total_pdfs > 1 and not _pypdf_disponivel():
+        raise ConsolidacaoIndisponivel(MSG_CONSOLIDACAO_INDISPONIVEL)
+    pdfs = plano.concluir()
     if len(pdfs) == 1:
         return pdfs[0]
     return _concatenar_pdfs(pdfs)
@@ -211,14 +361,11 @@ def _concatenar_pdfs(pdfs) -> bytes:
     try:
         from pypdf import PdfWriter, PdfReader
     except ImportError as exc:
-        raise RuntimeError(
-            'Não foi possível juntar os boletos já emitidos num único carnê neste servidor. '
-            'Baixe o boleto de cada parcela pelo detalhe da parcela.'
-        ) from exc
+        raise ConsolidacaoIndisponivel(MSG_CONSOLIDACAO_INDISPONIVEL) from exc
 
     writer = PdfWriter()
     for pdf in pdfs:
-        for page in PdfReader(io.BytesIO(pdf)).pages:
+        for page in PdfReader(io.BytesIO(bytes(pdf))).pages:
             writer.add_page(page)
     buf = io.BytesIO()
     writer.write(buf)
@@ -288,22 +435,139 @@ def _gerar_carne_via_boleto_api(parcelas_list, contrato, conta) -> bytes:
 def gerar_carne_multiplos_contratos(contratos_parcelas: list) -> bytes:
     """
     Gera carnê PDF consolidado para múltiplos contratos.
-    Cada contrato é processado via BRCobrança; os PDFs são concatenados com pypdf.
-    """
-    from pypdf import PdfWriter, PdfReader
-    import io
 
-    writer = PdfWriter()
+    D19: prepara e valida o carnê de TODOS os contratos (PDFs já emitidos e
+    disponibilidade do pypdf) antes de emitir a parcela sem boleto de qualquer
+    um deles; depois concatena tudo num único PDF.
+    """
+    planos = []
     for item in contratos_parcelas:
-        contrato = item['contrato']
         parcelas_list = list(item['parcelas'])
         if not parcelas_list:
             continue
-        pdf_bytes = gerar_carne_pdf(parcelas_list, contrato)
-        reader = PdfReader(io.BytesIO(pdf_bytes))
-        for page in reader.pages:
-            writer.add_page(page)
+        planos.append(_PlanoCarne(parcelas_list, item['contrato']).preparar())
+    if not planos:
+        raise ValueError('Nenhuma parcela informada para gerar o carnê')
+
+    if sum(p.total_pdfs for p in planos) > 1 and not _pypdf_disponivel():
+        raise ConsolidacaoIndisponivel(MSG_CONSOLIDACAO_INDISPONIVEL)
+
+    pdfs = []
+    for plano in planos:
+        pdfs.extend(plano.concluir())
+    if len(pdfs) == 1:
+        return pdfs[0]
+    return _concatenar_pdfs(pdfs)
+
+
+# ── Contingência: PDFs individuais em ZIP (D19; bug 44) ──────────────────────
+
+def pdf_individual_parcela(parcela, conta=None, service=None) -> bytes:
+    """
+    PDF só do boleto desta parcela, sem emitir nem registrar nada.
+
+    - Conta registrada (C6/Sicoob): o PDF do título registrado.
+    - Conta offline: o arquivo do boleto individual; se só houver a cópia em
+      banco, ela só é usada quando veio da emissão individual (o arquivo tem
+      nome). A cópia gravada pela geração em lote é o PDF do LOTE inteiro
+      (`gerar_boletos_lote`), então o título é reimpresso sozinho pela
+      BRCobrança com o nosso número gravado.
+
+    Levanta RuntimeError se o PDF não puder ser obtido.
+    """
+    conta = conta or parcela.conta_bancaria or _conta_principal(parcela.contrato)
+    if conta is None:
+        raise RuntimeError('sem conta bancária ativa')
+    if _e_conta_api(conta):
+        return _pdf_boleto_registrado(parcela, conta)
+
+    if parcela.boleto_pdf:
+        try:
+            with parcela.boleto_pdf.open('rb') as f:
+                conteudo = f.read()
+            if conteudo:
+                return conteudo
+        except Exception:  # noqa: BLE001 — arquivo ausente no storage
+            logger.warning('[ZIP] PDF da parcela pk=%s ausente no storage', parcela.pk)
+        if parcela.boleto_pdf_db:
+            return bytes(parcela.boleto_pdf_db)
+
+    if not parcela.get_nosso_numero_sequencial(conta):
+        raise RuntimeError('ainda sem boleto emitido')
+    if service is None:
+        from financeiro.services.boleto_service import BoletoService
+        service = BoletoService()
+    r = service.gerar_carne([parcela], conta)
+    if r.get('sucesso') and r.get('pdf_content'):
+        return r['pdf_content']
+    raise RuntimeError(f'não foi possível reimprimir o boleto ({r.get("erro", "erro desconhecido")})')
+
+
+def montar_zip_boletos(parcelas, pendencias=None):
+    """
+    ZIP com um PDF por parcela (o boleto dela, não o carnê/lote inteiro).
+
+    Não emite nem registra cobrança. Parcela cujo PDF não pôde ser obtido ou é
+    inválido fica de fora e é listada em LEIA-ME_pendencias.txt dentro do ZIP.
+
+    Retorna (bytes do zip, parcelas incluídas, pendências). Levanta
+    CarneIndisponivel (sem contingência) se nenhuma parcela puder ser incluída.
+    """
+    import io
+    import zipfile
+    from financeiro.services.boleto_service import BoletoService
+
+    pendencias = list(pendencias or [])
+    service = BoletoService()
+    arquivos = []
+    incluidas = []
+    for p in parcelas:
+        _, rotulo = _identificar([p])
+        try:
+            pdf = pdf_individual_parcela(p, service=service)
+        except Exception as exc:  # noqa: BLE001 — vira pendência no ZIP
+            logger.warning('[ZIP] parcela pk=%s sem PDF: %s', p.pk, exc)
+            pendencias.append(f'{rotulo}: {exc}')
+            continue
+        if not _pdf_valido(pdf):
+            pendencias.append(f'{rotulo}: PDF vazio ou corrompido')
+            continue
+        nome = f'boleto_{p.contrato.numero_contrato}_parcela_{p.numero_parcela:03d}.pdf'
+        arquivos.append((nome, bytes(pdf)))
+        incluidas.append(p)
+
+    if not arquivos:
+        raise CarneIndisponivel(
+            'Nenhum boleto disponível para download. ' + '; '.join(pendencias),
+            contingencia_zip=False,
+        )
 
     buf = io.BytesIO()
-    writer.write(buf)
-    return buf.getvalue()
+    with zipfile.ZipFile(buf, 'w', zipfile.ZIP_DEFLATED) as zf:
+        for nome, conteudo in arquivos:
+            zf.writestr(nome, conteudo)
+        if pendencias:
+            zf.writestr(
+                'LEIA-ME_pendencias.txt',
+                'Boletos não incluídos neste arquivo:\n'
+                + '\n'.join(f'- {x}' for x in pendencias) + '\n',
+            )
+    return buf.getvalue(), incluidas, pendencias
+
+
+def montar_zip_carne(parcelas, contrato=None):
+    """
+    Contingência do carnê (D19): PDFs individuais das parcelas que entrariam
+    no carnê e já têm boleto. Parcela sem boleto NÃO é emitida aqui.
+    """
+    elegiveis = []
+    pendencias = []
+    for p in parcelas:
+        if not _parcela_entra_no_carne(p):
+            continue
+        if not _tem_boleto_ativo(p):
+            _, rotulo = _identificar([p], contrato)
+            pendencias.append(f'{rotulo}: ainda sem boleto emitido')
+            continue
+        elegiveis.append(p)
+    return montar_zip_boletos(elegiveis, pendencias)
