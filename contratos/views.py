@@ -1624,7 +1624,9 @@ def pagar_intermediaria(request, hid):
     if pk is None:
         from django.http import Http404
         raise Http404
-    intermediaria = get_object_or_404(PrestacaoIntermediaria.objects.select_related('contrato'), pk=pk)
+    intermediaria = get_object_or_404(
+        PrestacaoIntermediaria.objects.select_related('contrato__imobiliaria'), pk=pk
+    )
     verificar_acesso_tenant(request, intermediaria.contrato.imobiliaria)
 
     if intermediaria.paga:
@@ -1761,14 +1763,13 @@ def gerar_boleto_intermediaria(request, hid):
                 'bloqueado_reajuste': True
             }, status=400)
 
-    # Conta bancária: a informada precisa ser da imobiliária do contrato
-    # (validada antes de criar a parcela, para não deixar parcela órfã);
-    # sem informar, usa a conta principal da imobiliária.
-    conta_id = request.POST.get('conta_bancaria_id')
+    # Conta bancária: só da imobiliária do contrato (id de outra → 404)
+    conta_id = str(request.POST.get('conta_bancaria_id') or '').strip()
     if conta_id:
+        if not conta_id.isdigit():
+            raise Http404
         conta_bancaria = get_object_or_404(
-            ContaBancaria, pk=conta_id, ativo=True, imobiliaria=contrato.imobiliaria,
-        )
+            ContaBancaria, pk=int(conta_id), ativo=True, imobiliaria=contrato.imobiliaria)
     else:
         conta_bancaria = contrato.imobiliaria.contas_bancarias.filter(
             principal=True, ativo=True
@@ -1812,10 +1813,7 @@ def gerar_boleto_intermediaria(request, hid):
                 intermediaria.parcela_vinculada = parcela
                 intermediaria.save()
 
-        # Gerar boleto
-        if conta_bancaria:
-            resultado = parcela.gerar_boleto(conta_bancaria)
-            if resultado and resultado.get('sucesso'):
+            if not conta_bancaria:
                 return JsonResponse({
                     'sucesso': True,
                     'mensagem': 'Parcela criada. Configure uma conta bancária para gerar o boleto.',
