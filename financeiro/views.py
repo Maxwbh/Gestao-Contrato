@@ -117,30 +117,38 @@ class DashboardFinanceiroView(LoginRequiredMixin, TemplateView):
         context = super().get_context_data(**kwargs)
         hoje = timezone.now().date()
 
-        # Filtro por imobiliária
+        # Filtro por imobiliária — HU-18: só as imobiliárias do usuário
+        # (staff/superuser veem todas); `?imobiliaria=` de outra é ignorado.
         imobiliaria_id = self.request.GET.get('imobiliaria')
-        imobiliarias = Imobiliaria.objects.filter(ativo=True)
+        imobiliarias = _imobs_para_usuario(self.request.user)
+        imob_ids = _imob_ids_restritos(self.request.user)
         imobiliaria_selecionada = None
 
         if imobiliaria_id:
             try:
-                imobiliaria_selecionada = Imobiliaria.objects.get(pk=imobiliaria_id, ativo=True)
-            except Imobiliaria.DoesNotExist:
+                imobiliaria_selecionada = imobiliarias.get(pk=imobiliaria_id)
+            except (Imobiliaria.DoesNotExist, ValueError):
                 pass
 
         # Base queryset de contratos
         contratos_qs = Contrato.objects.all()
+        if imob_ids is not None:
+            contratos_qs = contratos_qs.filter(imobiliaria_id__in=imob_ids)
         if imobiliaria_selecionada:
             contratos_qs = contratos_qs.filter(imobiliaria=imobiliaria_selecionada)
 
         # Base queryset de parcelas
         parcelas_qs = Parcela.objects.all()
+        if imob_ids is not None:
+            parcelas_qs = parcelas_qs.filter(contrato__imobiliaria_id__in=imob_ids)
         if imobiliaria_selecionada:
             parcelas_qs = parcelas_qs.filter(contrato__imobiliaria=imobiliaria_selecionada)
 
         # K-01: Lotes — 1 aggregate em vez de 3 counts
         from core.models import Imovel
         imoveis_qs = Imovel.objects.all()
+        if imob_ids is not None:
+            imoveis_qs = imoveis_qs.filter(imobiliaria_id__in=imob_ids)
         if imobiliaria_selecionada:
             imoveis_qs = imoveis_qs.filter(imobiliaria=imobiliaria_selecionada)
         imovel_counts = imoveis_qs.aggregate(
@@ -340,14 +348,21 @@ def api_dashboard_dados(request):
     # Filtro por imobiliária
     imobiliaria_id = request.GET.get('imobiliaria') or ''
 
-    # Cache por data + imobiliária (5 minutos) — evita múltiplas queries pesadas
-    cache_key = f'dashboard:dados:{hoje.isoformat()}:{imobiliaria_id}'
+    # HU-18: escopo do usuário (None = staff/superuser, sem restrição)
+    imob_ids = _imob_ids_restritos(request.user)
+    escopo_cache = 'todas' if imob_ids is None else (','.join(map(str, sorted(imob_ids))) or 'nenhuma')
+
+    # Cache por data + escopo + imobiliária (5 minutos) — evita múltiplas queries pesadas
+    cache_key = f'dashboard:dados:{hoje.isoformat()}:{escopo_cache}:{imobiliaria_id}'
     cached = cache.get(cache_key)
     if cached is not None:
         return JsonResponse(cached)
 
     parcelas_qs = Parcela.objects.all()
     contratos_qs = Contrato.objects.all()
+    if imob_ids is not None:
+        parcelas_qs = parcelas_qs.filter(contrato__imobiliaria_id__in=imob_ids)
+        contratos_qs = contratos_qs.filter(imobiliaria_id__in=imob_ids)
 
     if imobiliaria_id:
         parcelas_qs = parcelas_qs.filter(contrato__imobiliaria_id=imobiliaria_id)
@@ -541,10 +556,15 @@ def listar_parcelas(request):
         'contrato__imovel__imobiliaria'
     ).order_by(ordering)
 
-    # Dados para os filtros
-    imobiliarias = Imobiliaria.objects.filter(ativo=True).order_by('nome')
+    # Dados para os filtros — HU-18: só o escopo do usuário (staff/superuser veem tudo)
+    imobiliarias = _imobs_para_usuario(request.user).order_by('nome')
     compradores = Comprador.objects.filter(ativo=True).order_by('nome')
     contas_bancarias = ContaBancaria.objects.filter(ativo=True).select_related('imobiliaria').order_by('imobiliaria__nome', 'banco')
+    imob_ids = _imob_ids_restritos(request.user)
+    if imob_ids is not None:
+        parcelas = parcelas.filter(contrato__imobiliaria_id__in=imob_ids)
+        compradores = compradores.filter(contratos__imobiliaria_id__in=imob_ids).distinct()
+        contas_bancarias = contas_bancarias.filter(imobiliaria_id__in=imob_ids)
 
     # Filtro por Status de Pagamento
     status = request.GET.get('status', '')
@@ -993,9 +1013,9 @@ def parcelas_mes_atual(request):
     else:
         ultimo_dia_mes = hoje.replace(month=hoje.month + 1, day=1) - timedelta(days=1)
 
-    # Filtro por imobiliária
+    # Filtro por imobiliária — HU-18: só o escopo do usuário
     imobiliaria_id = request.GET.get('imobiliaria', '')
-    imobiliarias = Imobiliaria.objects.filter(ativo=True).order_by('nome')
+    imobiliarias = _imobs_para_usuario(request.user).order_by('nome')
 
     # Base queryset
     parcelas = Parcela.objects.select_related(
@@ -1007,6 +1027,9 @@ def parcelas_mes_atual(request):
         data_vencimento__gte=primeiro_dia_mes,
         data_vencimento__lte=ultimo_dia_mes
     ).order_by('data_vencimento', 'contrato__imovel__imobiliaria__nome')
+    imob_ids = _imob_ids_restritos(request.user)
+    if imob_ids is not None:
+        parcelas = parcelas.filter(contrato__imobiliaria_id__in=imob_ids)
 
     if imobiliaria_id:
         parcelas = parcelas.filter(contrato__imovel__imobiliaria_id=imobiliaria_id)
@@ -3726,7 +3749,9 @@ def dashboard_conciliacao(request):
     )
     from core.models import Imobiliaria
 
-    imobiliarias = Imobiliaria.objects.filter(ativo=True).order_by('nome')
+    # HU-27: só o escopo do usuário (None = staff/superuser, sem restrição)
+    imobiliarias = _imobs_para_usuario(request.user).order_by('nome')
+    imob_ids = _imob_ids_restritos(request.user)
     imob_id = request.GET.get('imobiliaria')
     periodo = request.GET.get('periodo', '30')  # dias
     try:
@@ -3741,6 +3766,8 @@ def dashboard_conciliacao(request):
         status_boleto__in=[StatusBoleto.GERADO, StatusBoleto.REGISTRADO, StatusBoleto.VENCIDO],
         pago=False,
     ).select_related('contrato', 'contrato__comprador', 'contrato__imobiliaria', 'conta_bancaria')
+    if imob_ids is not None:
+        qs_pendentes = qs_pendentes.filter(contrato__imobiliaria_id__in=imob_ids)
 
     if imob_id:
         qs_pendentes = qs_pendentes.filter(contrato__imobiliaria_id=imob_id)
@@ -3753,6 +3780,8 @@ def dashboard_conciliacao(request):
     qs_hist = HistoricoPagamento.objects.filter(
         data_pagamento__gte=desde,
     ).select_related('parcela', 'parcela__contrato', 'parcela__contrato__comprador')
+    if imob_ids is not None:
+        qs_hist = qs_hist.filter(parcela__contrato__imobiliaria_id__in=imob_ids)
 
     if imob_id:
         qs_hist = qs_hist.filter(parcela__contrato__imobiliaria_id=imob_id)
@@ -3779,7 +3808,10 @@ def dashboard_conciliacao(request):
     # ── Arquivos de retorno CNAB recentes ─────────────────────────────────────
     arquivos_retorno = ArquivoRetorno.objects.filter(
         data_upload__date__gte=desde
-    ).select_related('conta_bancaria', 'conta_bancaria__imobiliaria', 'processado_por').order_by('-data_upload')[:10]
+    ).select_related('conta_bancaria', 'conta_bancaria__imobiliaria', 'processado_por')
+    if imob_ids is not None:
+        arquivos_retorno = arquivos_retorno.filter(conta_bancaria__imobiliaria_id__in=imob_ids)
+    arquivos_retorno = arquivos_retorno.order_by('-data_upload')[:10]
 
     # ── ItemRetornos com erro (não processados) ───────────────────────────────
     itens_erro = ItemRetorno.objects.filter(
@@ -3787,7 +3819,10 @@ def dashboard_conciliacao(request):
         parcela__isnull=False,
     ).exclude(erro_processamento='').select_related(
         'arquivo_retorno', 'parcela', 'parcela__contrato'
-    ).order_by('-id')[:20]
+    )
+    if imob_ids is not None:
+        itens_erro = itens_erro.filter(parcela__contrato__imobiliaria_id__in=imob_ids)
+    itens_erro = itens_erro.order_by('-id')[:20]
 
     context = {
         'total_pendentes': total_pendentes,
