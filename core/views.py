@@ -206,26 +206,42 @@ def dashboard(request):
     inicio_mes = hoje.replace(day=1)
     fim_mes = (inicio_mes + timedelta(days=32)).replace(day=1) - timedelta(days=1)
 
+    # HU-18: escopo do usuário — staff/superuser veem tudo; os demais só as
+    # suas imobiliárias (contagens, listas e chave de cache).
+    imobs = get_imobiliarias_usuario(request.user)
+    if usuario_tem_permissao_total(request.user):
+        escopo_cache = 'todas'
+        parcelas_escopo = Parcela.objects.all()
+        contratos_escopo = Contrato.objects.all()
+        imoveis_escopo = Imovel.objects.all()
+        compradores_escopo = Comprador.objects.all()
+    else:
+        escopo_cache = ','.join(str(i) for i in sorted(imobs.values_list('id', flat=True))) or 'nenhuma'
+        parcelas_escopo = Parcela.objects.filter(contrato__imobiliaria__in=imobs)
+        contratos_escopo = Contrato.objects.filter(imobiliaria__in=imobs)
+        imoveis_escopo = Imovel.objects.filter(imobiliaria__in=imobs)
+        compradores_escopo = Comprador.objects.filter(contratos__imobiliaria__in=imobs).distinct()
+
     # -------------------------------------------------------------------------
     # Agregados com cache de 5 minutos (contagens e somas que não mudam por segundo)
     # -------------------------------------------------------------------------
-    cache_key = f'dashboard:stats:{hoje.isoformat()}'
+    cache_key = f'dashboard:stats:{hoje.isoformat()}:{escopo_cache}'
     stats = cache.get(cache_key)
 
     if stats is None:
-        total_contabilidades = Contabilidade.objects.filter(ativo=True).count()
-        total_imobiliarias = Imobiliaria.objects.filter(ativo=True).count()
-        total_compradores = Comprador.objects.filter(ativo=True).count()
-        total_contratos = Contrato.objects.filter(status=StatusContrato.ATIVO).count()
+        total_contabilidades = get_contabilidades_usuario(request.user).count()
+        total_imobiliarias = imobs.count()
+        total_compradores = compradores_escopo.filter(ativo=True).count()
+        total_contratos = contratos_escopo.filter(status=StatusContrato.ATIVO).count()
 
-        imovel_agg = Imovel.objects.filter(ativo=True).aggregate(
+        imovel_agg = imoveis_escopo.filter(ativo=True).aggregate(
             total=Count('id'),
             disponiveis=Count('id', filter=Q(disponivel=True)),
         )
         total_imoveis = imovel_agg['total']
         imoveis_disponiveis = imovel_agg['disponiveis']
 
-        parcela_agg = Parcela.objects.aggregate(
+        parcela_agg = parcelas_escopo.aggregate(
             vencidas=Count('id', filter=Q(pago=False, data_vencimento__lt=hoje)),
             mes=Count('id', filter=Q(pago=False, data_vencimento__gte=inicio_mes, data_vencimento__lte=fim_mes)),
             valor_recebido=Sum('valor_pago', filter=Q(pago=True, data_pagamento__gte=inicio_mes, data_pagamento__lte=fim_mes)),
@@ -264,13 +280,13 @@ def dashboard(request):
     # Listas detalhadas — consultadas a cada request (pequenas, com .select_related)
     # -------------------------------------------------------------------------
     parcelas_vencidas_lista = list(
-        Parcela.objects.filter(pago=False, data_vencimento__lt=hoje)
+        parcelas_escopo.filter(pago=False, data_vencimento__lt=hoje)
         .select_related('contrato', 'contrato__comprador')
         .order_by('-data_vencimento')[:10]
     )
 
     proximas_parcelas = list(
-        Parcela.objects.filter(
+        parcelas_escopo.filter(
             pago=False,
             data_vencimento__gte=hoje,
             data_vencimento__lte=hoje + timedelta(days=15),
@@ -1248,6 +1264,14 @@ def _imoveis_do_usuario(user):
     return qs
 
 
+def _limitar_imobiliarias_form_imovel(form, user):
+    """HU-22: no cadastro/edição de imóvel, o campo imobiliária só oferece (e só
+    aceita) as imobiliárias do usuário — escolha fora do escopo vira erro do campo."""
+    if not usuario_tem_permissao_total(user) and 'imobiliaria' in form.fields:
+        form.fields['imobiliaria'].queryset = get_imobiliarias_usuario(user)
+    return form
+
+
 class ImovelListView(LoginRequiredMixin, PaginacaoMixin, ListView):
     """Lista todos os imóveis ativos"""
     model = Imovel
@@ -1346,6 +1370,9 @@ class ImovelCreateView(LoginRequiredMixin, CreateView):
     template_name = 'core/imovel_form.html'
     success_url = reverse_lazy('core:listar_imoveis')
 
+    def get_form(self, form_class=None):
+        return _limitar_imobiliarias_form_imovel(super().get_form(form_class), self.request.user)
+
     def get_context_data(self, **kwargs):
         from core.breadcrumbs import bc, bc_dashboard
         context = super().get_context_data(**kwargs)
@@ -1373,7 +1400,11 @@ class ImovelUpdateView(LoginRequiredMixin, UpdateView):
     success_url = reverse_lazy('core:listar_imoveis')
 
     def get_queryset(self):
-        return Imovel.objects.filter(ativo=True)
+        # HU-22: imóvel de outra imobiliária → 404.
+        return _imoveis_do_usuario(self.request.user)
+
+    def get_form(self, form_class=None):
+        return _limitar_imobiliarias_form_imovel(super().get_form(form_class), self.request.user)
 
     def get_context_data(self, **kwargs):
         from core.breadcrumbs import bc, bc_dashboard
@@ -1398,6 +1429,10 @@ class ImovelDeleteView(LoginRequiredMixin, DeleteView):
     """Desativa um imóvel (soft delete)"""
     model = Imovel
     success_url = reverse_lazy('core:listar_imoveis')
+
+    def get_queryset(self):
+        # HU-22: imóvel de outra imobiliária → 404, nunca desativa.
+        return _imoveis_do_usuario(self.request.user)
 
     def form_valid(self, form):
         self.object = self.get_object()
@@ -2652,8 +2687,20 @@ def api_busca_global(request):
 
     resultados = []
 
+    # HU-27: só o escopo do usuário (staff/superuser veem tudo). Comprador não
+    # tem imobiliária própria — pertence a ela pelos contratos.
+    restrito = not usuario_tem_permissao_total(request.user)
+    imobs = get_imobiliarias_usuario(request.user)
+    contratos_qs = _Contrato.objects.all()
+    compradores_qs = _Comprador.objects.all()
+    imoveis_qs = _Imovel.objects.all()
+    if restrito:
+        contratos_qs = contratos_qs.filter(imobiliaria__in=imobs)
+        compradores_qs = compradores_qs.filter(contratos__imobiliaria__in=imobs).distinct()
+        imoveis_qs = imoveis_qs.filter(imobiliaria__in=imobs)
+
     # Contratos
-    contratos = _Contrato.objects.filter(
+    contratos = contratos_qs.filter(
         _Q(numero_contrato__icontains=q) |
         _Q(comprador__nome__icontains=q) |
         _Q(imovel__identificacao__icontains=q) |
@@ -2674,7 +2721,7 @@ def api_busca_global(request):
         })
 
     # Compradores
-    compradores = _Comprador.objects.filter(
+    compradores = compradores_qs.filter(
         _Q(nome__icontains=q) |
         _Q(cpf__icontains=q) |
         _Q(cnpj__icontains=q) |
@@ -2693,7 +2740,7 @@ def api_busca_global(request):
         })
 
     # Imóveis
-    imoveis = _Imovel.objects.filter(
+    imoveis = imoveis_qs.filter(
         _Q(identificacao__icontains=q) |
         _Q(loteamento__icontains=q) |
         _Q(cidade__icontains=q)
@@ -2808,7 +2855,11 @@ def api_poligono_imovel(request, pk):
     GET  → retorna lista de vértices [{ordem, lat, lng}]
     POST → salva/substitui todos os vértices (JSON body: {vertices: [{lat, lng}, ...]})
     """
-    imovel = get_object_or_404(Imovel, pk=pk)
+    # HU-22: imóvel de outra imobiliária → 404 (staff/superuser veem todos).
+    imoveis = Imovel.objects.all()
+    if not usuario_tem_permissao_total(request.user):
+        imoveis = imoveis.filter(imobiliaria__in=get_imobiliarias_usuario(request.user))
+    imovel = get_object_or_404(imoveis, pk=pk)
 
     if request.method == 'GET':
         vertices = imovel.vertices.values('ordem', 'latitude', 'longitude')

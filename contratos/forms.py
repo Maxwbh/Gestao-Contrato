@@ -163,7 +163,7 @@ class ContratoForm(forms.ModelForm):
             'ajuste o cadastro da imobiliária.'
         )
 
-    def __init__(self, *args, **kwargs):
+    def __init__(self, *args, user=None, **kwargs):
         super().__init__(*args, **kwargs)
 
         # Adicionar classes Bootstrap
@@ -178,22 +178,32 @@ class ContratoForm(forms.ModelForm):
 
         # Filtrar apenas imóveis disponíveis (ou o imóvel atual se editando)
         if self.instance and self.instance.pk:
-            self.fields['imovel'].queryset = Imovel.objects.filter(
+            imoveis = Imovel.objects.filter(
                 Q(disponivel=True, ativo=True) |
                 Q(pk=self.instance.imovel_id)
             )
         else:
-            self.fields['imovel'].queryset = Imovel.objects.filter(
+            imoveis = Imovel.objects.filter(
                 disponivel=True, ativo=True
             )
 
-        # Filtrar apenas compradores e imobiliárias ativos
-        self.fields['comprador'].queryset = Comprador.objects.filter(ativo=True)
-        self.fields['imobiliaria'].queryset = Imobiliaria.objects.filter(ativo=True)
-
         # Importar ContaBancaria para o queryset
         from core.models import ContaBancaria
-        self.fields['conta_bancaria_padrao'].queryset = ContaBancaria.objects.filter(ativo=True)
+        imobiliarias = Imobiliaria.objects.filter(ativo=True)
+        contas = ContaBancaria.objects.filter(ativo=True)
+        if user is not None:
+            # HU-01: isolamento — só imobiliárias (e seus imóveis e contas) do
+            # usuário; escolha fora do escopo vira erro de validação do campo.
+            from core.models import get_imobiliarias_usuario
+            imobiliarias = get_imobiliarias_usuario(user)
+            imoveis = imoveis.filter(imobiliaria__in=imobiliarias)
+            contas = contas.filter(imobiliaria__in=imobiliarias)
+
+        # Filtrar apenas compradores e imobiliárias ativos
+        self.fields['imovel'].queryset = imoveis
+        self.fields['comprador'].queryset = Comprador.objects.filter(ativo=True)
+        self.fields['imobiliaria'].queryset = imobiliarias
+        self.fields['conta_bancaria_padrao'].queryset = contas
 
         # Método de cobrança: oferecer somente os métodos HABILITADOS na
         # imobiliária. Antes o select listava todos e o usuário só descobria a

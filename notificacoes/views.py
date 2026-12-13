@@ -10,7 +10,7 @@ from django.contrib.auth.mixins import LoginRequiredMixin
 from django.views.generic import ListView, CreateView, UpdateView, DeleteView
 from django.urls import reverse_lazy
 from django.contrib import messages
-from django.http import JsonResponse, HttpResponse, HttpResponseNotAllowed
+from django.http import Http404, JsonResponse, HttpResponse, HttpResponseNotAllowed
 from django.db.models import Q, Count
 from django.core.paginator import Paginator
 from django.views.decorators.csrf import csrf_exempt
@@ -28,10 +28,49 @@ from .forms import ConfiguracaoEmailForm, ConfiguracaoWhatsAppForm, TemplateNoti
 logger = logging.getLogger(__name__)
 
 
+def _notificacoes_do_usuario(user):
+    """
+    HU-20: histórico de notificações isolado por imobiliária — staff/superuser
+    veem todas; os demais só as de parcelas de contratos das suas imobiliárias.
+    Notificação sem parcela não tem imobiliária identificável e fica só para
+    staff/superuser.
+    """
+    from core.models import usuario_tem_permissao_total, get_imobiliarias_usuario
+    qs = Notificacao.objects.select_related('parcela')
+    if usuario_tem_permissao_total(user):
+        return qs.all()
+    return qs.filter(parcela__contrato__imobiliaria__in=get_imobiliarias_usuario(user))
+
+
+_PERMS_REGUA = {
+    'criar': 'notificacoes.add_regranotificacao',
+    'editar': 'notificacoes.change_regranotificacao',
+    'excluir': 'notificacoes.delete_regranotificacao',
+}
+
+
+def _pode_editar_regua(user, acao='editar'):
+    """
+    HU-20: a régua de cobrança é global (vale para todas as imobiliárias), então
+    só staff/superuser — ou quem recebeu a permissão Django do modelo — altera.
+    """
+    from core.models import usuario_tem_permissao_total
+    return usuario_tem_permissao_total(user) or user.has_perm(_PERMS_REGUA[acao])
+
+
+def _negar_edicao_regua(request, ajax=False):
+    if ajax:
+        return JsonResponse(
+            {'sucesso': False, 'erro': 'Sem permissão para alterar a régua de cobrança.'},
+            status=403)
+    messages.error(request, 'Sem permissão para alterar a régua de cobrança.')
+    return redirect('notificacoes:listar_regras')
+
+
 @login_required
 def listar_notificacoes(request):
-    """Lista todas as notificacoes"""
-    notificacoes = Notificacao.objects.select_related('parcela').all()
+    """Lista as notificacoes das imobiliárias do usuário"""
+    notificacoes = _notificacoes_do_usuario(request.user)
 
     # Filtros
     status = request.GET.get('status')
@@ -901,6 +940,9 @@ def listar_regras_notificacao(request):
         'templates': templates,
         'tipos_gatilho': TipoGatilho.choices,
         'tipos_notificacao': TipoNotificacao.choices,
+        'pode_criar_regra': _pode_editar_regua(request.user, 'criar'),
+        'pode_editar_regra': _pode_editar_regua(request.user, 'editar'),
+        'pode_excluir_regra': _pode_editar_regua(request.user, 'excluir'),
     }
     return render(request, 'notificacoes/regras_notificacao.html', context)
 
@@ -910,6 +952,8 @@ def criar_regra_notificacao(request):
     """Cria uma nova regra de notificação."""
     if request.method != 'POST':
         return redirect('notificacoes:listar_regras')
+    if not _pode_editar_regua(request.user, 'criar'):
+        return _negar_edicao_regua(request)
 
     nome = request.POST.get('nome', '').strip()
     tipo_gatilho = request.POST.get('tipo_gatilho', '')
@@ -947,6 +991,8 @@ def editar_regra_notificacao(request, pk):
 
     if request.method != 'POST':
         return redirect('notificacoes:listar_regras')
+    if not _pode_editar_regua(request.user, 'editar'):
+        return _negar_edicao_regua(request)
 
     regra.nome = request.POST.get('nome', regra.nome).strip()
     regra.tipo_gatilho = request.POST.get('tipo_gatilho', regra.tipo_gatilho)
@@ -973,6 +1019,8 @@ def excluir_regra_notificacao(request, pk):
     """Exclui uma regra de notificação."""
     regra = get_object_or_404(RegraNotificacao, pk=pk)
     if request.method == 'POST':
+        if not _pode_editar_regua(request.user, 'excluir'):
+            return _negar_edicao_regua(request)
         nome = regra.nome
         regra.delete()
         messages.success(request, f'Regra "{nome}" excluída.')
@@ -984,6 +1032,8 @@ def toggle_regra_notificacao(request, pk):
     """Ativa/desativa uma regra via AJAX (POST)."""
     regra = get_object_or_404(RegraNotificacao, pk=pk)
     if request.method == 'POST':
+        if not _pode_editar_regua(request.user, 'editar'):
+            return _negar_edicao_regua(request, ajax=True)
         regra.ativo = not regra.ativo
         regra.save(update_fields=['ativo'])
         return JsonResponse({'sucesso': True, 'ativo': regra.ativo})
@@ -1027,7 +1077,7 @@ def painel_mensagens(request):
     Painel de controle de mensagens: histórico completo com status de envio
     e confirmação de entrega (SMS/WhatsApp via Twilio webhook; e-mail via Message-ID).
     """
-    qs = Notificacao.objects.select_related('parcela').all()
+    qs = _notificacoes_do_usuario(request.user)
 
     # --- Filtros ---
     f_tipo = request.GET.get('tipo', '').strip()
@@ -1130,6 +1180,9 @@ def reenviar_notificacao_ajax(request, pk):
     )
     if notificacao.parcela_id:
         verificar_acesso_tenant(request, notificacao.parcela.contrato.imobiliaria)
+    elif not _notificacoes_do_usuario(request.user).filter(pk=pk).exists():
+        # HU-20: sem parcela não há imobiliária — só staff/superuser reenviam.
+        raise Http404
 
     notificacao.status = StatusNotificacao.PENDENTE
     notificacao.erro_mensagem = ''

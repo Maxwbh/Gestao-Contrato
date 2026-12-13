@@ -1045,8 +1045,11 @@ class BoletoService:
         """
         Gera carnê (múltiplos boletos em um único PDF) via POST /api/boleto/multi.
 
+        Reimprime os títulos já emitidos (mesmo nosso número, sem consumir o
+        sequencial da conta); parcela sem boleto emitido é ignorada.
+
         Args:
-            parcelas: lista/queryset de Parcela
+            parcelas: lista/queryset de Parcela com boleto emitido
             conta_bancaria: ContaBancaria a usar para todos os boletos
 
         Returns:
@@ -1064,7 +1067,18 @@ class BoletoService:
         boletos_data = []
         for parcela in parcelas:
             try:
-                dados, _ = self._montar_dados_boleto(parcela, conta_bancaria)
+                # HU-07/08: o carnê reimprime o título já emitido — mesmo nosso
+                # número, sem consumir o sequencial da conta. Parcela sem boleto
+                # não entra (a emissão é feita antes, por Parcela.gerar_boleto).
+                sequencial = parcela.get_nosso_numero_sequencial(conta_bancaria)
+                if not sequencial:
+                    logger.warning('gerar_carne: parcela pk=%s sem boleto emitido — ignorada', parcela.pk)
+                    continue
+                dados, _ = self._montar_dados_boleto(
+                    parcela, conta_bancaria, nosso_numero=int(sequencial)
+                )
+                if parcela.valor_boleto:
+                    dados['valor'] = float(parcela.valor_boleto)
                 dados.pop('codigo_banco', None)
                 dados['bank'] = banco_nome   # bank por boleto conforme spec OpenAPI
                 boletos_data.append(dados)

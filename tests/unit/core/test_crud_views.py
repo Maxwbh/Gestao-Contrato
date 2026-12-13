@@ -140,6 +140,8 @@ class TestImovelUpdateView:
     def test_authenticated_returns_200(self):
         user = UserFactory.create()
         imovel = ImovelFactory.create()
+        AcessoUsuarioFactory(usuario=user, contabilidade=imovel.imobiliaria.contabilidade,
+                             imobiliaria=imovel.imobiliaria)
         response = sget(make_client(user), reverse('core:editar_imovel', args=[imovel.pk]))
         assert response.status_code == 200
 
@@ -153,6 +155,8 @@ class TestImovelDeleteView:
     def test_post_authenticated_soft_deletes(self):
         user = UserFactory.create()
         imovel = ImovelFactory.create()
+        AcessoUsuarioFactory(usuario=user, contabilidade=imovel.imobiliaria.contabilidade,
+                             imobiliaria=imovel.imobiliaria)
         client = make_client(user)
         response = client.post(reverse('core:excluir_imovel', args=[imovel.pk]))
         assert response.status_code == 302
