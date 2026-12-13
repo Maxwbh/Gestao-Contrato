@@ -3111,6 +3111,67 @@ def api_cobranca_estado(request):
 # HU-26 — PAINEL DE CONCILIAÇÃO & SAÚDE DA COBRANÇA
 # =============================================================================
 
+def _conciliacao_competencia(imobs, imobiliaria_id, mes, ano, hoje):
+    """
+    HU-26, RN-02: liquidação da competência (mês de vencimento).
+
+    Títulos com vencimento no mês, exceto cancelados. Liquidado = pago até a
+    data de corte (último dia do mês ou hoje, o que vier primeiro), o que
+    inclui antecipações; um estorno desfaz a baixa e devolve o título ao
+    aberto. Liquidado e aberto usam a mesma base de valor (valor_atual), então
+    o percentual não mistura fluxo de caixa nem carteira de outros meses.
+    """
+    import calendar
+    from datetime import date
+    from django.db.models import Count, Q, Sum
+    from contratos.models import StatusContrato
+    from .models import Parcela, StatusBoleto
+
+    try:
+        ultimo_dia = date(ano, mes, calendar.monthrange(ano, mes)[1])
+    except (ValueError, calendar.IllegalMonthError):
+        ultimo_dia = hoje
+    corte = min(ultimo_dia, hoje)
+
+    titulos = Parcela.objects.filter(
+        contrato__imobiliaria__in=imobs,
+        data_vencimento__year=ano, data_vencimento__month=mes,
+    ).exclude(
+        status_boleto=StatusBoleto.CANCELADO,
+    ).exclude(
+        # Contrato cancelado: o que ficou em aberto deixou de ser cobrável.
+        Q(contrato__status=StatusContrato.CANCELADO) & Q(pago=False),
+    )
+    if imobiliaria_id:
+        titulos = titulos.filter(contrato__imobiliaria_id=imobiliaria_id)
+
+    liquidado_q = Q(pago=True, data_pagamento__lte=corte)
+    zero = Decimal('0.00')
+    agg = titulos.aggregate(
+        total_qtd=Count('id'),
+        total_valor=Sum('valor_atual'),
+        liquidado_qtd=Count('id', filter=liquidado_q),
+        liquidado_valor=Sum('valor_atual', filter=liquidado_q),
+    )
+    total_valor = agg['total_valor'] or zero
+    liquidado_valor = agg['liquidado_valor'] or zero
+    total_qtd = agg['total_qtd'] or 0
+    liquidado_qtd = agg['liquidado_qtd'] or 0
+
+    sem_titulos = total_valor <= 0
+    pct = 0 if sem_titulos else round(liquidado_valor / total_valor * 100)
+
+    return {
+        'corte': corte,
+        'sem_titulos': sem_titulos,
+        'pct_conciliado': pct,
+        'total_valor': total_valor, 'total_qtd': total_qtd,
+        'liquidado_valor': liquidado_valor, 'liquidado_qtd': liquidado_qtd,
+        'aberto_valor': total_valor - liquidado_valor,
+        'aberto_qtd': total_qtd - liquidado_qtd,
+    }
+
+
 def _conciliacao_saude(request):
     """
     HU-26: consolida a saúde da cobrança no período (KPIs, recebido por origem,
@@ -3168,8 +3229,7 @@ def _conciliacao_saude(request):
     vencido_valor = venc_agg['valor'] or Decimal('0.00')
     vencido_qtd = venc_agg['total'] or 0
 
-    base = recebido_valor + pendente_valor
-    pct_conciliado = round(float(recebido_valor) / float(base) * 100) if base > 0 else 0
+    competencia = _conciliacao_competencia(imobs, imobiliaria_id, mes, ano, hoje)
 
     # ── Aging (faixas de atraso) ──────────────────────────────────────────────
     from datetime import timedelta
@@ -3197,9 +3257,16 @@ def _conciliacao_saude(request):
 
     return {
         'mes': mes, 'ano': ano, 'hoje': hoje,
-        'pct_conciliado': pct_conciliado,
+        # Liquidação da competência (RN-02): numerador e denominador.
+        'competencia': competencia,
+        'pct_conciliado': competencia['pct_conciliado'],
+        'sem_titulos': competencia['sem_titulos'],
+        'pendente_valor': competencia['aberto_valor'],
+        'pendente_qtd': competencia['aberto_qtd'],
+        # Fluxo de caixa: recebimentos com data de pagamento no mês.
         'recebido_valor': recebido_valor, 'recebido_qtd': recebido_qtd,
-        'pendente_valor': pendente_valor, 'pendente_qtd': pendente_qtd,
+        # Carteira atual: boletos em aberto de todos os vencimentos.
+        'carteira_valor': pendente_valor, 'carteira_qtd': pendente_qtd,
         'vencido_valor': vencido_valor, 'vencido_qtd': vencido_qtd,
         'rejeitados_qtd': rejeitados_qtd,
         'origem': origem,
@@ -3256,9 +3323,11 @@ def painel_conciliacao_saude(request):
         'filtro_imobiliaria': request.GET.get('imobiliaria') or '',
         'filtro_mes': s['mes'], 'filtro_ano': s['ano'],
         'hoje': s['hoje'],
-        'pct_conciliado': s['pct_conciliado'],
+        'pct_conciliado': s['pct_conciliado'], 'sem_titulos': s['sem_titulos'],
+        'competencia': s['competencia'],
         'recebido_valor': s['recebido_valor'], 'recebido_qtd': s['recebido_qtd'],
         'pendente_valor': s['pendente_valor'], 'pendente_qtd': s['pendente_qtd'],
+        'carteira_valor': s['carteira_valor'], 'carteira_qtd': s['carteira_qtd'],
         'vencido_valor': s['vencido_valor'], 'vencido_qtd': s['vencido_qtd'],
         'rejeitados_qtd': s['rejeitados_qtd'],
         'origem': s['origem'], 'origem_rows': origem_rows, 'aging': s['aging'],
@@ -3271,11 +3340,20 @@ def painel_conciliacao_saude(request):
 def api_conciliacao_saude(request):
     """HU-26: KPIs + recebido por origem + buckets de aging (JSON)."""
     s = _conciliacao_saude(request)
+    comp = s['competencia']
     return JsonResponse({
         'sucesso': True,
-        'pct_conciliado': s['pct_conciliado'],
+        'pct_conciliado': s['pct_conciliado'], 'sem_titulos': s['sem_titulos'],
+        'competencia': {
+            'corte': comp['corte'].isoformat(),
+            'total': float(comp['total_valor']), 'total_qtd': comp['total_qtd'],
+            'liquidado': float(comp['liquidado_valor']),
+            'liquidado_qtd': comp['liquidado_qtd'],
+            'aberto': float(comp['aberto_valor']), 'aberto_qtd': comp['aberto_qtd'],
+        },
         'recebido': float(s['recebido_valor']), 'recebido_qtd': s['recebido_qtd'],
         'pendente': float(s['pendente_valor']), 'pendente_qtd': s['pendente_qtd'],
+        'carteira': float(s['carteira_valor']), 'carteira_qtd': s['carteira_qtd'],
         'vencido': float(s['vencido_valor']), 'vencido_qtd': s['vencido_qtd'],
         'rejeitados': s['rejeitados_qtd'],
         'origem': {k: float(v) for k, v in s['origem'].items()},
