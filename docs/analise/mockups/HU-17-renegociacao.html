@@ -1,0 +1,231 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HU-17 · Renegociação de parcelas</title>
+<link rel="stylesheet" href="assets/mockup.css">
+</head>
+<body>
+<div class="mk-doc">
+
+  <header class="mk-header">
+    <div>
+      <div class="mk-id">HU-17 · Financeiro</div>
+      <h1>Renegociação de parcelas</h1>
+      <div class="mk-meta">Modelo de tela <span class="mk-tag">proposta para validação</span>
+        <a href="../historias-usuario/HU-17.md">Abrir a HU</a><a href="index.html">Todos os modelos</a></div>
+    </div>
+  </header>
+
+  <ul class="mk-screens">
+    <li><a href="#t1">1. Escolher parcelas e novas condições</a></li>
+    <li><a href="#t2">2. Prévia: original × renegociado</a></li>
+    <li><a href="#t3">3. Confirmar renegociação</a></li>
+    <li><a href="#t4">4. Histórico do contrato</a></li>
+  </ul>
+
+  <!-- ─────────────────────────────── 1 ─────────────────────────────── -->
+  <div class="mk-screen" id="t1"><h2>1. Escolher parcelas e novas condições</h2><span class="mk-route">GET /financeiro/contrato/&lt;id&gt;/renegociar/</span></div>
+  <div class="app">
+    <nav class="app-nav">
+      <span class="brand"><img src="assets/ms-simbolo-claro.svg" alt="">Gestão de Contratos</span>
+      <span class="item caret">Cobrança</span>
+      <span class="item active caret">Financeiro</span>
+      <span class="item caret">Contratos</span>
+      <span class="item caret">Cadastros</span>
+      <span class="item caret">Notificações</span>
+      <span class="item caret">Ana Souza</span>
+    </nav>
+    <div class="app-body">
+      <div class="breadcrumb"><span>Contratos</span><span>CTR-2026-0051</span><span>Renegociação</span></div>
+      <div class="page-head">
+        <div><h1>Renegociação de parcelas</h1><p>Contrato CTR-2026-0051 · Juliana Prado Ferreira · Residencial Vale Verde, Quadra 5, Lote 07</p></div>
+        <div class="actions"><button class="btn">← Voltar ao contrato</button></div>
+      </div>
+      <div class="alert a-info"><span class="ico">i</span><div><strong>Como funciona:</strong> marque as parcelas em atraso, informe a nova data e/ou o novo valor. Antes de gravar, o sistema mostra a comparação com as condições atuais.</div></div>
+      <div class="card">
+        <div class="card-head"><span><strong>3</strong> parcela(s) em atraso <span class="pin">1</span></span><label class="check"><input type="checkbox" checked> Selecionar todas</label></div>
+        <div class="table-wrap">
+          <table class="table">
+            <thead><tr><th>Sel.</th><th>Parc.</th><th>Vencimento atual</th><th class="right">Valor atual</th><th class="right">Juros + multa hoje</th><th>Nova data</th><th>Novo valor (R$) <span class="pin">2</span></th></tr></thead>
+            <tbody>
+              <tr class="sel"><td><input type="checkbox" checked aria-label="Parcela 9"></td><td>9</td><td>10/09/2026</td><td class="right money">R$ 980,00</td><td class="right money">R$ 50,31</td><td><input class="input" aria-label="Nova data parcela 9" value="10/01/2027"></td><td><input class="input" aria-label="Novo valor parcela 9" value="1.000,00"></td></tr>
+              <tr class="sel"><td><input type="checkbox" checked aria-label="Parcela 10"></td><td>10</td><td>10/10/2026</td><td class="right money">R$ 980,00</td><td class="right money">R$ 40,51</td><td><input class="input" aria-label="Nova data parcela 10" value="10/02/2027"></td><td><input class="input" aria-label="Novo valor parcela 10" value="1.000,00"></td></tr>
+              <tr class="sel"><td><input type="checkbox" checked aria-label="Parcela 11"></td><td>11</td><td>10/11/2026</td><td class="right money">R$ 980,00</td><td class="right money">R$ 30,38</td><td><input class="input" aria-label="Nova data parcela 11" value="10/03/2027"></td><td><input class="input" aria-label="Novo valor parcela 11" value="1.000,00"></td></tr>
+            </tbody>
+            <tfoot><tr><td colspan="3">Total selecionado</td><td class="right money">R$ 2.940,00</td><td class="right money">R$ 121,20</td><td></td><td class="right money">R$ 3.000,00</td></tr></tfoot>
+          </table>
+        </div>
+        <div class="card-body grid g-2">
+          <div class="field"><label for="dglob">Aplicar mesma data a todas selecionadas</label><div class="row"><input id="dglob" class="input" style="max-width:180px" placeholder="dd/mm/aaaa"><button class="btn btn-sm">Aplicar</button></div></div>
+          <div class="field"><label for="mot">Motivo do acordo <span class="req">*</span> <span class="pin">3</span></label><textarea id="mot" class="textarea">Compradora pediu prorrogação por perda temporária de renda; acordo por telefone em 12/12/2026.</textarea></div>
+        </div>
+        <div class="card-foot"><button class="btn">Cancelar</button><button class="btn btn-primary">Ver comparação</button></div>
+      </div>
+    </div>
+  </div>
+  <section class="mk-notes">
+    <h3>Anotações</h3>
+    <ol>
+      <li>Só aparecem parcelas não pagas do contrato ativo. Parcela paga não pode ser renegociada. Hoje a tela lista só as em atraso; incluir também as a vencer é <strong>a definir</strong>. <span class="ref">RN-01 · CT-03</span></li>
+      <li>Campos por parcela: nova data e novo valor (pode ser menor, com desconto acordado). Percentual de juros/multa temporário (CA-3) não está na tela atual: <strong>a definir</strong>. <span class="ref">CA-3 · CT-01 · CT-02</span></li>
+      <li>Motivo do acordo, gravado na auditoria. Não existe na tela atual. <span class="ref">CA-4 · RN-03</span> <span class="novo">PROPOSTA</span></li>
+    </ol>
+  </section>
+
+  <!-- ─────────────────────────────── 2 ─────────────────────────────── -->
+  <div class="mk-screen" id="t2"><h2>2. Prévia: original × renegociado</h2><span class="mk-route">POST /financeiro/contrato/&lt;id&gt;/renegociar/ (etapa de prévia)</span></div>
+  <div class="app">
+    <nav class="app-nav">
+      <span class="brand"><img src="assets/ms-simbolo-claro.svg" alt="">Gestão de Contratos</span>
+      <span class="item caret">Cobrança</span>
+      <span class="item active caret">Financeiro</span>
+      <span class="item caret">Contratos</span>
+      <span class="item caret">Cadastros</span>
+      <span class="item caret">Notificações</span>
+      <span class="item caret">Ana Souza</span>
+    </nav>
+    <div class="app-body">
+      <div class="breadcrumb"><span>Contratos</span><span>CTR-2026-0051</span><span>Renegociação</span><span>Prévia</span></div>
+      <div class="page-head">
+        <div><h1>Confira o acordo antes de gravar</h1><p>Nada foi alterado ainda. <span class="pin">1</span></p></div>
+      </div>
+      <div class="compare">
+        <div>
+          <h3>Condições atuais</h3>
+          <table class="calc" aria-label="Condições atuais">
+            <tr><td>Saldo das parcelas (3)</td><td>R$ 2.940,00</td></tr>
+            <tr><td>Juros e multa até 13/12/2026</td><td>R$ 121,20</td></tr>
+            <tr><td>Desconto</td><td>R$ 0,00</td></tr>
+            <tr><td>Vencimentos</td><td>10/09 a 10/11/2026 (vencidas)</td></tr>
+            <tr class="total"><td>Total devido hoje</td><td>R$ 3.061,20</td></tr>
+          </table>
+        </div>
+        <div>
+          <h3>Após a renegociação <span class="pin">2</span></h3>
+          <table class="calc" aria-label="Condições renegociadas">
+            <tr><td>Saldo das parcelas (3)</td><td>R$ 2.940,00</td></tr>
+            <tr><td>Juros e multa incorporados</td><td>R$ 121,20</td></tr>
+            <tr><td>Desconto concedido</td><td>− R$ 61,20</td></tr>
+            <tr><td>Vencimentos</td><td>10/01 a 10/03/2027</td></tr>
+            <tr class="total"><td>Total a pagar</td><td>R$ 3.000,00</td></tr>
+          </table>
+        </div>
+      </div>
+      <div class="card table-wrap" style="margin-top:16px">
+        <table class="table">
+          <thead><tr><th>Parc.</th><th>Vencimento: antes → depois</th><th class="right">Valor original</th><th class="right">Valor atual: antes → depois</th><th>Boleto <span class="pin">3</span></th></tr></thead>
+          <tbody>
+            <tr><td>9</td><td>10/09/2026 → 10/01/2027</td><td class="right money">R$ 980,00</td><td class="right money">R$ 980,00 → R$ 1.000,00</td><td><span class="badge b-warn">Cancelar e gerar novo</span></td></tr>
+            <tr><td>10</td><td>10/10/2026 → 10/02/2027</td><td class="right money">R$ 980,00</td><td class="right money">R$ 980,00 → R$ 1.000,00</td><td><span class="badge b-warn">Cancelar e gerar novo</span></td></tr>
+            <tr><td>11</td><td>10/11/2026 → 10/03/2027</td><td class="right money">R$ 980,00</td><td class="right money">R$ 980,00 → R$ 1.000,00</td><td><span class="badge">Sem boleto</span></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="alert a-warn" style="margin-top:16px"><span class="ico">⚠</span><div>Em jan, fev e mar/2027 a compradora pagará a parcela renegociada e também a parcela normal do mês (13, 14 e 15). <span class="pin">4</span></div></div>
+      <div class="actions" style="justify-content:flex-end"><button class="btn">Cancelar prévia <span class="pin">5</span></button><button class="btn">← Ajustar valores</button><button class="btn btn-primary">Confirmar renegociação</button></div>
+    </div>
+  </div>
+  <section class="mk-notes">
+    <h3>Anotações</h3>
+    <ol>
+      <li>Etapa de prévia antes de gravar. Hoje o botão “Confirmar renegociação” grava direto. <span class="ref">Proposta HU-17</span> <span class="novo">PROPOSTA</span></li>
+      <li>Lado a lado: saldo, encargos, descontos, prazo e total, antes e depois. O desconto é a diferença entre o total devido hoje e o total renegociado (R$ 3.061,20 − R$ 3.000,00). <span class="ref">Proposta HU-17</span> <span class="novo">PROPOSTA</span></li>
+      <li>O valor original não muda; só o valor atual e a data. Boleto já emitido é cancelado e gerado de novo com os novos dados. <span class="ref">CA-6 · RN-02 · RN-04</span></li>
+      <li>Aviso de mês com duas parcelas, para a operadora combinar com a compradora. <span class="novo">PROPOSTA</span></li>
+      <li>Cancelar a prévia volta ao contrato sem alterar nada: o cronograma original fica igual. <span class="ref">Cenário de revisão HU-17</span> <span class="novo">PROPOSTA</span></li>
+    </ol>
+  </section>
+
+  <!-- ─────────────────────────────── 3 ─────────────────────────────── -->
+  <div class="mk-screen" id="t3"><h2>3. Confirmar renegociação</h2><span class="mk-route">POST /financeiro/contrato/&lt;id&gt;/renegociar/</span></div>
+  <div class="app">
+    <nav class="app-nav">
+      <span class="brand"><img src="assets/ms-simbolo-claro.svg" alt="">Gestão de Contratos</span>
+      <span class="item caret">Cobrança</span>
+      <span class="item active caret">Financeiro</span>
+      <span class="item caret">Contratos</span>
+      <span class="item caret">Cadastros</span>
+      <span class="item caret">Notificações</span>
+      <span class="item caret">Ana Souza</span>
+    </nav>
+    <div class="app-body">
+      <div class="modal-stage">
+        <div class="modal">
+          <div class="modal-head"><h3>Gravar a renegociação?</h3><span class="muted">✕</span></div>
+          <div class="modal-body stack">
+            <ul class="small" style="margin:0;padding-left:18px">
+              <li>3 parcelas passam a vencer de 10/01 a 10/03/2027, R$ 1.000,00 cada.</li>
+              <li>Juros e multa acumulados (R$ 121,20) deixam de ser cobrados à parte.</li>
+              <li>2 boletos serão cancelados e gerados de novo. <span class="pin">1</span></li>
+              <li>Os valores anteriores ficam guardados no histórico.</li>
+            </ul>
+            <div class="alert a-warn"><span class="ico">⚠</span><div>Os novos boletos precisam ser reenviados à compradora. O link antigo deixa de mostrar o boleto cancelado.</div></div>
+          </div>
+          <div class="modal-foot"><button class="btn">Voltar</button><button class="btn btn-primary">Gravar renegociação <span class="pin">2</span></button></div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <section class="mk-notes">
+    <h3>Anotações</h3>
+    <ol>
+      <li>Se a geração do novo boleto falhar (ex.: bloqueio por reajuste pendente, HU-06), a renegociação continua gravada e o boleto fica pendente de geração? Comportamento <strong>a definir</strong>. A renegociação em si não muda o bloqueio de reajuste. <span class="ref">RN-04 · RN-05</span></li>
+      <li>Grava auditoria com usuário, data, motivo e valores antes e depois. <span class="ref">CA-4 · RN-03</span></li>
+    </ol>
+  </section>
+
+  <!-- ─────────────────────────────── 4 ─────────────────────────────── -->
+  <div class="mk-screen" id="t4"><h2>4. Histórico do contrato</h2><span class="mk-route">GET /contratos/&lt;id&gt;/renegociacao/historico/</span></div>
+  <div class="app">
+    <nav class="app-nav">
+      <span class="brand"><img src="assets/ms-simbolo-claro.svg" alt="">Gestão de Contratos</span>
+      <span class="item caret">Cobrança</span>
+      <span class="item caret">Financeiro</span>
+      <span class="item active caret">Contratos</span>
+      <span class="item caret">Cadastros</span>
+      <span class="item caret">Notificações</span>
+      <span class="item caret">Ana Souza</span>
+    </nav>
+    <div class="app-body">
+      <div class="alert a-ok"><span class="ico">✓</span><div>Renegociação gravada. 2 boletos novos gerados.</div></div>
+      <div class="breadcrumb"><span>Contratos</span><span>CTR-2026-0051</span><span>Renegociações</span></div>
+      <div class="page-head"><div><h1>Renegociações do contrato</h1></div></div>
+      <div class="card"><div class="card-body">
+        <ul class="timeline">
+          <li>
+            <div class="strong">Renegociação nº 1 · 3 parcelas <span class="pin">1</span></div>
+            <div class="quando">13/12/2026 10:40 · Ana Souza</div>
+            <div class="small">Motivo: compradora pediu prorrogação por perda temporária de renda; acordo por telefone em 12/12/2026.</div>
+            <div class="table-wrap" style="margin-top:8px">
+              <table class="table">
+                <thead><tr><th>Parc.</th><th>Antes</th><th>Depois</th><th>Boleto</th></tr></thead>
+                <tbody>
+                  <tr><td>9</td><td>10/09/2026 · R$ 980,00</td><td>10/01/2027 · R$ 1.000,00</td><td>24000000171 cancelado → 24000000201</td></tr>
+                  <tr><td>10</td><td>10/10/2026 · R$ 980,00</td><td>10/02/2027 · R$ 1.000,00</td><td>24000000172 cancelado → 24000000202</td></tr>
+                  <tr><td>11</td><td>10/11/2026 · R$ 980,00</td><td>10/03/2027 · R$ 1.000,00</td><td>—</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </li>
+        </ul>
+      </div></div>
+      <div class="grid g-3" style="margin-top:16px">
+        <div class="kpi"><div class="label">Saldo em aberto antes</div><div class="value">R$ 2.940,00</div><div class="sub">parcelas 9 a 11</div></div>
+        <div class="kpi"><div class="label">Saldo em aberto depois</div><div class="value">R$ 3.000,00</div><div class="sub">mesmas parcelas, novos valores</div></div>
+        <div class="kpi destaque"><div class="label">Parcelas contadas no saldo</div><div class="value">3</div><div class="sub">sem duplicar as substituídas <span class="pin">2</span></div></div>
+      </div>
+    </div>
+  </div>
+  <section class="mk-notes">
+    <h3>Anotações</h3>
+    <ol>
+      <li>Liga cada parcela antes e depois, com o boleto cancelado e o novo. A rota de histórico existe na HU como “se implementado”. <span class="ref">CA-5 · Proposta HU-17</span> <span class="novo">PROPOSTA</span></li>
+      <li>Como o código altera a própria parcela (e não cria outra), as condições substituídas não somam no saldo junto com as novas. Criar parcelas novas e manter as antigas como “substituídas” é a alternativa: <strong>a definir</strong>. <span class="ref">Cenário de revisão HU-17</span></li>
+    </ol>
+  </section>
+
+</div>
+</body>
+</html>

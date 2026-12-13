@@ -1,0 +1,255 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HU-18 · Relatórios financeiros</title>
+<link rel="stylesheet" href="assets/mockup.css">
+</head>
+<body>
+<div class="mk-doc">
+
+  <header class="mk-header">
+    <div>
+      <div class="mk-id">HU-18 · Financeiro / Relatórios</div>
+      <h1>Relatórios financeiros e dashboard</h1>
+      <div class="mk-meta">Modelo de tela <span class="mk-tag">proposta para validação</span>
+        <a href="../historias-usuario/HU-18.md">Abrir a HU</a><a href="index.html">Todos os modelos</a></div>
+    </div>
+  </header>
+
+  <ul class="mk-screens">
+    <li><a href="#t1">1. Prestações a pagar</a></li>
+    <li><a href="#t2">2. Posição dos contratos</a></li>
+    <li><a href="#t3">3. Dashboard da imobiliária: fluxo de caixa</a></li>
+    <li><a href="#t4">4. Dicionário dos indicadores</a></li>
+  </ul>
+
+  <!-- ─────────────────────────────── 1 ─────────────────────────────── -->
+  <div class="mk-screen" id="t1"><h2>1. Prestações a pagar</h2><span class="mk-route">GET /financeiro/relatorios/prestacoes-a-pagar/</span></div>
+  <div class="app">
+    <nav class="app-nav">
+      <span class="brand"><img src="assets/ms-simbolo-claro.svg" alt="">Gestão de Contratos</span>
+      <span class="item caret">Cobrança</span>
+      <span class="item active caret">Financeiro</span>
+      <span class="item caret">Contratos</span>
+      <span class="item caret">Cadastros</span>
+      <span class="item caret">Notificações</span>
+      <span class="item caret">Ana Souza</span>
+    </nav>
+    <div class="app-body">
+      <div class="breadcrumb"><span>Financeiro</span><span>Relatórios financeiros</span></div>
+      <div class="page-head">
+        <div><h1>Prestações a pagar</h1><p>Parcelas em aberto nos filtros selecionados.</p></div>
+        <div class="actions"><button class="btn btn-sm">⤓ CSV</button><button class="btn btn-sm">⤓ Excel</button><button class="btn btn-sm">⤓ PDF</button><button class="btn btn-sm">⤓ Consolidado <span class="pin">1</span></button></div>
+      </div>
+      <div class="tabs"><span class="tab active">A pagar</span><span class="tab">Pagas</span><span class="tab">Posição dos contratos</span><span class="tab">Previsão de reajustes</span><span class="tab">Dicionário <span class="pin">2</span></span></div>
+      <div class="filters">
+        <div class="field"><label for="f-imob">Imobiliária</label><select id="f-imob" class="select"><option>Imobiliária Horizonte</option><option>Todas</option></select></div>
+        <div class="field"><label for="f-ctr">Contrato</label><select id="f-ctr" class="select"><option>Todos</option></select></div>
+        <div class="field"><label for="f-de">Vencimento de</label><input id="f-de" class="input" value="01/12/2026"></div>
+        <div class="field"><label for="f-ate">Até</label><input id="f-ate" class="input" value="31/12/2026"></div>
+        <button class="btn btn-primary">Filtrar</button>
+      </div>
+      <div class="grid g-3">
+        <div class="kpi"><div class="label">Parcelas</div><div class="value">5</div></div>
+        <div class="kpi"><div class="label">Valor das parcelas</div><div class="value">R$ 5.782,10</div><div class="sub">sem encargos</div></div>
+        <div class="kpi destaque"><div class="label">Total com encargos <span class="pin">3</span></div><div class="value">R$ 5.828,96</div><div class="sub">juros e multa até 13/12/2026</div></div>
+      </div>
+      <div class="card table-wrap" style="margin-top:16px">
+        <table class="table">
+          <thead><tr><th>Contrato</th><th>Comprador</th><th>Parc.</th><th>Vencimento</th><th class="right">Valor</th><th class="right">Juros</th><th class="right">Multa</th><th class="right">Total</th><th>Atraso</th><th>Boleto</th></tr></thead>
+          <tbody>
+            <tr><td>CTR-2025-0018</td><td>Helena Duarte Campos</td><td>13/96</td><td>10/12/2026</td><td class="right money">R$ 1.251,60</td><td class="right money">R$ 1,25</td><td class="right money">R$ 25,03</td><td class="right money">R$ 1.277,88</td><td><span class="badge b-err">3 dias</span></td><td>Gerado</td></tr>
+            <tr><td>CTR-2025-0023</td><td>Rafael Nogueira Lima</td><td>12/120</td><td>10/12/2026</td><td class="right money">R$ 980,00</td><td class="right money">R$ 0,98</td><td class="right money">R$ 19,60</td><td class="right money">R$ 1.000,58</td><td><span class="badge b-err">3 dias</span></td><td>Gerado</td></tr>
+            <tr><td>CTR-2026-0042</td><td>Marcos Aurélio Pinheiro</td><td>12/120</td><td>15/12/2026</td><td class="right money">R$ 1.250,00</td><td class="right money">R$ 0,00</td><td class="right money">R$ 0,00</td><td class="right money">R$ 1.250,00</td><td>—</td><td>Registrado</td></tr>
+            <tr><td>CTR-2026-0051</td><td>Juliana Prado Ferreira</td><td>8/100</td><td>20/12/2026</td><td class="right money">R$ 1.430,50</td><td class="right money">R$ 0,00</td><td class="right money">R$ 0,00</td><td class="right money">R$ 1.430,50</td><td>—</td><td>Registrado</td></tr>
+            <tr><td>CTR-2024-0007</td><td>Osvaldo Teixeira Ramos</td><td>30/144</td><td>28/12/2026</td><td class="right money">R$ 870,00</td><td class="right money">R$ 0,00</td><td class="right money">R$ 0,00</td><td class="right money">R$ 870,00</td><td>—</td><td>Gerado</td></tr>
+          </tbody>
+          <tfoot><tr><td colspan="4">Total (5 parcelas) <span class="pin">4</span></td><td class="right money">R$ 5.782,10</td><td class="right money">R$ 2,23</td><td class="right money">R$ 44,63</td><td class="right money">R$ 5.828,96</td><td colspan="2"></td></tr></tfoot>
+        </table>
+      </div>
+    </div>
+  </div>
+  <section class="mk-notes">
+    <h3>Anotações</h3>
+    <ol>
+      <li>Exporta exatamente o que está na tela, com os mesmos filtros (CSV, Excel, PDF). “Consolidado” junta várias imobiliárias num Excel com uma aba por relatório. <span class="ref">CA-5 · CA-6 · CT-02 · Cenário de revisão HU-18</span></li>
+      <li>Aba nova com o dicionário dos indicadores (tela 4). As quatro abas de relatório já existem como páginas separadas. <span class="ref">Proposta HU-18</span> <span class="novo">PROPOSTA</span></li>
+      <li>Separa “valor das parcelas” e “total com encargos”: a tela atual mostra um único “Valor total” sem dizer se tem juros. <span class="novo">PROPOSTA</span></li>
+      <li>Rodapé com a soma das linhas, para conferir com o painel e com o arquivo exportado. Sem resultado: “Nenhuma parcela encontrada.” <span class="ref">CA-1 · RN-01 · CT-01</span></li>
+    </ol>
+  </section>
+
+  <!-- ─────────────────────────────── 2 ─────────────────────────────── -->
+  <div class="mk-screen" id="t2"><h2>2. Posição dos contratos</h2><span class="mk-route">GET /financeiro/relatorios/posicao-contratos/</span></div>
+  <div class="app">
+    <nav class="app-nav">
+      <span class="brand"><img src="assets/ms-simbolo-claro.svg" alt="">Gestão de Contratos</span>
+      <span class="item caret">Cobrança</span>
+      <span class="item active caret">Financeiro</span>
+      <span class="item caret">Contratos</span>
+      <span class="item caret">Cadastros</span>
+      <span class="item caret">Notificações</span>
+      <span class="item caret">Ana Souza</span>
+    </nav>
+    <div class="app-body">
+      <div class="breadcrumb"><span>Financeiro</span><span>Relatórios financeiros</span></div>
+      <div class="page-head">
+        <div><h1>Posição dos contratos</h1><p>Retrato de cada contrato ativo em 13/12/2026.</p></div>
+        <div class="actions"><button class="btn btn-sm">⤓ CSV</button><button class="btn btn-sm">⤓ Excel</button></div>
+      </div>
+      <div class="tabs"><span class="tab">A pagar</span><span class="tab">Pagas</span><span class="tab active">Posição dos contratos</span><span class="tab">Previsão de reajustes</span><span class="tab">Dicionário</span></div>
+      <div class="grid g-4">
+        <div class="kpi"><div class="label">Contratos ativos</div><div class="value">5</div></div>
+        <div class="kpi sucesso"><div class="label">Total recebido</div><div class="value">R$ 71.233,50</div></div>
+        <div class="kpi destaque"><div class="label">Saldo devedor <span class="pin">1</span></div><div class="value">R$ 481.892,89</div></div>
+        <div class="kpi perigo"><div class="label">Parcelas vencidas</div><div class="value">5</div><div class="sub">em 2 contratos</div></div>
+      </div>
+      <div class="card table-wrap" style="margin-top:16px">
+        <table class="table">
+          <thead><tr><th>Contrato</th><th>Comprador</th><th>Imóvel</th><th>Sistema</th><th>Progresso <span class="pin">2</span></th><th class="right">Pagas</th><th class="right">Pendentes</th><th class="right">Vencidas</th><th class="right">Total pago</th><th class="right">Saldo devedor</th><th>Próx. parc.</th></tr></thead>
+          <tbody>
+            <tr><td>CTR-2024-0007</td><td>Osvaldo Teixeira Ramos</td><td>Qd 1 · Lt 04</td><td>PRICE</td><td>20%</td><td class="right">29</td><td class="right">115</td><td class="right">0</td><td class="right money">R$ 25.230,00</td><td class="right money">R$ 98.412,37</td><td>28/12/2026</td></tr>
+            <tr><td>CTR-2025-0018</td><td>Helena Duarte Campos</td><td>Qd 2 · Lt 09</td><td>SAC</td><td>13%</td><td class="right">12</td><td class="right">84</td><td class="right err">1</td><td class="right money">R$ 14.400,00</td><td class="right money">R$ 92.118,40</td><td>10/12/2026</td></tr>
+            <tr><td>CTR-2025-0023</td><td>Rafael Nogueira Lima</td><td>Qd 3 · Lt 15</td><td>PRICE</td><td>7%</td><td class="right">8</td><td class="right">112</td><td class="right err">4</td><td class="right money">R$ 7.840,00</td><td class="right money">R$ 101.776,90</td><td>10/09/2026</td></tr>
+            <tr><td>CTR-2026-0042</td><td>Marcos Aurélio Pinheiro</td><td>Qd 3 · Lt 12</td><td>PRICE</td><td>9%</td><td class="right">11</td><td class="right">109</td><td class="right">0</td><td class="right money">R$ 13.750,00</td><td class="right money">R$ 71.380,45</td><td>15/12/2026</td></tr>
+            <tr><td>CTR-2026-0051</td><td>Juliana Prado Ferreira</td><td>Qd 5 · Lt 07</td><td>SAC</td><td>7%</td><td class="right">7</td><td class="right">93</td><td class="right">0</td><td class="right money">R$ 10.013,50</td><td class="right money">R$ 118.204,77</td><td>20/12/2026</td></tr>
+          </tbody>
+          <tfoot><tr><td colspan="5">Total</td><td class="right">67</td><td class="right">513</td><td class="right">5</td><td class="right money">R$ 71.233,50</td><td class="right money">R$ 481.892,89</td><td></td></tr></tfoot>
+        </table>
+      </div>
+    </div>
+  </div>
+  <section class="mk-notes">
+    <h3>Anotações</h3>
+    <ol>
+      <li>Saldo devedor calculado pelo sistema de amortização do contrato (PRICE ou SAC). A coluna “Sistema” deixa isso visível. <span class="ref">CA-3 · RN-03</span> <span class="novo">PROPOSTA</span></li>
+      <li>Progresso = parcelas pagas ÷ total de parcelas. Se o certo é contar por valor pago em vez de quantidade: <strong>a definir</strong> (ver dicionário). <span class="ref">CA-3</span></li>
+    </ol>
+  </section>
+
+  <!-- ─────────────────────────────── 3 ─────────────────────────────── -->
+  <div class="mk-screen" id="t3"><h2>3. Dashboard da imobiliária: fluxo de caixa</h2><span class="mk-route">GET /financeiro/imobiliaria/&lt;id&gt;/dashboard/</span></div>
+  <div class="app">
+    <nav class="app-nav">
+      <span class="brand"><img src="assets/ms-simbolo-claro.svg" alt="">Gestão de Contratos</span>
+      <span class="item caret">Cobrança</span>
+      <span class="item active caret">Financeiro</span>
+      <span class="item caret">Contratos</span>
+      <span class="item caret">Cadastros</span>
+      <span class="item caret">Notificações</span>
+      <span class="item caret">Ana Souza</span>
+    </nav>
+    <div class="app-body">
+      <div class="breadcrumb"><span>Financeiro</span><span>Imobiliária Horizonte</span><span>Dashboard</span></div>
+      <div class="page-head">
+        <div><h1>Imobiliária Horizonte</h1><p>Residencial Vale Verde · 5 contratos ativos</p></div>
+        <div class="actions"><button class="btn">Parcelas do mês</button><button class="btn">Todas as parcelas</button></div>
+      </div>
+      <div class="grid g-4">
+        <div class="kpi"><div class="label">Parcelas de dez/2026</div><div class="value">5</div><div class="sub">R$ 5.782,10</div></div>
+        <div class="kpi sucesso"><div class="label">Pagas no mês</div><div class="value">0</div><div class="sub">R$ 0,00</div></div>
+        <div class="kpi"><div class="label">A vencer no mês</div><div class="value">3</div><div class="sub">R$ 3.550,50</div></div>
+        <div class="kpi perigo"><div class="label">Vencidas no mês</div><div class="value">2</div><div class="sub">R$ 2.231,60</div></div>
+      </div>
+      <div class="card" style="margin-top:16px">
+        <div class="card-head"><span class="strong">Fluxo de caixa: previsto × realizado <span class="pin">1</span></span><span class="small muted">jul/2026 a jun/2027</span></div>
+        <div class="card-body">
+          <div class="legend" style="margin-bottom:10px"><span style="--c:var(--ms-ciano)">Previsto</span><span style="--c:var(--ms-azul)">Realizado</span><span style="--c:var(--ms-alerta)">Pendente</span> <span class="pin">2</span></div>
+          <div class="table-wrap">
+            <div role="img" aria-label="Barras por mês de previsto, realizado e pendente; valores na tabela abaixo" style="display:flex;gap:8px;min-width:560px;border-bottom:1px solid var(--ms-linha)">
+<div style="flex:1"><div style="height:160px;display:flex;align-items:flex-end;gap:2px"><span style="flex:1;height:100%;background:var(--ms-ciano);border-radius:4px 4px 0 0"></span><span style="flex:1;height:100%;background:var(--ms-azul);border-radius:4px 4px 0 0"></span><span style="flex:1;height:0%;background:var(--ms-alerta);border-radius:4px 4px 0 0"></span></div><div class="small center muted">jul/26</div></div>
+              <div style="flex:1"><div style="height:160px;display:flex;align-items:flex-end;gap:2px"><span style="flex:1;height:100%;background:var(--ms-ciano);border-radius:4px 4px 0 0"></span><span style="flex:1;height:100%;background:var(--ms-azul);border-radius:4px 4px 0 0"></span><span style="flex:1;height:0%;background:var(--ms-alerta);border-radius:4px 4px 0 0"></span></div><div class="small center muted">ago/26</div></div>
+              <div style="flex:1"><div style="height:160px;display:flex;align-items:flex-end;gap:2px"><span style="flex:1;height:100%;background:var(--ms-ciano);border-radius:4px 4px 0 0"></span><span style="flex:1;height:83%;background:var(--ms-azul);border-radius:4px 4px 0 0"></span><span style="flex:1;height:17%;background:var(--ms-alerta);border-radius:4px 4px 0 0"></span></div><div class="small center muted">set/26</div></div>
+              <div style="flex:1"><div style="height:160px;display:flex;align-items:flex-end;gap:2px"><span style="flex:1;height:100%;background:var(--ms-ciano);border-radius:4px 4px 0 0"></span><span style="flex:1;height:83%;background:var(--ms-azul);border-radius:4px 4px 0 0"></span><span style="flex:1;height:17%;background:var(--ms-alerta);border-radius:4px 4px 0 0"></span></div><div class="small center muted">out/26</div></div>
+              <div style="flex:1"><div style="height:160px;display:flex;align-items:flex-end;gap:2px"><span style="flex:1;height:100%;background:var(--ms-ciano);border-radius:4px 4px 0 0"></span><span style="flex:1;height:83%;background:var(--ms-azul);border-radius:4px 4px 0 0"></span><span style="flex:1;height:17%;background:var(--ms-alerta);border-radius:4px 4px 0 0"></span></div><div class="small center muted">nov/26</div></div>
+              <div style="flex:1"><div style="height:160px;display:flex;align-items:flex-end;gap:2px"><span style="flex:1;height:100%;background:var(--ms-ciano);border-radius:4px 4px 0 0"></span><span style="flex:1;height:0%;background:var(--ms-azul);border-radius:4px 4px 0 0"></span><span style="flex:1;height:39%;background:var(--ms-alerta);border-radius:4px 4px 0 0"></span></div><div class="small center strong">dez/26</div></div>
+              <div style="flex:1"><div style="height:160px;display:flex;align-items:flex-end;gap:2px"><span style="flex:1;height:100%;background:var(--ms-ciano);border-radius:4px 4px 0 0"></span><span style="flex:1;height:0%;background:var(--ms-azul);border-radius:4px 4px 0 0"></span><span style="flex:1;height:0%;background:var(--ms-alerta);border-radius:4px 4px 0 0"></span></div><div class="small center muted">jan/27</div></div>
+              <div style="flex:1"><div style="height:160px;display:flex;align-items:flex-end;gap:2px"><span style="flex:1;height:100%;background:var(--ms-ciano);border-radius:4px 4px 0 0"></span><span style="flex:1;height:0%;background:var(--ms-azul);border-radius:4px 4px 0 0"></span><span style="flex:1;height:0%;background:var(--ms-alerta);border-radius:4px 4px 0 0"></span></div><div class="small center muted">fev/27</div></div>
+              <div style="flex:1"><div style="height:160px;display:flex;align-items:flex-end;gap:2px"><span style="flex:1;height:100%;background:var(--ms-ciano);border-radius:4px 4px 0 0"></span><span style="flex:1;height:0%;background:var(--ms-azul);border-radius:4px 4px 0 0"></span><span style="flex:1;height:0%;background:var(--ms-alerta);border-radius:4px 4px 0 0"></span></div><div class="small center muted">mar/27</div></div>
+              <div style="flex:1"><div style="height:160px;display:flex;align-items:flex-end;gap:2px"><span style="flex:1;height:100%;background:var(--ms-ciano);border-radius:4px 4px 0 0"></span><span style="flex:1;height:0%;background:var(--ms-azul);border-radius:4px 4px 0 0"></span><span style="flex:1;height:0%;background:var(--ms-alerta);border-radius:4px 4px 0 0"></span></div><div class="small center muted">abr/27</div></div>
+              <div style="flex:1"><div style="height:160px;display:flex;align-items:flex-end;gap:2px"><span style="flex:1;height:100%;background:var(--ms-ciano);border-radius:4px 4px 0 0"></span><span style="flex:1;height:0%;background:var(--ms-azul);border-radius:4px 4px 0 0"></span><span style="flex:1;height:0%;background:var(--ms-alerta);border-radius:4px 4px 0 0"></span></div><div class="small center muted">mai/27</div></div>
+              <div style="flex:1"><div style="height:160px;display:flex;align-items:flex-end;gap:2px"><span style="flex:1;height:100%;background:var(--ms-ciano);border-radius:4px 4px 0 0"></span><span style="flex:1;height:0%;background:var(--ms-azul);border-radius:4px 4px 0 0"></span><span style="flex:1;height:0%;background:var(--ms-alerta);border-radius:4px 4px 0 0"></span></div><div class="small center muted">jun/27</div></div>
+            </div>
+          </div>
+          <details style="margin-top:12px">
+            <summary class="small strong">Ver em tabela <span class="pin">3</span></summary>
+            <div class="table-wrap" style="margin-top:8px">
+              <table class="table">
+                <thead><tr><th>Mês</th><th class="right">Previsto</th><th class="right">Realizado</th><th class="right">Pendente</th></tr></thead>
+                <tbody>
+                  <tr><td>jul/2026</td><td class="right money">R$ 5.782,10</td><td class="right money">R$ 5.782,10</td><td class="right money">R$ 0,00</td></tr>
+                  <tr><td>ago/2026</td><td class="right money">R$ 5.782,10</td><td class="right money">R$ 5.782,10</td><td class="right money">R$ 0,00</td></tr>
+                  <tr><td>set/2026</td><td class="right money">R$ 5.782,10</td><td class="right money">R$ 4.802,10</td><td class="right money">R$ 980,00</td></tr>
+                  <tr><td>out/2026</td><td class="right money">R$ 5.782,10</td><td class="right money">R$ 4.802,10</td><td class="right money">R$ 980,00</td></tr>
+                  <tr><td>nov/2026</td><td class="right money">R$ 5.782,10</td><td class="right money">R$ 4.802,10</td><td class="right money">R$ 980,00</td></tr>
+                  <tr class="sel"><td>dez/2026 (atual)</td><td class="right money">R$ 5.782,10</td><td class="right money">R$ 0,00</td><td class="right money">R$ 2.231,60</td></tr>
+                  <tr><td>jan a jun/2027</td><td class="right money">R$ 5.782,10 por mês</td><td class="right">—</td><td class="right">—</td></tr>
+                </tbody>
+                <tfoot><tr><td>Total 12 meses</td><td class="right money">R$ 69.385,20</td><td class="right money">R$ 25.970,50</td><td class="right money">R$ 5.171,60</td></tr></tfoot>
+              </table>
+            </div>
+          </details>
+        </div>
+      </div>
+    </div>
+  </div>
+  <section class="mk-notes">
+    <h3>Anotações</h3>
+    <ol>
+      <li>12 meses: 5 passados, o atual e 6 futuros. Os dados vêm de <span class="mono">/financeiro/api/imobiliaria/&lt;id&gt;/fluxo-caixa/</span>, com as três séries. No sistema o gráfico é interativo (Chart.js) e mostra o valor ao passar o mouse. <span class="ref">CA-8 · CA-9 · CT-03</span></li>
+      <li>Previsto, Realizado e Pendente seguem o dicionário (tela 4). Aqui “Previsto” = tudo que vence no mês, pago ou não. A RN-04 diz “parcelas não pagas”; qual das duas vale é <strong>a definir</strong>, porque muda o gráfico dos meses passados. <span class="ref">RN-04</span></li>
+      <li>Mesmos números em tabela, para conferir com o relatório e para quem não distingue as cores. <span class="novo">PROPOSTA</span></li>
+    </ol>
+  </section>
+
+  <!-- ─────────────────────────────── 4 ─────────────────────────────── -->
+  <div class="mk-screen" id="t4"><h2>4. Dicionário dos indicadores</h2><span class="mk-route">GET /financeiro/relatorios/dicionario/ (proposta)</span></div>
+  <div class="app">
+    <nav class="app-nav">
+      <span class="brand"><img src="assets/ms-simbolo-claro.svg" alt="">Gestão de Contratos</span>
+      <span class="item caret">Cobrança</span>
+      <span class="item active caret">Financeiro</span>
+      <span class="item caret">Contratos</span>
+      <span class="item caret">Cadastros</span>
+      <span class="item caret">Notificações</span>
+      <span class="item caret">Ana Souza</span>
+    </nav>
+    <div class="app-body">
+      <div class="breadcrumb"><span>Financeiro</span><span>Relatórios financeiros</span><span>Dicionário</span></div>
+      <div class="page-head">
+        <div><h1>Dicionário dos indicadores</h1><p>Como cada número dos relatórios, do dashboard e da exportação é calculado. Vale também para o painel de conciliação (HU-26). <span class="pin">1</span></p></div>
+      </div>
+      <div class="tabs"><span class="tab">A pagar</span><span class="tab">Pagas</span><span class="tab">Posição dos contratos</span><span class="tab">Previsão de reajustes</span><span class="tab active">Dicionário</span></div>
+      <div class="card table-wrap">
+        <table class="table">
+          <thead><tr><th>Indicador</th><th>Fórmula</th><th>Data usada</th><th>Situações incluídas</th><th>Arredondamento <span class="pin">2</span></th><th>Onde aparece</th></tr></thead>
+          <tbody>
+            <tr><td class="strong">Valor das parcelas (a pagar)</td><td>Soma do valor atual das parcelas</td><td>Vencimento dentro do filtro</td><td>Não pagas</td><td>a definir</td><td>A pagar</td></tr>
+            <tr><td class="strong">Total com encargos</td><td>Valor + juros + multa calculados hoje</td><td>Vencimento; encargos até hoje</td><td>Não pagas</td><td>a definir</td><td>A pagar</td></tr>
+            <tr><td class="strong">Prestações pagas</td><td>Soma dos pagamentos registrados</td><td>Data do pagamento</td><td>Histórico de pagamentos</td><td>a definir</td><td>Pagas</td></tr>
+            <tr><td class="strong">Saldo devedor</td><td>Saldo pelo sistema do contrato (PRICE ou SAC)</td><td>Hoje</td><td>Contratos ativos</td><td>a definir</td><td>Posição</td></tr>
+            <tr><td class="strong">Progresso</td><td>Parcelas pagas ÷ total de parcelas</td><td>Hoje</td><td>Contratos ativos</td><td>Inteiro (%)</td><td>Posição</td></tr>
+            <tr><td class="strong">Previsto</td><td>Soma das parcelas que vencem no mês</td><td>Vencimento</td><td>a definir: só não pagas (RN-04) ou todas</td><td>a definir</td><td>Dashboard</td></tr>
+            <tr><td class="strong">Realizado</td><td>Soma dos pagamentos recebidos</td><td>Data do pagamento</td><td>Pagas</td><td>a definir</td><td>Dashboard</td></tr>
+            <tr><td class="strong">Pendente</td><td>Soma das parcelas vencidas e não pagas</td><td>Vencimento</td><td>Vencidas não pagas</td><td>a definir</td><td>Dashboard</td></tr>
+            <tr><td class="strong">Reajuste estimado</td><td>Acumulado do índice do contrato no período</td><td>Aniversário do contrato</td><td>Contratos com índice (não FIXO)</td><td>a definir</td><td>Previsão de reajustes</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="alert a-info" style="margin-top:16px"><span class="ico">i</span><div>Escopo: todos os indicadores respeitam os filtros de imobiliária e período da tela. O arquivo exportado leva a data e os filtros no cabeçalho. <span class="pin">3</span></div></div>
+    </div>
+  </div>
+  <section class="mk-notes">
+    <h3>Anotações</h3>
+    <ol>
+      <li>Uma linha por indicador: fórmula, data usada, situações incluídas, arredondamento e escopo, escrita junto com a HU-26. <span class="ref">Proposta HU-18</span> <span class="novo">PROPOSTA</span></li>
+      <li>A HU não define arredondamento (por parcela antes de somar, ou só no total). Ficou <strong>a definir</strong> em cada linha. <span class="ref">Proposta HU-18</span></li>
+      <li>Garante que painel, relatório e exportação com os mesmos filtros dão o mesmo total. Filtros no cabeçalho do arquivo: <strong>a definir</strong>. Permissões por perfil (gestor × operador) seguem a definição de pronto. <span class="ref">Cenário de revisão HU-18</span> <span class="novo">PROPOSTA</span></li>
+    </ol>
+  </section>
+
+</div>
+</body>
+</html>

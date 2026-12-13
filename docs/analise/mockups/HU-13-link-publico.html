@@ -1,0 +1,260 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HU-13 · Link público do boleto</title>
+<link rel="stylesheet" href="assets/mockup.css">
+</head>
+<body>
+<div class="mk-doc">
+
+  <header class="mk-header">
+    <div>
+      <div class="mk-id">HU-13 · Financeiro / Boleto</div>
+      <h1>Link público do boleto</h1>
+      <div class="mk-meta">Modelo de tela <span class="mk-tag">proposta para validação</span>
+        <a href="../historias-usuario/HU-13.md">Abrir a HU</a><a href="index.html">Todos os modelos</a></div>
+    </div>
+  </header>
+
+  <ul class="mk-screens">
+    <li><a href="#t1">1. Página pública: em aberto e vencido</a></li>
+    <li><a href="#t2">2. Link expirado, revogado ou inválido</a></li>
+    <li><a href="#t3">3. Boleto (tela interna): compartilhar, renovar, revogar</a></li>
+    <li><a href="#t4">4. Confirmar revogação</a></li>
+  </ul>
+
+  <!-- ─────────────────────────────── 1 ─────────────────────────────── -->
+  <div class="mk-screen" id="t1"><h2>1. Página pública: em aberto e vencido</h2><span class="mk-route">GET /b/&lt;uuid&gt;/</span></div>
+  <div class="phones">
+    <div class="phone">
+      <div class="phone-bar"></div>
+      <div class="app-body">
+        <div class="card" style="margin-bottom:12px">
+          <div class="card-body row">
+            <span class="badge b-azul">IH</span>
+            <div><div class="strong">Imobiliária Horizonte <span class="pin">1</span></div><div class="small muted">Boleto de pagamento</div></div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-head"><span class="strong">Dados do boleto</span><span class="badge b-ok">Em aberto</span></div>
+          <div class="card-body stack">
+            <dl class="dl">
+              <dt>Pagador</dt><dd>Marcos Aurélio Pinheiro <span class="pin">2</span></dd>
+              <dt>Parcela</dt><dd>15 / 120</dd>
+              <dt>Vencimento</dt><dd>20/12/2026</dd>
+            </dl>
+            <div class="center">
+              <div class="kpi destaque"><div class="label">Valor do boleto</div><div class="value">R$ 1.250,00</div></div>
+            </div>
+            <div class="field">
+              <label for="ld1">Linha digitável</label>
+              <input id="ld1" class="input mono" readonly value="00190.00009 01234.567004 00000.150176 1 13530000125000">
+              <span class="hint">Toque em “Copiar” e cole no app do banco.</span>
+            </div>
+            <button class="btn">Copiar linha digitável <span class="pin">3</span></button>
+            <div class="field">
+              <label for="pix1">PIX copia e cola</label>
+              <textarea id="pix1" class="textarea mono" readonly>00020101021226870014br.gov.bcb.pix2565qrpix.exemplo.com.br/v2/cobv/9d3e1f…6304A1B2</textarea>
+            </div>
+            <button class="btn">Copiar código PIX</button>
+          </div>
+          <div class="card-foot"><button class="btn btn-primary">⤓ Abrir / baixar PDF <span class="pin">4</span></button><button class="btn">Imprimir</button></div>
+        </div>
+        <p class="small muted center" style="margin-top:12px">Dúvidas? Fale com a Imobiliária Horizonte · (31) 3000-0000 · exemplo@exemplo.com.br</p>
+      </div>
+    </div>
+
+    <div class="phone">
+      <div class="phone-bar"></div>
+      <div class="app-body">
+        <div class="card" style="margin-bottom:12px">
+          <div class="card-body row">
+            <span class="badge b-azul">IH</span>
+            <div><div class="strong">Imobiliária Horizonte</div><div class="small muted">Boleto de pagamento</div></div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-head"><span class="strong">Dados do boleto</span><span class="badge b-err">Vencido</span></div>
+          <div class="card-body stack">
+            <dl class="dl">
+              <dt>Pagador</dt><dd>Marcos Aurélio Pinheiro</dd>
+              <dt>Parcela</dt><dd>14 / 120</dd>
+              <dt>Vencimento</dt><dd class="err">10/12/2026</dd>
+            </dl>
+            <table class="calc" aria-label="Valor atualizado para hoje">
+              <tr><td>Valor original</td><td>R$ 1.250,00</td></tr>
+              <tr><td>Multa (2%)</td><td>R$ 25,00</td></tr>
+              <tr><td>Juros (1% ao mês, 3 dias)</td><td>R$ 1,25</td></tr>
+              <tr class="total"><td>Total para pagar hoje, 13/12/2026 <span class="pin">5</span></td><td>R$ 1.276,25</td></tr>
+            </table>
+            <div class="field">
+              <label for="ld2">Linha digitável</label>
+              <input id="ld2" class="input mono" readonly value="00190.00009 01234.567004 00000.140176 8 13430000125000">
+            </div>
+            <button class="btn">Copiar linha digitável</button>
+          </div>
+          <div class="card-foot"><button class="btn btn-primary">⤓ Abrir / baixar PDF</button></div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <section class="mk-notes">
+    <h3>Anotações</h3>
+    <ol>
+      <li>Página aberta sem login e sem o menu interno do sistema: só nome e logotipo da imobiliária. O endereço é opaco (<span class="mono">/b/&lt;uuid&gt;/</span>), sem número de contrato, ID ou CPF. <span class="ref">CA-2 · CA-3 · CA-5 · RN-03 · CT-01</span></li>
+      <li>Mostra somente o nome do comprador. CPF, CNPJ, agência/conta e IDs internos não aparecem no HTML, nos cabeçalhos nem em JSON. <span class="ref">CA-6 · RN-05 · CT-02</span></li>
+      <li>Botões de copiar (linha digitável e PIX) confirmam com “Copiado!”. O PIX só aparece se o boleto tiver PIX. <span class="ref">CA-5</span></li>
+      <li>Baixa o PDF em <span class="mono">/b/&lt;uuid&gt;/download/</span>. Sem PDF gerado, o botão não aparece e o endereço responde 404. <span class="ref">CA-7 · CT-04 · CT-05</span></li>
+      <li>Vencido: juros e multa calculados no momento do acesso, com os percentuais do contrato (2% e 1% ao mês são exemplo). <span class="ref">RN-04</span></li>
+    </ol>
+  </section>
+
+  <!-- ─────────────────────────────── 2 ─────────────────────────────── -->
+  <div class="mk-screen" id="t2"><h2>2. Link expirado, revogado ou inválido</h2><span class="mk-route">GET /b/&lt;uuid&gt;/ → 410 ou 404</span></div>
+  <div class="phones">
+    <div class="phone">
+      <div class="phone-bar"></div>
+      <div class="app-body">
+        <div class="card">
+          <div class="empty">
+            <div class="ico">⚠</div>
+            <h3>Este link não está mais disponível <span class="pin">1</span></h3>
+            <p>Peça um novo link do boleto à imobiliária.</p>
+          </div>
+          <div class="card-foot" style="justify-content:flex-start">
+            <div class="small"><span class="strong">Imobiliária Horizonte</span><br>(31) 3000-0000 · exemplo@exemplo.com.br <span class="pin">2</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="phone">
+      <div class="phone-bar"></div>
+      <div class="app-body">
+        <div class="card">
+          <div class="empty">
+            <div class="ico">?</div>
+            <h3>Página não encontrada <span class="pin">3</span></h3>
+            <p>Confira se o link foi copiado inteiro.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <section class="mk-notes">
+    <h3>Anotações</h3>
+    <ol>
+      <li>A mesma mensagem serve para link vencido e link revogado, sem dizer o motivo ao público. Hoje o código responde 410 com “Link do Boleto Expirado” e mostra “Código HTTP 410” no rodapé: a proposta tira o código técnico da tela. <span class="ref">Proposta HU-13</span> <span class="novo">PROPOSTA</span></li>
+      <li>Mostra só nome e contatos da imobiliária. Nenhum dado do comprador ou da parcela. <span class="ref">RN-05</span></li>
+      <li>Endereço com UUID que não existe: 404, sem indicar se a parcela existe. <span class="ref">CA-4 · CT-03</span></li>
+    </ol>
+  </section>
+
+  <!-- ─────────────────────────────── 3 ─────────────────────────────── -->
+  <div class="mk-screen" id="t3"><h2>3. Boleto (tela interna): compartilhar, renovar, revogar</h2><span class="mk-route">GET /financeiro/parcelas/&lt;id&gt;/boleto/visualizar/</span></div>
+  <div class="app">
+    <nav class="app-nav">
+      <span class="brand"><img src="assets/ms-simbolo-claro.svg" alt="">Gestão de Contratos</span>
+      <span class="item caret">Cobrança</span>
+      <span class="item active caret">Financeiro</span>
+      <span class="item caret">Contratos</span>
+      <span class="item caret">Cadastros</span>
+      <span class="item caret">Notificações</span>
+      <span class="item caret">Ana Souza</span>
+    </nav>
+    <div class="app-body">
+      <div class="breadcrumb"><span>Contrato CTR-2026-0042</span><span>Parcela 15</span><span>Boleto</span></div>
+      <div class="page-head">
+        <div><h1>Boleto da parcela 15/120</h1><p>Marcos Aurélio Pinheiro · Residencial Vale Verde · Quadra 3, Lote 12</p></div>
+        <div class="actions"><button class="btn">← Voltar</button></div>
+      </div>
+      <div class="split">
+        <div class="card">
+          <div class="card-head"><span class="strong">Dados do boleto</span><span class="badge b-info">Registrado</span></div>
+          <div class="card-body stack">
+            <div class="field"><label for="ld3">Linha digitável</label><input id="ld3" class="input mono" readonly value="00190.00009 01234.567004 00000.150176 1 13530000125000"></div>
+            <dl class="dl"><dt>Nosso número</dt><dd class="mono">24000000151</dd><dt>Vencimento</dt><dd>20/12/2026</dd><dt>Valor</dt><dd>R$ 1.250,00</dd></dl>
+          </div>
+          <div class="card-foot" style="justify-content:flex-start">
+            <button class="btn btn-success">Visualizar PDF</button>
+            <button class="btn btn-primary">⤓ Download PDF</button>
+            <button class="btn">Imprimir</button>
+            <button class="btn btn-danger">Cancelar boleto</button>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-head"><span class="strong">Link para o comprador</span><span class="badge b-ok">Ativo</span></div>
+          <div class="card-body stack">
+            <div class="field">
+              <label for="lk">Link público (sem senha)</label>
+              <input id="lk" class="input mono" readonly value="exemplo.com.br/b/3f6c2a9e-…-8d41/">
+            </div>
+            <div class="row"><button class="btn btn-primary">Compartilhar <span class="pin">1</span></button><span class="small ok">✓ Link copiado!</span></div>
+            <dl class="dl">
+              <dt>Válido até</dt><dd>12/03/2027 <span class="pin">2</span></dd>
+              <dt>Criado em</dt><dd>12/12/2026 por Ana Souza</dd>
+              <dt>Acessos</dt><dd>3 · último em 13/12/2026 09:41 <span class="pin">3</span></dd>
+            </dl>
+          </div>
+          <div class="card-foot">
+            <button class="btn">↻ Renovar link <span class="pin">4</span></button>
+            <button class="btn btn-danger">Revogar link <span class="pin">5</span></button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <section class="mk-notes">
+    <h3>Anotações</h3>
+    <ol>
+      <li>No celular abre o compartilhamento do aparelho (WhatsApp, e-mail). No computador copia o link e mostra “Link copiado!”. <span class="ref">CA-8 · CT-07</span></li>
+      <li>Validade do link. O código já grava a data de expiração (parâmetro <span class="mono">BOLETO_TOKEN_DIAS_VALIDADE</span>, padrão 90 dias, renovada a cada nova geração do boleto), mas a RN-02 diz que o link é permanente. Aprovar a mudança da RN-02 e o prazo: <strong>a definir</strong>. <span class="ref">RN-02 · Proposta HU-13</span></li>
+      <li>Quantidade e data dos acessos ao link. O registro já existe (<span class="mono">AcessoBoletoPublico</span>), mas hoje só aparece no admin. <span class="novo">PROPOSTA</span></li>
+      <li>Renovar troca o link e reinicia a validade. O link anterior deixa de funcionar na hora e é preciso reenviar o novo ao comprador. Hoje só acontece de forma automática quando o boleto é gerado de novo; o botão é novo. <span class="novo">PROPOSTA</span></li>
+      <li>Revogar desliga o link sem gerar outro (pede confirmação, tela 4). Para voltar a compartilhar, use “Renovar link”. <span class="ref">Cenário de revisão</span> <span class="novo">PROPOSTA</span></li>
+    </ol>
+  </section>
+
+  <!-- ─────────────────────────────── 4 ─────────────────────────────── -->
+  <div class="mk-screen" id="t4"><h2>4. Confirmar revogação</h2><span class="mk-route">POST /financeiro/parcelas/&lt;id&gt;/link-publico/revogar/ (proposta)</span></div>
+  <div class="app">
+    <nav class="app-nav">
+      <span class="brand"><img src="assets/ms-simbolo-claro.svg" alt="">Gestão de Contratos</span>
+      <span class="item caret">Cobrança</span>
+      <span class="item active caret">Financeiro</span>
+      <span class="item caret">Contratos</span>
+      <span class="item caret">Cadastros</span>
+      <span class="item caret">Notificações</span>
+      <span class="item caret">Ana Souza</span>
+    </nav>
+    <div class="app-body">
+      <div class="modal-stage">
+        <div class="modal">
+          <div class="modal-head"><h3>Revogar o link deste boleto?</h3><span class="muted">✕</span></div>
+          <div class="modal-body stack">
+            <p>Quem abrir o link enviado ao comprador verá a mensagem “Este link não está mais disponível”. O boleto continua válido no banco. <span class="pin">1</span></p>
+            <div class="field">
+              <label for="mot">Motivo <span class="req">*</span></label>
+              <select id="mot" class="select"><option>Link enviado para a pessoa errada</option><option>Boleto substituído</option><option>Outro</option></select>
+            </div>
+            <label class="check"><input type="checkbox" checked> Gerar um novo link agora <span class="pin">2</span></label>
+          </div>
+          <div class="modal-foot"><button class="btn">Voltar</button><button class="btn btn-danger">Revogar link</button></div>
+        </div>
+      </div>
+      <div class="alert a-ok" style="margin-top:16px"><span class="ico">✓</span><div>Link anterior revogado em 13/12/2026 10:02. Novo link criado, válido até 13/03/2027. <span class="pin">3</span></div></div>
+    </div>
+  </div>
+  <section class="mk-notes">
+    <h3>Anotações</h3>
+    <ol>
+      <li>Revogar só desliga o link público. O boleto não é cancelado (para isso existe “Cancelar boleto”). <span class="novo">PROPOSTA</span></li>
+      <li>Atalho do cenário de revisão: revogar e emitir outro de uma vez. Se ficar desmarcado, a parcela fica sem link ativo até “Renovar link”. Obrigatoriedade do motivo: <strong>a definir</strong>. <span class="ref">Cenário de revisão HU-13</span> <span class="novo">PROPOSTA</span></li>
+      <li>A revogação vai para a auditoria (usuário, data, motivo). O link antigo passa a responder como na tela 2 e o novo segue as mesmas restrições de dados. <span class="ref">RN-05</span> <span class="novo">PROPOSTA</span></li>
+    </ol>
+  </section>
+
+</div>
+</body>
+</html>
