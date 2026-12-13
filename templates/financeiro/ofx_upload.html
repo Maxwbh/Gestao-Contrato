@@ -32,18 +32,16 @@
                     <form id="ofxForm" enctype="multipart/form-data">
                         {% csrf_token %}
 
-                        {% if imobiliarias %}
                         <div class="mb-3">
-                            <label class="form-label">Imobiliária <span class="text-muted">(opcional)</span></label>
-                            <select name="imobiliaria_id" class="form-select">
-                                <option value="">Todas as imobiliárias</option>
+                            <label class="form-label">Imobiliária <span class="text-danger">*</span></label>
+                            <select name="imobiliaria_id" class="form-select" required>
+                                {% if imobiliarias|length != 1 %}<option value="">Selecione...</option>{% endif %}
                                 {% for imob in imobiliarias %}
                                 <option value="{{ imob.pk }}">{{ imob.razao_social }}</option>
                                 {% endfor %}
                             </select>
-                            <div class="form-text">Restringe a reconciliação às parcelas desta imobiliária.</div>
+                            <div class="form-text">A reconciliação considera apenas as parcelas desta imobiliária.</div>
                         </div>
-                        {% endif %}
 
                         <div class="mb-3">
                             <label class="form-label">Arquivo OFX <span class="text-danger">*</span></label>
@@ -162,6 +160,9 @@ const CONFIANCA_BADGES = {
     'MEDIA':          'bg-warning text-dark',
     'BAIXA':          'bg-secondary',
     'NAO_ENCONTRADA': 'bg-danger',
+    'AMBIGUA':        'bg-warning text-dark',
+    'DUPLICADA':      'bg-secondary',
+    'ERRO':           'bg-danger',
 };
 
 document.getElementById('ofxForm').addEventListener('submit', async function(e) {
@@ -220,7 +221,7 @@ document.getElementById('ofxForm').addEventListener('submit', async function(e) 
                 const badge = CONFIANCA_BADGES[conf] || 'bg-secondary';
                 const parcela = r.parcela
                     ? `Contrato ${r.parcela.numero_contrato} — Parcela ${r.parcela.numero_parcela}`
-                    : '—';
+                    : (r.motivo || '—');
                 return `<tr class="${r.reconciliada ? 'table-success' : ''}">
                     <td>${r.data || ''}</td>
                     <td>R$ ${parseFloat(r.valor || 0).toFixed(2)}</td>

@@ -556,6 +556,7 @@ class TestHUFluxoCompleto:
         with patch('financeiro.services.ofx_service.requests.post', return_value=mock_brcobranca):
             resp = cli.post(url_ofx, {
                 'arquivo_ofx': arquivo_ofx,
+                'imobiliaria_id': str(imob.pk),
                 'dry_run': '0',
             })
 
@@ -1101,7 +1102,10 @@ class TestQuitacaoOFX:
 
         url = reverse('financeiro:upload_ofx')
         with patch('financeiro.services.ofx_service.requests.post', return_value=mock_resp):
-            resp = cli.post(url, {'arquivo_ofx': arquivo, 'dry_run': '0'})
+            resp = cli.post(url, {
+                'arquivo_ofx': arquivo, 'dry_run': '0',
+                'imobiliaria_id': str(contrato_36m.imobiliaria_id),
+            })
 
         assert resp.status_code == 200
         d = resp.json()
@@ -1134,7 +1138,10 @@ class TestQuitacaoOFX:
 
         url = reverse('financeiro:upload_ofx')
         with patch('financeiro.services.ofx_service.requests.post', return_value=mock_resp):
-            resp = cli.post(url, {'arquivo_ofx': arquivo, 'dry_run': '1'})
+            resp = cli.post(url, {
+                'arquivo_ofx': arquivo, 'dry_run': '1',
+                'imobiliaria_id': str(contrato_36m.imobiliaria_id),
+            })
 
         assert resp.status_code == 200
         assert resp.json()['dry_run'] is True

@@ -823,8 +823,16 @@ class TestOFXReconciliacao:
     """Testa reconciliação OFX com parcelas do banco."""
 
     def test_reconcilia_por_numero_contrato_no_memo(self, contrato_com_parcelas):
-        """P2: número do contrato no MEMO → match ALTA."""
+        """P2: número do contrato no MEMO com uma única parcela em aberto → match ALTA.
+
+        Com mais de uma parcela em aberto o passo é empate (RN-03) — ver
+        tests/unit/financeiro/test_ofx_conciliacao.py.
+        """
         from financeiro.services.ofx_service import OFXService
+        abertas = contrato_com_parcelas.parcelas.filter(pago=False).order_by('numero_parcela')
+        contrato_com_parcelas.parcelas.filter(
+            pk__in=list(abertas.values_list('pk', flat=True)[1:])
+        ).update(pago=True)
         service = OFXService(contrato=contrato_com_parcelas)
 
         with patch('financeiro.services.ofx_service.requests.post',
@@ -948,7 +956,10 @@ class TestOFXView:
         )
         with patch('financeiro.services.ofx_service.requests.post',
                    return_value=_mock_brcobranca_response(_OFX_SAMPLE_BRCOBRANCA)):
-            resp = cli.post(url, {'arquivo_ofx': arquivo, 'dry_run': '0'})
+            resp = cli.post(url, {
+                'arquivo_ofx': arquivo, 'dry_run': '0',
+                'imobiliaria_id': str(contrato_com_parcelas.imobiliaria_id),
+            })
 
         assert resp.status_code == 200
         data = json.loads(resp.content)
@@ -967,7 +978,10 @@ class TestOFXView:
         )
         with patch('financeiro.services.ofx_service.requests.post',
                    return_value=_mock_brcobranca_response(_OFX_NOSSO_NUMERO_BRCOBRANCA)):
-            resp = cli.post(url, {'arquivo_ofx': arquivo, 'dry_run': '1'})
+            resp = cli.post(url, {
+                'arquivo_ofx': arquivo, 'dry_run': '1',
+                'imobiliaria_id': str(contrato_com_parcelas.imobiliaria_id),
+            })
 
         assert resp.status_code == 200
         data = json.loads(resp.content)
