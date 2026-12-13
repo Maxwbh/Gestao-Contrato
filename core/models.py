@@ -1632,6 +1632,108 @@ class PerfilUsuario(TimeStampedModel):
         return self.papel == self.PAPEL_ADMIN
 
 
+class ConviteUsuario(models.Model):
+    """
+    Convite para o usuário definir a própria senha (HU-28.2, decisão D10).
+
+    - Validade própria (`USER_INVITATION_TIMEOUT_HOURS`, padrão 72 h),
+      independente da recuperação de senha do Django.
+    - Uso único: depois de usado (`usado_em`) o link não vale mais.
+    - Um novo envio invalida os convites anteriores ainda pendentes
+      (`invalidado_em`).
+    - O token nunca é gravado em claro: guarda-se só o SHA-256 dele.
+    """
+    SITUACAO_PENDENTE = 'PENDENTE'
+    SITUACAO_USADO = 'USADO'
+    SITUACAO_SUBSTITUIDO = 'SUBSTITUIDO'
+    SITUACAO_EXPIRADO = 'EXPIRADO'
+
+    usuario = models.ForeignKey(
+        'auth.User', on_delete=models.CASCADE, related_name='convites',
+        verbose_name='Usuário')
+    token_hash = models.CharField(max_length=64, unique=True, verbose_name='Hash do token')
+    criado_em = models.DateTimeField(auto_now_add=True, verbose_name='Enviado em')
+    expira_em = models.DateTimeField(verbose_name='Expira em')
+    usado_em = models.DateTimeField(null=True, blank=True, verbose_name='Usado em')
+    invalidado_em = models.DateTimeField(null=True, blank=True, verbose_name='Invalidado em')
+    enviado_por = models.ForeignKey(
+        'auth.User', null=True, blank=True, on_delete=models.SET_NULL,
+        related_name='+', verbose_name='Enviado por')
+
+    class Meta:
+        ordering = ['-criado_em']
+        verbose_name = 'Convite de Usuário'
+        verbose_name_plural = 'Convites de Usuários'
+        indexes = [models.Index(fields=['usuario', 'criado_em'])]
+
+    def __str__(self):
+        return f'Convite de {self.usuario.get_username()} ({self.get_situacao_display()})'
+
+    @staticmethod
+    def hash_token(token: str) -> str:
+        import hashlib
+        return hashlib.sha256((token or '').encode('utf-8')).hexdigest()
+
+    @staticmethod
+    def validade():
+        from datetime import timedelta
+        from django.conf import settings
+        return timedelta(hours=getattr(settings, 'USER_INVITATION_TIMEOUT_HOURS', 72))
+
+    @classmethod
+    def emitir(cls, usuario, enviado_por=None):
+        """Invalida os convites pendentes do usuário e cria um novo.
+
+        Retorna `(convite, token, invalidados)`; o token em claro só existe
+        aqui, para montar o link do e-mail.
+        """
+        import secrets
+        from django.db import transaction
+        from django.utils import timezone
+        agora = timezone.now()
+        token = secrets.token_urlsafe(32)
+        with transaction.atomic():
+            pendentes = cls.objects.select_for_update().filter(
+                usuario=usuario, usado_em__isnull=True, invalidado_em__isnull=True)
+            invalidados = list(pendentes.values_list('pk', flat=True))
+            pendentes.update(invalidado_em=agora)
+            convite = cls.objects.create(
+                usuario=usuario, token_hash=cls.hash_token(token),
+                expira_em=agora + cls.validade(),
+                enviado_por=enviado_por if getattr(enviado_por, 'pk', None) else None)
+        return convite, token, invalidados
+
+    @classmethod
+    def localizar(cls, token):
+        if not token:
+            return None
+        return cls.objects.select_related('usuario').filter(
+            token_hash=cls.hash_token(token)).first()
+
+    @property
+    def situacao(self) -> str:
+        from django.utils import timezone
+        if self.usado_em:
+            return self.SITUACAO_USADO
+        if self.invalidado_em:
+            return self.SITUACAO_SUBSTITUIDO
+        if self.expira_em <= timezone.now():
+            return self.SITUACAO_EXPIRADO
+        return self.SITUACAO_PENDENTE
+
+    def get_situacao_display(self) -> str:
+        return {
+            self.SITUACAO_PENDENTE: 'pendente',
+            self.SITUACAO_USADO: 'usado',
+            self.SITUACAO_SUBSTITUIDO: 'substituído por um novo envio',
+            self.SITUACAO_EXPIRADO: 'expirado',
+        }[self.situacao]
+
+    @property
+    def esta_valido(self) -> bool:
+        return self.situacao == self.SITUACAO_PENDENTE and self.usuario.is_active
+
+
 # =============================================================================
 # FUNÇÕES DE ACESSO (helpers)
 # =============================================================================
@@ -1706,6 +1808,30 @@ def get_imobiliarias_usuario(user, contabilidade=None):
         qs = qs.filter(contabilidade=contabilidade)
 
     return qs.distinct()
+
+
+def usuarios_elegiveis_para_acesso(gestor, incluir_desativados=False):
+    """Usuários que podem aparecer na tela de acessos para `gestor` (D12).
+
+    - Compradores do portal: nunca.
+    - Desativados: não, salvo `incluir_desativados`.
+    - Administração global (`usuario_tem_permissao_total`): todos os usuários
+      internos, inclusive superusuários.
+    - Demais gestores: só usuários com acesso ativo a uma imobiliária do
+      próprio escopo, e nunca superusuários. Convite pendente aparece (é
+      identificado na tela por `has_usable_password`).
+    """
+    from django.contrib.auth import get_user_model
+    qs = get_user_model().objects.filter(acesso_comprador__isnull=True)
+    if not incluir_desativados:
+        qs = qs.filter(is_active=True)
+    if gestor is None or not getattr(gestor, 'is_authenticated', False):
+        return qs.none()
+    if usuario_tem_permissao_total(gestor):
+        return qs
+    imob_ids = list(get_imobiliarias_usuario(gestor).values_list('id', flat=True))
+    return qs.filter(is_superuser=False, acessos__imobiliaria_id__in=imob_ids,
+                     acessos__ativo=True).distinct()
 
 
 def usuario_tem_acesso_imobiliaria(user, imobiliaria):
@@ -1941,8 +2067,12 @@ class LogAuditoria(models.Model):
         ('DESBLOQUEIO_CREDITO', 'Bloqueio de crédito removido'),
         ('USUARIO_CRIADO',      'Usuário criado'),
         ('USUARIO_DESATIVADO',  'Usuário desativado'),
+        ('USUARIO_REATIVADO',   'Usuário reativado'),
         ('ACESSO_CONCEDIDO',    'Acesso concedido'),
+        ('ACESSO_ALTERADO',     'Permissões de acesso alteradas'),
         ('ACESSO_REVOGADO',     'Acesso revogado'),
+        ('CONVITE_ENVIADO',     'Convite enviado'),
+        ('CONVITE_REENVIADO',   'Convite reenviado'),
         ('ACESSO_NEGADO_ESCOPO', 'Acesso negado (fora do escopo)'),
     ]
 
@@ -1954,6 +2084,10 @@ class LogAuditoria(models.Model):
     entidade = models.CharField(max_length=50, blank=True, verbose_name='Entidade')
     entidade_pk = models.PositiveIntegerField(null=True, blank=True, verbose_name='PK da Entidade')
     descricao = models.TextField(blank=True, verbose_name='Descrição')
+    # D11: alteração estruturada — {acao, usuario_id, imobiliaria_id, antes,
+    # depois, responsavel_id}. Nunca contém senha, token ou credencial
+    # (ver `sanitizar_dados_auditoria`).
+    dados = models.JSONField(null=True, blank=True, verbose_name='Alterações (antes/depois)')
     ip_address = models.GenericIPAddressField(null=True, blank=True, verbose_name='IP')
     timestamp = models.DateTimeField(auto_now_add=True, verbose_name='Data/Hora')
 
@@ -1971,9 +2105,50 @@ class LogAuditoria(models.Model):
         usuario_str = self.usuario.username if self.usuario else 'Sistema'
         return f'{self.timestamp:%d/%m/%Y %H:%M} — {self.get_acao_display()} por {usuario_str}'
 
+    @property
+    def dados_formatados(self) -> str:
+        import json
+        if not self.dados:
+            return ''
+        return json.dumps(self.dados, ensure_ascii=False, indent=2, sort_keys=False)
 
-def registrar_auditoria(request_or_user, acao, entidade='', entidade_pk=None, descricao=''):
-    """Registra evento de auditoria. Falha silenciosa para não interromper a operação."""
+
+# Chaves que nunca vão para a auditoria (D11): senha, token, credencial…
+_CHAVES_SENSIVEIS_AUDITORIA = ('senha', 'password', 'token', 'credencial', 'credential',
+                               'secret', 'segredo', 'hash', 'chave', 'api_key', 'apikey')
+
+
+def sanitizar_dados_auditoria(valor):
+    """Remove recursivamente chaves sensíveis e converte para tipos JSON."""
+    from datetime import date, datetime
+    from decimal import Decimal as _Dec
+    if isinstance(valor, dict):
+        limpo = {}
+        for k, v in valor.items():
+            chave = str(k)
+            if any(s in chave.lower() for s in _CHAVES_SENSIVEIS_AUDITORIA):
+                continue
+            limpo[chave] = sanitizar_dados_auditoria(v)
+        return limpo
+    if isinstance(valor, (list, tuple, set)):
+        return [sanitizar_dados_auditoria(v) for v in valor]
+    if isinstance(valor, (datetime, date)):
+        return valor.isoformat()
+    if isinstance(valor, _Dec):
+        return str(valor)
+    if valor is None or isinstance(valor, (bool, int, float, str)):
+        return valor
+    return str(valor)
+
+
+def registrar_auditoria(request_or_user, acao, entidade='', entidade_pk=None, descricao='',
+                        dados=None):
+    """Registra evento de auditoria. Falha silenciosa para não interromper a operação.
+
+    `dados` (D11) é o registro estruturado da alteração — normalmente
+    `{'usuario_id', 'imobiliaria_id', 'antes', 'depois'}`. `acao` e
+    `responsavel_id` são preenchidos aqui; chaves sensíveis são descartadas.
+    """
     try:
         usuario = None
         ip = None
@@ -1986,9 +2161,13 @@ def registrar_auditoria(request_or_user, acao, entidade='', entidade_pk=None, de
                 ip = ip.split(',')[0].strip()
         elif hasattr(request_or_user, 'pk'):  # é um User
             usuario = request_or_user
+        if dados is not None:
+            dados = {'acao': acao, **sanitizar_dados_auditoria(dict(dados)),
+                     'responsavel_id': getattr(usuario, 'pk', None)}
         LogAuditoria.objects.create(
             usuario=usuario, acao=acao, entidade=entidade,
-            entidade_pk=entidade_pk, descricao=descricao, ip_address=ip or None
+            entidade_pk=entidade_pk, descricao=descricao, ip_address=ip or None,
+            dados=dados,
         )
     except Exception:
         pass

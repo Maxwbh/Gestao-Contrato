@@ -1222,11 +1222,19 @@ class AcessoUsuarioForm(forms.ModelForm):
         super().__init__(*args, **kwargs)
         User = get_user_model()
         self.cadastrador = cadastrador
-        self.fields['usuario'].queryset = User.objects.filter(is_active=True).order_by('username')
         # HU-28 RN-2: um gestor só concede acesso ao que ele mesmo acessa.
         # Superuser/staff seguem vendo tudo (usuario_tem_permissao_total).
-        from .models import (usuario_tem_permissao_total,
+        from .models import (usuario_tem_permissao_total, usuarios_elegiveis_para_acesso,
                              get_contabilidades_usuario, get_imobiliarias_usuario)
+        # D12: só usuários internos ativos do escopo (sem comprador do portal;
+        # superusuário só para a administração global). Como é o queryset do
+        # campo, a regra vale também no servidor: id fora dela é recusado.
+        if cadastrador is not None:
+            usuarios = usuarios_elegiveis_para_acesso(cadastrador)
+        else:
+            usuarios = User.objects.filter(is_active=True, acesso_comprador__isnull=True)
+        self.fields['usuario'].queryset = usuarios.order_by('username')
+        self.fields['usuario'].label_from_instance = self._rotulo_usuario
         if cadastrador is not None and not usuario_tem_permissao_total(cadastrador):
             self._conts = get_contabilidades_usuario(cadastrador)
             self._imobs = get_imobiliarias_usuario(cadastrador)
@@ -1287,6 +1295,14 @@ class AcessoUsuarioForm(forms.ModelForm):
                 </div>
             ''')
         )
+
+    @staticmethod
+    def _rotulo_usuario(u):
+        nome = u.get_full_name()
+        rotulo = f'{u.username} ({nome})' if nome else u.username
+        if not u.has_usable_password():
+            rotulo += ' — convite pendente'
+        return rotulo
 
     def clean(self):
         cleaned = super().clean()
@@ -1429,12 +1445,13 @@ class NovoUsuarioForm(forms.Form):
             perfil.deve_trocar_senha = not cd.get('enviar_convite')
             perfil.save(update_fields=['papel', 'deve_trocar_senha'])
 
+            self.acessos_criados = []
             for ac in self.acessos:
                 # Defesa em profundidade (RN-2): revalida escopo no servidor.
                 if ac['imobiliaria_id'] not in self._imob_ids:
                     continue
                 imob = Imobiliaria.objects.get(pk=ac['imobiliaria_id'])
-                AcessoUsuario.objects.create(
+                self.acessos_criados.append(AcessoUsuario.objects.create(
                     usuario=user, contabilidade=imob.contabilidade, imobiliaria=imob,
-                    pode_editar=ac['pode_editar'], pode_excluir=ac['pode_excluir'])
+                    pode_editar=ac['pode_editar'], pode_excluir=ac['pode_excluir']))
         return user

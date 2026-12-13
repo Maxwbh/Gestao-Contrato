@@ -1,0 +1,55 @@
+{% extends 'base.html' %}
+{% block title %}Definir senha — Gestão de Contratos{% endblock %}
+{% block content %}
+<div class="container py-5" style="max-width:480px">
+  <h4 class="mb-3"><i class="fas fa-key me-2 text-primary"></i>Definir sua senha</h4>
+
+  {% if situacao == 'PENDENTE' and form %}
+  <div class="alert alert-info small">
+    <i class="fas fa-clock me-1"></i>Este convite pode ser usado uma única vez e vale até
+    <strong>{{ expira_em_txt }}</strong>.
+  </div>
+  <form method="post">{% csrf_token %}
+    {% for e in form.non_field_errors %}<div class="alert alert-danger small">{{ e }}</div>{% endfor %}
+    <div class="mb-3">
+      <label class="form-label" for="{{ form.new_password1.id_for_label }}">Nova senha</label>
+      {{ form.new_password1 }}
+      {% for e in form.new_password1.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}
+    </div>
+    <div class="mb-3">
+      <label class="form-label" for="{{ form.new_password2.id_for_label }}">Confirmar nova senha</label>
+      {{ form.new_password2 }}
+      {% for e in form.new_password2.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}
+    </div>
+    <button class="btn btn-primary w-100">Definir senha</button>
+  </form>
+
+  {% elif situacao == 'EXPIRADO' %}
+  <div class="alert alert-warning">
+    Este convite expirou em <strong>{{ expira_em_txt }}</strong>.
+    Peça ao administrador do sistema um novo envio do convite.
+  </div>
+  <a href="{% url 'accounts:login' %}" class="btn btn-outline-secondary">Ir para o login</a>
+
+  {% elif situacao == 'USADO' %}
+  <div class="alert alert-info">
+    Este convite já foi usado e a senha já foi definida. Entre com seu e-mail e senha.
+    Se esqueceu a senha, use "Esqueci minha senha" na tela de login.
+  </div>
+  <a href="{% url 'accounts:login' %}" class="btn btn-primary">Ir para o login</a>
+
+  {% elif situacao == 'SUBSTITUIDO' %}
+  <div class="alert alert-warning">
+    Este link deixou de valer porque um novo convite foi enviado depois dele.
+    Use o link do e-mail mais recente ou peça ao administrador um novo envio.
+  </div>
+  <a href="{% url 'accounts:login' %}" class="btn btn-outline-secondary">Ir para o login</a>
+
+  {% else %}
+  <div class="alert alert-danger">
+    O link do convite é inválido. Peça ao administrador do sistema um novo envio do convite.
+  </div>
+  <a href="{% url 'accounts:login' %}" class="btn btn-outline-secondary">Ir para o login</a>
+  {% endif %}
+</div>
+{% endblock %}

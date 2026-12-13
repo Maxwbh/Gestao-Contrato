@@ -39,7 +39,7 @@
                         <option value="">Todos</option>
                         {% for usuario in usuarios %}
                         <option value="{{ usuario.id }}" {% if request.GET.usuario == usuario.id|stringformat:"i" %}selected{% endif %}>
-                            {{ usuario.username }}{% if usuario.first_name %} ({{ usuario.first_name }}){% endif %}
+                            {{ usuario.username }}{% if usuario.first_name %} ({{ usuario.first_name }}){% endif %}{% if not usuario.is_active %} — desativado{% elif not usuario.has_usable_password %} — convite pendente{% endif %}
                         </option>
                         {% endfor %}
                     </select>
@@ -54,6 +54,13 @@
                         </option>
                         {% endfor %}
                     </select>
+                </div>
+                <div class="col-md-3 d-flex align-items-end">
+                    <div class="form-check mb-2">
+                        <input class="form-check-input" type="checkbox" name="desativados" value="1" id="chkDesativados"
+                               {% if incluir_desativados %}checked{% endif %} onchange="this.form.submit()">
+                        <label class="form-check-label small" for="chkDesativados">Mostrar usuários desativados</label>
+                    </div>
                 </div>
                 <div class="col-md-2 d-flex align-items-end">
                     <a href="{% url 'core:listar_acessos' %}" class="btn btn-secondary w-100">
@@ -119,6 +126,7 @@ const acessoRowData = [
     imobiliaria: "{{ acesso.imobiliaria.nome|escapejs }}",
     pode_editar: {{ acesso.pode_editar|yesno:"true,false" }},
     pode_excluir: {{ acesso.pode_excluir|yesno:"true,false" }},
+    situacao: "{% if not acesso.usuario.is_active %}Desativado{% elif not acesso.usuario.has_usable_password %}Convite pendente{% endif %}",
     url_editar: "{% url 'core:editar_acesso' acesso.pk %}",
     url_excluir: "{% url 'core:excluir_acesso' acesso.pk %}",
 },
@@ -133,6 +141,8 @@ function usuarioRenderer(params) {
         </div>
         <div>
             <strong>${d.username}</strong>`;
+    if (d.situacao === 'Desativado') html += ' <span class="badge bg-danger ms-1">Desativado</span>';
+    else if (d.situacao) html += ' <span class="badge bg-warning text-dark ms-1">' + d.situacao + '</span>';
     const nome = d.nome_completo.trim();
     if (nome) html += `<br><small class="text-muted">${nome}</small>`;
     html += '</div></div>';
@@ -149,8 +159,7 @@ function acoesAcessoRenderer(params) {
     const d = params.data;
     return `<div class="ag-grid-actions">
         <a href="${d.url_editar}" class="btn btn-sm btn-outline-primary" title="Editar"><i class="fas fa-edit"></i></a>
-        <a href="${d.url_excluir}" class="btn btn-sm btn-outline-danger" title="Excluir"
-           onclick="return confirm('Deseja realmente remover este acesso?');"><i class="fas fa-trash"></i></a>
+        <a href="${d.url_excluir}" class="btn btn-sm btn-outline-danger" title="Revogar acesso"><i class="fas fa-user-minus"></i></a>
     </div>`;
 }
 

@@ -86,6 +86,10 @@ MIDDLEWARE = [
 # HU-28.4: auto-registro aberto desativado — só administradores cadastram usuários.
 PERMITIR_AUTO_REGISTRO = config('PERMITIR_AUTO_REGISTRO', default=False, cast=bool)
 
+# HU-28 / D10: validade (em horas) do convite para o usuário definir a senha.
+# Independente da recuperação de senha (PASSWORD_RESET_TIMEOUT).
+USER_INVITATION_TIMEOUT_HOURS = config('USER_INVITATION_TIMEOUT_HOURS', default=72, cast=int)
+
 # D-03: Security headers — sempre ativos (não apenas em produção)
 SECURE_CONTENT_TYPE_NOSNIFF = True
 X_FRAME_OPTIONS = 'DENY'

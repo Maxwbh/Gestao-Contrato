@@ -34,7 +34,18 @@
             </td>
             <td>
               {% if not u.is_active %}<span class="badge bg-danger">Desativado</span>
-              {% elif not u.has_usable_password %}<span class="badge bg-warning text-dark">Convite pendente</span>
+              {% elif not u.has_usable_password %}
+                {% with c=u.convite_atual %}
+                {% if c and c.situacao == 'EXPIRADO' %}
+                <span class="badge bg-danger">Convite expirado</span>
+                <div class="small text-muted">expirou em {{ c.expira_em|date:"d/m/Y H:i" }}</div>
+                {% elif c and c.situacao == 'PENDENTE' %}
+                <span class="badge bg-warning text-dark">Convite pendente</span>
+                <div class="small text-muted">expira em {{ c.expira_em|date:"d/m/Y H:i" }}</div>
+                {% else %}
+                <span class="badge bg-warning text-dark">Convite pendente</span>
+                {% endif %}
+                {% endwith %}
               {% elif u.perfil.deve_trocar_senha %}<span class="badge bg-warning text-dark">Troca de senha pendente</span>
               {% else %}<span class="badge bg-success">Ativo</span>{% endif %}
             </td>
@@ -42,10 +53,18 @@
               {% if not u.has_usable_password and u.is_active %}
               <form method="post" action="{% url 'core:reenviar_convite_usuario' u.pk %}" class="d-inline">
                 {% csrf_token %}
-                <button class="btn btn-sm btn-outline-primary" title="Reenviar convite">
+                <button class="btn btn-sm btn-outline-primary" title="Reenviar convite (o link anterior deixa de valer)">
                   <i class="fas fa-paper-plane"></i></button>
               </form>
               {% endif %}
+              {% if pode_desativar_conta and not u.is_active %}{% if request.user.is_superuser or not u.is_superuser %}
+              <form method="post" action="{% url 'core:reativar_usuario' u.pk %}" class="d-inline"
+                    onsubmit="return confirm('Reativar a conta de {{ u.get_full_name|default:u.username|escapejs }}? Os vínculos ativos voltam a valer.');">
+                {% csrf_token %}
+                <button class="btn btn-sm btn-outline-success" title="Reativar">
+                  <i class="fas fa-user-check"></i></button>
+              </form>
+              {% endif %}{% endif %}
               {% if pode_desativar_conta and u.is_active and u != request.user %}{% if request.user.is_superuser or not u.is_superuser %}
               <form method="post" action="{% url 'core:desativar_usuario' u.pk %}" class="d-inline"
                     onsubmit="return confirm('Desativar {{ u.get_full_name|default:u.username|escapejs }}?');">
