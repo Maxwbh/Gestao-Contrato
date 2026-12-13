@@ -15,9 +15,10 @@
 ```
 docs/analise/
 ├── README.md              ← você está aqui (hub central)
-├── historias-usuario/     ← Histórias de Usuário (HU-01 … HU-28) + INDICE
+├── conferencia-ux-codigo.md ← Revisão de UX × código (hml 4dab07b): situação por HU e bugs
+├── historias-usuario/     ← Histórias de Usuário (HU-01 … HU-29) + INDICE
 │   ├── INDICE.md          ← índice mestre: matriz de rastreabilidade + fluxo macro
-│   ├── HU-01.md … HU-28.md
+│   ├── HU-01.md … HU-29.md
 └── mockups/               ← modelos de tela das HUs (HTML estático)
     ├── index.html         ← galeria com todas as HUs e telas
     ├── _modelo.html       ← modelo-base para novas telas
@@ -29,7 +30,7 @@ docs/analise/
 
 ## Histórias de Usuário
 
-[Alterações por HU e critérios de revisão](historias-usuario/INDICE.md#índice-de-histórias)
+[Alterações por HU e critérios de revisão](historias-usuario/INDICE.md#índice-de-histórias) · [Conferência da Revisão de UX com o código](conferencia-ux-codigo.md)
 
 📑 **[Índice Mestre das HUs →](historias-usuario/INDICE.md)** — matriz de rastreabilidade
 (HU → modelos → services → views), personas, fluxo macro e regras de negócio globais.
@@ -64,6 +65,7 @@ docs/analise/
 | [HU-26](historias-usuario/HU-26.md) | Painel de Conciliação & Saúde da Cobrança | `financeiro` | 🟠 Precisa de revisão com o código |
 | [HU-27](historias-usuario/HU-27.md) | Reorganização do Menu (navegação orientada à Contadora) | `core` | 🟠 Precisa de revisão com o código |
 | [HU-28](historias-usuario/HU-28.md) | Cadastro e gestão de usuários | `accounts`, `core`, `portal_comprador` | 🟠 Precisa de revisão com o código |
+| [HU-29](historias-usuario/HU-29.md) | Pagamento parcial e estorno | `financeiro` | ⏳ Implementação futura — não implementado |
 
 ---
 
