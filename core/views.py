@@ -1238,6 +1238,15 @@ class CompradorDeleteView(LoginRequiredMixin, DeleteView):
 # CRUD VIEWS - IMOVEL
 # =============================================================================
 
+def _imoveis_do_usuario(user):
+    """HU-22: imóveis ativos no escopo do usuário — todos para staff/superuser,
+    senão só os das imobiliárias a que ele tem acesso."""
+    qs = Imovel.objects.filter(ativo=True)
+    if not usuario_tem_permissao_total(user):
+        qs = qs.filter(imobiliaria__in=get_imobiliarias_usuario(user))
+    return qs
+
+
 class ImovelListView(LoginRequiredMixin, PaginacaoMixin, ListView):
     """Lista todos os imóveis ativos"""
     model = Imovel
@@ -1246,7 +1255,7 @@ class ImovelListView(LoginRequiredMixin, PaginacaoMixin, ListView):
     paginate_by = 20
 
     def get_queryset(self):
-        queryset = Imovel.objects.filter(ativo=True).select_related('imobiliaria').prefetch_related('contratos').order_by('-criado_em')
+        queryset = _imoveis_do_usuario(self.request.user).select_related('imobiliaria').prefetch_related('contratos').order_by('-criado_em')
 
         # Filtros
         search = self.request.GET.get('search')
@@ -1270,7 +1279,7 @@ class ImovelListView(LoginRequiredMixin, PaginacaoMixin, ListView):
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
-        ativos = Imovel.objects.filter(ativo=True)
+        ativos = _imoveis_do_usuario(self.request.user)
         _agg = ativos.aggregate(
             total=Count('id'),
             disponiveis=Count('id', filter=Q(disponivel=True)),
@@ -1317,7 +1326,7 @@ class ImovelListView(LoginRequiredMixin, PaginacaoMixin, ListView):
                 'opacidade': ov.opacidade,
             }
         context['overlays_json'] = json.dumps(overlays)
-        context['imobiliarias'] = Imobiliaria.objects.filter(ativo=True)
+        context['imobiliarias'] = get_imobiliarias_usuario(self.request.user)
         context['search'] = self.request.GET.get('search', '')
 
         from core.breadcrumbs import bc, bc_dashboard
@@ -1415,7 +1424,7 @@ def loteamento_detalhe(request, nome):
     nome = urllib.parse.unquote(nome)
 
     imoveis = (
-        Imovel.objects.filter(ativo=True, loteamento__iexact=nome)
+        _imoveis_do_usuario(request.user).filter(loteamento__iexact=nome)
         .select_related('imobiliaria')
         .prefetch_related('contratos')
         .order_by('identificacao')

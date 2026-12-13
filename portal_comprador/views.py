@@ -582,6 +582,12 @@ def alterar_senha(request):
 # RECUPERAÇÃO DE SENHA
 # =============================================================================
 
+MENSAGEM_ESQUECI_SENHA = (
+    'Se este documento tiver conta no portal com e-mail cadastrado, você receberá '
+    'as instruções para redefinir a senha. Se não receber, procure a imobiliária.'
+)
+
+
 def esqueci_senha(request):
     """
     Solicita redefinição de senha por CPF/CNPJ.
@@ -594,28 +600,30 @@ def esqueci_senha(request):
     if request.method == 'POST':
         form = EsqueciSenhaForm(request.POST)
         if form.is_valid():
-            acesso = form.cleaned_data['acesso']
-            # Token inclui hash da senha atual → invalida automaticamente após uso
-            token = signing.dumps(
-                f'{acesso.pk}:{acesso.usuario.password}',
-                salt='portal-reset-senha',
-            )
-            link = request.build_absolute_uri(
-                reverse('portal_comprador:redefinir_senha', kwargs={'token': token})
-            )
-            send_mail(
-                subject='Redefinição de senha — Portal do Comprador',
-                message=(
-                    f'Olá, {acesso.comprador.nome}!\n\n'
-                    f'Clique no link abaixo para redefinir sua senha (válido por 1 hora):\n\n'
-                    f'{link}\n\n'
-                    f'Se não solicitou, ignore este e-mail.'
-                ),
-                from_email=settings.DEFAULT_FROM_EMAIL,
-                recipient_list=[acesso.comprador.email],
-                fail_silently=True,
-            )
-            messages.success(request, 'Instruções enviadas para o e-mail cadastrado.')
+            acesso = form.cleaned_data.get('acesso')
+            if acesso is not None:
+                # Token inclui hash da senha atual → invalida automaticamente após uso
+                token = signing.dumps(
+                    f'{acesso.pk}:{acesso.usuario.password}',
+                    salt='portal-reset-senha',
+                )
+                link = request.build_absolute_uri(
+                    reverse('portal_comprador:redefinir_senha', kwargs={'token': token})
+                )
+                send_mail(
+                    subject='Redefinição de senha — Portal do Comprador',
+                    message=(
+                        f'Olá, {acesso.comprador.nome}!\n\n'
+                        f'Clique no link abaixo para redefinir sua senha (válido por 1 hora):\n\n'
+                        f'{link}\n\n'
+                        f'Se não solicitou, ignore este e-mail.'
+                    ),
+                    from_email=settings.DEFAULT_FROM_EMAIL,
+                    recipient_list=[acesso.comprador.email],
+                    fail_silently=True,
+                )
+            # HU-21: resposta única, exista ou não conta para o documento.
+            messages.success(request, MENSAGEM_ESQUECI_SENHA)
             return redirect('portal_comprador:login')
     else:
         form = EsqueciSenhaForm()

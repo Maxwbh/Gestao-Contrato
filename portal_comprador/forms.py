@@ -298,18 +298,16 @@ class EsqueciSenhaForm(forms.Form):
             comprador = models.Q(cnpj=doc) | models.Q(cnpj=cnpj_fmt)
 
         from core.models import Comprador as CompradorModel
-        obj = CompradorModel.objects.filter(comprador).first()
+        obj = (
+            CompradorModel.objects.filter(comprador, acesso_portal__isnull=False)
+            .exclude(email__isnull=True).exclude(email='')
+            .select_related('acesso_portal').first()
+        )
 
-        if not obj or not hasattr(obj, 'acesso_portal'):
-            # Mensagem genérica — não revela se o documento existe
-            raise ValidationError(
-                'Se este documento estiver cadastrado com e-mail, você receberá as instruções.'
-            )
-        if not obj.email:
-            raise ValidationError(
-                'Nenhum e-mail cadastrado para este documento. Entre em contato com a imobiliária.'
-            )
-        cleaned_data['acesso'] = obj.acesso_portal
+        # HU-21: não gera erro de formulário — a view responde sempre com a
+        # mesma mensagem neutra e só envia o e-mail quando há conta com e-mail
+        # (não revela se o documento tem conta no portal).
+        cleaned_data['acesso'] = obj.acesso_portal if obj else None
         return cleaned_data
 
 

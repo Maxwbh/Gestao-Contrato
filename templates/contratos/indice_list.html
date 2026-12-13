@@ -89,6 +89,7 @@
                 <h4 class="mb-0">
                     <i class="fas fa-chart-line"></i> Indices de Reajuste
                 </h4>
+                {% if pode_alterar_indices %}
                 <div>
                     <button type="button" class="btn btn-success me-2" data-bs-toggle="modal" data-bs-target="#modalImportar">
                         <i class="fas fa-download"></i> Importar do IBGE/BCB
@@ -97,6 +98,7 @@
                         <i class="fas fa-plus"></i> Novo Indice
                     </a>
                 </div>
+                {% endif %}
             </div>
             <div class="card-body">
                 <!-- Cards de Ultimo Valor por Tipo (FORA das abas) -->
@@ -184,6 +186,7 @@
                 <div class="alert alert-info text-center">
                     <i class="fas fa-info-circle fa-3x mb-3"></i>
                     <h5>Nenhum indice cadastrado</h5>
+                    {% if pode_alterar_indices %}
                     <p>Importe os indices do IBGE/BCB ou cadastre manualmente.</p>
                     <button type="button" class="btn btn-success me-2" data-bs-toggle="modal" data-bs-target="#modalImportar">
                         <i class="fas fa-download"></i> Importar do IBGE/BCB
@@ -191,6 +194,9 @@
                     <a href="{% url 'contratos:indices_criar' %}" class="btn btn-primary">
                         <i class="fas fa-plus"></i> Cadastrar Manualmente
                     </a>
+                    {% else %}
+                    <p>Os indices sao cadastrados pelo administrador do sistema.</p>
+                    {% endif %}
                 </div>
                 {% endif %}
             </div>
@@ -322,6 +328,8 @@
     }
 
     // ===== AG GRID - INDICES =====
+    // HU-15: editar/excluir índices só para o administrador do sistema.
+    const PODE_ALTERAR_INDICES = {% if pode_alterar_indices %}true{% else %}false{% endif %};
     // Numeros do grid sempre com PONTO decimal: o projeto usa locale pt-br, e
     // floatformat localizado emitiria virgula, que o parseFloat do JS trunca
     // (ex.: o valor 0.84 viraria zero no grid). Por isso usamos o sufixo "u"
@@ -431,6 +439,7 @@
             minWidth: 100,
             cellRenderer: params => {
                 const d = params.data;
+                if (!PODE_ALTERAR_INDICES) return '';
                 return `<div class="d-flex gap-1">
                     <a href="${d.edit_url}" class="btn btn-sm btn-outline-primary" title="Editar"><i class="fas fa-edit"></i></a>
                     <button class="btn btn-sm btn-outline-danger" title="Excluir"

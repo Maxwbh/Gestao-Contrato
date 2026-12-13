@@ -143,13 +143,13 @@ class TestIdentificacaoPorTelefone(BotTestCase):
     @pytest.mark.django_db
     def test_identifica_por_cpf(self):
         from tests.fixtures.factories import CompradorFactory
-        comp = CompradorFactory(cpf='123.456.789-01')
-        result = self.bot._identificar_por_cpf('12345678901')
+        comp = CompradorFactory(cpf='123.456.789-01', celular='(31) 99999-0001')
+        result = self.bot._identificar_por_cpf('12345678901', '5531999990001')
         self.assertEqual(result.pk, comp.pk)
 
     @pytest.mark.django_db
     def test_cpf_nao_encontrado_retorna_none(self):
-        result = self.bot._identificar_por_cpf('00000000000')
+        result = self.bot._identificar_por_cpf('00000000000', '5531999990001')
         self.assertIsNone(result)
 
 
