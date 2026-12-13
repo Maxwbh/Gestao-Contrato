@@ -11,9 +11,11 @@
             <h2 class="mb-1"><i class="fas fa-sliders-h me-2"></i>Régua de Cobrança</h2>
             <p class="text-muted mb-0">Configure quando e por qual canal os compradores recebem notificações de vencimento</p>
         </div>
+        {% if pode_criar_regra %}
         <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#modalNovaRegra">
             <i class="fas fa-plus me-1"></i>Nova Regra
         </button>
+        {% endif %}
     </div>
 
     {% if regras %}
@@ -62,18 +64,25 @@
                             </td>
                             <td class="text-muted small">{{ regra.template.nome|default:"Padrão do sistema" }}</td>
                             <td class="text-center">
+                                {% if pode_editar_regra %}
                                 <button type="button"
                                         class="btn btn-sm {% if regra.ativo %}btn-success{% else %}btn-outline-secondary{% endif %}"
                                         onclick="toggleRegra({{ regra.pk }}, this)"
                                         title="Clique para {% if regra.ativo %}desativar{% else %}ativar{% endif %}">
                                     <i class="fas {% if regra.ativo %}fa-check{% else %}fa-times{% endif %}"></i>
                                 </button>
+                                {% else %}
+                                <span class="badge {% if regra.ativo %}bg-success{% else %}bg-secondary{% endif %}">{% if regra.ativo %}Sim{% else %}Não{% endif %}</span>
+                                {% endif %}
                             </td>
                             <td class="text-end">
+                                {% if pode_editar_regra %}
                                 <button type="button" class="btn btn-sm btn-outline-primary"
                                         onclick="abrirEditar({{ regra.pk }}, '{{ regra.nome|escapejs }}', '{{ regra.tipo_gatilho }}', {{ regra.dias_offset }}, '{{ regra.tipo_notificacao }}', {{ regra.template.pk|default:'null' }}, {{ regra.ativo|yesno:'true,false' }})">
                                     <i class="fas fa-edit"></i>
                                 </button>
+                                {% endif %}
+                                {% if pode_excluir_regra %}
                                 <form method="post" action="{% url 'notificacoes:excluir_regra' regra.pk %}" class="d-inline"
                                       onsubmit="return confirm('Excluir regra \'{{ regra.nome|escapejs }}\'?')">
                                     {% csrf_token %}
@@ -81,6 +90,7 @@
                                         <i class="fas fa-trash"></i>
                                     </button>
                                 </form>
+                                {% endif %}
                             </td>
                         </tr>
                         {% endfor %}
