@@ -979,13 +979,53 @@ def api_portal_boletos(request):
 # 4-P3-4 : POST /portal/api/boletos/segunda-via/
 # =============================================================================
 
+def _conta_da_segunda_via(parcela):
+    """
+    Conta bancária usada na 2ª via. A conta que EMITIU o boleto vem primeiro
+    (a 2ª via precisa do mesmo banco/convênio do título original); depois a
+    conta do contrato, a principal ativa e, por fim, qualquer conta ativa da
+    imobiliária. Mesma ordem da 2ª via interna (financeiro).
+    """
+    if parcela.conta_bancaria_id:
+        return parcela.conta_bancaria
+    contrato = parcela.contrato
+    conta = contrato.get_conta_bancaria()
+    if conta:
+        return conta
+    return contrato.imobiliaria.contas_bancarias.filter(ativo=True).first()
+
+
+def _parcela_segunda_via_do_comprador(comprador, parcela_id):
+    """
+    Busca a parcela do comprador e valida se cabe 2ª via.
+    Retorna (parcela, conta, erro, status_http).
+    """
+    try:
+        parcela = Parcela.objects.select_related(
+            'contrato', 'contrato__comprador', 'contrato__imobiliaria',
+            'conta_bancaria',
+        ).get(pk=parcela_id, contrato__comprador=comprador)
+    except Parcela.DoesNotExist:
+        return None, None, 'Boleto não encontrado', 404
+
+    if parcela.pago:
+        return parcela, None, 'Parcela já paga', 400
+    if not parcela.nosso_numero:
+        return parcela, None, 'Boleto não foi gerado ainda', 400
+
+    conta = _conta_da_segunda_via(parcela)
+    if not conta:
+        return parcela, None, 'Nenhuma conta bancária configurada para emissão da 2ª via', 400
+    return parcela, conta, None, 200
+
+
 @login_required(login_url='portal_comprador:login')
 @portal_rate_limit
 @require_POST
 def api_portal_segunda_via(request, parcela_id):
     """
-    Gera segunda via do boleto para o comprador autenticado.
-    Recalcula juros/multa do dia antes de enviar para BRCobrança.
+    Valida a 2ª via do boleto para o comprador autenticado e devolve o
+    valor atualizado (juros/multa do dia) e a URL de download do PDF.
 
     POST /portal/api/boletos/<parcela_id>/segunda-via/
     """
@@ -996,46 +1036,66 @@ def api_portal_segunda_via(request, parcela_id):
             status=403
         )
 
-    from financeiro.models import Parcela
-    try:
-        parcela = Parcela.objects.select_related(
-            'contrato', 'contrato__comprador'
-        ).get(pk=parcela_id, contrato__comprador=comprador)
-    except Parcela.DoesNotExist:
-        return JsonResponse({'sucesso': False, 'erro': 'Boleto não encontrado'}, status=404)
+    parcela, _conta, erro, status = _parcela_segunda_via_do_comprador(comprador, parcela_id)
+    if erro:
+        return JsonResponse({'sucesso': False, 'erro': erro}, status=status)
 
-    if parcela.pago:
-        return JsonResponse({'sucesso': False, 'erro': 'Parcela já paga'}, status=400)
+    hoje = timezone.localdate()
+    valor_juros = valor_multa = Decimal('0.00')
+    if hoje > parcela.data_vencimento:
+        valor_juros, valor_multa = parcela.calcular_juros_multa(hoje)
+    valor_total = parcela.valor_atual + valor_juros + valor_multa
 
-    if not parcela.nosso_numero:
-        return JsonResponse(
-            {'sucesso': False, 'erro': 'Boleto não foi gerado ainda'},
-            status=400
-        )
+    return JsonResponse({
+        'sucesso': True,
+        'nosso_numero': parcela.nosso_numero,
+        'valor_original': float(parcela.valor_atual),
+        'valor_juros': float(valor_juros),
+        'valor_multa': float(valor_multa),
+        'valor_total': float(valor_total),
+        'url_download': reverse('portal_comprador:download_segunda_via', args=[parcela.pk]),
+    })
+
+
+@login_required(login_url='portal_comprador:login')
+@portal_rate_limit
+def download_segunda_via(request, parcela_id):
+    """
+    Gera e baixa o PDF da 2ª via com juros/multa recalculados para hoje.
+
+    GET /portal/boletos/<parcela_id>/segunda-via/
+    """
+    comprador = get_comprador_from_request(request)
+    if not comprador:
+        messages.error(request, 'Acesso não autorizado.')
+        return redirect('portal_comprador:login')
+
+    parcela, conta, erro, _status = _parcela_segunda_via_do_comprador(comprador, parcela_id)
+    if erro:
+        messages.error(request, f'Não foi possível gerar a 2ª via: {erro}.')
+        return redirect('portal_comprador:meus_boletos')
+
+    if hasattr(request.user, 'acesso_comprador'):
+        registrar_log_acesso(request, request.user.acesso_comprador, f'segunda_via_{parcela_id}')
 
     try:
         from financeiro.services.boleto_service import BoletoService
-        service = BoletoService()
-        resultado = service.gerar_segunda_via(parcela)
-
-        if resultado.get('sucesso'):
-            return JsonResponse({
-                'sucesso': True,
-                'nosso_numero': parcela.nosso_numero,
-                'linha_digitavel': resultado.get('linha_digitavel', parcela.linha_digitavel or ''),
-                'valor': float(resultado.get('valor', parcela.valor_atual)),
-                'vencimento': resultado.get('vencimento', parcela.data_vencimento.isoformat()),
-                'url_pdf': resultado.get('url_pdf', ''),
-            })
-        else:
-            return JsonResponse(
-                {'sucesso': False, 'erro': resultado.get('erro', 'Erro ao gerar segunda via')},
-                status=400
-            )
+        resultado = BoletoService().gerar_segunda_via(
+            parcela, conta, data_referencia=timezone.localdate()
+        )
     except Exception as e:
-        import logging
-        logging.getLogger('portal_comprador').exception("Erro segunda via parcela %s: %s", parcela_id, e)
-        return JsonResponse({'sucesso': False, 'erro': str(e)}, status=500)
+        logger.exception("Erro segunda via parcela pk=%s: %s", parcela_id, e)
+        resultado = {'sucesso': False}
+
+    if resultado.get('sucesso') and resultado.get('pdf_content'):
+        contrato = parcela.contrato
+        fname = f'segunda_via_{contrato.numero_contrato}_parcela_{parcela.numero_parcela}.pdf'
+        response = HttpResponse(resultado['pdf_content'], content_type='application/pdf')
+        response['Content-Disposition'] = f'attachment; filename="{fname}"'
+        return response
+
+    messages.error(request, 'Não foi possível gerar a 2ª via agora. Tente novamente mais tarde.')
+    return redirect('portal_comprador:meus_boletos')
 
 
 # =============================================================================
