@@ -10,7 +10,7 @@
 
 <p align="center">
   <a href="https://github.com/Maxwbh/Gestao-Contrato/actions/workflows/ci.yml"><img src="https://github.com/Maxwbh/Gestao-Contrato/actions/workflows/ci.yml/badge.svg?branch=master" alt="CI da branch master" title="Estado do CI na branch master"></a>
-  <img src="https://img.shields.io/badge/vers%C3%A3o-3.2.1-1D4ED8" alt="Versão 3.2.1">
+  <img src="https://img.shields.io/badge/vers%C3%A3o-3.2-1D4ED8" alt="Versão 3.2">
   <img src="https://img.shields.io/badge/Python%203.12%20%C2%B7%20Django%206.0-0D1B4B?logo=django&logoColor=white" alt="Python 3.12 e Django 6.0">
   <a href="LICENSE"><img src="https://img.shields.io/badge/licen%C3%A7a-MIT-5F6C88" alt="Licença MIT"></a>
 </p>
@@ -64,7 +64,8 @@ cada usuário enxerga só as imobiliárias a que tem acesso.
 
 ## Funcionalidades
 
-Versão atual: 3.2.1 ([CHANGELOG](CHANGELOG.md)).
+Versão 3.2; o número completo, com o PATCH, aparece no sistema e as novidades de
+cada versão estão no [CHANGELOG](CHANGELOG.md).
 
 <details open>
 <summary><strong>1. Cadastros e ambiente multi-imobiliária</strong></summary>
@@ -96,8 +97,8 @@ Versão atual: 3.2.1 ([CHANGELOG](CHANGELOG.md)).
 
 - Boleto e carnê em PDF, 2ª via com encargos e link público para o comprador.
 - Remessa e retorno CNAB 240/400 por banco, conforme o que o motor de cobrança suporta.
-- Cobrança registrada on-line (C6, Sicoob): boleto, BoletoPix, Pix, Pix Automático e carnê.
-- Banco Inter e link de pagamento com cartão em parcelas e Pix.
+- Cobrança registrada on-line (C6, Sicoob e Banco Inter): boleto, BoletoPix, Pix, Pix Automático e carnê.
+- Link de pagamento com cartão em parcelas e Pix.
 </details>
 
 <details>
@@ -148,7 +149,7 @@ Histórias de usuário e critérios de aceite: [índice das HUs](docs/analise/hi
 ## Telas
 
 Capturas da aplicação rodando, com dados fictícios de demonstração. Mostram a
-versão 3.2.1, já com a identidade visual nova.
+versão 3.2, já com a identidade visual nova.
 
 <table>
   <tr>
@@ -232,17 +233,15 @@ Como reportar uma vulnerabilidade: [SECURITY.md](SECURITY.md).
 | Assíncrono | Celery 5.6 + Redis (opcional) ou cron externo via HTTP |
 | Interface | Materialize CSS, AG Grid, Chart.js, Leaflet, PWA |
 | Documentos | ReportLab (PDF), openpyxl (Excel) |
-| Cobrança | Motor offline de boleto e CNAB (boleto_cnab_api), Cobrança-API |
+| Cobrança | Motor offline de boleto e CNAB, Cobrança-API |
 
 MySQL e Oracle têm opções de conexão em `settings.py`, mas não são testados nem
 suportados oficialmente.
 
-**Motor de cobrança offline.** No sistema, a conta com provedor *pyCobrança* usa o
-serviço configurado em `BRCOBRANCA_URL` (nome histórico), por REST
-(`/api/boleto`, `/api/boleto/multi`, `/api/remessa`, `/api/retorno`, `/api/bancos`).
-O motor que este repositório constrói (`Dockerfile.brcobranca`, `docker-compose.yml`,
-`render.yaml`) e o publicado hoje são o **boleto_cnab_api 1.5.0**, em Ruby 3.3 com a
-gem brcobranca. Detalhes em [docs/architecture](docs/architecture/README.md#motor-de-cobrança-offline).
+**Motor de cobrança offline.** A conta com provedor *pyCobrança* gera boleto,
+carnê, remessa e retorno CNAB num serviço REST próprio, publicado em container
+junto com o sistema. Endpoints, build e bancos suportados estão em
+[docs/architecture](docs/architecture/README.md#motor-de-cobrança-offline).
 
 ## Instalação rápida
 
@@ -262,7 +261,7 @@ python manage.py shell -c "from notificacoes.boleto_notificacao import criar_tem
 python manage.py createsuperuser
 python manage.py runserver                         # http://localhost:8000
 
-docker-compose up -d brcobranca                    # opcional: motor de boleto/CNAB (boleto_cnab_api)
+docker-compose up -d                               # opcional: PostgreSQL, Redis e motor de boleto/CNAB
 ```
 
 > [!WARNING]
@@ -290,15 +289,15 @@ Guias completos: [instalação e desenvolvimento](docs/development/SETUP.md) ·
 
 ## Qualidade, testes e versionamento
 
-- **CI** ([ci.yml](.github/workflows/ci.yml)): a cada PR roda só os testes de `tests/unit` dos módulos alterados, em paralelo e em SQLite, e bloqueia commits e descrições com referências a ferramentas de IA. Mudanças só de documentação não executam testes. O selo do topo mostra o CI da branch `master`, não o de outras branches.
-- **Testes**: suíte pytest em `tests/` (unit, integration, functional). Execução completa em PostgreSQL 16, em 01/12/2026, no commit `6a4be32`:
+- **CI** ([ci.yml](.github/workflows/ci.yml)): a cada PR roda só os testes de `tests/unit` dos módulos alterados, em paralelo e em SQLite, e bloqueia commits e descrições com referências a ferramentas de IA; comentários e revisões de PR também são verificados, com aviso. Mudanças só de documentação não executam testes. O selo do topo mostra o CI da branch `master`, não o de outras branches.
+- **Testes**: suíte pytest em `tests/` (unit, integration, functional). Execução completa em PostgreSQL 16, em 12/12/2026, no commit `67d0050` (`hml`, com o mesmo código da `master`):
 
   | Coletados | Aprovados | Falhas | Ignorados | Erros |
   |---:|---:|---:|---:|---:|
-  | 2.021 | 2.018 | 2 | 1 | 0 |
+  | 2.036 | 2.033 | 2 | 1 | 0 |
 
   As 2 falhas são de `tests/test_views.py::TestGerarDadosTesteView`: os testes esperam acesso anônimo a `/api/gerar-dados-teste/`, que desde a versão 3.2 só abre em DEBUG ou para administradores. Estão desatualizados frente a essa regra e ficam fora de `tests/unit`, por isso o CI não os executa. O teste ignorado exige a API do motor configurada.
-- **Cobertura**: **63,9%** medida nessa execução. A meta de 80% (`fail_under` em `.coveragerc`) não é atingida e não é exigida no CI.
+- **Cobertura**: **64,0%** medida nessa execução. A meta de 80% (`fail_under` em `.coveragerc`) não é atingida e não é exigida no CI.
 - **Versão**: `MAJOR.MINOR` em [`VERSION`](VERSION); o `PATCH` conta os commits de código-fonte. Novidades por versão no [CHANGELOG](CHANGELOG.md).
 
 ```bash
@@ -335,10 +334,6 @@ listadas em `requirements.txt`.
 
 **M&S do Brasil LTDA** · [msbrasil.inf.br](https://msbrasil.inf.br) · contato@msbrasil.inf.br<br>
 Responsável técnico: **Maxwell da Silva Oliveira** · maxwbh@gmail.com
-
-O motor de cobrança offline vem de repositórios próprios, clonados pelo
-`Dockerfile.brcobranca`: [boleto_cnab_api](https://github.com/Maxwbh/boleto_cnab_api) e
-[brcobranca](https://github.com/Maxwbh/brcobranca).
 
 ---
 
