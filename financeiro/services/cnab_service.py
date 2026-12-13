@@ -1363,7 +1363,7 @@ class CNABService:
 
         Returns: {'parcela_ids': [...], 'erro': str|None}
         """
-        from financeiro.models import Parcela, StatusBoleto, StatusArquivoRemessa
+        from financeiro.models import Parcela, StatusBoleto, StatusArquivoRemessa, ItemRemessa
         from datetime import date as _date
 
         ids_imobs = None
@@ -1403,7 +1403,9 @@ class CNABService:
                     StatusArquivoRemessa.GERADO,
                     StatusArquivoRemessa.ENVIADO,
                     StatusArquivoRemessa.PROCESSADO,
-                ]
+                ],
+                # HU-23 RN-18: item REJEITADO não bloqueia reinclusão (igual ao lote)
+                status=ItemRemessa.Status.ATIVO,
             ).exists()
             if ja_em_remessa:
                 return {'parcela_ids': [], 'erro': 'Boleto já está em uma remessa ativa.'}

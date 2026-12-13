@@ -259,6 +259,9 @@
     const TEMPO_POR_BOLETO = {{ tempo_por_boleto_s|default:2|unlocalize }};   // s/boleto (pacing + API)
     const TOTAL_A_GERAR = {{ kpis.a_gerar|default:0 }};
     const TOTAL_INTERM = {{ kpis.intermediarias|default:0 }};
+    // RN-08: competência do filtro (vazia = sem recorte de vencimento)
+    const FILTRO_MES = "{{ filtro_mes|default:''|escapejs }}";
+    const FILTRO_ANO = "{{ filtro_ano|default:''|escapejs }}";
     const modalEl = document.getElementById('modalGerar');
     const bsModal = modalEl ? new bootstrap.Modal(modalEl) : null;
     let aguardandoReload = false;  // geração concluída — recarregar KPIs ao fechar o modal
@@ -390,6 +393,7 @@
             tipo: document.getElementById('gTipo').value,
             incluir_intermediarias: incluirInter,
         }, extraAtual);
+        if (FILTRO_MES && FILTRO_ANO) { body.mes = FILTRO_MES; body.ano = FILTRO_ANO; }
 
         // Verificar e aguardar API de boletos antes de gerar (cold start)
         try {
