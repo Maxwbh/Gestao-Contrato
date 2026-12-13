@@ -275,6 +275,12 @@ table.table { width: 100%; border-collapse: collapse; font-size: 13px; }
 .paper .barras { height: 42px; background: repeating-linear-gradient(90deg, #111 0 2px, #fff 2px 3px, #111 3px 4px, #fff 4px 7px); margin-top: 10px; }
 .paper .corte { border-top: 1px dashed #999; margin: 14px 0; }
 
+/* Celular: conteúdo largo rola dentro do próprio bloco, nunca a página */
+.app-body, .card-body, .modal-body, .mk-notes, .modal-stage, .paper { overflow-x: auto; }
+.grid > *, .split > *, .row > * { min-width: 0; }
+code, .mk-route { overflow-wrap: anywhere; }
+.mk-screen .mk-route { white-space: normal; }
+
 @media print {
   body { background: #fff; }
   .mk-screens { display: none; }

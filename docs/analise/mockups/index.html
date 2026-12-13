@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Modelos de tela das HUs</title>
+<link rel="stylesheet" href="assets/mockup.css">
+<style>
+  .grupo { margin: 28px 0 12px; font-size: 15px; text-transform: uppercase; letter-spacing: .06em; color: var(--ms-apoio); }
+  .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 12px; }
+  .hu { display: block; background: var(--ms-branco); border: 1px solid var(--ms-linha); border-radius: var(--raio); padding: 14px 16px; color: var(--ms-texto); box-shadow: var(--sombra); }
+  .hu:hover { border-color: var(--ms-azul); text-decoration: none; }
+  .hu h3 { margin: 2px 0 8px; }
+  .hu ol { margin: 0; padding-left: 0; list-style: none; font-size: 12.5px; color: var(--ms-apoio); }
+  .legenda { display: flex; flex-wrap: wrap; gap: 8px 20px; font-size: 13px; margin-top: 8px; }
+</style>
+</head>
+<body>
+<div class="mk-doc">
+  <header class="mk-header">
+    <div>
+      <div class="mk-id">Gestão de Contratos · Análise</div>
+      <h1>Modelos de tela das HUs</h1>
+      <div class="mk-meta">28 histórias · 29 arquivos · 132 telas e estados <span class="mk-tag">proposta para validação</span>
+        <a href="../historias-usuario/INDICE.md">Índice das HUs</a></div>
+    </div>
+  </header>
+  <section class="mk-notes">
+    <h3>Como ler</h3>
+    <p>Cada modelo mostra a tela como deve ficar segundo a HU: o que já existe no sistema e o que a HU propõe. Os números na tela <span class="pin">1</span> remetem às anotações logo abaixo, que citam o critério (CA), a regra (RN) ou o cenário (CT) da HU.</p>
+    <div class="legenda"><span><span class="novo" style="margin:0">PROPOSTA</span> ainda não existe no código</span><span><strong>a definir</strong>: ponto que a HU não decide</span><span>Dados fictícios</span></div>
+  </section>
+  <h2 class="grupo">Contratos</h2>
+  <div class="cards">
+    <a class="hu" href="HU-01-wizard-contrato.html"><span class="mk-id">HU-01</span><h3>Criação de contrato (assistente)</h3><ol><li>1. Retomar cadastro em andamento</li><li>2. Etapa 1 · Dados básicos (com erros de validação)</li><li>3. Etapa 2 · Juros por ciclo (opcional)</li><li>4. Etapa 3 · Intermediárias (soma acima do limite)</li><li>5. Etapa 4 · Revisar e confirmar</li></ol></a>
+    <a class="hu" href="HU-02-parcelas.html"><span class="mk-id">HU-02</span><h3>Geração de parcelas</h3><ol><li>1. Prévia das parcelas · Tabela Price</li><li>2. Prévia das parcelas · SAC</li><li>3. Contrato com parcelas faltantes (carga de dados)</li></ol></a>
+    <a class="hu" href="HU-11-rescisao.html"><span class="mk-id">HU-11</span><h3>Rescisão contratual</h3><ol><li>1. Simular a rescisão</li><li>2. Aprovar a simulação</li><li>3. Efetivar a rescisão aprovada</li><li>4. Variante: pagamento registrado depois da simulação</li></ol></a>
+    <a class="hu" href="HU-12-cessao-direitos.html"><span class="mk-id">HU-12</span><h3>Cessão de direitos</h3><ol><li>1. Calcular a taxa de cessão</li><li>2. Registrar a cessão conforme o termo</li><li>3. Confirmar a troca de titular</li><li>4. Contrato depois da cessão: histórico de titulares</li></ol></a>
+    <a class="hu" href="HU-14-intermediarias.html"><span class="mk-id">HU-14</span><h3>Prestações intermediárias</h3><ol><li>1. Intermediárias do contrato</li><li>2. Nova intermediária</li><li>3. Bloqueio: limite de 80%</li><li>4. Registrar pagamento</li></ol></a>
+  </div>
+  <h2 class="grupo">Boletos e cobrança do mês</h2>
+  <div class="cards">
+    <a class="hu" href="HU-03-gerar-boleto.html"><span class="mk-id">HU-03</span><h3>Gerar boleto individual</h3><ol><li>1. Parcela sem boleto</li><li>2. Boleto emitido localmente (registro por arquivo)</li><li>3. Enviado pela API do banco, aguardando confirmação</li><li>4. Não foi possível gerar (mensagens)</li><li>5. Cancelar boleto</li></ol></a>
+    <a class="hu" href="HU-06-bloqueio-reajuste.html"><span class="mk-id">HU-06</span><h3>Bloqueio de boleto por reajuste</h3><ol><li>1. Parcela bloqueada (operador com permissão de reajuste)</li><li>2. Mesma parcela, outros perfis</li><li>3. Contratos com boleto bloqueado, por imobiliária</li><li>4. Depois de aplicar o reajuste do ciclo 2</li></ol></a>
+    <a class="hu" href="HU-07-carne-layout.html"><span class="mk-id">HU-07</span><h3>Gerar carnê (lote de boletos)</h3><ol><li>1. Escolher quantas parcelas entram no carnê</li><li>2. Resultado: concluídos, ignorados e com erro separados</li><li>3. Repetir só as falhas</li><li>4. Carnê completo para baixar</li><li>5. Nada a gerar: primeira parcela bloqueada</li></ol></a>
+    <a class="hu" href="HU-08-segunda-via.html"><span class="mk-id">HU-08</span><h3>Segunda via de boleto</h3><ol><li>1. Parcela vencida: reimprimir o mesmo boleto ou substituir</li><li>2. Confirmar a substituição do título</li><li>3. Títulos da parcela depois da substituição</li><li>4. Parcela já paga</li></ol></a>
+    <a class="hu" href="HU-13-link-publico.html"><span class="mk-id">HU-13</span><h3>Link público do boleto</h3><ol><li>1. Página pública: em aberto e vencido</li><li>2. Link expirado, revogado ou inválido</li><li>3. Boleto (tela interna): compartilhar, renovar, revogar</li><li>4. Confirmar revogação</li></ol></a>
+    <a class="hu" href="HU-23-remessa-layout.html"><span class="mk-id">HU-23</span><h3>Preparar arquivo para o banco</h3><ol><li>1. [23.01] O que entra no arquivo do banco</li><li>2. [23.02] Arquivo de uma conta: conferir boletos, gerar um só, baixar</li><li>3. [23.03] Preparar todos: uma conta deu certo, outra falhou</li><li>4. [23.03] Conta pendente repetida: dois arquivos, marcar enviados</li><li>5. [23.06] Histórico de arquivos enviados ao banco</li><li>6. Nada para preparar</li></ol></a>
+    <a class="hu" href="HU-23-retorno-layout.html"><span class="mk-id">HU-23</span><h3>Importar respostas do banco</h3><ol><li>1. [23.04] Respostas do banco do mês</li><li>2. [23.04] Importar o arquivo do Banco do Brasil e ver o resultado</li><li>3. [23.05] Boletos recusados pelo banco</li><li>4. [23.06] Reimportar o mesmo arquivo e reprocessar sem duplicar</li><li>5. Nenhuma conta aguardando resposta</li></ol></a>
+    <a class="hu" href="HU-24-geracao-layout.html"><span class="mk-id">HU-24</span><h3>Gerar boletos do mês</h3><ol><li>1. Seleção: o que gerar</li><li>2. Prévia financeira antes de confirmar</li><li>3. Confirmação: a situação mudou desde a prévia</li><li>4. Resultado da geração</li><li>5. Nada a gerar no período</li></ol></a>
+    <a class="hu" href="HU-25-cobranca-hub-layout.html"><span class="mk-id">HU-25</span><h3>Cobrança do Mês</h3><ol><li>1. Início do mês: etapa 1 recomendada</li><li>2. Ação encadeada: resultado antes de avançar</li><li>3. Etapa 2: encaminhar ao banco, por canal</li><li>4. Etapa 3: fechamento consolidado e ciclo concluído</li></ol></a>
+    <a class="hu" href="HU-26-conciliacao-saude-layout.html"><span class="mk-id">HU-26</span><h3>Conciliação e saúde da cobrança</h3><ol><li>1. Os três recortes: competência, recebido no mês e carteira atual</li><li>2. Pendências filtradas pela faixa 31–60, recusados e últimas baixas</li><li>3. Competência sem títulos</li></ol></a>
+  </div>
+  <h2 class="grupo">Pagamentos e baixas</h2>
+  <div class="cards">
+    <a class="hu" href="HU-04-pagamento.html"><span class="mk-id">HU-04</span><h3>Pagamento de parcela</h3><ol><li>1. Registrar pagamento (parcela em atraso)</li><li>2. Pagamento parcial (valor menor que o devido)</li><li>3. Pagamento com excedente (valor maior que o devido)</li><li>4. Estornar pagamento</li><li>5. Erro de data e quitação do contrato</li></ol></a>
+    <a class="hu" href="HU-09-antecipacao.html"><span class="mk-id">HU-09</span><h3>Quitação e antecipação</h3><ol><li>1. Escolher parcelas e desconto</li><li>2. Prévia com memória de cálculo (nada gravado ainda)</li><li>3. Desconto maior que a parcela</li><li>4. Recibo de quitação antecipada</li><li>5. Sem parcelas em aberto</li></ol></a>
+    <a class="hu" href="HU-10-importacao-ofx.html"><span class="mk-id">HU-10</span><h3>Baixa pelo extrato OFX</h3><ol><li>1. Enviar o extrato do banco</li><li>2. Envio recusado</li><li>3. Resultado: o que foi baixado automaticamente</li><li>4. Escolha manual e não encontradas</li><li>5. Mesmo arquivo enviado de novo</li></ol></a>
+    <a class="hu" href="HU-17-renegociacao.html"><span class="mk-id">HU-17</span><h3>Renegociação de parcelas</h3><ol><li>1. Escolher parcelas e novas condições</li><li>2. Prévia: original × renegociado</li><li>3. Confirmar renegociação</li><li>4. Histórico do contrato</li></ol></a>
+  </div>
+  <h2 class="grupo">Reajuste e índices</h2>
+  <div class="cards">
+    <a class="hu" href="HU-05-reajuste.html"><span class="mk-id">HU-05</span><h3>Reajuste de parcelas</h3><ol><li>1. Reajustes pendentes</li><li>2. Prévia antes × depois</li><li>3. Confirmar aplicação</li><li>4. Não é possível calcular ou aplicar</li><li>5. Reajuste aplicado</li></ol></a>
+    <a class="hu" href="HU-15-indices.html"><span class="mk-id">HU-15</span><h3>Índices econômicos</h3><ol><li>1. Índices de reajuste</li><li>2. Resultado da importação</li><li>3. Retificar índice já usado</li><li>4. Versões do índice</li></ol></a>
+  </div>
+  <h2 class="grupo">Arquivos do banco e relatórios</h2>
+  <div class="cards">
+    <a class="hu" href="HU-16-cnab-arquivos.html"><span class="mk-id">HU-16</span><h3>Arquivos do banco (CNAB)</h3><ol><li>1. Arquivos enviados ao banco (remessas)</li><li>2. Arquivos recebidos do banco (retornos)</li><li>3. Detalhe do retorno por registro</li><li>4. Reprocessar um registro</li></ol></a>
+    <a class="hu" href="HU-18-relatorios.html"><span class="mk-id">HU-18</span><h3>Relatórios financeiros</h3><ol><li>1. Prestações a pagar</li><li>2. Posição dos contratos</li><li>3. Dashboard da imobiliária: fluxo de caixa</li><li>4. Dicionário dos indicadores</li></ol></a>
+  </div>
+  <h2 class="grupo">Comprador e comunicação</h2>
+  <div class="cards">
+    <a class="hu" href="HU-19-chatbot-whatsapp.html"><span class="mk-id">HU-19</span><h3>Chatbot WhatsApp — Atendimento Automático ao Comprador</h3><ol><li>1. Início da conversa e menu principal</li><li>2. 2ª via de boleto e boletos em atraso</li><li>3. Envio de comprovante e resumo financeiro</li><li>4. Transferência para atendimento humano</li><li>5. Atendimentos WhatsApp (tela interna)</li><li>6. CPF não encontrado e tempo esgotado</li></ol></a>
+    <a class="hu" href="HU-20-notificacoes.html"><span class="mk-id">HU-20</span><h3>Notificações e Cobrança Automática</h3><ol><li>1. Régua de cobrança</li><li>2. Mensagem com SMS acima de 255 caracteres</li><li>3. Histórico de envios</li><li>4. Preferências de contato do comprador</li><li>5. Envios da parcela e repetição no mesmo dia</li></ol></a>
+    <a class="hu" href="HU-21-portal-comprador.html"><span class="mk-id">HU-21</span><h3>Portal do Comprador — Acesso e Autoatendimento Digital</h3><ol><li>1. Entrar</li><li>2. Primeiro acesso (criar conta)</li><li>3. Recuperar a conta</li><li>4. Início</li><li>5. Meus contratos e parcelas do contrato</li><li>6. Meus boletos e 2ª via</li></ol></a>
+  </div>
+  <h2 class="grupo">Imóveis, menu e usuários</h2>
+  <div class="cards">
+    <a class="hu" href="HU-22-mapa-lotes.html"><span class="mk-id">HU-22</span><h3>Mapa Interativo de Lotes</h3><ol><li>1. Mapa geral de imóveis</li><li>2. Lista alternativa com os mesmos filtros</li><li>3. Página do loteamento</li><li>4. Sem resultados e localização negada</li></ol></a>
+    <a class="hu" href="HU-27-menu-layout.html"><span class="mk-id">HU-27</span><h3>Menu por rotina</h3><ol><li>1. Desktop: menu Cobrança aberto, comparado ao Financeiro</li><li>2. Item ativo: Cobrança × Financeiro no mesmo módulo</li><li>3. Menus que mudam com o perfil</li><li>4. Celular: menu lateral com a mesma ordem e os mesmos destinos</li></ol></a>
+    <a class="hu" href="HU-28-usuarios.html"><span class="mk-id">HU-28</span><h3>Cadastro e Gestão de Usuários do Sistema</h3><ol><li>1. Usuários do meu escopo</li><li>2. Novo usuário — com convite por e-mail e erros</li><li>3. Editar acessos por imobiliária</li><li>4. Revogar vínculo local × desativar conta globalmente</li><li>5. Proteção do último administrador</li><li>6. Auditoria antes e depois</li></ol></a>
+  </div>
+</div>
+</body>
+</html>
