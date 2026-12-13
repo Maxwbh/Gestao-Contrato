@@ -26,6 +26,7 @@ urlpatterns = [
     path('indices/importar/', views.importar_indices_ibge, name='indices_importar'),
     path('indices/<str:hid>/editar/', views.IndiceReajusteUpdateView.as_view(), name='indices_editar'),
     path('indices/<str:hid>/excluir/', views.IndiceReajusteDeleteView.as_view(), name='indices_excluir'),
+    path('indices/<str:hid>/retificar/', views.IndiceReajusteRetificarView.as_view(), name='indices_retificar'),
 
     # Tabela de juros (static prefix, must come before <str:hid> catch-all)
     path('tabela-juros/<str:hid>/excluir/', views.api_tabela_juros_delete, name='api_tabela_juros_delete'),

@@ -561,6 +561,55 @@ class IndiceReajusteForm(forms.ModelForm):
         return cleaned_data
 
 
+class RetificacaoIndiceForm(forms.ModelForm):
+    """D14 (HU-15): retificação de índice já utilizado em reajuste.
+
+    Tipo, mês e ano não mudam (a retificação corrige o valor publicado do
+    mesmo mês); o motivo é obrigatório e vai para o histórico.
+    """
+    CAMPOS_HISTORICO = ['valor', 'valor_acumulado_ano', 'valor_acumulado_12m',
+                        'numero_indice', 'fonte']
+
+    motivo = forms.CharField(
+        label='Motivo da retificação',
+        widget=forms.Textarea(attrs={
+            'rows': 3, 'class': 'form-control',
+            'placeholder': 'Ex.: o IBGE republicou o índice de março com novo valor.'}),
+        help_text='Obrigatório. Fica registrado no histórico do índice.',
+    )
+
+    class Meta:
+        model = IndiceReajuste
+        fields = ['valor', 'valor_acumulado_ano', 'valor_acumulado_12m',
+                  'numero_indice', 'fonte']
+        widgets = {
+            k: v for k, v in IndiceReajusteForm.Meta.widgets.items()
+            if k in ('valor', 'valor_acumulado_ano', 'valor_acumulado_12m',
+                     'numero_indice', 'fonte')
+        }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        for field in self.fields.values():
+            field.widget.attrs.setdefault('class', 'form-control')
+
+    def clean_motivo(self):
+        motivo = (self.cleaned_data.get('motivo') or '').strip()
+        if not motivo:
+            raise forms.ValidationError('Informe o motivo da retificação.')
+        return motivo
+
+    def clean(self):
+        cleaned = super().clean()
+        if not self.errors and not self.has_changed_valores():
+            raise forms.ValidationError(
+                'Nenhum valor foi alterado. A retificação precisa mudar ao menos um campo.')
+        return cleaned
+
+    def has_changed_valores(self):
+        return any(f in self.changed_data for f in self.CAMPOS_HISTORICO)
+
+
 # =============================================================================
 # WIZARD — Contrato com Tabela Price + Intermediárias
 # =============================================================================

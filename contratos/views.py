@@ -6,15 +6,15 @@ Email: maxwbh@gmail.com
 """
 from django.shortcuts import render, get_object_or_404, redirect
 from django.contrib.auth.decorators import login_required
-from django.contrib.auth.mixins import LoginRequiredMixin, UserPassesTestMixin
+from django.contrib.auth.mixins import LoginRequiredMixin, PermissionRequiredMixin
 from django.views import View
 from django.views.generic import ListView, CreateView, UpdateView, DeleteView, DetailView
 from django.urls import reverse_lazy, reverse
 from django.contrib import messages
-from django.db import models
+from django.db import models, transaction
 from django.db.models import Q, Sum, Count
 from .models import Contrato, StatusContrato, IndiceReajuste, PrestacaoIntermediaria, TabelaJurosContrato, TipoAmortizacao, TipoCorrecao
-from .forms import ContratoForm, IndiceReajusteForm
+from .forms import ContratoForm, IndiceReajusteForm, RetificacaoIndiceForm
 from core.mixins import PaginacaoMixin, TenantMixin, HashidMixin
 from core.mixins import verificar_acesso_tenant
 from core.hashids_utils import encode_id, decode_id as _decode_id
@@ -601,12 +601,50 @@ def api_completar_parcelas(request, hid):
 # CRUD de Índices de Reajuste
 # ==============================================================
 
-class IndiceReajusteListView(LoginRequiredMixin, PaginacaoMixin, ListView):
-    """Lista todos os índices de reajuste"""
+# D14 (HU-15): cada operação sobre índices exige a permissão Django própria.
+# Superusuário ativo tem todas (has_perm). As permissões são atribuídas por
+# usuário (Admin do Django → Usuários → Permissões do usuário).
+PERM_INDICE_VER = 'contratos.view_indicereajuste'
+PERM_INDICE_ADICIONAR = 'contratos.add_indicereajuste'
+PERM_INDICE_ALTERAR = 'contratos.change_indicereajuste'
+PERM_INDICE_EXCLUIR = 'contratos.delete_indicereajuste'
+PERM_INDICE_IMPORTAR = 'contratos.importar_indice'
+PERM_INDICE_RETIFICAR = 'contratos.retificar_indice'
+
+
+def permissoes_indices(user):
+    """Mapa das operações de índices que o usuário pode executar (para a tela)."""
+    return {
+        'ver': user.has_perm(PERM_INDICE_VER),
+        'adicionar': user.has_perm(PERM_INDICE_ADICIONAR),
+        'alterar': user.has_perm(PERM_INDICE_ALTERAR),
+        'excluir': user.has_perm(PERM_INDICE_EXCLUIR),
+        'importar': user.has_perm(PERM_INDICE_IMPORTAR),
+        'retificar': user.has_perm(PERM_INDICE_RETIFICAR),
+    }
+
+
+def pode_alterar_indices(user):
+    """True se o usuário tem alguma permissão de gestão de índices
+    (cadastrar, alterar, excluir, importar ou retificar)."""
+    return user.has_perm(PERM_INDICE_VER) and any(
+        user.has_perm(p) for p in (PERM_INDICE_ADICIONAR, PERM_INDICE_ALTERAR,
+                                   PERM_INDICE_EXCLUIR, PERM_INDICE_IMPORTAR,
+                                   PERM_INDICE_RETIFICAR))
+
+
+class PermissaoIndiceMixin(PermissionRequiredMixin):
+    """403 para quem não tem a permissão da operação (login vem antes)."""
+    raise_exception = True
+
+
+class IndiceReajusteListView(LoginRequiredMixin, PermissaoIndiceMixin, PaginacaoMixin, ListView):
+    """Lista todos os índices de reajuste (D14: exige `view_indicereajuste`)."""
     model = IndiceReajuste
     template_name = 'contratos/indice_list.html'
     context_object_name = 'indices'
     paginate_by = 50
+    permission_required = 'contratos.view_indicereajuste'
 
     def get_queryset(self):
         queryset = IndiceReajuste.objects.all().order_by('-ano', '-mes', 'tipo_indice')
@@ -627,6 +665,8 @@ class IndiceReajusteListView(LoginRequiredMixin, PaginacaoMixin, ListView):
         context = super().get_context_data(**kwargs)
         context['tipo_filter'] = self.request.GET.get('tipo', '')
         context['pode_alterar_indices'] = pode_alterar_indices(self.request.user)
+        context['perms_indices'] = permissoes_indices(self.request.user)
+        context['indices_utilizados'] = _indices_utilizados_na_pagina(context.get('indices') or [])
         context['ano_filter'] = self.request.GET.get('ano', '')
 
         # Anos disponíveis para filtro
@@ -692,20 +732,31 @@ class IndiceReajusteListView(LoginRequiredMixin, PaginacaoMixin, ListView):
         return context
 
 
-def pode_alterar_indices(user):
-    """HU-15: índices são globais (valem para todas as imobiliárias) — só o
-    administrador do sistema (staff/superuser) cria, edita, exclui ou importa.
-    A consulta continua liberada a qualquer usuário logado."""
-    from core.models import usuario_tem_permissao_total
-    return usuario_tem_permissao_total(user)
-
-
-class AdministradorIndicesMixin(UserPassesTestMixin):
-    """Restringe a view a quem pode alterar índices (403 para os demais)."""
-    raise_exception = True
-
-    def test_func(self):
-        return pode_alterar_indices(self.request.user)
+def _indices_utilizados_na_pagina(indices):
+    """pks dos índices da página já utilizados em reajuste aplicado (mesma
+    regra de `IndiceReajuste.reajustes_que_utilizam`, numa consulta só)."""
+    from datetime import date
+    from dateutil.relativedelta import relativedelta
+    from financeiro.models import Reajuste
+    indices = list(indices)
+    if not indices:
+        return set()
+    grafia = {'IGP-M': 'IGPM', 'IGP-DI': 'IGPDI'}
+    periodos = {}
+    for tipo, ini, fim in (Reajuste.objects
+                           .filter(aplicado=True, periodo_referencia_inicio__isnull=False,
+                                   periodo_referencia_fim__isnull=False)
+                           .values_list('indice_tipo', 'periodo_referencia_inicio',
+                                        'periodo_referencia_fim')
+                           .distinct()):
+        periodos.setdefault(grafia.get(tipo, tipo), set()).add((ini, fim))
+    usados = set()
+    for idx in indices:
+        mes = date(idx.ano, idx.mes, 1)
+        limite = mes + relativedelta(months=2)
+        if any(ini < limite and fim >= mes for ini, fim in periodos.get(idx.tipo_indice, ())):
+            usados.add(idx.pk)
+    return usados
 
 
 def _url_lista_indices_do_tipo(tipo_indice):
@@ -715,11 +766,47 @@ def _url_lista_indices_do_tipo(tipo_indice):
     return f'{base}?tipo={tipo_indice}' if tipo_indice else base
 
 
-class IndiceReajusteCreateView(LoginRequiredMixin, AdministradorIndicesMixin, CreateView):
+def _descrever_reajustes(reajustes, limite=10):
+    """'Contrato X (ciclo N), …' para mensagens e histórico."""
+    itens = [f'{r.contrato.numero_contrato} (ciclo {r.ciclo})' for r in reajustes[:limite]]
+    total = len(reajustes)
+    if total > limite:
+        itens.append(f'e mais {total - limite}')
+    return ', '.join(itens)
+
+
+class BloqueioIndiceUtilizadoMixin:
+    """D14: índice já utilizado em reajuste aplicado não pode ser alterado nem
+    excluído pelo caminho comum. Redireciona à lista com a explicação."""
+    acao_bloqueada = 'alterado'
+
+    def dispatch(self, request, *args, **kwargs):
+        indice = self.get_object()
+        reajustes = list(indice.reajustes_que_utilizam())
+        if reajustes:
+            msg = (
+                f'O índice {indice.tipo_indice} {indice.periodo} já foi utilizado em '
+                f'{len(reajustes)} reajuste(s) aplicado(s) ({_descrever_reajustes(reajustes)}) '
+                f'e não pode ser {self.acao_bloqueada} por aqui, para não perder o histórico '
+                f'do valor usado.'
+            )
+            if self.acao_bloqueada == 'alterado':
+                if request.user.has_perm(PERM_INDICE_RETIFICAR):
+                    msg += ' Use "Retificar" para corrigir o valor com registro no histórico.'
+                else:
+                    msg += (' A correção exige a permissão de retificar índice; '
+                            'peça ao administrador do sistema.')
+            messages.error(request, msg)
+            return redirect(_url_lista_indices_do_tipo(indice.tipo_indice))
+        return super().dispatch(request, *args, **kwargs)
+
+
+class IndiceReajusteCreateView(LoginRequiredMixin, PermissaoIndiceMixin, CreateView):
     """Cria um novo índice de reajuste"""
     model = IndiceReajuste
     form_class = IndiceReajusteForm
     template_name = 'contratos/indice_form.html'
+    permission_required = PERM_INDICE_ADICIONAR
 
     def form_valid(self, form):
         messages.success(self.request, f'Índice {form.instance} cadastrado com sucesso!')
@@ -730,11 +817,14 @@ class IndiceReajusteCreateView(LoginRequiredMixin, AdministradorIndicesMixin, Cr
         return _url_lista_indices_do_tipo(self.object.tipo_indice)
 
 
-class IndiceReajusteUpdateView(LoginRequiredMixin, AdministradorIndicesMixin, HashidMixin, UpdateView):
-    """Atualiza um índice de reajuste"""
+class IndiceReajusteUpdateView(LoginRequiredMixin, PermissaoIndiceMixin, HashidMixin,
+                               BloqueioIndiceUtilizadoMixin, UpdateView):
+    """Atualiza um índice de reajuste (só os ainda não utilizados em reajuste)."""
     model = IndiceReajuste
     form_class = IndiceReajusteForm
     template_name = 'contratos/indice_form.html'
+    permission_required = PERM_INDICE_ALTERAR
+    acao_bloqueada = 'alterado'
 
     def form_valid(self, form):
         messages.success(self.request, f'Índice {form.instance} atualizado com sucesso!')
@@ -745,11 +835,14 @@ class IndiceReajusteUpdateView(LoginRequiredMixin, AdministradorIndicesMixin, Ha
         return _url_lista_indices_do_tipo(self.object.tipo_indice)
 
 
-class IndiceReajusteDeleteView(LoginRequiredMixin, AdministradorIndicesMixin, HashidMixin, DeleteView):
-    """Exclui um índice de reajuste"""
+class IndiceReajusteDeleteView(LoginRequiredMixin, PermissaoIndiceMixin, HashidMixin,
+                               BloqueioIndiceUtilizadoMixin, DeleteView):
+    """Exclui um índice de reajuste (só os ainda não utilizados em reajuste)."""
     model = IndiceReajuste
     template_name = 'core/confirmar_exclusao.html'
     success_url = reverse_lazy('contratos:indices_listar')
+    permission_required = PERM_INDICE_EXCLUIR
+    acao_bloqueada = 'excluído'
 
     def form_valid(self, form):
         label = str(self.object)
@@ -761,6 +854,92 @@ class IndiceReajusteDeleteView(LoginRequiredMixin, AdministradorIndicesMixin, Ha
 
     def get_success_url(self):
         return _url_lista_indices_do_tipo(getattr(self, '_tipo_excluido', ''))
+
+
+class IndiceReajusteRetificarView(LoginRequiredMixin, PermissaoIndiceMixin, HashidMixin, UpdateView):
+    """D14: retifica índice já utilizado em reajuste, preservando o histórico.
+
+    Registra valores antes/depois, quem e quando em `RetificacaoIndice`. NÃO
+    recalcula parcelas: o recálculo segue o fluxo de reajuste existente
+    (desfazer e reaplicar o reajuste, ou alterar o percentual dele).
+    """
+    model = IndiceReajuste
+    form_class = RetificacaoIndiceForm
+    template_name = 'contratos/indice_retificar.html'
+    permission_required = (PERM_INDICE_VER, PERM_INDICE_RETIFICAR)
+
+    def get_object(self, queryset=None):
+        obj = super().get_object(queryset)
+        self.reajustes = list(obj.reajustes_que_utilizam())
+        return obj
+
+    def get(self, request, *args, **kwargs):
+        self.object = self.get_object()
+        if not self.reajustes:
+            return self._nao_utilizado()
+        return super().get(request, *args, **kwargs)
+
+    def post(self, request, *args, **kwargs):
+        self.object = self.get_object()
+        if not self.reajustes:
+            return self._nao_utilizado()
+        return super().post(request, *args, **kwargs)
+
+    def _nao_utilizado(self):
+        messages.info(
+            self.request,
+            f'O índice {self.object.tipo_indice} {self.object.periodo} ainda não foi utilizado '
+            f'em reajuste. Corrija-o pela edição comum.')
+        return redirect(_url_lista_indices_do_tipo(self.object.tipo_indice))
+
+    def get_context_data(self, **kwargs):
+        ctx = super().get_context_data(**kwargs)
+        ctx['reajustes'] = self.reajustes
+        ctx['historico'] = self.object.retificacoes.select_related('usuario')
+        return ctx
+
+    def form_valid(self, form):
+        from .models import RetificacaoIndice
+
+        campos = RetificacaoIndiceForm.CAMPOS_HISTORICO
+
+        def _snap(obj):
+            return {c: (str(getattr(obj, c)) if getattr(obj, c) is not None else None)
+                    for c in campos}
+
+        with transaction.atomic():
+            anterior = IndiceReajuste.objects.select_for_update().get(pk=self.object.pk)
+            dados_anteriores = _snap(anterior)
+            self.object = form.save()
+            RetificacaoIndice.objects.create(
+                indice=self.object,
+                tipo_indice=self.object.tipo_indice,
+                ano=self.object.ano,
+                mes=self.object.mes,
+                valor_anterior=anterior.valor,
+                valor_novo=self.object.valor,
+                dados_anteriores=dados_anteriores,
+                dados_novos=_snap(self.object),
+                motivo=form.cleaned_data['motivo'],
+                reajustes_afetados=_descrever_reajustes(self.reajustes, limite=200),
+                usuario=self.request.user,
+            )
+        logger.info(
+            'Índice %s %s retificado por %s: %s -> %s',
+            self.object.tipo_indice, self.object.periodo, self.request.user.pk,
+            anterior.valor, self.object.valor,
+        )
+        messages.success(
+            self.request,
+            f'Índice {self.object.tipo_indice} {self.object.periodo} retificado: '
+            f'{anterior.valor}% → {self.object.valor}%. O histórico foi registrado.')
+        messages.warning(
+            self.request,
+            f'As parcelas NÃO foram recalculadas. {len(self.reajustes)} reajuste(s) aplicado(s) '
+            f'usaram o valor anterior ({_descrever_reajustes(self.reajustes)}). Para refletir o '
+            f'novo valor, desfaça e reaplique o reajuste ou altere o percentual dele na tela '
+            f'de reajustes do contrato.')
+        return redirect(_url_lista_indices_do_tipo(self.object.tipo_indice))
 
 
 # ==============================================================
@@ -995,9 +1174,11 @@ def importar_indices_ibge(request):
     retorna `requer_confirmacao=True` para que a UI pergunte antes de substituir
     os dados existentes (inclusive fictícios/teste) por dados reais.
     """
-    if not pode_alterar_indices(request.user):
+    if not request.user.has_perm(PERM_INDICE_IMPORTAR):
         return JsonResponse(
-            {'success': False, 'error': 'Apenas administradores podem importar índices.'},
+            {'success': False,
+             'error': 'Você não tem permissão para importar índices. '
+                      'Peça ao administrador do sistema.'},
             status=403,
         )
     try:
@@ -1036,42 +1217,50 @@ def importar_indices_ibge(request):
             tipo_indice, sobrescrever, ano_inicio, mes_inicio
         )
 
-        # Buscar dados da API
-        if tipo_indice == 'IPCA':
-            indices = _buscar_ipca_ibge(ano_inicio, mes_inicio)
-        elif tipo_indice == 'IGPM':
-            indices = _buscar_igpm_bcb(ano_inicio, mes_inicio)
-        elif tipo_indice == 'INCC':
-            indices = _buscar_incc_bcb(ano_inicio, mes_inicio)
-        elif tipo_indice == 'IGPDI':
-            indices = _buscar_igpdi_bcb(ano_inicio, mes_inicio)
-        elif tipo_indice == 'INPC':
-            indices = _buscar_inpc_ibge(ano_inicio, mes_inicio)
-        elif tipo_indice == 'TR':
-            indices = _buscar_tr_bcb(ano_inicio, mes_inicio)
-        elif tipo_indice == 'SELIC':
-            indices = _buscar_selic_bcb(ano_inicio, mes_inicio)
-        else:
-            return JsonResponse({'success': False, 'error': 'Tipo de índice inválido'}, status=400)
+        # Buscar dados da API. Falha de consulta (rede/timeout/HTTP/JSON) levanta
+        # FalhaConsultaIndice — não se confunde com "nada novo publicado".
+        try:
+            indices = _buscar_indices_api(tipo_indice, ano_inicio, mes_inicio)
+        except FalhaConsultaIndice as e:
+            return JsonResponse({
+                'success': False,
+                'situacao': 'erro_consulta',
+                'pode_tentar_novamente': True,
+                'error': (
+                    f'Erro de consulta: não foi possível consultar a fonte oficial '
+                    f'({e.fonte}) agora. Nenhum dado foi gravado. Isso não significa que '
+                    f'os índices estão atualizados — tente novamente em instantes.'
+                ),
+            }, status=502)
 
-        # Nenhum dado retornado da API: distinguir "já atualizado" (incremental,
-        # sem meses novos) de "falha ao obter dados" (API indisponível/sem rede).
-        # Surfacing explícito evita o falso "Importação concluída! 0 novos" que
-        # mascarava a falha de conexão com IBGE/BCB.
+        # Nenhum dado novo, mas a fonte respondeu: no modo incremental é
+        # "publicação pendente" (o mês seguinte ainda não saiu), não erro. Fica
+        # claro que a competência aguardada não chegou e a nova tentativa segue
+        # disponível na tela.
         if not indices:
             incremental = (not sobrescrever) and total_existente > 0
+            competencia = f'{int(mes_inicio):02d}/{ano_inicio}'
             if incremental:
                 return JsonResponse({
                     'success': True,
-                    'message': 'Índices já estão atualizados — nenhum mês novo publicado.',
+                    'situacao': 'publicacao_pendente',
+                    'pode_tentar_novamente': True,
+                    'competencia_aguardada': competencia,
+                    'message': (
+                        f'Publicação pendente: a fonte oficial respondeu, mas ainda não '
+                        f'publicou o {tipo_indice} a partir de {competencia}. Nenhum dado '
+                        f'foi alterado. Tente novamente após a divulgação.'
+                    ),
                     'created': 0, 'updated': 0, 'ignored': 0, 'total': 0,
                 })
             return JsonResponse({
                 'success': False,
+                'situacao': 'sem_dados',
+                'pode_tentar_novamente': True,
                 'error': (
-                    'Não foi possível obter dados da API oficial (IBGE/Banco Central) '
-                    'agora. Nenhum dado foi gravado — verifique a conexão do servidor '
-                    'com a internet e tente novamente em instantes.'
+                    'A API oficial (IBGE/Banco Central) não retornou dados para o período '
+                    f'a partir de {competencia}. Nenhum dado foi gravado — tente novamente '
+                    'em instantes.'
                 ),
             }, status=502)
 
@@ -1096,6 +1285,11 @@ def importar_indices_ibge(request):
         to_update = []
         count_ignorados = 0
         now = timezone.now()
+        # D14: meses já utilizados em reajuste aplicado não são sobrescritos
+        # pela importação — só recebem dados que estavam vazios. Valor
+        # divergente da fonte é reportado para retificação (com histórico).
+        utilizados = _indices_utilizados_na_pagina(existing_indices.values())
+        divergentes = []
 
         for indice_data in indices:
             valor = indice_data.get('valor')
@@ -1105,6 +1299,24 @@ def importar_indices_ibge(request):
                 continue
 
             key = (indice_data['ano'], indice_data['mes'])
+
+            if key in existing_indices and existing_indices[key].pk in utilizados:
+                obj = existing_indices[key]
+                if Decimal(str(round(valor, 4))) != obj.valor:
+                    divergentes.append(obj.periodo)
+                    continue
+                preencheu = False
+                for campo, chave in (('valor_acumulado_ano', 'acumulado_ano'),
+                                     ('valor_acumulado_12m', 'acumulado_12m'),
+                                     ('numero_indice', 'numero_indice')):
+                    if getattr(obj, campo) is None and indice_data.get(chave) is not None:
+                        setattr(obj, campo, indice_data.get(chave))
+                        preencheu = True
+                if preencheu:
+                    obj.data_importacao = now
+                    to_update.append(obj)
+                    count_updated += 1
+                continue
 
             if key in existing_indices:
                 # Atualizar existente com dado real
@@ -1158,6 +1370,7 @@ def importar_indices_ibge(request):
                 .filter(tipo_indice=tipo_indice)
                 .filter(Q(fonte__icontains='teste') | Q(valor=0))
                 .exclude(data_importacao=now)
+                .exclude(pk__in=utilizados)
             )
             removidos_invalidos = invalidos_qs.count()
             if removidos_invalidos:
@@ -1168,6 +1381,12 @@ def importar_indices_ibge(request):
             msg += f' {count_ignorados} mês(es) sem valor publicado foram ignorados.'
         if removidos_invalidos:
             msg += f' {removidos_invalidos} registro(s) inválido(s) (teste/zero) removidos.'
+        if divergentes:
+            msg += (
+                f' {len(divergentes)} mês(es) já utilizado(s) em reajuste têm valor diferente '
+                f'na fonte e NÃO foram alterados ({", ".join(divergentes[:12])}). '
+                'Para corrigir, use "Retificar" (exige permissão de retificar índice).'
+            )
 
         return JsonResponse({
             'success': True,
@@ -1176,12 +1395,37 @@ def importar_indices_ibge(request):
             'updated': count_updated,
             'ignored': count_ignorados,
             'removed_invalid': removidos_invalidos,
+            'protegidos_divergentes': len(divergentes),
             'total': count_created + count_updated,
         })
 
     except Exception as e:
         logger.exception("Erro ao importar indices: %s", e)
         return JsonResponse({'success': False, 'error': str(e)}, status=500)
+
+
+class FalhaConsultaIndice(Exception):
+    """A consulta à fonte oficial falhou (rede, timeout, HTTP ou resposta
+    inválida). Diferente de "a fonte respondeu e não há mês novo"."""
+
+    def __init__(self, fonte, causa=None):
+        self.fonte = fonte
+        self.causa = causa
+        super().__init__(f'Falha ao consultar {fonte}: {causa}')
+
+
+def _buscar_indices_api(tipo_indice, ano_inicio, mes_inicio):
+    """Despacha a busca para a fonte do índice. Levanta FalhaConsultaIndice."""
+    buscadores = {
+        'IPCA': _buscar_ipca_ibge,
+        'IGPM': _buscar_igpm_bcb,
+        'INCC': _buscar_incc_bcb,
+        'IGPDI': _buscar_igpdi_bcb,
+        'INPC': _buscar_inpc_ibge,
+        'TR': _buscar_tr_bcb,
+        'SELIC': _buscar_selic_bcb,
+    }
+    return buscadores[tipo_indice](ano_inicio, mes_inicio)
 
 
 def _buscar_ipca_ibge(ano_inicio, mes_inicio):
@@ -1234,6 +1478,7 @@ def _buscar_ipca_ibge(ano_inicio, mes_inicio):
 
     except Exception as e:
         logger.exception("Erro ao buscar IPCA: %s", e)
+        raise FalhaConsultaIndice('IBGE/SIDRA', e) from e
 
     return indices
 
@@ -1274,8 +1519,17 @@ def _buscar_serie_bcb(serie, ano_inicio, mes_inicio, fonte, nome_log):
                 'acumulado_12m': None,
                 'fonte': fonte,
             })
+    except requests.exceptions.HTTPError as e:
+        # O SGS responde 404 quando não há valor no intervalo pedido: é
+        # "nada publicado ainda", não falha de consulta.
+        if getattr(e.response, 'status_code', None) == 404:
+            logger.info("BCB sem valores para %s a partir de %s", nome_log, data_inicio)
+            return []
+        logger.exception("Erro ao buscar %s: %s", nome_log, e)
+        raise FalhaConsultaIndice('Banco Central', e) from e
     except Exception as e:
         logger.exception("Erro ao buscar %s: %s", nome_log, e)
+        raise FalhaConsultaIndice('Banco Central', e) from e
 
     return indices
 
@@ -1345,6 +1599,7 @@ def _buscar_inpc_ibge(ano_inicio, mes_inicio):
 
     except Exception as e:
         logger.exception("Erro ao buscar INPC: %s", e)
+        raise FalhaConsultaIndice('IBGE/SIDRA', e) from e
 
     return indices
 
