@@ -358,6 +358,21 @@ class IndicesEconomicosService:
 
         for item in resultados:
             try:
+                # D14: índice já utilizado em reajuste aplicado não é
+                # sobrescrito pela importação automática; correção só pela
+                # retificação (com histórico).
+                existente = IndiceReajuste.objects.filter(
+                    tipo_indice=item['tipo_indice'], ano=item['ano'], mes=item['mes'],
+                ).first()
+                if (existente is not None
+                        and Decimal(str(item['valor'])).quantize(Decimal('0.0001')) != existente.valor
+                        and existente.utilizado_em_reajuste):
+                    self.erros.append(
+                        f"{existente.tipo_indice} {existente.periodo} já utilizado em reajuste: "
+                        f"valor da fonte ({item['valor']}) difere do gravado ({existente.valor}) "
+                        f"e não foi alterado. Use a retificação."
+                    )
+                    continue
                 indice, created = IndiceReajuste.objects.update_or_create(
                     tipo_indice=item['tipo_indice'],
                     ano=item['ano'],

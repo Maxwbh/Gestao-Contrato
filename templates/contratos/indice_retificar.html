@@ -1,0 +1,81 @@
+{% extends 'base.html' %}
+{% load crispy_forms_tags %}
+
+{% block title %}Retificar Indice - Gestao de Contratos{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-12 col-lg-8 mx-auto">
+        <div class="card">
+            <div class="card-header">
+                <h4 class="mb-0">
+                    <i class="fas fa-history"></i>
+                    Retificar índice {{ object.tipo_indice }} {{ object.periodo }}
+                </h4>
+            </div>
+            <div class="card-body">
+                <div class="alert alert-warning">
+                    <i class="fas fa-exclamation-triangle me-1"></i>
+                    Este índice já foi utilizado em {{ reajustes|length }} reajuste(s) aplicado(s).
+                    A retificação corrige o valor e registra no histórico o valor anterior, o novo,
+                    quem retificou e quando.
+                    <strong>As parcelas não são recalculadas automaticamente.</strong>
+                    Para refletir o novo valor, desfaça e reaplique o reajuste ou altere o
+                    percentual dele na tela de reajustes do contrato.
+                </div>
+
+                <h6 class="fw-bold">Reajustes que usaram este índice</h6>
+                <ul class="small mb-4">
+                    {% for r in reajustes %}
+                    <li>
+                        Contrato {{ r.contrato.numero_contrato }} — ciclo {{ r.ciclo }},
+                        {{ r.percentual|floatformat:4 }}% aplicado em {{ r.data_reajuste|date:"d/m/Y" }}
+                        (referência {{ r.periodo_referencia_inicio|date:"m/Y" }} a {{ r.periodo_referencia_fim|date:"m/Y" }})
+                    </li>
+                    {% endfor %}
+                </ul>
+
+                <p class="mb-3">
+                    Valor atual: <strong>{{ object.valor|floatformat:4 }}%</strong>
+                    {% if object.fonte %}<span class="text-muted">· fonte {{ object.fonte }}</span>{% endif %}
+                </p>
+
+                <form method="post" novalidate>
+                    {% csrf_token %}
+                    {{ form|crispy }}
+                    <div class="d-flex justify-content-between align-items-center mt-4 pt-3 border-top">
+                        <a href="{% url 'contratos:indices_listar' %}?tipo={{ object.tipo_indice }}" class="btn btn-outline-secondary">
+                            <i class="fas fa-arrow-left me-2"></i>Voltar
+                        </a>
+                        <button type="submit" class="btn btn-warning btn-lg px-5">
+                            <i class="fas fa-save me-2"></i>Retificar índice
+                        </button>
+                    </div>
+                </form>
+
+                {% if historico %}
+                <h6 class="fw-bold mt-4">Histórico de retificações</h6>
+                <div class="table-responsive">
+                    <table class="table table-sm">
+                        <thead>
+                            <tr><th>Data</th><th>Por</th><th>Anterior</th><th>Novo</th><th>Motivo</th></tr>
+                        </thead>
+                        <tbody>
+                            {% for h in historico %}
+                            <tr>
+                                <td>{{ h.data|date:"d/m/Y H:i" }}</td>
+                                <td>{{ h.usuario.get_full_name|default:h.usuario.username|default:"—" }}</td>
+                                <td>{{ h.valor_anterior|floatformat:4 }}%</td>
+                                <td>{{ h.valor_novo|floatformat:4 }}%</td>
+                                <td>{{ h.motivo }}</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

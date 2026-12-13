@@ -89,14 +89,18 @@
                 <h4 class="mb-0">
                     <i class="fas fa-chart-line"></i> Indices de Reajuste
                 </h4>
-                {% if pode_alterar_indices %}
+                {% if perms_indices.importar or perms_indices.adicionar %}
                 <div>
+                    {% if perms_indices.importar %}
                     <button type="button" class="btn btn-success me-2" data-bs-toggle="modal" data-bs-target="#modalImportar">
                         <i class="fas fa-download"></i> Importar do IBGE/BCB
                     </button>
+                    {% endif %}
+                    {% if perms_indices.adicionar %}
                     <a href="{% url 'contratos:indices_criar' %}" class="btn btn-light">
                         <i class="fas fa-plus"></i> Novo Indice
                     </a>
+                    {% endif %}
                 </div>
                 {% endif %}
             </div>
@@ -186,14 +190,18 @@
                 <div class="alert alert-info text-center">
                     <i class="fas fa-info-circle fa-3x mb-3"></i>
                     <h5>Nenhum indice cadastrado</h5>
-                    {% if pode_alterar_indices %}
+                    {% if perms_indices.importar or perms_indices.adicionar %}
                     <p>Importe os indices do IBGE/BCB ou cadastre manualmente.</p>
+                    {% if perms_indices.importar %}
                     <button type="button" class="btn btn-success me-2" data-bs-toggle="modal" data-bs-target="#modalImportar">
                         <i class="fas fa-download"></i> Importar do IBGE/BCB
                     </button>
+                    {% endif %}
+                    {% if perms_indices.adicionar %}
                     <a href="{% url 'contratos:indices_criar' %}" class="btn btn-primary">
                         <i class="fas fa-plus"></i> Cadastrar Manualmente
                     </a>
+                    {% endif %}
                     {% else %}
                     <p>Os indices sao cadastrados pelo administrador do sistema.</p>
                     {% endif %}
@@ -204,6 +212,7 @@
     </div>
 </div>
 
+{% if perms_indices.importar %}
 <!-- Modal de Importacao -->
 <div class="modal fade" id="modalImportar" tabindex="-1" data-bs-backdrop="static" data-bs-keyboard="false">
     <div class="modal-dialog">
@@ -287,6 +296,8 @@
     </div>
 </div>
 
+{% endif %}
+
 <!-- Modal de Exclusao -->
 <div class="modal fade" id="modalExclusao" tabindex="-1">
     <div class="modal-dialog">
@@ -328,8 +339,12 @@
     }
 
     // ===== AG GRID - INDICES =====
-    // HU-15: editar/excluir índices só para o administrador do sistema.
-    const PODE_ALTERAR_INDICES = {% if pode_alterar_indices %}true{% else %}false{% endif %};
+    // D14 (HU-15): cada ação aparece só para quem tem a permissão dela.
+    // Índice já utilizado em reajuste aplicado não é editado nem excluído:
+    // mostra "Retificar" (com histórico) para quem pode retificar.
+    const PODE_ALTERAR_INDICES = {% if perms_indices.alterar %}true{% else %}false{% endif %};
+    const PODE_EXCLUIR_INDICES = {% if perms_indices.excluir %}true{% else %}false{% endif %};
+    const PODE_RETIFICAR_INDICES = {% if perms_indices.retificar %}true{% else %}false{% endif %};
     // Numeros do grid sempre com PONTO decimal: o projeto usa locale pt-br, e
     // floatformat localizado emitiria virgula, que o parseFloat do JS trunca
     // (ex.: o valor 0.84 viraria zero no grid). Por isso usamos o sufixo "u"
@@ -349,6 +364,8 @@
         numero_indice: {% if indice.numero_indice %}parseFloat("{{ indice.numero_indice|floatformat:'4u' }}") || null{% else %}null{% endif %},
         fonte: "{{ indice.fonte|default:'-'|escapejs }}",
         edit_url: "{% url 'contratos:indices_editar' indice.pk|hashid %}",
+        retificar_url: "{% url 'contratos:indices_retificar' indice.pk|hashid %}",
+        utilizado: {% if indice.pk in indices_utilizados %}true{% else %}false{% endif %},
         del_url: "{% url 'contratos:indices_excluir' indice.pk|hashid %}",
         label: "{{ indice|escapejs }}",
     },
@@ -439,13 +456,23 @@
             minWidth: 100,
             cellRenderer: params => {
                 const d = params.data;
-                if (!PODE_ALTERAR_INDICES) return '';
-                return `<div class="d-flex gap-1">
-                    <a href="${d.edit_url}" class="btn btn-sm btn-outline-primary" title="Editar"><i class="fas fa-edit"></i></a>
-                    <button class="btn btn-sm btn-outline-danger" title="Excluir"
+                let html = '';
+                if (d.utilizado) {
+                    html += '<span class="badge bg-secondary me-1" title="Já utilizado em reajuste aplicado: não pode ser editado nem excluído">Em uso</span>';
+                    if (PODE_RETIFICAR_INDICES) {
+                        html += `<a href="${d.retificar_url}" class="btn btn-sm btn-outline-warning" title="Retificar (com histórico)"><i class="fas fa-history"></i></a>`;
+                    }
+                } else {
+                    if (PODE_ALTERAR_INDICES) {
+                        html += `<a href="${d.edit_url}" class="btn btn-sm btn-outline-primary" title="Editar"><i class="fas fa-edit"></i></a>`;
+                    }
+                    if (PODE_EXCLUIR_INDICES) {
+                        html += `<button class="btn btn-sm btn-outline-danger" title="Excluir"
                         onclick="confirmarExclusao('${d.label.replace(/'/g,"\\'")}', '${d.del_url}')">
-                        <i class="fas fa-trash"></i></button>
-                </div>`;
+                        <i class="fas fa-trash"></i></button>`;
+                    }
+                }
+                return html ? `<div class="d-flex gap-1 align-items-center">${html}</div>` : '';
             },
         },
     ];
@@ -654,6 +681,29 @@
                     return;
                 }
 
+                // Fonte respondeu, mas a competência aguardada ainda não foi
+                // publicada: não é "atualizado" nem erro; permite nova tentativa.
+                if (data.success && data.situacao === 'publicacao_pendente') {
+                    barraProgresso.classList.remove('progress-bar-animated');
+                    resultado.className = 'alert alert-warning';
+                    resultado.innerHTML = `
+                        <div class="text-center">
+                            <i class="fas fa-hourglass-half fa-3x text-warning mb-3"></i>
+                            <h5 class="text-warning">Publicação pendente</h5>
+                            <p class="mb-0">${data.message}</p>
+                        </div>
+                    `;
+                    btn.disabled = false;
+                    btnCancelar.disabled = false;
+                    btnFecharModal.disabled = false;
+                    btn.innerHTML = '<i class="fas fa-redo me-1"></i> Tentar Novamente';
+                    btn.onclick = function() {
+                        resetarModal();
+                        importarIndices();
+                    };
+                    return;
+                }
+
                 if (data.success) {
                     barraProgresso.classList.remove('progress-bar-animated');
                     resultado.className = 'alert alert-success';
@@ -697,7 +747,7 @@
                     resultado.innerHTML = `
                         <div class="text-center">
                             <i class="fas fa-times-circle fa-3x text-danger mb-3"></i>
-                            <h5 class="text-danger">Erro na Importacao</h5>
+                            <h5 class="text-danger">${data.situacao === 'erro_consulta' ? 'Erro de consulta à fonte oficial' : 'Erro na Importacao'}</h5>
                             <p class="mb-0">${data.error}</p>
                         </div>
                     `;
@@ -757,10 +807,14 @@
         document.getElementById('btnCancelar').disabled = false;
         document.getElementById('btnFecharModal').disabled = false;
     }
-    document.getElementById('modalImportar').addEventListener('hidden.bs.modal', _onModalImportarClose);
+    // O modal só existe para quem pode importar (D14).
+    if (document.getElementById('modalImportar')) {
+        document.getElementById('modalImportar').addEventListener('hidden.bs.modal', _onModalImportarClose);
+    }
     // Reinit com onCloseEnd para Materialize
     document.addEventListener('DOMContentLoaded', function() {
         var el = document.getElementById('modalImportar');
+        if (!el) return;
         var inst = M.Modal.getInstance(el) || M.Modal.init(el);
         // Sobrescrever opções para incluir callback
         M.Modal.init(el, {dismissible: false, onCloseEnd: _onModalImportarClose});

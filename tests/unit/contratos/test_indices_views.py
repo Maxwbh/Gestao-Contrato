@@ -346,19 +346,78 @@ class TestImportarIndices:
         assert 'API oficial' in data['error']
 
     @patch('contratos.views.requests.get')
-    def test_fetch_vazio_incremental_ja_atualizado(self, mock_get, client_logado):
-        """API sem meses novos com dados reais existentes: 'já atualizado' (sucesso)."""
+    def test_fetch_vazio_incremental_publicacao_pendente(self, mock_get, client_logado):
+        """HU-15: fonte respondeu sem meses novos → 'publicação pendente' com a
+        competência aguardada e nova tentativa (não 'já estão atualizados')."""
         from contratos.models import IndiceReajuste
         IndiceReajuste.objects.create(
             tipo_indice='IGPM', ano=2026, mes=5, valor=Decimal('0.84'), fonte='BCB',
+            numero_indice=Decimal('1000'),
         )
         mock_get.return_value = MagicMock(status_code=200, json=lambda: [])
         resp = self._post(client_logado, {'tipo_indice': 'IGPM'})
         assert resp.status_code == 200
         data = resp.json()
         assert data['success'] is True
+        assert data['situacao'] == 'publicacao_pendente'
+        assert data['competencia_aguardada'] == '06/2026'
+        assert data['pode_tentar_novamente'] is True
         assert data['created'] == 0 and data['updated'] == 0
-        assert 'atualizados' in data['message'].lower()
+        assert 'publicação pendente' in data['message'].lower()
+        assert 'atualizados' not in data['message'].lower()
+
+    @patch('contratos.views.requests.get')
+    def test_api_indisponivel_incremental_e_erro_de_consulta(self, mock_get, client_logado):
+        """Bug HU-15: API fora do ar no modo incremental era informada como
+        'já estão atualizados'. Agora é erro de consulta (502), nada gravado."""
+        import requests as _requests
+        from contratos.models import IndiceReajuste
+        IndiceReajuste.objects.create(
+            tipo_indice='IGPM', ano=2026, mes=5, valor=Decimal('0.84'), fonte='BCB',
+        )
+        mock_get.side_effect = _requests.exceptions.ConnectionError('fora do ar')
+        with patch('time.sleep'):
+            resp = self._post(client_logado, {'tipo_indice': 'IGPM'})
+        assert resp.status_code == 502
+        data = resp.json()
+        assert data['success'] is False
+        assert data['situacao'] == 'erro_consulta'
+        assert data['pode_tentar_novamente'] is True
+        assert 'erro de consulta' in data['error'].lower()
+        assert 'já estão atualizados' not in data['error'].lower()
+        assert IndiceReajuste.objects.filter(tipo_indice='IGPM').count() == 1
+
+    @patch('contratos.views.requests.get')
+    def test_api_ibge_indisponivel_e_erro_de_consulta(self, mock_get, client_logado):
+        """Mesmo comportamento na fonte IBGE (IPCA) com resposta HTTP 500."""
+        import requests as _requests
+        from contratos.models import IndiceReajuste
+        IndiceReajuste.objects.create(
+            tipo_indice='IPCA', ano=2026, mes=5, valor=Decimal('0.40'), fonte='IBGE/SIDRA',
+            numero_indice=Decimal('7000'),
+        )
+        resp500 = MagicMock(status_code=500)
+        resp500.raise_for_status.side_effect = _requests.exceptions.HTTPError(response=resp500)
+        mock_get.return_value = resp500
+        resp = self._post(client_logado, {'tipo_indice': 'IPCA'})
+        assert resp.status_code == 502
+        assert resp.json()['situacao'] == 'erro_consulta'
+
+    @patch('contratos.views.requests.get')
+    def test_bcb_404_sem_valores_e_publicacao_pendente(self, mock_get, client_logado):
+        """O SGS do BCB responde 404 quando não há valor no intervalo: é
+        publicação pendente, não erro de consulta."""
+        import requests as _requests
+        from contratos.models import IndiceReajuste
+        IndiceReajuste.objects.create(
+            tipo_indice='IGPM', ano=2026, mes=5, valor=Decimal('0.84'), fonte='BCB',
+        )
+        resp404 = MagicMock(status_code=404)
+        resp404.raise_for_status.side_effect = _requests.exceptions.HTTPError(response=resp404)
+        mock_get.return_value = resp404
+        resp = self._post(client_logado, {'tipo_indice': 'IGPM'})
+        assert resp.status_code == 200
+        assert resp.json()['situacao'] == 'publicacao_pendente'
 
     @patch('contratos.views.requests.get')
     def test_sobrescrever_substitui_ficticio_por_real(self, mock_get, client_logado):

@@ -111,11 +111,42 @@ class IndiceReajuste(TimeStampedModel):
             models.Index(fields=['tipo_indice', 'ano', 'mes']),
             models.Index(fields=['ano', 'mes']),
         ]
+        # D14 (HU-15): além das padrão view/add/change/delete_indicereajuste.
+        permissions = [
+            ('importar_indice', 'Pode importar índices das APIs oficiais'),
+            ('retificar_indice', 'Pode retificar índice já utilizado em reajuste'),
+        ]
 
     def __str__(self):
         meses = ['', 'Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun',
                  'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez']
         return f"{self.tipo_indice} - {meses[self.mes]}/{self.ano}: {self.valor}%"
+
+    # Grafias alternativas de `Reajuste.indice_tipo` para o mesmo índice.
+    _GRAFIAS_TIPO = {'IGPM': ['IGPM', 'IGP-M'], 'IGPDI': ['IGPDI', 'IGP-DI']}
+
+    def reajustes_que_utilizam(self):
+        """D14: reajustes APLICADOS cujo período de referência usa este mês.
+
+        O acumulado do período usa os meses de `periodo_referencia_inicio` a
+        `periodo_referencia_fim` e, pelo método do número-índice, também o mês
+        imediatamente anterior ao início (C(fim) / C(mês anterior) − 1). Por
+        isso o mês conta como utilizado de (início − 1 mês) até o fim.
+        Reajustes antigos sem período de referência gravado não entram.
+        """
+        from datetime import date
+        from financeiro.models import Reajuste
+        inicio_mes = date(self.ano, self.mes, 1)
+        return (Reajuste.objects
+                .filter(aplicado=True,
+                        indice_tipo__in=self._GRAFIAS_TIPO.get(self.tipo_indice, [self.tipo_indice]),
+                        periodo_referencia_inicio__lt=inicio_mes + relativedelta(months=2),
+                        periodo_referencia_fim__gte=inicio_mes)
+                .select_related('contrato'))
+
+    @property
+    def utilizado_em_reajuste(self):
+        return self.reajustes_que_utilizam().exists()
 
     @property
     def mes_nome(self):
@@ -187,6 +218,45 @@ class IndiceReajuste(TimeStampedModel):
             acumulado *= (1 + indice.valor / 100)
 
         return (acumulado - 1) * 100
+
+
+class RetificacaoIndice(models.Model):
+    """D14 (HU-15): histórico de retificação de índice já utilizado em reajuste.
+
+    Guarda os valores antes e depois, quem e quando. O tipo/mês/ano ficam
+    copiados para o histórico sobreviver mesmo se o índice deixar de existir.
+    A retificação não recalcula parcelas: o recálculo segue o fluxo de
+    reajuste (desfazer e reaplicar, ou alterar o percentual do reajuste).
+    """
+    indice = models.ForeignKey(
+        IndiceReajuste, null=True, blank=True, on_delete=models.SET_NULL,
+        related_name='retificacoes', verbose_name='Índice')
+    tipo_indice = models.CharField(max_length=10, verbose_name='Tipo de Índice')
+    ano = models.PositiveIntegerField(verbose_name='Ano')
+    mes = models.PositiveIntegerField(verbose_name='Mês')
+    valor_anterior = models.DecimalField(
+        max_digits=8, decimal_places=4, verbose_name='Valor anterior (%)')
+    valor_novo = models.DecimalField(
+        max_digits=8, decimal_places=4, verbose_name='Valor novo (%)')
+    dados_anteriores = models.JSONField(default=dict, verbose_name='Dados anteriores')
+    dados_novos = models.JSONField(default=dict, verbose_name='Dados novos')
+    motivo = models.TextField(verbose_name='Motivo')
+    reajustes_afetados = models.TextField(
+        blank=True, verbose_name='Reajustes que usaram o índice',
+        help_text='Contratos e ciclos que usaram o valor anterior (não recalculados).')
+    usuario = models.ForeignKey(
+        'auth.User', null=True, blank=True, on_delete=models.SET_NULL,
+        verbose_name='Retificado por')
+    data = models.DateTimeField(auto_now_add=True, verbose_name='Data da retificação')
+
+    class Meta:
+        verbose_name = 'Retificação de Índice'
+        verbose_name_plural = 'Retificações de Índices'
+        ordering = ['-data']
+
+    def __str__(self):
+        return (f'{self.tipo_indice} {self.mes:02d}/{self.ano}: '
+                f'{self.valor_anterior}% → {self.valor_novo}%')
 
 
 class StatusContrato(models.TextChoices):
