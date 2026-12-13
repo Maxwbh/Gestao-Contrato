@@ -57,7 +57,8 @@
 
 A coluna **Correção** indica:
 - **Em andamento (Dxx):** o bug está no caminho de uma decisão D01–D14 e entra no mesmo PR;
-- **Pendente:** nenhuma correção prevista ainda.
+- **Pendente:** nenhuma correção prevista ainda;
+- **Corrigido:** correção já entregue em `hml`.
 
 O detalhe e a evidência (`arquivo:linha`) de cada bug estão na seção da respectiva HU, mais abaixo.
 
@@ -65,18 +66,18 @@ O detalhe e a evidência (`arquivo:linha`) de cada bug estão na seção da resp
 
 | # | HU | Bug | Correção |
 |---|---|---|---|
-| 1 | 16, 23 | O retorno CNAB pode quitar ou rejeitar boleto de outra conta ou imobiliária pela busca global do nosso número (`endswith`) | Pendente |
-| 2 | 18 | O painel geral, o painel financeiro e a lista de parcelas mostram e totalizam dados de todas as imobiliárias | Pendente |
-| 3 | 27 | A busca global (Ctrl+K) lista contratos, compradores (com CPF e e-mail) e imóveis de todas as imobiliárias. O painel "Conciliação Bancária" também | Pendente |
-| 4 | 22 | Usuário de uma imobiliária edita e desativa imóveis de outra e lê os polígonos dela | Pendente |
-| 5 | 01, 05 | O formulário "Novo Contrato" simples aceita imobiliária, imóvel e conta de qualquer imobiliária. `listar_reajustes` mostra todos | Pendente |
-| 6 | 20 | A régua global pode ser editada por qualquer usuário logado. O histórico de notificações não tem isolamento | Pendente |
-| 7 | 10 | Reimportar o OFX depois de resolver uma AMBIGUA dá baixa em dobro com o mesmo crédito | Em andamento (D04/D05) |
-| 8 | 10 | A deduplicação por FITID colide entre imobiliárias e revela dado da outra | Em andamento (D04/D05) |
-| 9 | 07, 08 | "Baixar Carnê PDF" gera títulos novos a cada download; em C6/Sicoob, registra cobrança duplicada no banco | Pendente |
-| 10 | 13 | O link público serve o PDF de boleto CANCELADO ou PAGO | Pendente |
-| 11 | 16 | Retorno com dois registros do mesmo nosso número descarta o segundo, inclusive uma liquidação | Pendente |
-| 12 | 14 | `recalcular_amortizacao` altera parcelas NORMAL já pagas ou reajustadas ao mexer em intermediária com `reduzem_pmt` | Pendente |
+| 1 | 16, 23 | O retorno CNAB pode quitar ou rejeitar boleto de outra conta ou imobiliária pela busca global do nosso número (`endswith`) | Corrigido |
+| 2 | 18 | O painel geral, o painel financeiro e a lista de parcelas mostram e totalizam dados de todas as imobiliárias | Corrigido |
+| 3 | 27 | A busca global (Ctrl+K) lista contratos, compradores (com CPF e e-mail) e imóveis de todas as imobiliárias. O painel "Conciliação Bancária" também | Corrigido |
+| 4 | 22 | Usuário de uma imobiliária edita e desativa imóveis de outra e lê os polígonos dela | Corrigido |
+| 5 | 01, 05 | O formulário "Novo Contrato" simples aceita imobiliária, imóvel e conta de qualquer imobiliária. `listar_reajustes` mostra todos | Corrigido |
+| 6 | 20 | A régua global pode ser editada por qualquer usuário logado. O histórico de notificações não tem isolamento | Corrigido |
+| 7 | 10 | Reimportar o OFX depois de resolver uma AMBIGUA dá baixa em dobro com o mesmo crédito | Corrigido (D04/D05) |
+| 8 | 10 | A deduplicação por FITID colide entre imobiliárias e revela dado da outra | Corrigido (D04/D05) |
+| 9 | 07, 08 | "Baixar Carnê PDF" gera títulos novos a cada download; em C6/Sicoob, registra cobrança duplicada no banco | Corrigido |
+| 10 | 13 | O link público serve o PDF de boleto CANCELADO ou PAGO | Corrigido |
+| 11 | 16 | Retorno com dois registros do mesmo nosso número descarta o segundo, inclusive uma liquidação | Corrigido |
+| 12 | 14 | `recalcular_amortizacao` altera parcelas NORMAL já pagas ou reajustadas ao mexer em intermediária com `reduzem_pmt` | Corrigido para as pagas; reajustadas em aberto aguardam decisão |
 
 ### 2. Estado errado ou regra contornada
 
