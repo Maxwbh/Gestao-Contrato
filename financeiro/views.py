@@ -3548,7 +3548,10 @@ def upload_arquivo_retorno(request):
     """Upload de arquivo de retorno para processamento"""
     from .models import ArquivoRetorno
 
-    contas = ContaBancaria.objects.filter(ativo=True).select_related('imobiliaria')
+    # Só contas das imobiliárias do usuário (multi-tenant)
+    contas = ContaBancaria.objects.filter(
+        ativo=True, imobiliaria__in=_imobs_para_usuario(request.user),
+    ).select_related('imobiliaria')
 
     if request.method == 'POST':
         conta_id = request.POST.get('conta_bancaria')
@@ -3562,7 +3565,10 @@ def upload_arquivo_retorno(request):
             messages.error(request, 'Selecione um arquivo para upload.')
             return redirect('financeiro:upload_retorno')
 
-        conta = get_object_or_404(ContaBancaria, pk=conta_id, ativo=True)
+        if not str(conta_id).isdigit():
+            from django.http import Http404
+            raise Http404
+        conta = get_object_or_404(contas, pk=int(conta_id))
 
         try:
             arquivo_retorno = ArquivoRetorno.objects.create(
@@ -8422,9 +8428,8 @@ def upload_ofx(request):
     from financeiro.services.ofx_service import processar_ofx_upload
 
     if request.method == 'GET':
-        # Listar imobiliárias disponíveis para o filtro
-        from core.models import Imobiliaria
-        imobiliarias = Imobiliaria.objects.filter(ativo=True).order_by('razao_social')
+        # Só as imobiliárias do usuário (multi-tenant)
+        imobiliarias = _imobs_para_usuario(request.user).order_by('razao_social')
         return render(request, 'financeiro/ofx_upload.html', {
             'imobiliarias': imobiliarias,
         })
@@ -8441,11 +8446,15 @@ def upload_ofx(request):
     if arquivo.size > 5 * 1024 * 1024:
         return JsonResponse({'sucesso': False, 'erro': 'Arquivo muito grande (máximo 5 MB)'}, status=400)
 
-    imobiliaria_id = request.POST.get('imobiliaria_id')
-    imobiliaria = None
-    if imobiliaria_id:
-        from core.models import Imobiliaria
-        imobiliaria = get_object_or_404(Imobiliaria, pk=imobiliaria_id)
+    # Imobiliária obrigatória e do escopo do usuário: sem ela a conciliação
+    # alcançaria parcelas de todos os tenants.
+    imobiliaria_id = (request.POST.get('imobiliaria_id') or '').strip()
+    if not imobiliaria_id:
+        return JsonResponse({'sucesso': False, 'erro': 'Selecione a imobiliária'}, status=400)
+    if not imobiliaria_id.isdigit():
+        from django.http import Http404
+        raise Http404
+    imobiliaria = get_object_or_404(_imobs_para_usuario(request.user), pk=int(imobiliaria_id))
 
     dry_run = request.POST.get('dry_run', '').lower() in ('1', 'true', 'yes')
 
@@ -8475,6 +8484,7 @@ def upload_ofx(request):
             'reconciliada': rec.reconciliada,
             'confianca': rec.confianca,
             'motivo': rec.motivo,
+            'candidatos': rec.candidatos,
         }
         if rec.parcela:
             item['parcela'] = {
@@ -8491,6 +8501,7 @@ def upload_ofx(request):
         'total_transacoes': resultado['total_transacoes'],
         'reconciliadas': resultado['reconciliadas'],
         'nao_reconciliadas': resultado['nao_reconciliadas'],
+        'ambiguas': resultado.get('ambiguas', 0),
         'parcelas_quitadas': [p.pk for p in resultado.get('parcelas_quitadas', [])],
         'resultados': resultados_json,
         'parser': resultado.get('parser', 'python'),

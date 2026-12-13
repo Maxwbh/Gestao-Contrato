@@ -13,10 +13,14 @@ Fluxo:
 
 Estratégia de reconciliação (em ordem de prioridade):
   P1a — nosso_número extraído via BRCobrança (bank-specific) na parcela
-  P1b — nosso_número da parcela encontrado no MEMO (regex simples)
+  P1b — nosso_número (ou nosso_número formatado) igual a um termo do MEMO
   P2  — número do contrato mencionado no MEMO
   P3  — valor ±R$0,10 + data de vencimento no mesmo mês
-  P4  — valor ±R$0,10 sem restrição de data
+
+  Não há baixa por valor sem restrição de data. Em cada passo, mais de uma
+  parcela candidata é empate (HU-10 RN-03): a transação não é conciliada e
+  volta no resultado como AMBIGUA, com os candidatos, para revisão manual.
+  Transação cujo FITID já foi importado volta como DUPLICADA.
 
 Parse:
   POST /api/ofx/parse no boleto_cnab_api (gem Ruby `ofx`, OFX v1/v2, bank-specific)
@@ -24,6 +28,7 @@ Parse:
 """
 import io
 import logging
+import re
 from datetime import date
 from decimal import Decimal, InvalidOperation
 
@@ -149,12 +154,29 @@ class OFXReconciliacao:
                  parcela=None, confianca: str = '', motivo: str = ''):
         self.transacao = transacao
         self.parcela = parcela
-        self.confianca = confianca  # 'ALTA', 'MEDIA', 'BAIXA', 'NAO_ENCONTRADA'
+        # 'ALTA', 'MEDIA' (conciliada) | 'NAO_ENCONTRADA', 'AMBIGUA',
+        # 'DUPLICADA', 'ERRO' (não conciliada)
+        self.confianca = confianca
         self.motivo = motivo
+        self.candidatos: list[int] = []  # pks das parcelas em empate (AMBIGUA)
 
     @property
     def reconciliada(self) -> bool:
-        return self.parcela is not None and self.confianca != 'NAO_ENCONTRADA'
+        return self.parcela is not None and self.confianca in CONFIANCAS_CONCILIADAS
+
+
+CONFIANCAS_CONCILIADAS = ('ALTA', 'MEDIA')
+
+
+def _normalizar_nosso_numero(valor: str) -> str:
+    """Mantém só letras e dígitos, em maiúsculas (ex.: '00001234-5' → '000012345')."""
+    return re.sub(r'[^0-9A-Za-z]', '', valor or '').upper()
+
+
+def _termos_memo(memo: str) -> set[str]:
+    """Termos do MEMO normalizados, preservando '.', '-' e '/' dentro do termo."""
+    termos = re.findall(r'[0-9A-Za-z][0-9A-Za-z./-]*', memo or '')
+    return {t for t in (_normalizar_nosso_numero(x) for x in termos) if t}
 
 
 class OFXService:
@@ -195,12 +217,13 @@ class OFXService:
                 'total_transacoes': int,
                 'reconciliadas': int,
                 'nao_reconciliadas': int,
+                'ambiguas': int,   # empates (RN-03), incluídos em nao_reconciliadas
                 'resultados': list[OFXReconciliacao],
                 'parcelas_quitadas': list[Parcela],
                 'parser': 'pycobranca',
             }
         """
-        from financeiro.models import Parcela, TipoParcela
+        from financeiro.models import HistoricoPagamento, Parcela, TipoParcela
 
         # Garantir bytes para BRCobrança (multipart upload)
         content_bytes = (
@@ -225,6 +248,7 @@ class OFXService:
                 'total_transacoes': 0,
                 'reconciliadas': 0,
                 'nao_reconciliadas': 0,
+                'ambiguas': 0,
                 'resultados': [],
                 'parcelas_quitadas': [],
                 'parser': parser_usado,
@@ -254,19 +278,33 @@ class OFXService:
                 ))
                 continue
 
+            # Deduplicação (RN-01): FITID já importado não gera nova baixa
+            # nem conta como parcela quitada.
+            if tx.fitid and HistoricoPagamento.objects.filter(fitid_ofx=tx.fitid).exists():
+                resultados.append(OFXReconciliacao(
+                    tx, confianca='DUPLICADA',
+                    motivo=f'FITID {tx.fitid} já importado — transação ignorada'
+                ))
+                continue
+
             rec = self._reconciliar(tx, parcelas_abertas, parcelas_usadas)
             resultados.append(rec)
 
             if rec.reconciliada:
+                erro = self._quitar(rec.parcela, tx)
+                if erro:
+                    rec.confianca = 'ERRO'
+                    rec.motivo = f'Falha ao dar baixa na parcela: {erro}'
+                    continue
                 parcelas_usadas.add(rec.parcela.pk)
                 parcelas_quitadas.append(rec.parcela)
-                self._quitar(rec.parcela, tx)
 
         rec_count = sum(1 for r in resultados if r.reconciliada)
         return {
             'total_transacoes': len(transacoes),
             'reconciliadas': rec_count,
             'nao_reconciliadas': len(transacoes) - rec_count,
+            'ambiguas': sum(1 for r in resultados if r.confianca == 'AMBIGUA'),
             'resultados': resultados,
             'parcelas_quitadas': parcelas_quitadas,
             'parser': parser_usado,
@@ -275,96 +313,115 @@ class OFXService:
     def _reconciliar(self, tx: OFXTransaction, parcelas: list,
                      usadas: set) -> OFXReconciliacao:
         """
-        Tenta casar a transação com uma parcela.
-        Retorna OFXReconciliacao com o resultado.
+        Tenta casar a transação com uma parcela, passo a passo.
+
+        O primeiro passo que encontra candidatos decide: um único candidato
+        concilia; mais de um é empate (RN-03) e a transação volta como AMBIGUA,
+        sem baixa e sem descer para os passos seguintes.
         """
         disponiveis = [p for p in parcelas if p.pk not in usadas]
 
+        def decidir(candidatos, confianca, motivo):
+            if len(candidatos) == 1:
+                return OFXReconciliacao(tx, candidatos[0], confianca, motivo(candidatos[0]))
+            rec = OFXReconciliacao(
+                tx, confianca='AMBIGUA',
+                motivo=(f'{len(candidatos)} parcelas candidatas ({motivo(None)}) — '
+                        'conciliação manual necessária'),
+            )
+            rec.candidatos = [p.pk for p in candidatos]
+            return rec
+
         # P1a — nosso_número extraído via BRCobrança (bank-specific, mais preciso)
         if tx.nosso_numero_extraido:
-            for p in disponiveis:
-                if p.nosso_numero and p.nosso_numero == tx.nosso_numero_extraido:
-                    return OFXReconciliacao(
-                        tx, p, 'ALTA',
-                        f'nosso_número {p.nosso_numero} extraído via BRCobrança'
-                    )
+            cands = [p for p in disponiveis
+                     if p.nosso_numero and p.nosso_numero == tx.nosso_numero_extraido]
+            if cands:
+                return decidir(cands, 'ALTA', lambda p: (
+                    f'nosso_número {p.nosso_numero} extraído via BRCobrança' if p
+                    else f'nosso_número {tx.nosso_numero_extraido}'))
 
-        # P1b — nosso_número da parcela encontrado literalmente no MEMO
-        if tx.memo:
-            for p in disponiveis:
-                if p.nosso_numero and p.nosso_numero in tx.memo:
-                    return OFXReconciliacao(
-                        tx, p, 'ALTA',
-                        f'nosso_número {p.nosso_numero} encontrado no MEMO')
+        # P1b — nosso_número (ou formatado) igual a um termo do MEMO
+        termos = _termos_memo(tx.memo)
+        if termos:
+            cands = [
+                p for p in disponiveis
+                if ({_normalizar_nosso_numero(p.nosso_numero),
+                     _normalizar_nosso_numero(p.nosso_numero_formatado)} - {''}) & termos
+            ]
+            if cands:
+                return decidir(cands, 'ALTA', lambda p: (
+                    f'nosso_número {p.nosso_numero_formatado or p.nosso_numero} encontrado no MEMO'
+                    if p else 'nosso_número encontrado no MEMO'))
 
         # P2 — número do contrato no MEMO
         if tx.memo:
-            for p in disponiveis:
-                num = p.contrato.numero_contrato
-                if num and num.upper() in tx.memo.upper():
-                    return OFXReconciliacao(
-                        tx, p, 'ALTA',
-                        f'contrato {num} encontrado no MEMO')
+            memo = tx.memo.upper()
+            cands = [p for p in disponiveis
+                     if p.contrato.numero_contrato and p.contrato.numero_contrato.upper() in memo]
+            if cands:
+                return decidir(cands, 'ALTA', lambda p: (
+                    f'contrato {p.contrato.numero_contrato} encontrado no MEMO' if p
+                    else 'número de contrato encontrado no MEMO'))
 
-        # P3 — valor exato + mesmo mês de vencimento
+        # P3 — valor ±tolerância + mesmo mês de vencimento (não há passo por
+        # valor sem restrição de data)
         if tx.data:
-            for p in disponiveis:
-                valor_match = abs(tx.valor - p.valor_atual) <= self.TOLERANCIA_VALOR
-                mesmo_mes = (p.data_vencimento and
-                             p.data_vencimento.year == tx.data.year and
-                             p.data_vencimento.month == tx.data.month)
-                if valor_match and mesmo_mes:
-                    return OFXReconciliacao(
-                        tx, p, 'MEDIA',
-                        f'valor R${tx.valor} ≈ R${p.valor_atual} no mesmo mês {tx.data:%m/%Y}'
-                    )
-
-        # P4 — valor exato sem restrição de data
-        for p in disponiveis:
-            valor_match = abs(tx.valor - p.valor_atual) <= self.TOLERANCIA_VALOR
-            if valor_match:
-                return OFXReconciliacao(
-                    tx, p, 'BAIXA',
-                    f'valor R${tx.valor} ≈ R${p.valor_atual} (sem correspondência de data)'
-                )
+            cands = [
+                p for p in disponiveis
+                if abs(tx.valor - p.valor_atual) <= self.TOLERANCIA_VALOR
+                and p.data_vencimento
+                and p.data_vencimento.year == tx.data.year
+                and p.data_vencimento.month == tx.data.month
+            ]
+            if cands:
+                return decidir(cands, 'MEDIA', lambda p: (
+                    f'valor R${tx.valor} ≈ R${p.valor_atual} no mesmo mês {tx.data:%m/%Y}' if p
+                    else f'valor R${tx.valor} no mês {tx.data:%m/%Y}'))
 
         return OFXReconciliacao(tx, confianca='NAO_ENCONTRADA',
                                 motivo='Nenhuma parcela correspondente encontrada')
 
-    def _quitar(self, parcela, tx: OFXTransaction) -> None:
-        """Marca a parcela como paga com os dados da transação OFX e cria HistoricoPagamento."""
-        from financeiro.models import HistoricoPagamento
+    def _quitar(self, parcela, tx: OFXTransaction) -> str | None:
+        """
+        Marca a parcela como paga com os dados da transação OFX e cria
+        HistoricoPagamento, numa única transação de banco.
 
-        # Deduplicação: não quitar se já existe histórico com mesmo FITID
-        if tx.fitid and HistoricoPagamento.objects.filter(fitid_ofx=tx.fitid).exists():
-            logger.warning('OFX: FITID %s já processado — parcela pk=%s ignorada', tx.fitid, parcela.pk)
-            return
+        Returns: None em caso de sucesso, ou a mensagem de erro (a baixa é
+        desfeita por inteiro e o erro vai para o resultado).
+        """
+        from django.db import transaction
+        from financeiro.models import HistoricoPagamento
 
         try:
             data_pgto = tx.data or date.today()
             obs = f'Quitado via OFX — FITID: {tx.fitid} — {tx.memo[:100] if tx.memo else ""}'
 
-            parcela.registrar_pagamento(
-                valor_pago=tx.valor,
-                data_pagamento=data_pgto,
-                observacoes=obs,
-            )
+            with transaction.atomic():
+                parcela.registrar_pagamento(
+                    valor_pago=tx.valor,
+                    data_pagamento=data_pgto,
+                    observacoes=obs,
+                )
 
-            # Criar registro de histórico com rastreamento de origem
-            HistoricoPagamento.objects.create(
-                parcela=parcela,
-                data_pagamento=data_pgto,
-                valor_pago=tx.valor,
-                valor_parcela=parcela.valor_atual,
-                valor_juros=parcela.valor_juros or 0,
-                valor_multa=parcela.valor_multa or 0,
-                forma_pagamento='TRANSFERENCIA',
-                observacoes=obs,
-                origem_pagamento='OFX',
-                fitid_ofx=tx.fitid or '',
-            )
+                # Criar registro de histórico com rastreamento de origem
+                HistoricoPagamento.objects.create(
+                    parcela=parcela,
+                    data_pagamento=data_pgto,
+                    valor_pago=tx.valor,
+                    valor_parcela=parcela.valor_atual,
+                    valor_juros=parcela.valor_juros or 0,
+                    valor_multa=parcela.valor_multa or 0,
+                    forma_pagamento='TRANSFERENCIA',
+                    observacoes=obs,
+                    origem_pagamento='OFX',
+                    fitid_ofx=tx.fitid or '',
+                )
         except Exception as e:
-            logger.error('OFX: erro ao quitar parcela pk=%s: %s', parcela.pk, e)
+            logger.exception('OFX: erro ao quitar parcela pk=%s (FITID %s)', parcela.pk, tx.fitid)
+            parcela.refresh_from_db()
+            return str(e) or e.__class__.__name__
+        return None
 
 
 # ---------------------------------------------------------------------------
