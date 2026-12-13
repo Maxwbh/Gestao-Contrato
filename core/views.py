@@ -1264,6 +1264,14 @@ def _imoveis_do_usuario(user):
     return qs
 
 
+def _limitar_imobiliarias_form_imovel(form, user):
+    """HU-22: no cadastro/edição de imóvel, o campo imobiliária só oferece (e só
+    aceita) as imobiliárias do usuário — escolha fora do escopo vira erro do campo."""
+    if not usuario_tem_permissao_total(user) and 'imobiliaria' in form.fields:
+        form.fields['imobiliaria'].queryset = get_imobiliarias_usuario(user)
+    return form
+
+
 class ImovelListView(LoginRequiredMixin, PaginacaoMixin, ListView):
     """Lista todos os imóveis ativos"""
     model = Imovel
@@ -1362,6 +1370,9 @@ class ImovelCreateView(LoginRequiredMixin, CreateView):
     template_name = 'core/imovel_form.html'
     success_url = reverse_lazy('core:listar_imoveis')
 
+    def get_form(self, form_class=None):
+        return _limitar_imobiliarias_form_imovel(super().get_form(form_class), self.request.user)
+
     def get_context_data(self, **kwargs):
         from core.breadcrumbs import bc, bc_dashboard
         context = super().get_context_data(**kwargs)
@@ -1389,7 +1400,11 @@ class ImovelUpdateView(LoginRequiredMixin, UpdateView):
     success_url = reverse_lazy('core:listar_imoveis')
 
     def get_queryset(self):
-        return Imovel.objects.filter(ativo=True)
+        # HU-22: imóvel de outra imobiliária → 404.
+        return _imoveis_do_usuario(self.request.user)
+
+    def get_form(self, form_class=None):
+        return _limitar_imobiliarias_form_imovel(super().get_form(form_class), self.request.user)
 
     def get_context_data(self, **kwargs):
         from core.breadcrumbs import bc, bc_dashboard
@@ -1414,6 +1429,10 @@ class ImovelDeleteView(LoginRequiredMixin, DeleteView):
     """Desativa um imóvel (soft delete)"""
     model = Imovel
     success_url = reverse_lazy('core:listar_imoveis')
+
+    def get_queryset(self):
+        # HU-22: imóvel de outra imobiliária → 404, nunca desativa.
+        return _imoveis_do_usuario(self.request.user)
 
     def form_valid(self, form):
         self.object = self.get_object()
@@ -2836,7 +2855,11 @@ def api_poligono_imovel(request, pk):
     GET  → retorna lista de vértices [{ordem, lat, lng}]
     POST → salva/substitui todos os vértices (JSON body: {vertices: [{lat, lng}, ...]})
     """
-    imovel = get_object_or_404(Imovel, pk=pk)
+    # HU-22: imóvel de outra imobiliária → 404 (staff/superuser veem todos).
+    imoveis = Imovel.objects.all()
+    if not usuario_tem_permissao_total(request.user):
+        imoveis = imoveis.filter(imobiliaria__in=get_imobiliarias_usuario(request.user))
+    imovel = get_object_or_404(imoveis, pk=pk)
 
     if request.method == 'GET':
         vertices = imovel.vertices.values('ordem', 'latitude', 'longitude')

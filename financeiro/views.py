@@ -968,8 +968,11 @@ def registrar_pagamento(request, hid):
 
 @login_required
 def listar_reajustes(request):
-    """Lista todos os reajustes"""
+    """Lista os reajustes das imobiliárias do usuário (todos para staff/superuser)."""
     reajustes = Reajuste.objects.select_related('contrato', 'usuario').order_by('-data_reajuste')
+    imob_ids = _imob_ids_restritos(request.user)
+    if imob_ids is not None:
+        reajustes = reajustes.filter(contrato__imobiliaria_id__in=imob_ids)
 
     per_page = request.GET.get('per_page', '25')
     try:
