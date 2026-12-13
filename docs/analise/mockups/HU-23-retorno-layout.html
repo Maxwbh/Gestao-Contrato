@@ -1,165 +1,261 @@
-<!DOCTYPE html>
-<html class="light" lang="pt-BR"><head>
-<meta charset="utf-8"/>
-<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
-<title>Processamento de Retorno Bancário - ContractHub</title>
-<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Courier+Prime&display=swap" rel="stylesheet"/>
-<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet"/>
-<script id="tailwind-config">
-tailwind.config = {
-  darkMode: "class",
-  theme: {
-    extend: {
-      "colors": {
-        "surface-bright":"#f8f9ff","surface-container-highest":"#d3e4fe","on-error":"#ffffff",
-        "tertiary-container":"#35260c","surface-container-low":"#eff4ff","on-tertiary":"#ffffff",
-        "on-background":"#0b1c30","on-secondary-container":"#fefcff","surface-dim":"#cbdbf5",
-        "on-secondary-fixed-variant":"#004395","outline":"#75777d","background":"#f8f9ff",
-        "surface":"#f8f9ff","secondary-fixed-dim":"#adc6ff","tertiary-fixed":"#fadfb8",
-        "on-secondary-fixed":"#001a42","on-tertiary-fixed-variant":"#564427","warning":"#f59e0b",
-        "surface-container-high":"#dce9ff","success":"#22c55e","secondary":"#0058be",
-        "tertiary-fixed-dim":"#ddc39d","inverse-surface":"#213145","tertiary":"#1e1200",
-        "on-surface":"#0b1c30","on-primary-container":"#8590a6","error":"#ba1a1a",
-        "on-secondary":"#ffffff","on-error-container":"#93000a","primary-fixed":"#d8e3fb",
-        "surface-background":"#f8fafc","surface-tint":"#545f73","surface-container":"#e5eeff",
-        "on-primary-fixed-variant":"#3c475a","primary":"#091426","on-surface-variant":"#45474c",
-        "secondary-fixed":"#d8e2ff","surface-border":"#e2e8f0","primary-container":"#1e293b",
-        "error-container":"#ffdad6","surface-container-lowest":"#ffffff","on-tertiary-fixed":"#271902",
-        "on-primary":"#ffffff","inverse-on-surface":"#eaf1ff","danger":"#ef4444",
-        "primary-fixed-dim":"#bcc7de","surface-variant":"#d3e4fe","secondary-container":"#2170e4",
-        "outline-variant":"#c5c6cd","on-tertiary-container":"#a38c6a","on-primary-fixed":"#111c2d",
-        "inverse-primary":"#bcc7de"
-      },
-      "borderRadius":{"DEFAULT":"0.125rem","lg":"0.25rem","xl":"0.5rem","full":"0.75rem"},
-      "fontFamily":{
-        "headline-lg":["Inter"],"body-md":["Inter"],"headline-md":["Inter"],
-        "mono-sm":["Courier Prime"],"label-md":["Inter"],"headline-sm":["Inter"],"body-lg":["Inter"]
-      },
-      "fontSize":{
-        "headline-lg":["32px",{"lineHeight":"40px","letterSpacing":"-0.02em","fontWeight":"700"}],
-        "body-md":["14px",{"lineHeight":"20px","fontWeight":"400"}],
-        "headline-md":["24px",{"lineHeight":"32px","letterSpacing":"-0.01em","fontWeight":"600"}],
-        "mono-sm":["13px",{"lineHeight":"18px","fontWeight":"400"}],
-        "label-md":["12px",{"lineHeight":"16px","letterSpacing":"0.05em","fontWeight":"600"}],
-        "headline-sm":["20px",{"lineHeight":"28px","fontWeight":"600"}],
-        "body-lg":["16px",{"lineHeight":"24px","fontWeight":"400"}]
-      }
-    }
-  }
-}
-</script>
-<style>
-.glass-card{background:rgba(255,255,255,.8);backdrop-filter:blur(8px);border:1px solid rgba(226,232,240,.8)}
-.zebra-table tr:nth-child(even){background-color:#f8fafc}
-.material-symbols-outlined{font-variation-settings:'FILL' 0,'wght' 400,'GRAD' 0,'opsz' 24;vertical-align:middle}
-</style>
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HU-23 · Importar respostas do banco</title>
+<link rel="stylesheet" href="assets/mockup.css">
 </head>
-<body class="bg-surface-background text-on-surface font-body-md min-h-screen">
-<aside class="h-screen w-64 fixed left-0 top-0 bg-surface border-r border-outline-variant flex flex-col py-6 z-50">
-<div class="px-6 mb-10"><h1 class="text-headline-sm font-headline-sm text-primary">ContractHub</h1><p class="text-label-md font-label-md text-on-surface-variant opacity-70">Enterprise Legal</p></div>
-<nav class="flex-1 space-y-1">
-<a class="flex items-center px-6 py-3 text-on-surface-variant hover:bg-surface-container-high" href="#"><span class="material-symbols-outlined mr-3">dashboard</span><span>Dashboard</span></a>
-<a class="flex items-center px-6 py-3 text-on-surface-variant hover:bg-surface-container-high" href="#"><span class="material-symbols-outlined mr-3">description</span><span>Contracts</span></a>
-<a class="flex items-center px-6 py-3 text-secondary font-bold border-r-4 border-secondary bg-surface-container-low" href="#"><span class="material-symbols-outlined mr-3" style="font-variation-settings:'FILL' 1">payments</span><span>Financials</span></a>
-</nav>
-</aside>
-<main class="ml-64 min-h-screen">
-<header class="fixed top-0 right-0 w-[calc(100%-16rem)] h-16 bg-surface-container-lowest border-b border-outline-variant shadow-sm flex justify-between items-center px-8 z-40">
-<div class="flex items-center text-on-surface-variant font-label-md text-label-md">
-<span>Financeiro</span><span class="material-symbols-outlined text-[16px] mx-2">chevron_right</span><span class="text-primary font-semibold">Retorno Bancário</span>
+<body>
+<div class="mk-doc">
+
+  <header class="mk-header">
+    <div>
+      <div class="mk-id">HU-23 · Cobrança · Tela 2 de 2</div>
+      <h1>Ciclo mensal com arquivo do banco: importar respostas (retorno)</h1>
+      <div class="mk-meta">Modelo de tela <span class="mk-tag">proposta para validação</span>
+        <a href="../historias-usuario/HU-23.md">Abrir a HU</a><a href="HU-23-remessa-layout.html">Tela 1: preparar arquivo</a><a href="index.html">Todos os modelos</a></div>
+    </div>
+  </header>
+
+  <ul class="mk-screens">
+    <li><a href="HU-23-remessa-layout.html#entregas">Entregas 23.01 a 23.06</a></li>
+    <li><a href="#t1">1. [23.04] Respostas do banco</a></li>
+    <li><a href="#t2">2. [23.04] Importar arquivo e resultado</a></li>
+    <li><a href="#t3">3. [23.05] Boletos recusados pelo banco</a></li>
+    <li><a href="#t4">4. [23.06] Reimportar e reprocessar sem duplicar</a></li>
+    <li><a href="#t5">5. Nenhuma conta aguardando resposta</a></li>
+  </ul>
+
+  <!-- ============================================================ -->
+  <div class="mk-screen" id="t1"><h2>1. [23.04] Respostas do banco do mês</h2><span class="mk-route">GET /financeiro/retorno/</span></div>
+  <div class="app">
+    <nav class="app-nav">
+      <span class="brand"><img src="assets/ms-simbolo-claro.svg" alt="">Gestão de Contratos</span>
+      <span class="item active caret">Cobrança</span>
+      <span class="item caret">Financeiro</span>
+      <span class="item caret">Contratos</span>
+      <span class="item caret">Cadastros</span>
+      <span class="item caret">Notificações</span>
+      <span class="item caret">Ana Souza</span>
+    </nav>
+    <div class="app-body">
+      <div class="breadcrumb"><span>Cobrança</span><span>Preparar arquivo para o banco</span><span>Respostas do banco</span></div>
+      <div class="page-head">
+        <div><h1>Importar respostas do banco <span class="pin">1</span></h1><p>Envie o arquivo que o banco devolveu. O sistema dá baixa nos boletos pagos e separa os recusados (arquivo de retorno CNAB, .ret).</p></div>
+        <div class="actions"><button class="btn">Histórico completo</button></div>
+      </div>
+      <div class="filters">
+        <div class="field"><label for="r1-imob">Imobiliária</label><select id="r1-imob" class="select"><option>Imobiliária Horizonte</option></select></div>
+        <div class="field"><label for="r1-comp">Mês</label><select id="r1-comp" class="select"><option>Dezembro/2026</option></select></div>
+      </div>
+      <div class="grid g-4">
+        <div class="kpi"><div class="label">Arquivos importados</div><div class="value">1</div><div class="sub">no mês</div></div>
+        <div class="kpi sucesso"><div class="label">Boletos pagos</div><div class="value">10</div><div class="sub">de 15 registros importados</div></div>
+        <div class="kpi"><div class="label">Valor confirmado</div><div class="value">R$ 20.000,00</div><div class="sub">pago, segundo o banco</div></div>
+        <div class="kpi perigo"><div class="label">Recusados</div><div class="value">1</div><div class="sub"><a href="#t3">ver e reenviar</a> <span class="pin">2</span></div></div>
+      </div>
+
+      <h2 style="margin:20px 0 10px">De qual banco é o arquivo?</h2>
+      <div class="grid g-3">
+        <div class="card"><div class="card-body">
+          <div class="strong">Banco do Brasil</div><div class="small muted">CNAB 240 · Imobiliária Horizonte</div>
+          <div class="small" style="margin:6px 0 10px">Arquivo nº 8 enviado em 02/12 · última resposta 11/12</div>
+          <button class="btn btn-primary">Enviar arquivo de resposta (.ret) <span class="pin">3</span></button>
+        </div></div>
+        <div class="card"><div class="card-body">
+          <div class="strong">Bradesco</div><div class="small muted">CNAB 400 · Imobiliária Horizonte</div>
+          <div class="small" style="margin:6px 0 10px">Arquivo nº 5 enviado em 02/12 · <span class="warn">sem resposta ainda</span></div>
+          <button class="btn btn-primary">Enviar arquivo de resposta (.ret)</button>
+        </div></div>
+        <div class="card"><div class="card-body">
+          <div class="strong">Sicoob</div><div class="small muted">Cobrança registrada pela API</div>
+          <div class="small" style="margin:6px 0 10px">Não usa arquivo: os pagamentos chegam sozinhos. <span class="pin">4</span></div>
+          <button class="btn btn-ghost">Ver na conciliação →</button>
+        </div></div>
+      </div>
+
+      <div class="card" style="margin-top:16px">
+        <div class="card-head"><h3>Respostas importadas</h3><a href="#t4">Ver todas</a></div>
+        <div class="table-wrap">
+          <table class="table">
+            <thead><tr><th scope="col">Data</th><th scope="col">Banco</th><th scope="col">Arquivo</th><th scope="col" class="right">Registros (ok/erro)</th><th scope="col" class="right">Valor pago</th><th scope="col">Situação</th><th scope="col" class="right">Ação</th></tr></thead>
+            <tbody>
+              <tr><td>11/12/2026 14:32</td><td>Banco do Brasil</td><td class="mono">CBR1112001.ret</td><td class="right"><span class="ok">14</span> / <span class="err">1</span></td><td class="right money">R$ 20.000,00</td><td><span class="badge b-ok">Concluído</span></td><td class="right"><button class="btn btn-sm">Detalhes</button></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+  <section class="mk-notes">
+    <h3>Anotações</h3>
+    <ol>
+      <li>Nome simples para a tela (hoje "Processamento de Retorno Bancário"; no menu, "Receber Retorno do Banco"). O termo técnico fica no texto de apoio. <span class="novo">PROPOSTA</span></li>
+      <li>Os 4 indicadores do mês. Recusados aparecem em vermelho quando há pelo menos um, com atalho para a lista. <span class="ref">CA-13</span></li>
+      <li>Um cartão por conta com arquivo enviado e aguardando resposta. Mostrar o número do último arquivo e a data da última resposta é <span class="novo">PROPOSTA</span>. <span class="ref">CA-13 · RN-22</span></li>
+      <li>Conta pela API do banco não recebe arquivo de resposta; os pagamentos entram por aviso automático do banco (webhook). O cartão informativo é <span class="novo">PROPOSTA</span>. <span class="ref">HU-25 RN-08 · HU-26 RN-03b</span></li>
+    </ol>
+  </section>
+
+  <!-- ============================================================ -->
+  <div class="mk-screen" id="t2"><h2>2. [23.04] Importar o arquivo do Banco do Brasil e ver o resultado</h2><span class="mk-route">POST /financeiro/retorno/upload/</span></div>
+  <div class="app">
+    <nav class="app-nav">
+      <span class="brand"><img src="assets/ms-simbolo-claro.svg" alt="">Gestão de Contratos</span>
+      <span class="item active caret">Cobrança</span>
+      <span class="item caret">Financeiro</span>
+      <span class="item caret">Contratos</span>
+      <span class="item caret">Cadastros</span>
+      <span class="item caret">Notificações</span>
+      <span class="item caret">Ana Souza</span>
+    </nav>
+    <div class="app-body">
+      <div class="grid g-2">
+        <div class="modal-stage">
+          <div class="modal" role="dialog" aria-labelledby="m2a-t">
+            <div class="modal-head"><h3 id="m2a-t">Resposta do banco: Banco do Brasil</h3><span class="muted">✕</span></div>
+            <div class="modal-body">
+              <div class="field"><label for="m2a-arq">Arquivo de resposta (.ret) <span class="req">*</span></label><input id="m2a-arq" class="input" type="file"><span class="hint">Baixe no site do banco, em "arquivo retorno" da cobrança. <span class="pin">1</span></span></div>
+            </div>
+            <div class="modal-foot"><button class="btn">Cancelar</button><button class="btn btn-primary">Importar e dar baixa</button></div>
+          </div>
+        </div>
+        <div class="modal-stage">
+          <div class="modal" role="dialog" aria-labelledby="m2b-t">
+            <div class="modal-head"><h3 id="m2b-t">Resposta importada</h3><span class="muted">✕</span></div>
+            <div class="modal-body">
+              <table class="calc">
+                <tr><td>Registros no arquivo</td><td>15</td></tr>
+                <tr><td>Processados</td><td>14 de 15</td></tr>
+                <tr><td><span class="ok">Pagos</span> (baixa feita)</td><td>10 · R$ 20.000,00</td></tr>
+                <tr><td>Registro confirmado, ainda não pago</td><td>4</td></tr>
+                <tr><td><span class="err">Recusados</span> (voltam para o próximo arquivo)</td><td>1</td></tr>
+              </table>
+              <p class="small muted" style="margin-top:10px">A página atualiza os números em seguida. <span class="pin">2</span></p>
+            </div>
+            <div class="modal-foot"><button class="btn">Ver detalhes da resposta</button><button class="btn btn-primary">Ver o recusado <span class="pin">3</span></button></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <section class="mk-notes">
+    <h3>Anotações</h3>
+    <ol>
+      <li>Enviar o arquivo e processar acontecem num passo só: não há etapa "processar" separada. O acesso à conta é conferido de novo no servidor. <span class="ref">CA-14 · RN-22 · CT-28</span></li>
+      <li>Resumo em linha: processados, recusados e valor pago. Hoje a página recarrega sozinha após 3 s. A linha "registro confirmado, ainda não pago" separa os registros que não são pagamento nem recusa; a necessidade dessa linha está "a definir". <span class="ref">CA-15</span></li>
+      <li>Atalho para a lista de recusados (entrega 23.05). <span class="novo">PROPOSTA</span></li>
+    </ol>
+  </section>
+
+  <!-- ============================================================ -->
+  <div class="mk-screen" id="t3"><h2>3. [23.05] Boletos recusados pelo banco</h2><span class="mk-route">GET /financeiro/cnab/retorno/&lt;hid&gt;/</span></div>
+  <div class="app">
+    <nav class="app-nav">
+      <span class="brand"><img src="assets/ms-simbolo-claro.svg" alt="">Gestão de Contratos</span>
+      <span class="item active caret">Cobrança</span>
+      <span class="item caret">Financeiro</span>
+      <span class="item caret">Contratos</span>
+      <span class="item caret">Cadastros</span>
+      <span class="item caret">Notificações</span>
+      <span class="item caret">Ana Souza</span>
+    </nav>
+    <div class="app-body">
+      <div class="breadcrumb"><span>Cobrança</span><span>Respostas do banco</span><span>CBR1112001.ret</span></div>
+      <div class="page-head"><div><h1>Resposta do Banco do Brasil de 11/12/2026</h1><p>Referente ao arquivo nº 8 (15 boletos, R$ 26.250,00).</p></div></div>
+      <div class="tabs"><span class="tab">Pagos (10)</span><span class="tab">Confirmados (4)</span><span class="tab active">Recusados (1)</span></div>
+      <div class="table-wrap">
+        <table class="table">
+          <thead><tr><th scope="col">Contrato</th><th scope="col">Comprador</th><th scope="col">Vencimento</th><th scope="col" class="right">Valor</th><th scope="col">Motivo do banco</th><th scope="col">Situação agora</th></tr></thead>
+          <tbody>
+            <tr class="linha-erro"><td class="mono">CTR-2026-017</td><td>Carla Mendes</td><td>10/12/2026</td><td class="right money">R$ 1.250,00</td><td>03 · Entrada rejeitada: CEP do pagador inválido <span class="pin">1</span></td><td><span class="badge b-warn">Volta no próximo arquivo</span> <span class="pin">2</span></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="alert a-info" style="margin-top:12px"><span class="ico">i</span><div>Corrija o CEP no cadastro do comprador e prepare um novo arquivo para o Banco do Brasil. O boleto já aparece lá como "devolvido pelo banco". <span class="pin">3</span></div></div>
+      <div class="actions"><button class="btn">Corrigir cadastro do comprador</button><button class="btn btn-primary">Preparar novo arquivo para o Banco do Brasil →</button></div>
+    </div>
+  </div>
+  <section class="mk-notes">
+    <h3>Anotações</h3>
+    <ol>
+      <li>O código e o motivo vêm do banco e ficam gravados no item do arquivo, que passa a "recusado". <span class="ref">RN-18 · CT-29</span></li>
+      <li>O boleto volta automaticamente para "gerado" e fica elegível de novo, sem ação manual de "reincluir". <span class="ref">RN-18 · HU-26 RN-05</span></li>
+      <li>Na Tela 1, o boleto reaparece no cartão do Banco do Brasil com o selo "devolvido pelo banco" (selo e texto de orientação são <span class="novo">PROPOSTA</span>). O novo arquivo recebe o próximo número (9) e não reenvia os 14 já aceitos. <span class="ref">RN-03 · RN-09</span></li>
+    </ol>
+  </section>
+
+  <!-- ============================================================ -->
+  <div class="mk-screen" id="t4"><h2>4. [23.06] Reimportar o mesmo arquivo e reprocessar sem duplicar</h2><span class="mk-route">GET /financeiro/cnab/retorno/</span></div>
+  <div class="app">
+    <nav class="app-nav">
+      <span class="brand"><img src="assets/ms-simbolo-claro.svg" alt="">Gestão de Contratos</span>
+      <span class="item active caret">Cobrança</span>
+      <span class="item caret">Financeiro</span>
+      <span class="item caret">Contratos</span>
+      <span class="item caret">Cadastros</span>
+      <span class="item caret">Notificações</span>
+      <span class="item caret">Ana Souza</span>
+    </nav>
+    <div class="app-body">
+      <div class="breadcrumb"><span>Cobrança</span><span>Respostas do banco</span><span>Histórico</span></div>
+      <div class="alert a-warn"><span class="ico">⚠</span><div><strong>Este arquivo já foi importado</strong> em 11/12/2026 14:32 (CBR1112001.ret, Banco do Brasil). Nenhum pagamento foi lançado de novo. <span class="pin">1</span></div></div>
+      <div class="filters">
+        <div class="field"><label for="r4-conta">Conta bancária</label><select id="r4-conta" class="select"><option>Todas as contas</option></select></div>
+        <div class="field"><label for="r4-mes">Mês</label><select id="r4-mes" class="select"><option>Dezembro/2026</option></select></div>
+      </div>
+      <div class="table-wrap">
+        <table class="table">
+          <thead><tr><th scope="col">Data</th><th scope="col">Conta</th><th scope="col">Arquivo</th><th scope="col" class="right">Registros (ok/erro)</th><th scope="col" class="right">Valor pago</th><th scope="col">Situação</th><th scope="col" class="right">Ações</th></tr></thead>
+          <tbody>
+            <tr><td>14/12/2026 09:10</td><td>Bradesco · CNAB 400</td><td class="mono">BRAD_141226.ret</td><td class="right"><span class="ok">7</span> / <span class="err">2</span></td><td class="right money">R$ 8.750,00</td><td><span class="badge b-warn">Parcial</span></td><td class="right"><button class="btn btn-sm">Detalhes</button> <button class="btn btn-sm btn-primary">↻ Reprocessar <span class="pin">2</span></button></td></tr>
+            <tr><td>11/12/2026 14:32</td><td>Banco do Brasil · CNAB 240</td><td class="mono">CBR1112001.ret</td><td class="right"><span class="ok">14</span> / <span class="err">1</span></td><td class="right money">R$ 20.000,00</td><td><span class="badge b-ok">Concluído</span></td><td class="right"><button class="btn btn-sm">Detalhes</button></td></tr>
+          </tbody>
+          <tfoot><tr><td colspan="4">Total pago no mês</td><td class="right money">R$ 28.750,00</td><td colspan="2"></td></tr></tfoot>
+        </table>
+      </div>
+      <div class="alert a-ok" style="margin-top:12px"><span class="ico">✓</span><div><strong>Reprocessamento do Bradesco:</strong> 2 registros pendentes tratados · 0 pagamentos repetidos · 7 baixas anteriores mantidas. <span class="pin">3</span></div></div>
+    </div>
+  </div>
+  <section class="mk-notes">
+    <h3>Anotações</h3>
+    <ol>
+      <li>Importar de novo o mesmo arquivo não duplica baixas: um pagamento já confirmado não é lançado outra vez. A forma de reconhecer o arquivo repetido (nome, conteúdo ou número do banco) está "a definir". <span class="ref">RN-08 · Cenário de revisão HU-23</span> <span class="novo">PROPOSTA</span></li>
+      <li>"Reprocessar" usa a rota que já existe (<span class="mono">/financeiro/cnab/retorno/&lt;hid&gt;/processar/</span>) para resposta parcial ou com erro de layout. Este botão na tela da contadora é <span class="novo">PROPOSTA</span>. <span class="ref">Entrega 23.06</span></li>
+      <li>O resultado mostra que só os pendentes foram tratados. Filtrando por conta, o histórico de cada banco aparece separado. <span class="ref">RN-08 · CA-13</span></li>
+    </ol>
+  </section>
+
+  <!-- ============================================================ -->
+  <div class="mk-screen" id="t5"><h2>5. Nenhuma conta aguardando resposta</h2><span class="mk-route">GET /financeiro/retorno/</span></div>
+  <div class="app">
+    <nav class="app-nav">
+      <span class="brand"><img src="assets/ms-simbolo-claro.svg" alt="">Gestão de Contratos</span>
+      <span class="item active caret">Cobrança</span>
+      <span class="item caret">Financeiro</span>
+      <span class="item caret">Contratos</span>
+      <span class="item caret">Cadastros</span>
+      <span class="item caret">Notificações</span>
+      <span class="item caret">Ana Souza</span>
+    </nav>
+    <div class="app-body">
+      <div class="breadcrumb"><span>Cobrança</span><span>Respostas do banco</span></div>
+      <div class="card"><div class="empty">
+        <div class="ico">⤓</div>
+        <h3>Nenhuma conta aguardando resposta do banco</h3>
+        <p>Nenhum arquivo foi marcado como enviado em Dezembro/2026. <span class="pin">1</span></p>
+        <button class="btn btn-primary">Preparar arquivo para o banco</button>
+      </div></div>
+    </div>
+  </div>
+  <section class="mk-notes">
+    <h3>Anotações</h3>
+    <ol>
+      <li>Sem conta com arquivo "enviado", não há cartão de envio; o atalho leva à Tela 1. <span class="ref">Novas Telas, Tela 2, bloco 3</span></li>
+    </ol>
+  </section>
+
 </div>
-</header>
-<div class="pt-24 px-8 pb-12 max-w-7xl mx-auto space-y-8">
-<div class="flex justify-between items-end">
-<div>
-<h2 class="text-headline-lg font-headline-lg text-primary">Processamento de Retorno Bancário</h2>
-<p class="text-body-lg text-on-surface-variant mt-1">Gerencie a liquidação de boletos e conciliação financeira automatizada.</p>
-</div>
-<button class="bg-primary text-on-primary px-6 py-2.5 rounded shadow-sm hover:opacity-90 flex items-center gap-2 font-semibold">
-<span class="material-symbols-outlined text-[20px]">upload_file</span>Processamento Lote
-</button>
-</div>
-<!-- KPIs -->
-<section class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-<div class="bg-surface-container-lowest p-6 border border-outline-variant shadow-sm flex flex-col justify-between">
-<div class="flex justify-between items-start"><span class="text-label-md text-on-surface-variant uppercase tracking-wider">Total Processado</span><span class="material-symbols-outlined text-secondary">folder_zip</span></div>
-<div class="mt-4"><p class="text-headline-md font-headline-md text-primary">42</p><p class="text-success text-[12px] flex items-center mt-1"><span class="material-symbols-outlined text-[14px] mr-1">trending_up</span>+12% vs mês anterior</p></div>
-</div>
-<div class="bg-surface-container-lowest p-6 border border-outline-variant shadow-sm flex flex-col justify-between">
-<div class="flex justify-between items-start"><span class="text-label-md text-on-surface-variant uppercase tracking-wider">Boletos Liquidados</span><span class="material-symbols-outlined text-success">check_circle</span></div>
-<div class="mt-4"><p class="text-headline-md font-headline-md text-primary">1,284</p><p class="text-on-surface-variant text-[12px] mt-1">94% taxa de sucesso</p></div>
-</div>
-<div class="bg-surface-container-lowest p-6 border border-outline-variant shadow-sm flex flex-col justify-between">
-<div class="flex justify-between items-start"><span class="text-label-md text-on-surface-variant uppercase tracking-wider">Valor Total Pago</span><span class="material-symbols-outlined text-secondary">payments</span></div>
-<div class="mt-4"><p class="text-headline-md font-headline-md text-primary">R$ 482.903,15</p><p class="text-on-surface-variant text-[12px] mt-1">Período: Junho 2024</p></div>
-</div>
-<div class="bg-error-container p-6 border border-error/20 shadow-sm flex flex-col justify-between">
-<div class="flex justify-between items-start"><span class="text-label-md text-error uppercase tracking-wider font-bold">Boletos Rejeitados</span><span class="material-symbols-outlined text-error">report_problem</span></div>
-<div class="mt-4"><p class="text-headline-md font-headline-md text-error">18</p><p class="text-error text-[12px] mt-1 font-semibold underline cursor-pointer">Requer revisão manual</p></div>
-</div>
-</section>
-<!-- Upload Cards -->
-<section class="space-y-4">
-<h3 class="text-headline-sm font-headline-sm text-primary flex items-center gap-2">Upload de Arquivos de Retorno<span class="text-body-md font-normal text-on-surface-variant">(Selecione o banco de origem)</span></h3>
-<div class="grid grid-cols-1 md:grid-cols-3 gap-6">
-<div class="bg-surface-container-lowest border border-outline-variant p-6 hover:shadow-md group">
-<div class="flex items-center gap-4 mb-6"><div class="w-12 h-12 bg-[#FF7000] flex items-center justify-center text-white font-bold text-xl rounded">I</div><div><h4 class="font-bold text-primary">Banco Itaú</h4><p class="text-label-md text-on-surface-variant">Layout CNAB 400</p></div></div>
-<button class="w-full py-2 border-2 border-primary text-primary font-bold hover:bg-primary hover:text-on-primary flex items-center justify-center gap-2"><span class="material-symbols-outlined">cloud_upload</span>Upload Retorno (.ret)</button>
-</div>
-<div class="bg-surface-container-lowest border border-outline-variant p-6 hover:shadow-md group">
-<div class="flex items-center gap-4 mb-6"><div class="w-12 h-12 bg-[#CC092F] flex items-center justify-center text-white font-bold text-xl rounded">B</div><div><h4 class="font-bold text-primary">Bradesco</h4><p class="text-label-md text-on-surface-variant">Layout CNAB 240</p></div></div>
-<button class="w-full py-2 border-2 border-primary text-primary font-bold hover:bg-primary hover:text-on-primary flex items-center justify-center gap-2"><span class="material-symbols-outlined">cloud_upload</span>Upload Retorno (.ret)</button>
-</div>
-<div class="bg-surface-container-lowest border border-outline-variant p-6 hover:shadow-md group">
-<div class="flex items-center gap-4 mb-6"><div class="w-12 h-12 bg-[#EC0000] flex items-center justify-center text-white font-bold text-xl rounded">S</div><div><h4 class="font-bold text-primary">Santander</h4><p class="text-label-md text-on-surface-variant">Layout CNAB 240</p></div></div>
-<button class="w-full py-2 border-2 border-primary text-primary font-bold hover:bg-primary hover:text-on-primary flex items-center justify-center gap-2"><span class="material-symbols-outlined">cloud_upload</span>Upload Retorno (.ret)</button>
-</div>
-</div>
-</section>
-<!-- History Table -->
-<section class="bg-surface-container-lowest border border-outline-variant shadow-sm overflow-hidden">
-<div class="px-6 py-4 border-b border-outline-variant flex justify-between items-center bg-slate-50">
-<h3 class="font-bold text-primary">Histórico de Retornos Processados</h3>
-<div class="flex gap-2">
-<button class="text-label-md border border-outline p-2 hover:bg-surface-container" title="Exportar"><span class="material-symbols-outlined text-[18px]">download</span></button>
-<button class="text-label-md border border-outline p-2 hover:bg-surface-container" title="Filtrar"><span class="material-symbols-outlined text-[18px]">filter_list</span></button>
-</div>
-</div>
-<div class="overflow-x-auto">
-<table class="w-full text-left border-collapse zebra-table">
-<thead class="bg-primary text-on-primary text-[11px] uppercase tracking-[0.1em]">
-<tr><th class="px-6 py-3 font-semibold">Data Processamento</th><th class="px-6 py-3 font-semibold">Banco</th><th class="px-6 py-3 font-semibold">Nome do Arquivo</th><th class="px-6 py-3 font-semibold">Registros (S/E)</th><th class="px-6 py-3 font-semibold">Valor Liquidado</th><th class="px-6 py-3 font-semibold">Status</th><th class="px-6 py-3 font-semibold text-right">Ação</th></tr>
-</thead>
-<tbody class="text-body-md text-on-surface">
-<tr class="border-b border-outline-variant hover:bg-surface-container-low">
-<td class="px-6 py-4 font-mono-sm">18/06/2024 10:45</td><td class="px-6 py-4">Itaú Unibanco</td><td class="px-6 py-4">CB180601.ret</td>
-<td class="px-6 py-4"><span class="text-success font-bold">142</span> / <span class="text-error font-bold">0</span></td>
-<td class="px-6 py-4 font-semibold">R$ 42.150,00</td>
-<td class="px-6 py-4"><span class="px-2 py-1 rounded-full bg-success/10 text-success text-[10px] font-bold uppercase">Concluído</span></td>
-<td class="px-6 py-4 text-right"><button class="text-secondary hover:underline text-label-md font-bold">DETALHES</button></td>
-</tr>
-<tr class="border-b border-outline-variant hover:bg-surface-container-low">
-<td class="px-6 py-4 font-mono-sm">17/06/2024 16:20</td><td class="px-6 py-4">Bradesco</td><td class="px-6 py-4">RET_772193.ret</td>
-<td class="px-6 py-4"><span class="text-success font-bold">88</span> / <span class="text-error font-bold">12</span></td>
-<td class="px-6 py-4 font-semibold">R$ 15.902,44</td>
-<td class="px-6 py-4"><span class="px-2 py-1 rounded-full bg-warning/10 text-warning text-[10px] font-bold uppercase">Parcial</span></td>
-<td class="px-6 py-4 text-right"><button class="text-secondary hover:underline text-label-md font-bold">DETALHES</button></td>
-</tr>
-<tr class="border-b border-outline-variant hover:bg-surface-container-low">
-<td class="px-6 py-4 font-mono-sm">16/06/2024 14:05</td><td class="px-6 py-4">Santander</td><td class="px-6 py-4">SAN_220616.ret</td>
-<td class="px-6 py-4"><span class="text-success font-bold">0</span> / <span class="text-error font-bold">1</span></td>
-<td class="px-6 py-4 font-semibold">R$ 0,00</td>
-<td class="px-6 py-4"><span class="px-2 py-1 rounded-full bg-error/10 text-error text-[10px] font-bold uppercase">Erro Layout</span></td>
-<td class="px-6 py-4 text-right"><button class="text-secondary hover:underline text-label-md font-bold">DETALHES</button></td>
-</tr>
-</tbody>
-</table>
-</div>
-<div class="px-6 py-4 bg-surface border-t border-outline-variant flex justify-between items-center">
-<p class="text-label-md text-on-surface-variant">Exibindo 3 de 42 processamentos</p>
-</div>
-</section>
-</div>
-</main>
-</body></html>
+</body>
+</html>

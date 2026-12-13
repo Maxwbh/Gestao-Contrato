@@ -1,157 +1,240 @@
-<!DOCTYPE html>
-<html class="light" lang="pt-BR"><head>
-<meta charset="utf-8"/>
-<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
-<title>Cobrança do Mês | ContractHub</title>
-<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&amp;family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
-<style>
-  .material-symbols-outlined { font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24; }
-  ::-webkit-scrollbar { width: 6px; height: 6px; }
-  ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 10px; }
-</style>
-<script id="tailwind-config">
-  tailwind.config = {
-    theme: { extend: { colors: {
-      "primary": "#091426", "secondary": "#0058be", "success": "#22c55e",
-      "warning": "#f59e0b", "danger": "#ef4444", "error": "#ba1a1a",
-      "surface-border": "#e2e8f0", "background": "#f8f9ff",
-      "surface-container-low": "#eff4ff", "surface-container-high": "#dce9ff",
-      "on-surface-variant": "#45474c", "outline-variant": "#c5c6cd",
-      "primary-fixed": "#d8e3fb"
-    }, borderRadius: { "xl": "0.5rem", "full": "0.75rem" }, fontFamily: { sans: ["Inter"] } } }
-  };
-</script>
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HU-25 · Cobrança do Mês</title>
+<link rel="stylesheet" href="assets/mockup.css">
 </head>
-<body class="bg-background font-sans text-primary">
+<body>
+<div class="mk-doc">
 
-<!-- Sidebar -->
-<aside class="fixed top-0 left-0 w-64 h-screen bg-white border-r border-surface-border flex flex-col py-6 z-50">
-  <div class="px-6 mb-8 flex items-center gap-2">
-    <span class="material-symbols-outlined text-secondary">apartment</span>
-    <span class="font-bold text-lg">ContractHub</span>
-  </div>
-  <nav class="flex-1 flex flex-col">
-    <a class="flex items-center px-6 py-3 text-on-surface-variant hover:bg-surface-container-high" href="#"><span class="material-symbols-outlined mr-3">dashboard</span>Dashboard</a>
-    <a class="flex items-center px-6 py-3 text-on-surface-variant hover:bg-surface-container-high" href="#"><span class="material-symbols-outlined mr-3">description</span>Contratos</a>
-    <a class="flex items-center px-6 py-3 bg-surface-container-low text-secondary font-bold border-r-4 border-secondary" href="#"><span class="material-symbols-outlined mr-3">payments</span>Cobrança do Mês</a>
-    <a class="flex items-center px-6 py-3 text-on-surface-variant hover:bg-surface-container-high" href="#"><span class="material-symbols-outlined mr-3">account_balance</span>Conciliação</a>
-    <a class="flex items-center px-6 py-3 text-on-surface-variant hover:bg-surface-container-high" href="#"><span class="material-symbols-outlined mr-3">assessment</span>Relatórios</a>
-  </nav>
-  <div class="px-6 pt-6 border-t border-outline-variant flex items-center gap-3">
-    <div class="w-10 h-10 rounded-full bg-primary-fixed flex items-center justify-center text-primary font-bold">MC</div>
-    <div><p class="text-sm font-bold">Maria Contadora</p><p class="text-xs text-on-surface-variant">Cobrança</p></div>
-  </div>
-</aside>
+  <header class="mk-header">
+    <div>
+      <div class="mk-id">HU-25 · Cobrança</div>
+      <h1>Hub "Cobrança do Mês" (assistente do ciclo mensal)</h1>
+      <div class="mk-meta">Modelo de tela <span class="mk-tag">proposta para validação</span>
+        <a href="../historias-usuario/HU-25.md">Abrir a HU</a><a href="index.html">Todos os modelos</a></div>
+    </div>
+  </header>
 
-<!-- Top bar -->
-<header class="fixed top-0 right-0 w-[calc(100%-16rem)] h-16 bg-white border-b border-surface-border z-40 flex justify-between items-center px-6">
-  <div class="relative">
-    <span class="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-on-surface-variant">search</span>
-    <input class="pl-10 pr-4 py-2 bg-surface-container-low border border-outline-variant rounded-lg text-sm w-80 outline-none" placeholder="Buscar contratos ou clientes..." type="text"/>
-  </div>
-  <div class="flex items-center gap-5 text-on-surface-variant">
-    <span class="material-symbols-outlined relative">notifications<span class="absolute top-0 right-0 w-2 h-2 bg-danger rounded-full"></span></span>
-    <span class="material-symbols-outlined">settings</span>
-    <span class="material-symbols-outlined">help</span>
-  </div>
-</header>
+  <ul class="mk-screens">
+    <li><a href="#t1">1. Início do mês: gerar boletos</a></li>
+    <li><a href="#t2">2. Gerar e preparar envio (1 clique)</a></li>
+    <li><a href="#t3">3. Encaminhar ao banco por canal</a></li>
+    <li><a href="#t4">4. Fechamento consolidado</a></li>
+  </ul>
 
-<!-- Main -->
-<main class="ml-64 pt-16 min-h-screen">
-<div class="p-6 max-w-[1280px] mx-auto">
-
-  <!-- Breadcrumb + title -->
-  <div class="mb-6">
-    <nav class="flex text-xs text-on-surface-variant mb-2"><span>Financeiro</span><span class="mx-2">/</span><span class="text-primary font-bold">Cobrança do Mês</span></nav>
-    <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
-      <div>
-        <h2 class="text-2xl font-bold">Cobrança do Mês</h2>
-        <p class="text-sm text-on-surface-variant mt-1">Gere os boletos, envie a remessa e concilie o retorno — tudo em um fluxo guiado.</p>
+  <!-- ============================================================ -->
+  <div class="mk-screen" id="t1"><h2>1. Início do mês: etapa 1 recomendada</h2><span class="mk-route">GET /financeiro/cobranca/</span></div>
+  <div class="app">
+    <nav class="app-nav">
+      <span class="brand"><img src="assets/ms-simbolo-claro.svg" alt="">Gestão de Contratos</span>
+      <span class="item active caret">Cobrança</span>
+      <span class="item caret">Financeiro</span>
+      <span class="item caret">Contratos</span>
+      <span class="item caret">Cadastros</span>
+      <span class="item caret">Notificações</span>
+      <span class="item caret">Ana Souza</span>
+    </nav>
+    <div class="app-body">
+      <div class="breadcrumb"><span>Cobrança</span><span>Cobrança do Mês</span></div>
+      <div class="page-head">
+        <div><h1>Cobrança do Mês</h1><p>Gere os boletos, faça chegar ao banco e feche o mês, em ordem.</p></div>
+        <div class="actions"><button class="btn btn-primary">Gerar boletos do mês e preparar envio → <span class="pin">1</span></button></div>
       </div>
-      <button class="flex items-center gap-2 px-5 py-2.5 bg-primary text-white font-semibold rounded shadow-lg hover:bg-primary/90 text-sm">
-        <span class="material-symbols-outlined text-base">bolt</span> Gerar boletos do mês e preparar remessa
-        <span class="material-symbols-outlined text-base">arrow_forward</span>
-      </button>
-    </div>
-  </div>
+      <div class="filters">
+        <div class="field"><label for="h-imob">Imobiliária</label><select id="h-imob" class="select"><option>Imobiliária Horizonte</option></select></div>
+        <div class="field"><label for="h-comp">Competência</label><select id="h-comp" class="select"><option>Dezembro/2026</option></select></div>
+        <span class="hint">Vale para as 3 etapas <span class="pin">2</span></span>
+      </div>
+      <div class="grid g-4">
+        <div class="kpi destaque"><div class="label">A gerar</div><div class="value">38</div><div class="sub">boletos · R$ 55.000,00</div></div>
+        <div class="kpi"><div class="label">A enviar por arquivo</div><div class="value">0</div><div class="sub">contas (depende da etapa 1)</div></div>
+        <div class="kpi"><div class="label">A conferir</div><div class="value">0</div><div class="sub">boletos aguardando pagamento</div></div>
+        <div class="kpi"><div class="label">Ciclo concluído</div><div class="value">0%</div><div class="progress"><span style="width:0%"></span></div></div>
+      </div>
 
-  <!-- Filtros compartilhados -->
-  <div class="bg-white p-4 border border-surface-border rounded-xl shadow-sm mb-6 flex flex-wrap items-end gap-6">
-    <div class="flex-1 min-w-[220px]">
-      <label class="block text-xs font-bold text-on-surface-variant mb-2 uppercase tracking-wider">Imobiliária</label>
-      <select class="w-full bg-surface-container-low border border-outline-variant rounded px-3 py-2 text-sm outline-none"><option>Todas as Imobiliárias</option><option>Imobiliária Lagoa Real</option></select>
-    </div>
-    <div class="w-48">
-      <label class="block text-xs font-bold text-on-surface-variant mb-2 uppercase tracking-wider">Competência</label>
-      <select class="w-full bg-surface-container-low border border-outline-variant rounded px-3 py-2 text-sm outline-none"><option selected>Junho 2026</option><option>Maio 2026</option></select>
-    </div>
-    <span class="text-xs text-on-surface-variant ml-auto">Filtros aplicados aos 3 passos</span>
-  </div>
+      <div class="stepper" style="margin-top:16px" aria-label="Etapas do ciclo">
+        <div class="step current"><span class="n">1</span>Gerar boletos <span class="badge b-azul">recomendado</span></div>
+        <div class="step"><span class="n">2</span>Encaminhar ao banco <span class="badge">pendente</span></div>
+        <div class="step"><span class="n">3</span>Fechar o mês <span class="badge">pendente</span></div>
+      </div>
+      <span class="pin">3</span>
 
-  <!-- Resumo do ciclo (KPIs) -->
-  <div class="grid grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
-    <div class="bg-white p-5 border border-surface-border rounded-xl shadow-sm"><p class="text-xs font-bold text-on-surface-variant uppercase mb-2">A Gerar</p><h3 class="text-2xl font-bold">142</h3><p class="text-xs text-on-surface-variant">boletos elegíveis</p></div>
-    <div class="bg-white p-5 border border-surface-border rounded-xl shadow-sm"><p class="text-xs font-bold text-on-surface-variant uppercase mb-2">A Enviar</p><h3 class="text-2xl font-bold">3</h3><p class="text-xs text-on-surface-variant">arquivos / contas</p></div>
-    <div class="bg-white p-5 border border-surface-border rounded-xl shadow-sm"><p class="text-xs font-bold text-on-surface-variant uppercase mb-2">A Conciliar</p><h3 class="text-2xl font-bold">58</h3><p class="text-xs text-on-surface-variant">boletos enviados</p></div>
-    <div class="bg-secondary/5 border border-secondary/30 p-5 rounded-xl shadow-sm"><p class="text-xs font-bold text-secondary uppercase mb-2">Ciclo Concluído</p><h3 class="text-2xl font-bold text-secondary">38%</h3><div class="w-full h-2 bg-secondary/15 rounded-full mt-2"><div class="h-2 bg-secondary rounded-full" style="width:38%"></div></div></div>
-  </div>
-
-  <!-- Stepper -->
-  <div class="bg-white border border-surface-border rounded-xl shadow-sm p-6 mb-8">
-    <div class="flex items-center justify-between">
-      <!-- Passo 1 -->
-      <div class="flex-1 flex items-center">
-        <div class="flex flex-col items-center text-center w-40">
-          <div class="w-11 h-11 rounded-full bg-secondary text-white flex items-center justify-center font-bold ring-4 ring-secondary/15"><span class="material-symbols-outlined">bolt</span></div>
-          <p class="mt-2 text-sm font-bold text-secondary">1. Gerar Boletos</p>
-          <span class="mt-1 text-[11px] font-bold px-2 py-0.5 rounded-full bg-warning/15 text-warning">EM ANDAMENTO</span>
-          <p class="text-[11px] text-on-surface-variant mt-1">142 a gerar</p>
+      <div class="card">
+        <div class="card-head"><h3>Etapa 1 · Gerar boletos (igual para todas as contas)</h3><button class="btn btn-sm">Abrir a geração completa</button></div>
+        <div class="card-body">
+          <div class="table-wrap"><table class="table">
+            <thead><tr><th scope="col">Conta</th><th scope="col">Canal</th><th scope="col" class="right">A gerar</th><th scope="col" class="right">Valor</th><th scope="col" class="right">Bloqueados</th></tr></thead>
+            <tbody>
+              <tr><td>Banco do Brasil</td><td>Arquivo do banco</td><td class="right">16</td><td class="right money">R$ 27.500,00</td><td class="right warn">2</td></tr>
+              <tr><td>Bradesco</td><td>Arquivo do banco</td><td class="right">10</td><td class="right money">R$ 12.500,00</td><td class="right">0</td></tr>
+              <tr><td>Sicoob</td><td>API do banco</td><td class="right">12</td><td class="right money">R$ 15.000,00</td><td class="right warn">1</td></tr>
+            </tbody>
+            <tfoot><tr><td colspan="2">Total</td><td class="right">38</td><td class="right money">R$ 55.000,00</td><td class="right">3</td></tr></tfoot>
+          </table></div>
+          <p class="small muted" style="margin-top:8px">A geração é a mesma para qualquer conta. O caminho até o banco muda na etapa 2. <span class="pin">4</span></p>
         </div>
-        <div class="flex-1 h-0.5 bg-secondary/40 mx-2"></div>
-      </div>
-      <!-- Passo 2 -->
-      <div class="flex-1 flex items-center">
-        <div class="flex flex-col items-center text-center w-40">
-          <div class="w-11 h-11 rounded-full bg-surface-container-high text-on-surface-variant flex items-center justify-center font-bold"><span class="material-symbols-outlined">send</span></div>
-          <p class="mt-2 text-sm font-bold">2. Gerar Remessa</p>
-          <span class="mt-1 text-[11px] font-bold px-2 py-0.5 rounded-full bg-surface-container-high text-on-surface-variant">PENDENTE</span>
-          <p class="text-[11px] text-on-surface-variant mt-1">3 contas</p>
-        </div>
-        <div class="flex-1 h-0.5 bg-surface-border mx-2"></div>
-      </div>
-      <!-- Passo 3 -->
-      <div class="flex flex-col items-center text-center w-40">
-        <div class="w-11 h-11 rounded-full bg-surface-container-high text-on-surface-variant flex items-center justify-center font-bold"><span class="material-symbols-outlined">account_balance</span></div>
-        <p class="mt-2 text-sm font-bold">3. Receber Retorno</p>
-        <span class="mt-1 text-[11px] font-bold px-2 py-0.5 rounded-full bg-surface-container-high text-on-surface-variant">PENDENTE</span>
-        <p class="text-[11px] text-on-surface-variant mt-1">58 a conciliar</p>
       </div>
     </div>
   </div>
+  <section class="mk-notes">
+    <h3>Anotações</h3>
+    <ol>
+      <li>Ação encadeada: gera os boletos (HU-24) com o filtro ativo e avança para a etapa 2. A tela hoje diz "preparar remessa"; aqui o texto diz "preparar envio" porque a conta pela API não usa arquivo. <span class="ref">CA-7</span> <span class="novo">PROPOSTA</span></li>
+      <li>Imobiliária e competência valem para as três etapas e recalculam o estado sem recarregar a página. <span class="ref">CA-1 · RN-02 · RN-06 · CT-02</span></li>
+      <li>A HU propõe 3 etapas: geração comum, encaminhamento por canal e fechamento consolidado. Hoje o hub tem 4 passos (gerar, remessa, retorno, conciliar). A etapa recomendada é a primeira pendente, e todas continuam clicáveis. <span class="ref">Proposta HU-25 · CA-2 · CA-3 · RN-05</span> <span class="novo">PROPOSTA</span></li>
+      <li>Quantidade e valor por conta, separando os dois canais desde o começo. O hub não tem regra própria: usa a prévia da HU-24. <span class="ref">RN-01 · RN-08</span></li>
+    </ol>
+  </section>
 
-  <!-- Painel do passo ativo (Passo 1) -->
-  <div class="bg-white border border-surface-border rounded-xl shadow-sm">
-    <div class="flex items-center justify-between px-6 py-4 border-b border-surface-border bg-surface-container-low rounded-t-xl">
-      <h3 class="font-bold flex items-center gap-2"><span class="material-symbols-outlined text-secondary">bolt</span> Passo 1 — Gerar Boletos</h3>
-      <div class="flex gap-2">
-        <button class="px-4 py-2 border border-secondary text-secondary font-semibold rounded text-sm hover:bg-secondary/5">Gerar Boletos</button>
-        <button class="px-4 py-2 bg-primary text-white font-semibold rounded text-sm flex items-center gap-1">Concluir e ir para Remessa <span class="material-symbols-outlined text-sm">arrow_forward</span></button>
+  <!-- ============================================================ -->
+  <div class="mk-screen" id="t2"><h2>2. Ação encadeada: resultado antes de avançar</h2><span class="mk-route">POST /financeiro/boletos/gerar/</span></div>
+  <div class="app">
+    <nav class="app-nav">
+      <span class="brand"><img src="assets/ms-simbolo-claro.svg" alt="">Gestão de Contratos</span>
+      <span class="item active caret">Cobrança</span>
+      <span class="item caret">Financeiro</span>
+      <span class="item caret">Contratos</span>
+      <span class="item caret">Cadastros</span>
+      <span class="item caret">Notificações</span>
+      <span class="item caret">Ana Souza</span>
+    </nav>
+    <div class="app-body">
+      <div class="modal-stage">
+        <div class="modal" role="dialog" aria-labelledby="m2-t">
+          <div class="modal-head"><h3 id="m2-t">Boletos de Dezembro/2026 gerados</h3><span class="muted">✕</span></div>
+          <div class="modal-body">
+            <table class="calc">
+              <tr><td><span class="ok">Gerados</span></td><td>36 · R$ 52.500,00</td></tr>
+              <tr><td>&nbsp;&nbsp;vão por arquivo (Banco do Brasil, Bradesco)</td><td>24 · R$ 37.500,00</td></tr>
+              <tr><td>&nbsp;&nbsp;já registrados pela API (Sicoob)</td><td>12 · R$ 15.000,00</td></tr>
+              <tr><td><span class="warn">Bloqueados por reajuste</span></td><td>3</td></tr>
+              <tr><td><span class="err">Com erro</span></td><td>1</td></tr>
+            </table>
+            <p class="small" style="margin-top:10px"><a href="#t2">Ver reajustes pendentes</a> · <a href="#t2">Ver o erro</a> <span class="pin">1</span></p>
+          </div>
+          <div class="modal-foot"><button class="btn">Ficar na etapa 1</button><button class="btn btn-primary">Continuar para a etapa 2 → <span class="pin">2</span></button></div>
+        </div>
       </div>
     </div>
-    <table class="w-full text-sm">
-      <thead class="text-xs uppercase text-on-surface-variant bg-surface-container-low/50"><tr>
-        <th class="text-left px-6 py-3">Imobiliária / Contrato</th><th class="text-center px-4 py-3">Elegíveis</th>
-        <th class="text-center px-4 py-3">Bloqueados</th><th class="text-center px-4 py-3">Já gerados</th>
-        <th class="text-right px-4 py-3">Valor</th><th class="text-right px-6 py-3">Ação</th></tr></thead>
-      <tbody class="divide-y divide-surface-border">
-        <tr><td class="px-6 py-3"><span class="font-bold">Lagoa Real</span> · CTR-2026-018</td><td class="text-center">3</td><td class="text-center text-on-surface-variant">0</td><td class="text-center text-on-surface-variant">1</td><td class="text-right font-semibold">R$ 5.400,00</td><td class="text-right px-6"><button class="text-secondary font-semibold text-xs">Gerar deste</button></td></tr>
-        <tr class="bg-warning/5"><td class="px-6 py-3"><span class="font-bold">Lagoa Real</span> · CTR-2026-022</td><td class="text-center">2</td><td class="text-center text-warning font-bold">1</td><td class="text-center text-on-surface-variant">0</td><td class="text-right font-semibold">R$ 3.600,00</td><td class="text-right px-6"><a class="text-warning font-semibold text-xs" href="#">ver reajuste →</a></td></tr>
-        <tr><td class="px-6 py-3"><span class="font-bold">Lagoa Real</span> · CTR-2026-031</td><td class="text-center">6</td><td class="text-center text-on-surface-variant">0</td><td class="text-center text-on-surface-variant">0</td><td class="text-right font-semibold">R$ 10.800,00</td><td class="text-right px-6"><button class="text-secondary font-semibold text-xs">Gerar deste</button></td></tr>
-      </tbody>
-    </table>
   </div>
+  <section class="mk-notes">
+    <h3>Anotações</h3>
+    <ol>
+      <li>Bloqueados não são gerados e aparecem antes de avançar, com atalho para os reajustes pendentes. Não existe "forçar" no hub. <span class="ref">CA-7 · RN-07 · CT-05</span></li>
+      <li>Hoje a tela avança sozinha para a remessa após 1,2 s. A proposta é mostrar o resumo e avançar só quando a contadora clicar. <span class="ref">CA-7 · CT-04</span> <span class="novo">PROPOSTA</span></li>
+    </ol>
+  </section>
+
+  <!-- ============================================================ -->
+  <div class="mk-screen" id="t3"><h2>3. Etapa 2: encaminhar ao banco, por canal</h2><span class="mk-route">GET /financeiro/cobranca/?etapa=2</span></div>
+  <div class="app">
+    <nav class="app-nav">
+      <span class="brand"><img src="assets/ms-simbolo-claro.svg" alt="">Gestão de Contratos</span>
+      <span class="item active caret">Cobrança</span>
+      <span class="item caret">Financeiro</span>
+      <span class="item caret">Contratos</span>
+      <span class="item caret">Cadastros</span>
+      <span class="item caret">Notificações</span>
+      <span class="item caret">Ana Souza</span>
+    </nav>
+    <div class="app-body">
+      <div class="breadcrumb"><span>Cobrança</span><span>Cobrança do Mês</span></div>
+      <div class="grid g-4">
+        <div class="kpi"><div class="label">A gerar</div><div class="value">0</div><div class="sub">3 bloqueados · 1 erro</div></div>
+        <div class="kpi destaque"><div class="label">A enviar por arquivo</div><div class="value">2</div><div class="sub">contas · 24 boletos</div></div>
+        <div class="kpi"><div class="label">A conferir</div><div class="value">12</div><div class="sub">via API (chegam sozinhos)</div></div>
+        <div class="kpi"><div class="label">Ciclo concluído</div><div class="value">33%</div><div class="progress"><span style="width:33%"></span></div></div>
+      </div>
+      <div class="stepper" style="margin-top:16px" aria-label="Etapas do ciclo">
+        <div class="step done"><span class="n">✓</span>Gerar boletos <span class="badge b-ok">concluído</span></div>
+        <div class="step current"><span class="n">2</span>Encaminhar ao banco <span class="badge b-azul">recomendado</span></div>
+        <div class="step"><span class="n">3</span>Fechar o mês <span class="badge">pendente</span></div>
+      </div>
+
+      <div class="grid g-2">
+        <div class="card">
+          <div class="card-head"><h3>Contas com arquivo do banco <span class="pin">1</span></h3><span class="badge">CNAB</span></div>
+          <div class="card-body">
+            <table class="table">
+              <thead><tr><th scope="col">Conta</th><th scope="col">a. Preparar arquivo</th><th scope="col">b. Enviado ao banco</th><th scope="col">c. Resposta importada</th></tr></thead>
+              <tbody>
+                <tr><td>Banco do Brasil<div class="small muted">15 · R$ 26.250,00</div></td><td><span class="badge b-ok">✓ nº 8</span></td><td><span class="badge b-ok">✓ 02/12</span></td><td><span class="badge b-warn">aguardando</span></td></tr>
+                <tr><td>Bradesco<div class="small muted">9 · R$ 11.250,00</div></td><td><button class="btn btn-sm btn-primary">Gerar e baixar</button></td><td><span class="badge">—</span></td><td><span class="badge">—</span></td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="card-foot"><button class="btn btn-sm">Preparar arquivo para o banco</button><button class="btn btn-sm">Importar respostas do banco</button></div>
+        </div>
+        <div class="card">
+          <div class="card-head"><h3>Contas com API do banco <span class="pin">2</span></h3><span class="badge b-ciano">Boleto-API</span></div>
+          <div class="card-body">
+            <table class="table">
+              <thead><tr><th scope="col">Conta</th><th scope="col">Registro no banco</th><th scope="col">Pagamentos</th></tr></thead>
+              <tbody>
+                <tr><td>Sicoob<div class="small muted">12 · R$ 15.000,00</div></td><td><span class="badge b-ok">✓ automático na geração</span></td><td><span class="badge b-info">chegam sozinhos</span></td></tr>
+              </tbody>
+            </table>
+            <p class="small muted" style="margin-top:8px">Não há arquivo para preparar nem resposta para importar.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <section class="mk-notes">
+    <h3>Anotações</h3>
+    <ol>
+      <li>Só as contas com arquivo do banco passam por "preparar → marcar enviado → importar resposta" (HU-23). A etapa 2 fica concluída quando todas as contas com arquivo estão enviadas e com resposta importada. <span class="ref">CA-2 · CA-5 · CA-6 · Cenário de revisão HU-25</span> <span class="novo">PROPOSTA</span></li>
+      <li>A conta pela API registra na hora da geração e concilia pelo aviso automático do banco (webhook ou consulta periódica). Ela não conta em "a enviar" nem em "a conferir por arquivo"; tem contador próprio. <span class="ref">RN-08 (a) (b)</span></li>
+    </ol>
+  </section>
+
+  <!-- ============================================================ -->
+  <div class="mk-screen" id="t4"><h2>4. Etapa 3: fechamento consolidado e ciclo concluído</h2><span class="mk-route">GET /financeiro/cobranca/?etapa=3</span></div>
+  <div class="app">
+    <nav class="app-nav">
+      <span class="brand"><img src="assets/ms-simbolo-claro.svg" alt="">Gestão de Contratos</span>
+      <span class="item active caret">Cobrança</span>
+      <span class="item caret">Financeiro</span>
+      <span class="item caret">Contratos</span>
+      <span class="item caret">Cadastros</span>
+      <span class="item caret">Notificações</span>
+      <span class="item caret">Ana Souza</span>
+    </nav>
+    <div class="app-body">
+      <div class="breadcrumb"><span>Cobrança</span><span>Cobrança do Mês</span></div>
+      <div class="alert a-ok"><span class="ico">✓</span><div><strong>Ciclo de Dezembro/2026 concluído</strong>: boletos gerados, arquivos enviados e respostas importadas. <span class="pin">1</span></div></div>
+      <div class="stepper" aria-label="Etapas do ciclo">
+        <div class="step done"><span class="n">✓</span>Gerar boletos</div>
+        <div class="step done"><span class="n">✓</span>Encaminhar ao banco</div>
+        <div class="step current"><span class="n">3</span>Fechar o mês</div>
+      </div>
+      <div class="card">
+        <div class="card-head"><h3>Fechamento por canal (até 18/12/2026)</h3><button class="btn btn-sm">Abrir Conciliação &amp; Saúde →</button></div>
+        <div class="table-wrap"><table class="table">
+          <thead><tr><th scope="col">Conta</th><th scope="col">Baixa vem de</th><th scope="col" class="right">Gerados</th><th scope="col" class="right">Pagos</th><th scope="col" class="right">Valor pago</th><th scope="col" class="right">Em aberto</th></tr></thead>
+          <tbody>
+            <tr><td>Banco do Brasil</td><td>Arquivo de resposta</td><td class="right">15</td><td class="right">10</td><td class="right money">R$ 20.000,00</td><td class="right money">R$ 6.250,00</td></tr>
+            <tr><td>Bradesco</td><td>Arquivo de resposta</td><td class="right">9</td><td class="right">7</td><td class="right money">R$ 8.750,00</td><td class="right money">R$ 2.500,00</td></tr>
+            <tr><td>Sicoob</td><td>Aviso automático (API)</td><td class="right">12</td><td class="right">9</td><td class="right money">R$ 11.250,00</td><td class="right money">R$ 3.750,00</td></tr>
+          </tbody>
+          <tfoot><tr><td colspan="2">Total do mês <span class="pin">2</span></td><td class="right">36</td><td class="right">26</td><td class="right money">R$ 40.000,00</td><td class="right money">R$ 12.500,00</td></tr></tfoot>
+        </table></div>
+      </div>
+      <p class="small muted" style="margin-top:8px">R$ 40.000,00 pagos + R$ 12.500,00 em aberto = R$ 52.500,00 gerados. <span class="pin">3</span></p>
+    </div>
+  </div>
+  <section class="mk-notes">
+    <h3>Anotações</h3>
+    <ol>
+      <li>O aviso de conclusão aparece quando as etapas estão concluídas no período. Ele não exige que todos tenham pago: o que falta receber é acompanhado na Conciliação &amp; Saúde (HU-26). <span class="ref">CA-9 · CT-06</span></li>
+      <li>Fechamento consolidado: cada pagamento entra uma vez, pela sua origem (arquivo de resposta ou aviso da API), sem somar duas vezes um boleto que tenha as duas. <span class="ref">RN-08 (c) · Cenário de revisão HU-25 · HU-26 RN-03</span> <span class="novo">PROPOSTA</span></li>
+      <li>A conta precisa fechar. A fórmula do "% ciclo concluído" (hoje calculada pelo sistema) não está descrita na HU: "a definir". <span class="ref">CA-1</span></li>
+    </ol>
+  </section>
 
 </div>
-</main>
-</body></html>
+</body>
+</html>

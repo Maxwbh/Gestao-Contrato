@@ -1,0 +1,219 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HU-02 · Geração de parcelas</title>
+<link rel="stylesheet" href="assets/mockup.css">
+</head>
+<body>
+<div class="mk-doc">
+
+  <header class="mk-header">
+    <div>
+      <div class="mk-id">HU-02 · Contratos</div>
+      <h1>Geração de parcelas</h1>
+      <div class="mk-meta">Modelo de tela <span class="mk-tag">proposta para validação</span>
+        <a href="../historias-usuario/HU-02.md">Abrir a HU</a><a href="index.html">Todos os modelos</a></div>
+    </div>
+  </header>
+
+  <ul class="mk-screens">
+    <li><a href="#t1">1. Prévia das parcelas · Tabela Price</a></li>
+    <li><a href="#t2">2. Prévia das parcelas · SAC</a></li>
+    <li><a href="#t3">3. Contrato com parcelas faltantes</a></li>
+  </ul>
+
+  <!-- ═════════════════════════ TELA 1 ═════════════════════════ -->
+  <div class="mk-screen" id="t1"><h2>1. Prévia das parcelas · Tabela Price</h2><span class="mk-route">GET /contratos/wizard/preview/ · dados de GET /contratos/wizard/api/preview-parcelas/</span></div>
+  <div class="app">
+    <nav class="app-nav">
+      <span class="brand"><img src="assets/ms-simbolo-claro.svg" alt="">Gestão de Contratos</span>
+      <span class="item caret">Cobrança</span>
+      <span class="item caret">Financeiro</span>
+      <span class="item active caret">Contratos</span>
+      <span class="item caret">Cadastros</span>
+      <span class="item caret">Notificações</span>
+      <span class="item caret">Ana Souza</span>
+    </nav>
+    <div class="app-body">
+      <div class="breadcrumb"><span>Contratos</span><span>Novo contrato</span><span>CTR-2026-0042</span><span>Confirmar</span></div>
+      <div class="page-head">
+        <div><h1>Tabela de parcelas (prévia)</h1><p>Simulação com os dados informados. Nada é gravado até "Criar contrato". <span class="pin">1</span></p></div>
+        <div class="actions"><span class="badge b-info">Tabela Price · 0,60% a.m. · 120 parcelas</span></div>
+      </div>
+
+      <div class="tabs"><span class="tab active">Tabela Price</span><span class="tab">SAC</span></div>
+
+      <div class="grid g-4">
+        <div class="kpi"><div class="label">Entrada (à parte) <span class="pin">2</span></div><div class="value">R$ 20.000,00</div><div class="sub">não entra no financiamento</div></div>
+        <div class="kpi destaque"><div class="label">Capital financiado</div><div class="value">R$ 80.000,00</div><div class="sub">R$ 100.000,00 − entrada</div></div>
+        <div class="kpi"><div class="label">Juros previstos</div><div class="value">R$ 32.456,45</div><div class="sub">soma dos juros das 120 parcelas</div></div>
+        <div class="kpi"><div class="label">Soma das prestações</div><div class="value">R$ 112.456,45</div><div class="sub">capital + juros</div></div>
+      </div>
+
+      <div class="card" style="margin-top:16px">
+        <div class="card-head"><h3>Parcelas mensais</h3><span class="small muted">Mostrando 1–3, 12–14 e 118–120 de 120 · <a href="#t1">ver todas</a></span></div>
+        <div class="table-wrap">
+          <table class="table">
+            <thead><tr><th>Nº</th><th>Vencimento</th><th class="center">Ciclo <span class="pin">3</span></th><th class="right">Prestação</th><th class="right">Juros</th><th class="right">Amortização</th><th class="right">Saldo devedor</th></tr></thead>
+            <tbody>
+              <tr><td class="muted">—</td><td class="muted" colspan="5">Saldo inicial (capital financiado)</td><td class="right money strong">80.000,00</td></tr>
+              <tr><td class="num">1</td><td class="num">10/01/2027</td><td class="center">1</td><td class="right money">937,13</td><td class="right money">480,00</td><td class="right money">457,13</td><td class="right money">79.542,87</td></tr>
+              <tr><td class="num">2</td><td class="num">10/02/2027</td><td class="center">1</td><td class="right money">937,13</td><td class="right money">477,26</td><td class="right money">459,87</td><td class="right money">79.083,00</td></tr>
+              <tr><td class="num">3</td><td class="num">10/03/2027</td><td class="center">1</td><td class="right money">937,13</td><td class="right money">474,50</td><td class="right money">462,63</td><td class="right money">78.620,37</td></tr>
+              <tr><td class="muted center" colspan="7">⋯ parcelas 4 a 11 ⋯</td></tr>
+              <tr><td class="num">12</td><td class="num">10/12/2027</td><td class="center">1</td><td class="right money">937,13</td><td class="right money">448,91</td><td class="right money">488,22</td><td class="right money">74.329,74</td></tr>
+              <tr class="sel"><td class="num">13</td><td class="num">10/01/2028</td><td class="center"><span class="badge b-azul">2</span></td><td class="right money">937,13</td><td class="right money">445,98</td><td class="right money">491,15</td><td class="right money">73.838,59</td></tr>
+              <tr><td class="num">14</td><td class="num">10/02/2028</td><td class="center">2</td><td class="right money">937,13</td><td class="right money">443,03</td><td class="right money">494,10</td><td class="right money">73.344,49</td></tr>
+              <tr><td class="muted center" colspan="7">⋯ parcelas 15 a 117 ⋯</td></tr>
+              <tr><td class="num">118</td><td class="num">10/10/2036</td><td class="center">10</td><td class="right money">937,13</td><td class="right money">16,67</td><td class="right money">920,46</td><td class="right money">1.858,37</td></tr>
+              <tr><td class="num">119</td><td class="num">10/11/2036</td><td class="center">10</td><td class="right money">937,13</td><td class="right money">11,15</td><td class="right money">925,98</td><td class="right money">932,39</td></tr>
+              <tr><td class="num">120</td><td class="num">10/12/2036</td><td class="center">10</td><td class="right money">937,98 <span class="badge b-warn">+0,85</span> <span class="pin">4</span></td><td class="right money">5,59</td><td class="right money">932,39</td><td class="right money strong ok">0,00</td></tr>
+            </tbody>
+            <tfoot><tr><td colspan="3">Total das 120 parcelas</td><td class="right money">112.456,45</td><td class="right money">32.456,45</td><td class="right money">80.000,00</td><td class="right money">0,00</td></tr></tfoot>
+          </table>
+        </div>
+      </div>
+
+      <div class="card" style="margin-top:16px">
+        <div class="card-head"><h3>Conferência do fechamento <span class="pin">5</span></h3><span class="badge b-ok">✓ Fecha</span></div>
+        <div class="card-body">
+          <table class="calc">
+            <tr><td>Amortização pelas 120 parcelas mensais</td><td>R$ 80.000,00</td></tr>
+            <tr><td>Amortização pelas intermediárias <span class="pin">6</span></td><td>R$ 0,00</td></tr>
+            <tr class="total"><td>Total amortizado = capital financiado</td><td>R$ 80.000,00</td></tr>
+          </table>
+          <table class="calc" style="margin-top:12px">
+            <tr><td>Capital financiado</td><td>R$ 80.000,00</td></tr>
+            <tr><td>+ Juros previstos</td><td>R$ 32.456,45</td></tr>
+            <tr class="total"><td>= Soma das prestações</td><td>R$ 112.456,45</td></tr>
+          </table>
+          <p class="small muted" style="margin-top:10px">Saldo devedor após a última parcela: <strong class="ok">R$ 0,00</strong>. A entrada de R$ 20.000,00 é cobrada numa parcela própria e não entra nesta conta.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+  <section class="mk-notes">
+    <h3>Anotações</h3>
+    <ol>
+      <li>A prévia usa o mesmo cálculo da geração real, sem gravar nada. <span class="ref">CA-6 · CT-05</span></li>
+      <li>Entrada separada do capital e dos juros: vira uma parcela do tipo Entrada, com vencimento a definir (proposta: data do contrato). <span class="ref">CA-2 · Proposta para validação</span> <span class="novo">PROPOSTA</span></li>
+      <li>Ciclo = (nº − 1) ÷ 12 + 1. A troca de ciclo fica destacada (parcela 13 inicia o ciclo 2, primeiro reajuste). <span class="ref">CA-5 · CT-04</span></li>
+      <li>Ajuste de centavos na última parcela: a prestação fixa é R$ 937,13; a última leva +R$ 0,85 de arredondamento acumulado, para zerar o saldo. <span class="ref">RN-03 · DoD</span> <span class="novo">PROPOSTA</span></li>
+      <li>Quadro que prova o fechamento: amortizações somam o capital e saldo final é zero, nos dois sistemas. <span class="ref">Cenário de revisão HU-02</span> <span class="novo">PROPOSTA</span></li>
+      <li>Linha das intermediárias: quando o contrato tem intermediárias que amortizam o principal, a parte delas entra aqui uma única vez e as mensais amortizam só o restante. Regra de rateio conforme HU-14 (a definir). <span class="ref">DoD · HU-14</span> <span class="novo">PROPOSTA</span></li>
+    </ol>
+  </section>
+
+  <!-- ═════════════════════════ TELA 2 ═════════════════════════ -->
+  <div class="mk-screen" id="t2"><h2>2. Prévia das parcelas · SAC</h2><span class="mk-route">GET /contratos/wizard/preview/</span></div>
+  <div class="app">
+    <nav class="app-nav">
+      <span class="brand"><img src="assets/ms-simbolo-claro.svg" alt="">Gestão de Contratos</span>
+      <span class="item caret">Cobrança</span>
+      <span class="item caret">Financeiro</span>
+      <span class="item active caret">Contratos</span>
+      <span class="item caret">Cadastros</span>
+      <span class="item caret">Notificações</span>
+      <span class="item caret">Ana Souza</span>
+    </nav>
+    <div class="app-body">
+      <div class="breadcrumb"><span>Contratos</span><span>Novo contrato</span><span>CTR-2026-0042</span><span>Confirmar</span></div>
+      <div class="page-head">
+        <div><h1>Tabela de parcelas (prévia)</h1><p>Mesmo contrato, calculado em SAC: amortização constante e prestação decrescente.</p></div>
+        <div class="actions"><span class="badge b-warn">SAC · 0,60% a.m. · 120 parcelas</span></div>
+      </div>
+
+      <div class="tabs"><span class="tab">Tabela Price</span><span class="tab active">SAC</span></div>
+
+      <div class="grid g-4">
+        <div class="kpi"><div class="label">Entrada (à parte)</div><div class="value">R$ 20.000,00</div></div>
+        <div class="kpi destaque"><div class="label">Capital financiado</div><div class="value">R$ 80.000,00</div></div>
+        <div class="kpi"><div class="label">Juros previstos</div><div class="value">R$ 29.040,00</div></div>
+        <div class="kpi"><div class="label">Soma das prestações</div><div class="value">R$ 109.040,00</div></div>
+      </div>
+
+      <div class="card" style="margin-top:16px">
+        <div class="card-head"><h3>Parcelas mensais</h3><span class="small muted">Mostrando 1–3, 12–14 e 118–120 de 120</span></div>
+        <div class="table-wrap">
+          <table class="table">
+            <thead><tr><th>Nº</th><th>Vencimento</th><th class="center">Ciclo</th><th class="right">Prestação</th><th class="right">Juros <span class="pin">1</span></th><th class="right">Amortização</th><th class="right">Saldo devedor</th></tr></thead>
+            <tbody>
+              <tr><td class="muted">—</td><td class="muted" colspan="5">Saldo inicial (capital financiado)</td><td class="right money strong">80.000,00</td></tr>
+              <tr><td class="num">1</td><td class="num">10/01/2027</td><td class="center">1</td><td class="right money">1.146,67</td><td class="right money">480,00</td><td class="right money">666,67</td><td class="right money">79.333,33</td></tr>
+              <tr><td class="num">2</td><td class="num">10/02/2027</td><td class="center">1</td><td class="right money">1.142,67</td><td class="right money">476,00</td><td class="right money">666,67</td><td class="right money">78.666,66</td></tr>
+              <tr><td class="num">3</td><td class="num">10/03/2027</td><td class="center">1</td><td class="right money">1.138,67</td><td class="right money">472,00</td><td class="right money">666,67</td><td class="right money">77.999,99</td></tr>
+              <tr><td class="muted center" colspan="7">⋯ parcelas 4 a 11 ⋯</td></tr>
+              <tr><td class="num">12</td><td class="num">10/12/2027</td><td class="center">1</td><td class="right money">1.102,67</td><td class="right money">436,00</td><td class="right money">666,67</td><td class="right money">71.999,96</td></tr>
+              <tr class="sel"><td class="num">13</td><td class="num">10/01/2028</td><td class="center"><span class="badge b-azul">2</span></td><td class="right money">1.098,67</td><td class="right money">432,00</td><td class="right money">666,67</td><td class="right money">71.333,29</td></tr>
+              <tr><td class="num">14</td><td class="num">10/02/2028</td><td class="center">2</td><td class="right money">1.094,67</td><td class="right money">428,00</td><td class="right money">666,67</td><td class="right money">70.666,62</td></tr>
+              <tr><td class="muted center" colspan="7">⋯ parcelas 15 a 117 ⋯</td></tr>
+              <tr><td class="num">118</td><td class="num">10/10/2036</td><td class="center">10</td><td class="right money">678,67</td><td class="right money">12,00</td><td class="right money">666,67</td><td class="right money">1.332,94</td></tr>
+              <tr><td class="num">119</td><td class="num">10/11/2036</td><td class="center">10</td><td class="right money">674,67</td><td class="right money">8,00</td><td class="right money">666,67</td><td class="right money">666,27</td></tr>
+              <tr><td class="num">120</td><td class="num">10/12/2036</td><td class="center">10</td><td class="right money">670,27</td><td class="right money">4,00</td><td class="right money">666,27 <span class="badge b-warn">−0,40</span> <span class="pin">2</span></td><td class="right money strong ok">0,00</td></tr>
+            </tbody>
+            <tfoot><tr><td colspan="3">Total das 120 parcelas</td><td class="right money">109.040,00</td><td class="right money">29.040,00</td><td class="right money">80.000,00</td><td class="right money">0,00</td></tr></tfoot>
+          </table>
+        </div>
+        <div class="card-foot" style="justify-content:space-between"><span class="small">Amortizado R$ 80.000,00 = capital financiado · saldo final <strong class="ok">R$ 0,00</strong> <span class="pin">3</span></span><span class="badge b-ok">✓ Fecha</span></div>
+      </div>
+    </div>
+  </div>
+  <section class="mk-notes">
+    <h3>Anotações</h3>
+    <ol>
+      <li>Juros = saldo do mês anterior × 0,60%; caem a cada mês porque o saldo cai. <span class="ref">RN-04 · HU-01 CT-02</span></li>
+      <li>Amortização constante de R$ 666,67 (80.000 ÷ 120, arredondado). A última amortiza R$ 666,27 para absorver os centavos e zerar o saldo. <span class="ref">DoD</span> <span class="novo">PROPOSTA</span></li>
+      <li>Mesma conferência de fechamento da Tabela Price. <span class="ref">Cenário de revisão HU-02</span> <span class="novo">PROPOSTA</span></li>
+    </ol>
+  </section>
+
+  <!-- ═════════════════════════ TELA 3 ═════════════════════════ -->
+  <div class="mk-screen" id="t3"><h2>3. Contrato com parcelas faltantes (carga de dados)</h2><span class="mk-route">GET /contratos/Qm4tR8/ · aba Parcelas</span></div>
+  <div class="app">
+    <nav class="app-nav">
+      <span class="brand"><img src="assets/ms-simbolo-claro.svg" alt="">Gestão de Contratos</span>
+      <span class="item caret">Cobrança</span>
+      <span class="item caret">Financeiro</span>
+      <span class="item active caret">Contratos</span>
+      <span class="item caret">Cadastros</span>
+      <span class="item caret">Notificações</span>
+      <span class="item caret">Ana Souza</span>
+    </nav>
+    <div class="app-body">
+      <div class="breadcrumb"><span>Contratos</span><span>CTR-2025-0003</span></div>
+      <div class="page-head">
+        <div><h1>CTR-2025-0003 · Sandra Regina Teixeira</h1><p>Residencial Vale Verde · Quadra 2 · Lote 09 · 120 parcelas · vence todo dia 31</p></div>
+      </div>
+      <div class="tabs"><span class="tab">Resumo</span><span class="tab active">Parcelas</span><span class="tab">Intermediárias</span><span class="tab">Reajustes</span></div>
+
+      <div class="alert a-warn"><span class="ico">⚠</span><div style="flex:1"><strong>96 de 120 parcelas ainda não foram geradas.</strong> Este contrato veio de carga de dados e só tem parcelas até o mês atual (1 a 24). <span class="pin">1</span></div><button class="btn btn-sm btn-primary">Gerar as 96 parcelas restantes <span class="pin">2</span></button></div>
+
+      <div class="card">
+        <div class="table-wrap">
+          <table class="table">
+            <thead><tr><th>#</th><th>Vencimento</th><th class="center">Ciclo</th><th class="right">Valor</th><th class="center">Boleto</th><th class="center">Status</th></tr></thead>
+            <tbody>
+              <tr><td>22</td><td>31/10/2026</td><td class="center">2</td><td class="right money">R$ 1.250,00</td><td class="center"><span class="badge">Pago</span></td><td class="center"><span class="badge b-ok">Pago</span></td></tr>
+              <tr><td>23</td><td>30/11/2026 <span class="pin">3</span></td><td class="center">2</td><td class="right money">R$ 1.250,00</td><td class="center"><span class="badge b-azul">Gerado</span></td><td class="center"><span class="badge b-err">Vencida</span></td></tr>
+              <tr><td>24</td><td>31/12/2026</td><td class="center">2</td><td class="right money">R$ 1.250,00</td><td class="center"><span class="badge">Não gerado</span></td><td class="center"><span class="badge b-info">A vencer</span></td></tr>
+              <tr><td colspan="6" class="center muted">Parcelas 25 a 120 ainda não geradas</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+  <section class="mk-notes">
+    <h3>Anotações</h3>
+    <ol>
+      <li>Na carga de dados as parcelas são geradas só até o mês atual; o aviso mostra quantas faltam. <span class="ref">CA-8 · CT-03</span> <span class="novo">PROPOSTA</span></li>
+      <li>Cria só as parcelas ausentes (25 a 120), conferindo o número de cada uma; clicar de novo não duplica. Hoje existe só a rota <code>POST /contratos/&lt;hid&gt;/completar-parcelas/</code>, sem botão na tela. <span class="ref">CA-7 · RN-06</span> <span class="novo">PROPOSTA</span></li>
+      <li>Vencimento dia 31 em mês de 30 dias cai no último dia do mês. <span class="ref">CA-4 · RN-05 · CT-02</span></li>
+    </ol>
+  </section>
+
+</div>
+</body>
+</html>

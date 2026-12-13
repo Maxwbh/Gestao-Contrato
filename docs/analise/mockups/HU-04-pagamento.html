@@ -1,0 +1,281 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HU-04 · Pagamento de parcela</title>
+<link rel="stylesheet" href="assets/mockup.css">
+</head>
+<body>
+<div class="mk-doc">
+
+  <header class="mk-header">
+    <div>
+      <div class="mk-id">HU-04 · Financeiro</div>
+      <h1>Pagamento de parcela</h1>
+      <div class="mk-meta">Modelo de tela <span class="mk-tag">proposta para validação</span>
+        <a href="../historias-usuario/HU-04.md">Abrir a HU</a><a href="index.html">Todos os modelos</a></div>
+    </div>
+  </header>
+
+  <ul class="mk-screens">
+    <li><a href="#t1">1. Registrar pagamento (parcela em atraso)</a></li>
+    <li><a href="#t2">2. Pagamento parcial</a></li>
+    <li><a href="#t3">3. Pagamento com excedente</a></li>
+    <li><a href="#t4">4. Estornar pagamento</a></li>
+    <li><a href="#t5">5. Erro e quitação do contrato</a></li>
+  </ul>
+
+  <!-- ═════════════════════════ TELA 1 ═════════════════════════ -->
+  <div class="mk-screen" id="t1"><h2>1. Registrar pagamento (parcela em atraso)</h2><span class="mk-route">GET /financeiro/parcelas/Hc5tN1/pagar/</span></div>
+  <div class="app">
+    <nav class="app-nav">
+      <span class="brand"><img src="assets/ms-simbolo-claro.svg" alt="">Gestão de Contratos</span>
+      <span class="item caret">Cobrança</span>
+      <span class="item active caret">Financeiro</span>
+      <span class="item caret">Contratos</span>
+      <span class="item caret">Cadastros</span>
+      <span class="item caret">Notificações</span>
+      <span class="item caret">Ana Souza</span>
+    </nav>
+    <div class="app-body">
+      <div class="breadcrumb"><span>Financeiro</span><span>Parcelas</span><span>Parcela 10</span><span>Registrar pagamento</span></div>
+      <div class="page-head">
+        <div><h1>Registrar pagamento · Parcela 10</h1><p>CTR-2026-0011 · Carla Mendes Souto · Residencial Vale Verde · Quadra 9 · Lote 02</p></div>
+      </div>
+
+      <div class="split">
+        <div class="card">
+          <div class="card-head"><h3>Dados do pagamento</h3></div>
+          <div class="card-body">
+            <div class="grid g-2">
+              <div class="field"><label for="p-data">Data do pagamento <span class="req">*</span></label><input id="p-data" class="input" value="13/12/2026"><span class="hint">Ao mudar a data, os encargos ao lado são recalculados. <span class="pin">2</span></span></div>
+              <div class="field"><label for="p-forma">Forma de pagamento <span class="req">*</span></label><select id="p-forma" class="select"><option>PIX</option><option>Dinheiro</option><option>Transferência bancária</option><option>Boleto</option><option>Cartão de crédito</option><option>Cartão de débito</option><option>Cheque</option></select></div>
+              <div class="field"><label for="p-valor">Valor pago <span class="req">*</span></label><input id="p-valor" class="input" value="R$ 1.025,00"><span class="hint">Preenchido com o total devido hoje.</span></div>
+              <div class="field"><label for="p-comp">Comprovante de pagamento</label><input id="p-comp" class="input" value="comprovante-pix-1312.pdf"></div>
+              <div class="field span-2"><label for="p-obs">Observações</label><textarea id="p-obs" class="textarea">Pago via PIX após aviso de atraso.</textarea></div>
+            </div>
+          </div>
+          <div class="card-foot"><button class="btn">Cancelar</button><button class="btn btn-success">Registrar pagamento <span class="pin">3</span></button></div>
+        </div>
+
+        <div class="card">
+          <div class="card-head"><h3>Valor devido em 13/12/2026 <span class="pin">1</span></h3><span class="badge b-err">Vencida há 15 dias</span></div>
+          <div class="card-body">
+            <table class="calc">
+              <tr><td>Vencimento</td><td>28/11/2026</td></tr>
+              <tr><td>Valor original</td><td>R$ 1.000,00</td></tr>
+              <tr><td>Valor atual</td><td>R$ 1.000,00</td></tr>
+              <tr><td>− Desconto</td><td>R$ 0,00</td></tr>
+              <tr><td>+ Multa (2% uma vez)</td><td>R$ 20,00</td></tr>
+              <tr><td>+ Juros (1% a.m. × 15/30)</td><td>R$ 5,00</td></tr>
+              <tr class="total"><td>Total a pagar</td><td>R$ 1.025,00</td></tr>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <section class="mk-notes">
+    <h3>Anotações</h3>
+    <ol>
+      <li>Mostra valor original, desconto, multa, juros e total para a data. Multa = 1.000 × 2%; juros = 1.000 × 1% × 15/30 (pró-rata por dia). <span class="ref">CA-1 · RN-02 · RN-04 · CT-02</span></li>
+      <li>Recalcula pelo <code>GET /financeiro/parcelas/&lt;id&gt;/calcular-encargos/</code> para a data informada. Desconto só vale entre (vencimento − dias de desconto) e o vencimento. <span class="ref">CA-5 · RN-03</span></li>
+      <li>Grava o pagamento como origem Manual, marca a parcela como paga e o boleto como Pago, e confere se o contrato ficou quitado. <span class="ref">CA-2 · CA-6 · CA-7 · CA-8</span></li>
+    </ol>
+  </section>
+
+  <!-- ═════════════════════════ TELA 2 ═════════════════════════ -->
+  <div class="mk-screen" id="t2"><h2>2. Pagamento parcial (valor menor que o devido)</h2><span class="mk-route">GET /financeiro/parcelas/Jd8sM4/pagar/</span></div>
+  <div class="app">
+    <nav class="app-nav">
+      <span class="brand"><img src="assets/ms-simbolo-claro.svg" alt="">Gestão de Contratos</span>
+      <span class="item caret">Cobrança</span>
+      <span class="item active caret">Financeiro</span>
+      <span class="item caret">Contratos</span>
+      <span class="item caret">Cadastros</span>
+      <span class="item caret">Notificações</span>
+      <span class="item caret">Ana Souza</span>
+    </nav>
+    <div class="app-body">
+      <div class="breadcrumb"><span>Financeiro</span><span>Parcelas</span><span>Parcela 11</span><span>Registrar pagamento</span></div>
+      <div class="page-head">
+        <div><h1>Registrar pagamento · Parcela 11</h1><p>CTR-2026-0011 · Carla Mendes Souto · vence 28/12/2026 · devido hoje R$ 1.000,00 (sem encargos)</p></div>
+      </div>
+      <div class="card">
+        <div class="card-body">
+          <div class="grid g-3">
+            <div class="field"><label for="q-data">Data do pagamento <span class="req">*</span></label><input id="q-data" class="input" value="13/12/2026"></div>
+            <div class="field"><label for="q-forma">Forma de pagamento <span class="req">*</span></label><select id="q-forma" class="select"><option>Dinheiro</option></select></div>
+            <div class="field"><label for="q-valor">Valor pago <span class="req">*</span></label><input id="q-valor" class="input" value="R$ 800,00"></div>
+          </div>
+          <div class="compare" style="margin-top:16px">
+            <div><h3>Devido</h3><div class="strong" style="font-size:20px">R$ 1.000,00</div></div>
+            <div><h3>Pago agora</h3><div class="strong" style="font-size:20px">R$ 800,00</div></div>
+          </div>
+          <div class="alert a-warn" style="margin:16px 0 0"><span class="ico">⚠</span><div>
+            <strong>Faltam R$ 200,00.</strong> O pagamento será registrado como <strong>parcial</strong> e a parcela continua em aberto com saldo de R$ 200,00. <span class="pin">1</span>
+            <label class="check" style="margin-top:8px"><input type="checkbox" checked> Confirmo o pagamento parcial e o saldo em aberto de R$ 200,00</label>
+          </div></div>
+        </div>
+        <div class="card-foot"><button class="btn">Cancelar</button><button class="btn btn-success">Registrar pagamento parcial</button></div>
+      </div>
+
+      <div class="card" style="margin-top:16px">
+        <div class="card-head"><h3>Depois de registrar</h3><span class="badge b-warn">Paga parcialmente <span class="pin">2</span></span></div>
+        <div class="card-body">
+          <table class="calc">
+            <tr><td>Valor da parcela</td><td>R$ 1.000,00</td></tr>
+            <tr><td>− Pago em 13/12/2026 (dinheiro)</td><td>R$ 800,00</td></tr>
+            <tr class="total"><td>Saldo em aberto</td><td>R$ 200,00</td></tr>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+  <section class="mk-notes">
+    <h3>Anotações</h3>
+    <ol>
+      <li>O destino da diferença é mostrado antes da baixa e exige confirmação. Proposta: a diferença fica em aberto na própria parcela. <span class="ref">Proposta para validação · Cenário de revisão HU-04</span> <span class="novo">PROPOSTA</span></li>
+      <li>Novo estado da parcela: não é marcada como paga enquanto houver saldo. A definir: como cobrar o saldo (novo boleto de R$ 200,00 ou somar à próxima parcela) e, em parcela com atraso, se o valor parcial abate primeiro multa e juros ou o principal. <span class="novo">PROPOSTA</span></li>
+    </ol>
+  </section>
+
+  <!-- ═════════════════════════ TELA 3 ═════════════════════════ -->
+  <div class="mk-screen" id="t3"><h2>3. Pagamento com excedente (valor maior que o devido)</h2><span class="mk-route">GET /financeiro/parcelas/Jd8sM4/pagar/</span></div>
+  <div class="app">
+    <nav class="app-nav">
+      <span class="brand"><img src="assets/ms-simbolo-claro.svg" alt="">Gestão de Contratos</span>
+      <span class="item caret">Cobrança</span>
+      <span class="item active caret">Financeiro</span>
+      <span class="item caret">Contratos</span>
+      <span class="item caret">Cadastros</span>
+      <span class="item caret">Notificações</span>
+      <span class="item caret">Ana Souza</span>
+    </nav>
+    <div class="app-body">
+      <div class="breadcrumb"><span>Financeiro</span><span>Parcelas</span><span>Parcela 11</span><span>Registrar pagamento</span></div>
+      <div class="card">
+        <div class="card-body">
+          <div class="grid g-3">
+            <div class="field"><label for="r-data">Data do pagamento <span class="req">*</span></label><input id="r-data" class="input" value="13/12/2026"></div>
+            <div class="field"><label for="r-forma">Forma de pagamento <span class="req">*</span></label><select id="r-forma" class="select"><option>PIX</option></select></div>
+            <div class="field"><label for="r-valor">Valor pago <span class="req">*</span></label><input id="r-valor" class="input" value="R$ 1.100,00"></div>
+          </div>
+          <div class="compare" style="margin-top:16px">
+            <div><h3>Devido</h3><div class="strong" style="font-size:20px">R$ 1.000,00</div></div>
+            <div><h3>Pago agora</h3><div class="strong" style="font-size:20px">R$ 1.100,00</div></div>
+          </div>
+          <div class="alert a-info" style="margin:16px 0 0"><span class="ico">i</span><div>
+            <strong>Sobram R$ 100,00.</strong> A parcela 11 será quitada e os R$ 100,00 ficam como <strong>crédito de Carla Mendes Souto</strong> no contrato CTR-2026-0011, ligado a este pagamento. <span class="pin">1</span>
+            <label class="check" style="margin-top:8px"><input type="checkbox" checked> Confirmo o crédito de R$ 100,00</label>
+          </div></div>
+        </div>
+        <div class="card-foot"><button class="btn">Cancelar</button><button class="btn btn-success">Registrar pagamento</button></div>
+      </div>
+
+      <div class="grid g-2" style="margin-top:16px">
+        <div class="kpi sucesso"><div class="label">Parcela 11</div><div class="value">Paga</div><div class="sub">R$ 1.000,00 em 13/12/2026</div></div>
+        <div class="kpi destaque"><div class="label">Crédito do comprador <span class="pin">2</span></div><div class="value">R$ 100,00</div><div class="sub">origem: pagamento PIX de 13/12/2026 · parcela 11</div></div>
+      </div>
+    </div>
+  </div>
+  <section class="mk-notes">
+    <h3>Anotações</h3>
+    <ol>
+      <li>Excedente vira crédito identificado (comprador, contrato e pagamento de origem), informado antes da baixa. <span class="ref">Proposta para validação · Cenário de revisão HU-04</span> <span class="novo">PROPOSTA</span></li>
+      <li>Uso do crédito (abater na próxima parcela ou devolver ao comprador) e quem decide: a definir. <span class="novo">PROPOSTA</span></li>
+    </ol>
+  </section>
+
+  <!-- ═════════════════════════ TELA 4 ═════════════════════════ -->
+  <div class="mk-screen" id="t4"><h2>4. Estornar pagamento</h2><span class="mk-route">GET /financeiro/parcelas/Jd8sM4/</span></div>
+  <div class="app">
+    <nav class="app-nav">
+      <span class="brand"><img src="assets/ms-simbolo-claro.svg" alt="">Gestão de Contratos</span>
+      <span class="item caret">Cobrança</span>
+      <span class="item active caret">Financeiro</span>
+      <span class="item caret">Contratos</span>
+      <span class="item caret">Cadastros</span>
+      <span class="item caret">Notificações</span>
+      <span class="item caret">Ana Souza</span>
+    </nav>
+    <div class="app-body">
+      <div class="breadcrumb"><span>Financeiro</span><span>Parcelas</span><span>CTR-2026-0011 · Parcela 11</span></div>
+      <div class="card">
+        <div class="card-head"><h3>Histórico de pagamentos</h3></div>
+        <div class="table-wrap">
+          <table class="table">
+            <thead><tr><th>Data</th><th>Forma</th><th>Origem</th><th class="right">Valor</th><th>Por</th><th class="right">Ações</th></tr></thead>
+            <tbody>
+              <tr class="sel"><td>13/12/2026</td><td>PIX</td><td>Manual</td><td class="right money">R$ 1.100,00<br><span class="small muted">R$ 1.000,00 parcela + R$ 100,00 crédito</span></td><td>Ana Souza</td><td class="right"><button class="btn btn-sm btn-danger">Estornar <span class="pin">1</span></button></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="modal-stage" style="margin-top:16px">
+        <div class="modal" role="dialog" aria-labelledby="me-t">
+          <div class="modal-head"><h3 id="me-t">Estornar pagamento de R$ 1.100,00</h3></div>
+          <div class="modal-body">
+            <p>O lançamento original não é apagado. Será criado um lançamento de <strong>−R$ 1.100,00</strong> ligado a ele. <span class="pin">2</span></p>
+            <div class="compare">
+              <div><h3>Hoje</h3><dl class="dl"><dt>Parcela 11</dt><dd>Paga</dd><dt>Saldo da parcela</dt><dd>R$ 0,00</dd><dt>Crédito</dt><dd>R$ 100,00</dd><dt>Boleto</dt><dd>Pago</dd></dl></div>
+              <div><h3>Depois do estorno</h3><dl class="dl"><dt>Parcela 11</dt><dd>Em aberto</dd><dt>Saldo da parcela</dt><dd>R$ 1.000,00</dd><dt>Crédito</dt><dd>R$ 0,00 (cancelado)</dd><dt>Boleto</dt><dd>Gerado</dd></dl></div>
+            </div>
+            <div class="field" style="margin-top:12px"><label for="e-mot">Motivo do estorno <span class="req">*</span></label><textarea id="e-mot" class="textarea">PIX lançado na parcela errada; pertence ao contrato CTR-2026-0012.</textarea></div>
+          </div>
+          <div class="modal-foot"><button class="btn">Voltar</button><button class="btn btn-danger">Confirmar estorno <span class="pin">3</span></button></div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <section class="mk-notes">
+    <h3>Anotações</h3>
+    <ol>
+      <li>Botão visível só para quem tem permissão de reverter pagamento. <span class="ref">CA-9</span> <span class="novo">PROPOSTA</span></li>
+      <li>Estorno vinculado ao lançamento original, com valor negativo; a tela mostra o antes e depois. Num parcial (tela 2), estornar os R$ 800,00 volta o saldo de R$ 200,00 para R$ 1.000,00. <span class="ref">CA-9 · CT-04 · Cenário de revisão HU-04</span> <span class="novo">PROPOSTA</span></li>
+      <li>Parcela volta a não paga e boleto a Gerado. Se o crédito já tiver sido usado em outra parcela: a definir. Motivo obrigatório: <span class="novo">PROPOSTA</span>. <span class="ref">CT-04</span></li>
+    </ol>
+  </section>
+
+  <!-- ═════════════════════════ TELA 5 ═════════════════════════ -->
+  <div class="mk-screen" id="t5"><h2>5. Erro de data e quitação do contrato</h2><span class="mk-route">POST /financeiro/parcelas/&lt;id&gt;/pagar/</span></div>
+  <div class="app">
+    <nav class="app-nav">
+      <span class="brand"><img src="assets/ms-simbolo-claro.svg" alt="">Gestão de Contratos</span>
+      <span class="item caret">Cobrança</span>
+      <span class="item active caret">Financeiro</span>
+      <span class="item caret">Contratos</span>
+      <span class="item caret">Cadastros</span>
+      <span class="item caret">Notificações</span>
+      <span class="item caret">Ana Souza</span>
+    </nav>
+    <div class="app-body">
+      <div class="grid g-2">
+        <div class="card">
+          <div class="card-head"><h3>Data futura</h3></div>
+          <div class="card-body">
+            <div class="field"><label for="f-data">Data do pagamento <span class="req">*</span></label><input id="f-data" class="input invalid" value="14/12/2026"><span class="field-error">Data de pagamento não pode ser futura. <span class="pin">1</span></span></div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-head"><h3>Última parcela paga</h3></div>
+          <div class="card-body">
+            <div class="alert a-ok" style="margin:0"><span class="ico">✓</span><div><strong>Pagamento registrado. Contrato CTR-2023-0004 quitado.</strong> Todas as parcelas mensais e intermediárias estão pagas. <span class="pin">2</span></div></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <section class="mk-notes">
+    <h3>Anotações</h3>
+    <ol>
+      <li>Hoje é 13/12/2026; data posterior é recusada e o formulário mantém os outros campos. <span class="ref">RN-01 · CT-05</span></li>
+      <li>Verificado após cada pagamento; a parcela de entrada não impede a quitação. <span class="ref">CA-8 · RN-07 · CT-03</span></li>
+    </ol>
+  </section>
+
+</div>
+</body>
+</html>

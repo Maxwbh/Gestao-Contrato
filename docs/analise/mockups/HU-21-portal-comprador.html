@@ -1,0 +1,320 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HU-21 · Portal do Comprador — Acesso e Autoatendimento Digital</title>
+<link rel="stylesheet" href="assets/mockup.css">
+</head>
+<body>
+<div class="mk-doc">
+
+  <header class="mk-header">
+    <div>
+      <div class="mk-id">HU-21 · Portal do Comprador (PWA)</div>
+      <h1>Portal do Comprador — Acesso e Autoatendimento Digital</h1>
+      <div class="mk-meta">Modelo de tela <span class="mk-tag">proposta para validação</span>
+        <a href="../historias-usuario/HU-21.md">Abrir a HU</a><a href="index.html">Todos os modelos</a></div>
+    </div>
+  </header>
+
+  <ul class="mk-screens">
+    <li><a href="#t1">1. Entrar</a></li>
+    <li><a href="#t2">2. Primeiro acesso</a></li>
+    <li><a href="#t3">3. Recuperar a conta</a></li>
+    <li><a href="#t4">4. Início</a></li>
+    <li><a href="#t5">5. Meus contratos e parcelas</a></li>
+    <li><a href="#t6">6. Boletos e 2ª via</a></li>
+  </ul>
+
+  <!-- ═════════════ 1. Login ═════════════ -->
+  <div class="mk-screen" id="t1"><h2>1. Entrar</h2><span class="mk-route">GET/POST /portal/login/</span></div>
+  <div class="phones">
+    <div class="phone" aria-label="Tela de entrada">
+      <div class="phone-bar"></div>
+      <nav class="app-nav portal"><span class="brand"><img src="assets/ms-simbolo-claro.svg" alt="" style="background:var(--ms-marinho);border-radius:6px;padding:3px">Portal do Comprador</span></nav>
+      <div class="app-body stack">
+        <div><h2>Entrar</h2><p class="muted">Entre com seu CPF/CNPJ e senha.</p></div>
+        <div class="field"><label for="l-doc">CPF ou CNPJ</label><input id="l-doc" class="input" placeholder="000.000.000-00 ou 00.000.000/0001-00" value="123.456.789-00"></div>
+        <div class="field"><label for="l-senha">Senha</label><input id="l-senha" type="password" class="input" value="senha-exemplo"></div>
+        <button class="btn btn-primary" style="width:100%;justify-content:center">Entrar <span class="pin">1</span></button>
+        <hr>
+        <div class="card"><div class="card-body stack">
+          <div><span class="strong">Primeiro acesso?</span><br><span class="small muted">Crie sua conta com o CPF/CNPJ e o e-mail do contrato.</span></div>
+          <button class="btn" style="width:100%;justify-content:center">Criar minha conta <span class="pin">2</span></button>
+          <div><span class="strong">Já tem conta e esqueceu a senha?</span></div>
+          <button class="btn btn-ghost" style="width:100%;justify-content:center">Recuperar acesso</button>
+        </div></div>
+      </div>
+    </div>
+
+    <div class="phone" aria-label="Acesso bloqueado">
+      <div class="phone-bar"></div>
+      <nav class="app-nav portal"><span class="brand"><img src="assets/ms-simbolo-claro.svg" alt="" style="background:var(--ms-marinho);border-radius:6px;padding:3px">Portal do Comprador</span></nav>
+      <div class="app-body stack">
+        <div class="alert a-err"><span class="ico">✕</span><div><strong>Acesso bloqueado.</strong> Entre em contato com a imobiliária. <span class="pin">3</span></div></div>
+        <div class="field"><label for="b-doc">CPF ou CNPJ</label><input id="b-doc" class="input" value="987.654.321-00"></div>
+        <div class="field"><label for="b-senha">Senha</label><input id="b-senha" type="password" class="input" value=""></div>
+        <button class="btn btn-primary" style="width:100%;justify-content:center">Entrar</button>
+        <div class="alert a-warn"><span class="ico">⚠</span><div>Muitas tentativas de login. Aguarde 1 minuto e tente novamente. <span class="pin">4</span></div></div>
+      </div>
+    </div>
+  </div>
+  <section class="mk-notes">
+    <h3>Anotações</h3>
+    <ol>
+      <li>Login por CPF/CNPJ + senha. Cada entrada registra IP, navegador, página e horário. <span class="ref">CA-5 · CA-6 · RN-06</span></li>
+      <li>Dois caminhos separados e explicados: "Criar minha conta" (primeiro acesso) e "Recuperar acesso" (já tem conta). Hoje os links são "Criar conta" e "Esqueci minha senha", sem explicação. <span class="ref">Proposta para validação HU-21</span> <span class="novo">PROPOSTA</span></li>
+      <li>Acesso desativado pela imobiliária bloqueia mesmo com senha certa. Texto da HU: "Acesso bloqueado. Entre em contato com a imobiliária."; o código hoje diz "Acesso ao portal foi desativado. Entre em contato com o suporte." — ajustar ao texto da HU. <span class="ref">CA-5 · RN-01 · CT-03</span></li>
+      <li>Limite de tentativas de login (já existe no código). <span class="ref">CA-5</span></li>
+    </ol>
+  </section>
+
+  <!-- ═════════════ 2. Primeiro acesso ═════════════ -->
+  <div class="mk-screen" id="t2"><h2>2. Primeiro acesso (criar conta)</h2><span class="mk-route">GET/POST /portal/cadastro/</span></div>
+  <div class="phones">
+    <div class="phone" aria-label="Formulário de primeiro acesso">
+      <div class="phone-bar"></div>
+      <nav class="app-nav portal"><span class="brand"><img src="assets/ms-simbolo-claro.svg" alt="" style="background:var(--ms-marinho);border-radius:6px;padding:3px">Portal do Comprador</span></nav>
+      <div class="app-body stack">
+        <div><h2>Criar minha conta</h2><p class="muted">Use o CPF/CNPJ do seu contrato.</p></div>
+        <div class="field"><label for="c-doc">CPF ou CNPJ <span class="req">*</span></label><input id="c-doc" class="input" value="123.456.789-00"><span class="hint">Digite apenas números ou com pontuação</span></div>
+        <div class="field"><label for="c-email">E-mail <span class="req">*</span></label><input id="c-email" class="input" value="exemplo@exemplo.com.br"><span class="hint">Informe o mesmo e-mail cadastrado no contrato <span class="pin">1</span></span></div>
+        <div class="field"><label for="c-s1">Senha <span class="req">*</span></label><input id="c-s1" type="password" class="input" value="senha-exemplo"><span class="hint">Mínimo de 6 caracteres</span></div>
+        <div class="field"><label for="c-s2">Confirmar Senha <span class="req">*</span></label><input id="c-s2" type="password" class="input" value="senha-exemplo"></div>
+        <button class="btn btn-primary" style="width:100%;justify-content:center">Criar minha conta <span class="pin">2</span></button>
+        <a class="center small" href="#t1">Já tenho conta — Entrar</a>
+      </div>
+    </div>
+
+    <div class="phone" aria-label="Erros do primeiro acesso">
+      <div class="phone-bar"></div>
+      <nav class="app-nav portal"><span class="brand"><img src="assets/ms-simbolo-claro.svg" alt="" style="background:var(--ms-marinho);border-radius:6px;padding:3px">Portal do Comprador</span></nav>
+      <div class="app-body stack">
+        <div class="field"><label for="e-email">E-mail <span class="req">*</span></label><input id="e-email" class="input invalid" value="outro@exemplo.com.br"><span class="field-error">E-mail não corresponde ao cadastro. Confira o e-mail do contrato ou procure a imobiliária. <span class="pin">3</span></span></div>
+        <hr>
+        <div class="alert a-info"><span class="ico">ℹ</span><div><strong>Você já tem conta no portal.</strong> Não é preciso criar outra.<br>
+          <a href="#t1">Entrar</a> · <a href="#t3">Recuperar acesso</a> <span class="pin">4</span></div></div>
+        <hr>
+        <div class="alert a-err"><span class="ico">✕</span><div>Não encontramos contrato para este documento. Procure a imobiliária. <span class="pin">5</span></div></div>
+      </div>
+    </div>
+  </div>
+  <section class="mk-notes">
+    <h3>Anotações</h3>
+    <ol>
+      <li>O documento precisa existir como comprador com contrato e o e-mail precisa ser igual ao do cadastro; sem e-mail no cadastro, a conta não é criada. <span class="ref">CA-2 · RN-02</span></li>
+      <li>Cria a conta do comprador (nunca uma conta interna), entra direto e abre o Início. Com verificação de e-mail ligada, aparece o aviso "Confirme seu e-mail". <span class="ref">CA-3 · CT-01 · HU-28.5</span></li>
+      <li>E-mail diferente do cadastro: recusa no próprio campo. <span class="ref">CT-02</span></li>
+      <li>Documento que já tem conta: em vez de erro, leva aos caminhos certos (entrar ou recuperar), sem criar novo cadastro. <span class="ref">CA-4 · Cenário de revisão HU-21</span> <span class="novo">PROPOSTA</span></li>
+      <li>Documento sem contrato: mensagem que não revela dados de terceiros. <span class="ref">CA-2 · HU-28.5</span></li>
+    </ol>
+  </section>
+
+  <!-- ═════════════ 3. Recuperação ═════════════ -->
+  <div class="mk-screen" id="t3"><h2>3. Recuperar a conta</h2><span class="mk-route">GET/POST /portal/esqueci-senha/ · /portal/redefinir-senha/&lt;token&gt;/</span></div>
+  <div class="phones">
+    <div class="phone" aria-label="Pedido de recuperação">
+      <div class="phone-bar"></div>
+      <nav class="app-nav portal"><span class="brand"><img src="assets/ms-simbolo-claro.svg" alt="" style="background:var(--ms-marinho);border-radius:6px;padding:3px">Portal do Comprador</span></nav>
+      <div class="app-body stack">
+        <div><h2>Recuperar acesso</h2><p class="muted">Informe seu CPF ou CNPJ para receber o link de redefinição por e-mail.</p></div>
+        <div class="field"><label for="r-doc">CPF ou CNPJ</label><input id="r-doc" class="input" value="123.456.789-00"></div>
+        <button class="btn btn-primary" style="width:100%;justify-content:center">Enviar instruções</button>
+        <div class="alert a-ok"><span class="ico">✓</span><div>Se este documento tiver conta no portal, enviamos um link para o e-mail cadastrado (e•••••@exemplo.com.br). O link vale 1 hora. <span class="pin">1</span></div></div>
+        <p class="small muted">Ainda não tem conta? <a href="#t2">Criar minha conta</a> <span class="pin">2</span></p>
+      </div>
+    </div>
+
+    <div class="phone" aria-label="Definir nova senha">
+      <div class="phone-bar"></div>
+      <nav class="app-nav portal"><span class="brand"><img src="assets/ms-simbolo-claro.svg" alt="" style="background:var(--ms-marinho);border-radius:6px;padding:3px">Portal do Comprador</span></nav>
+      <div class="app-body stack">
+        <div><h2>Nova senha</h2></div>
+        <div class="field"><label for="n-s1">Nova Senha</label><input id="n-s1" type="password" class="input" value="nova-senha"><span class="hint">Mínimo de 8 caracteres</span></div>
+        <div class="field"><label for="n-s2">Confirmar Nova Senha</label><input id="n-s2" type="password" class="input" value="nova-senha"></div>
+        <button class="btn btn-primary" style="width:100%;justify-content:center">Salvar nova senha <span class="pin">3</span></button>
+        <div class="alert a-err"><span class="ico">✕</span><div>Link inválido ou expirado. Solicite um novo link. <span class="pin">4</span></div></div>
+      </div>
+    </div>
+  </div>
+  <section class="mk-notes">
+    <h3>Anotações</h3>
+    <ol>
+      <li>Mesma resposta para documento com ou sem conta, para não revelar quem é cliente; e-mail mostrado mascarado. Hoje a tela usa mensagens diferentes nos dois casos e não mascara o e-mail. <span class="ref">RN-04 · Proposta para validação HU-21</span> <span class="novo">PROPOSTA</span></li>
+      <li>Atalho cruzado para quem entrou no caminho errado. <span class="novo">PROPOSTA</span></li>
+      <li>Após salvar, volta ao login com "Senha redefinida com sucesso! Faça login com a nova senha." A conta é a mesma: os contratos listados são os mesmos de antes, sem novo cadastro. <span class="ref">Cenário de revisão HU-21</span></li>
+      <li>O link vale 1 hora e deixa de valer depois de usado. <span class="ref">já existe no código</span></li>
+    </ol>
+  </section>
+
+  <!-- ═════════════ 4. Início ═════════════ -->
+  <div class="mk-screen" id="t4"><h2>4. Início</h2><span class="mk-route">GET /portal/</span></div>
+  <div class="phones">
+    <div class="phone" aria-label="Início do portal">
+      <div class="phone-bar"></div>
+      <nav class="app-nav portal"><span class="brand"><img src="assets/ms-simbolo-claro.svg" alt="" style="background:var(--ms-marinho);border-radius:6px;padding:3px">Portal do Comprador</span><span class="item">Juliana C.</span></nav>
+      <div class="app-body stack">
+        <div><span class="small muted">Bem-vinda,</span><h2>Juliana Costa Prado</h2></div>
+        <div class="alert a-err"><span class="ico">⚠</span><div><strong>5 parcelas atrasadas</strong><br>Regularize para evitar multas e juros. <span class="pin">1</span></div></div>
+        <div class="grid g-2">
+          <div class="kpi"><div class="label">Contratos</div><div class="value">3</div><div class="sub">2 ativos</div></div>
+          <div class="kpi sucesso"><div class="label">Pagas</div><div class="value">12</div></div>
+          <div class="kpi"><div class="label">Pendentes</div><div class="value">8</div></div>
+          <div class="kpi perigo"><div class="label">Vencidas</div><div class="value">5</div></div>
+        </div>
+        <div class="card"><div class="card-head"><h3>Em Atraso <span class="pin">2</span></h3></div>
+          <div class="card-body" style="padding:0">
+            <table class="table">
+              <thead><tr><th>Parcela</th><th class="right">Valor</th></tr></thead>
+              <tbody>
+                <tr><td>VV-0145 · Parcela 6<br><span class="small err">Venceu 10/10/2026</span></td><td class="right money">R$ 1.200,00</td></tr>
+                <tr><td>VV-0162 · Parcela 5<br><span class="small err">Venceu 05/11/2026</span></td><td class="right money">R$ 950,00</td></tr>
+                <tr><td colspan="2" class="small muted">+ 3 parcelas · <a href="#t6">Ver todos os boletos</a></td></tr>
+              </tbody>
+            </table>
+          </div></div>
+        <div class="card"><div class="card-head"><h3>Próximas Parcelas</h3></div>
+          <div class="card-body" style="padding:0">
+            <table class="table">
+              <thead><tr><th>Parcela</th><th class="right">Valor</th></tr></thead>
+              <tbody>
+                <tr><td>VV-0162 · Parcela 7<br><span class="small muted">Vence 05/01/2027</span></td><td class="right money">R$ 950,00</td></tr>
+                <tr><td>VV-0145 · Parcela 9<br><span class="small muted">Vence 10/01/2027</span></td><td class="right money">R$ 1.200,00</td></tr>
+              </tbody>
+            </table>
+          </div></div>
+      </div>
+      <div style="display:flex;justify-content:space-around;background:#fff;border-top:1px solid var(--ms-linha);padding:8px 4px;font-size:11px"><span class="strong" style="color:var(--ms-azul)">Início</span><span>Contratos</span><span>Boletos</span><span>Histórico</span><span>Meus Dados</span></div>
+    </div>
+  </div>
+  <section class="mk-notes">
+    <h3>Anotações</h3>
+    <ol>
+      <li>Números somados de todos os contratos da compradora (3 contratos: 12 pagas, 8 pendentes, 5 vencidas); faixa vermelha só quando há atraso. <span class="ref">CA-7 · RN-03 · RN-05 · CT-04</span></li>
+      <li>Até 10 vencidas mais antigas, até 5 a vencer em 30 dias e os 5 últimos pagamentos (abaixo, fora do recorte). <span class="ref">CA-7</span></li>
+    </ol>
+  </section>
+
+  <!-- ═════════════ 5. Contratos ═════════════ -->
+  <div class="mk-screen" id="t5"><h2>5. Meus contratos e parcelas do contrato</h2><span class="mk-route">GET /portal/contratos/ · /portal/contratos/&lt;id&gt;/</span></div>
+  <div class="phones">
+    <div class="phone" aria-label="Meus contratos">
+      <div class="phone-bar"></div>
+      <nav class="app-nav portal"><span class="brand"><img src="assets/ms-simbolo-claro.svg" alt="" style="background:var(--ms-marinho);border-radius:6px;padding:3px">Portal do Comprador</span></nav>
+      <div class="app-body stack">
+        <h2>Meus Contratos <span class="pin">1</span></h2>
+        <div class="card"><div class="card-body stack">
+          <div class="row between"><span class="strong">VV-0145</span><span class="badge b-ok">Ativo</span></div>
+          <div class="small">Residencial Vale Verde · Qd. 1 Lt. 04<br>Valor total: R$ 16.400,00</div>
+          <div class="small muted">5 de 12 parcelas pagas · 42%</div>
+          <div class="progress"><span style="width:42%"></span></div>
+          <div class="row between small"><span class="muted">Imobiliária Horizonte</span><a href="#t5">Detalhes</a></div>
+        </div></div>
+        <div class="card"><div class="card-body stack">
+          <div class="row between"><span class="strong">VV-0162</span><span class="badge b-ok">Ativo</span></div>
+          <div class="small">Residencial Vale Verde · Qd. 2 Lt. 17<br>Valor total: R$ 9.500,00</div>
+          <div class="small muted">4 de 10 parcelas pagas · 40%</div>
+          <div class="progress"><span style="width:40%"></span></div>
+        </div></div>
+        <div class="card"><div class="card-body stack">
+          <div class="row between"><span class="strong">VV-0098</span><span class="badge b-azul">Quitado</span></div>
+          <div class="small">Residencial Vale Verde · Qd. 5 Lt. 09<br>Valor total: R$ 6.000,00</div>
+          <div class="progress ok"><span style="width:100%"></span></div>
+        </div></div>
+      </div>
+      <div style="display:flex;justify-content:space-around;background:#fff;border-top:1px solid var(--ms-linha);padding:8px 4px;font-size:11px"><span>Início</span><span class="strong" style="color:var(--ms-azul)">Contratos</span><span>Boletos</span><span>Histórico</span><span>Meus Dados</span></div>
+    </div>
+
+    <div class="phone" aria-label="Detalhe do contrato">
+      <div class="phone-bar"></div>
+      <nav class="app-nav portal"><span class="brand"><img src="assets/ms-simbolo-claro.svg" alt="" style="background:var(--ms-marinho);border-radius:6px;padding:3px">Contrato VV-0145</span></nav>
+      <div class="app-body stack">
+        <div class="small muted">Residencial Vale Verde · Qd. 1 Lt. 04 · Imobiliária Horizonte</div>
+        <div><div class="row between small"><span>Pagamento</span><span class="strong">42% concluído</span></div><div class="progress"><span style="width:42%"></span></div></div>
+        <div class="card"><div class="card-head"><h3>Resumo Financeiro <span class="pin">2</span></h3></div><div class="card-body">
+          <dl class="dl">
+            <dt>Valor Total</dt><dd class="money">R$ 16.400,00</dd>
+            <dt>Entrada</dt><dd class="money">R$ 2.000,00</dd>
+            <dt>Já Pago</dt><dd class="money ok">R$ 6.000,00</dd>
+            <dt>Saldo Devedor</dt><dd class="money">R$ 8.400,00</dd>
+            <dt>Contrato desde</dt><dd>15/04/2026</dd>
+          </dl>
+        </div></div>
+        <div class="card"><div class="card-head"><h3>Parcelas <span class="pin">3</span></h3></div>
+          <div class="card-body" style="padding:0"><table class="table">
+            <thead><tr><th>Nº</th><th>Situação</th><th class="right">Valor</th></tr></thead>
+            <tbody>
+              <tr><td>5</td><td><span class="small ok">Pago em 08/09/2026</span></td><td class="right money">R$ 1.200,00</td></tr>
+              <tr class="linha-erro"><td>6</td><td><span class="small err">Venceu 10/10/2026</span></td><td class="right money">R$ 1.200,00</td></tr>
+              <tr class="linha-erro"><td>7</td><td><span class="small err">Venceu 10/11/2026</span></td><td class="right money">R$ 1.200,00</td></tr>
+              <tr class="linha-erro"><td>8</td><td><span class="small err">Venceu 10/12/2026</span></td><td class="right money">R$ 1.200,00</td></tr>
+              <tr><td>9</td><td><span class="small muted">Vence 10/01/2027</span></td><td class="right money">R$ 1.200,00</td></tr>
+            </tbody>
+          </table></div></div>
+        <a class="small" href="#t5">Ver Linha do Tempo deste Contrato</a>
+      </div>
+    </div>
+  </div>
+  <section class="mk-notes">
+    <h3>Anotações</h3>
+    <ol>
+      <li>Todos os contratos da compradora (ativos, quitados e cancelados), com progresso e situação. Só aparecem contratos dela; o endereço de outro contrato dá "não encontrado". <span class="ref">CA-8 · CA-9 · CA-11 · RN-03</span></li>
+      <li>R$ 2.000,00 de entrada + R$ 6.000,00 pagos (5 × R$ 1.200,00) + R$ 8.400,00 de saldo (7 × R$ 1.200,00) = R$ 16.400,00. <span class="ref">CA-10</span></li>
+      <li>Parcelas em ordem de número; se houver intermediárias, aparecem num bloco separado abaixo. <span class="ref">CA-10 · RN-07</span></li>
+    </ol>
+  </section>
+
+  <!-- ═════════════ 6. Boletos ═════════════ -->
+  <div class="mk-screen" id="t6"><h2>6. Meus boletos e 2ª via</h2><span class="mk-route">GET /portal/boletos/?status=vencidos · /portal/api/boletos/&lt;id&gt;/segunda-via/</span></div>
+  <div class="phones">
+    <div class="phone" aria-label="Meus boletos">
+      <div class="phone-bar"></div>
+      <nav class="app-nav portal"><span class="brand"><img src="assets/ms-simbolo-claro.svg" alt="" style="background:var(--ms-marinho);border-radius:6px;padding:3px">Meus Boletos</span></nav>
+      <div class="app-body stack">
+        <div class="tabs"><span class="tab">Todos</span><span class="tab">A pagar</span><span class="tab active">Vencidos (5)</span><span class="tab">Pagos</span></div>
+        <div class="card"><div class="card-body" style="padding:0"><table class="table">
+          <thead><tr><th>Parcela</th><th class="right">Ação</th></tr></thead>
+          <tbody>
+            <tr><td>VV-0145 · 6<br><span class="small err">Venceu 10/10/2026 · R$ 1.200,00</span></td><td class="right"><button class="btn btn-sm btn-primary">2ª Via</button> <span class="pin">1</span></td></tr>
+            <tr><td>VV-0162 · 5<br><span class="small err">Venceu 05/11/2026 · R$ 950,00</span></td><td class="right"><button class="btn btn-sm btn-primary">2ª Via</button></td></tr>
+            <tr><td>VV-0145 · 7<br><span class="small err">Venceu 10/11/2026 · R$ 1.200,00</span></td><td class="right"><button class="btn btn-sm btn-primary">2ª Via</button></td></tr>
+            <tr><td>VV-0162 · 6<br><span class="small err">Venceu 05/12/2026 · R$ 950,00</span></td><td class="right"><button class="btn btn-sm btn-primary">2ª Via</button></td></tr>
+            <tr><td>VV-0145 · 8<br><span class="small err">Venceu 10/12/2026 · R$ 1.200,00</span></td><td class="right"><button class="btn btn-sm btn-primary">2ª Via</button><br><button class="btn btn-sm btn-ghost">Enviar comprovante</button></td></tr>
+          </tbody>
+        </table></div></div>
+        <p class="small muted">20 por página. <span class="pin">2</span></p>
+      </div>
+      <div style="display:flex;justify-content:space-around;background:#fff;border-top:1px solid var(--ms-linha);padding:8px 4px;font-size:11px"><span>Início</span><span>Contratos</span><span class="strong" style="color:var(--ms-azul)">Boletos</span><span>Histórico</span><span>Meus Dados</span></div>
+    </div>
+
+    <div class="phone" aria-label="2ª via aberta">
+      <div class="phone-bar"></div>
+      <nav class="app-nav portal"><span class="brand"><img src="assets/ms-simbolo-claro.svg" alt="" style="background:var(--ms-marinho);border-radius:6px;padding:3px">Meus Boletos</span></nav>
+      <div class="modal-stage" style="border-radius:0;padding:120px 10px 16px">
+        <div class="modal">
+          <div class="modal-head"><h3>2ª via — VV-0145 · Parcela 6</h3></div>
+          <div class="modal-body stack">
+            <div class="field"><label for="ld">Linha digitável</label><input id="ld" class="input mono" readonly value="10499.12345 67890.123456 78901.234567 8 12345000120000"></div>
+            <button class="btn" style="width:100%;justify-content:center">Copiar linha digitável <span class="pin">3</span></button>
+            <button class="btn btn-primary" style="width:100%;justify-content:center">⤓ Baixar boleto (PDF)</button>
+            <button class="btn btn-ghost" style="width:100%;justify-content:center">Ver boleto na tela</button>
+          </div>
+        </div>
+        <div class="alert a-info" style="margin:16px 0 0"><span class="ico">ℹ</span><div>Parcela paga não tem 2ª via: o botão não aparece. <span class="pin">4</span></div></div>
+      </div>
+    </div>
+  </div>
+  <section class="mk-notes">
+    <h3>Anotações</h3>
+    <ol>
+      <li>Botão disponível para boleto já emitido (gerado, registrado ou vencido). Se a 2ª via de parcela vencida traz valor com encargos do dia: a definir (a HU-21 não diz). <span class="ref">CA-12 · CA-13</span></li>
+      <li>Filtros Todos / A pagar / Vencidos / Pagos, com paginação de 20. <span class="ref">CA-12</span></li>
+      <li>Linha digitável vem da API com limite de 10 pedidos por minuto; o PDF baixa como arquivo ou abre na tela. <span class="ref">CA-14 · CA-21 · CT-06</span></li>
+      <li>Parcela paga ou de outro comprador: não encontrado. <span class="ref">CA-15 · CT-05 · CT-07</span></li>
+    </ol>
+  </section>
+
+</div>
+</body>
+</html>

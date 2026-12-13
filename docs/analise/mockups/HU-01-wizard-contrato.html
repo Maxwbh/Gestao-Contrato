@@ -1,0 +1,359 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HU-01 · Criação de contrato (assistente)</title>
+<link rel="stylesheet" href="assets/mockup.css">
+</head>
+<body>
+<div class="mk-doc">
+
+  <header class="mk-header">
+    <div>
+      <div class="mk-id">HU-01 · Contratos</div>
+      <h1>Criação de contrato (assistente em etapas)</h1>
+      <div class="mk-meta">Modelo de tela <span class="mk-tag">proposta para validação</span>
+        <a href="../historias-usuario/HU-01.md">Abrir a HU</a><a href="index.html">Todos os modelos</a></div>
+    </div>
+  </header>
+
+  <ul class="mk-screens">
+    <li><a href="#t1">1. Retomar cadastro em andamento</a></li>
+    <li><a href="#t2">2. Etapa 1 · Dados básicos (com erros)</a></li>
+    <li><a href="#t3">3. Etapa 2 · Juros</a></li>
+    <li><a href="#t4">4. Etapa 3 · Intermediárias (limite de 80%)</a></li>
+    <li><a href="#t5">5. Etapa 4 · Confirmar</a></li>
+  </ul>
+
+  <!-- ═════════════════════════ TELA 1 ═════════════════════════ -->
+  <div class="mk-screen" id="t1"><h2>1. Retomar cadastro em andamento</h2><span class="mk-route">GET /contratos/wizard/</span></div>
+  <div class="app">
+    <nav class="app-nav">
+      <span class="brand"><img src="assets/ms-simbolo-claro.svg" alt="">Gestão de Contratos</span>
+      <span class="item caret">Cobrança</span>
+      <span class="item caret">Financeiro</span>
+      <span class="item active caret">Contratos</span>
+      <span class="item caret">Cadastros</span>
+      <span class="item caret">Notificações</span>
+      <span class="item caret">Ana Souza</span>
+    </nav>
+    <div class="app-body">
+      <div class="breadcrumb"><span>Contratos</span><span>Novo contrato</span></div>
+      <div class="page-head">
+        <div><h1>Novo contrato</h1><p>Cadastre o contrato em 4 etapas. Nada é gravado como contrato até você confirmar na última etapa.</p></div>
+      </div>
+
+      <div class="card">
+        <div class="card-head"><h3>Você tem um cadastro em andamento <span class="pin">1</span></h3><span class="badge b-info">Rascunho</span></div>
+        <div class="card-body">
+          <div class="table-wrap">
+            <table class="table">
+              <thead><tr><th>Contrato</th><th>Comprador / Imóvel</th><th>Parou em</th><th>Última gravação <span class="pin">2</span></th><th class="right">Ações</th></tr></thead>
+              <tbody>
+                <tr>
+                  <td class="strong">CTR-2026-0042</td>
+                  <td>Marcos Antônio Ribeiro<br><span class="muted small">Residencial Vale Verde · Quadra 7 · Lote 12</span></td>
+                  <td><span class="badge b-azul">Etapa 3 de 4 · Intermediárias</span></td>
+                  <td class="nowrap">13/12/2026 às 10:42<br><span class="muted small">por Ana Souza</span></td>
+                  <td class="right"><div class="actions" style="justify-content:flex-end"><button class="btn btn-sm btn-danger">Descartar</button><button class="btn btn-sm btn-primary">Continuar de onde parei <span class="pin">3</span></button></div></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <p class="small muted" style="margin-top:12px">Imobiliária: <strong>Imobiliária Horizonte</strong>. Rascunhos ficam visíveis só para quem os começou, dentro da mesma imobiliária.</p>
+        </div>
+        <div class="card-foot"><button class="btn">Começar um contrato novo <span class="pin">4</span></button></div>
+      </div>
+    </div>
+  </div>
+  <section class="mk-notes">
+    <h3>Anotações</h3>
+    <ol>
+      <li>Hoje os dados ficam só na sessão do navegador (<code>wizard_contrato</code>) e um aviso "Rascunho encontrado" aparece apenas na etapa 1, no mesmo navegador. Proposta: guardar o rascunho no servidor, por operador e por imobiliária, e mostrá-lo na entrada do assistente. <span class="ref">CA-2 · Proposta para validação</span> <span class="novo">PROPOSTA</span></li>
+      <li>Data e hora da última gravação e quem gravou. A gravação acontece a cada etapa concluída com dados válidos. <span class="ref">Proposta para validação</span> <span class="novo">PROPOSTA</span></li>
+      <li>Abre direto a etapa em que o operador parou (aqui, Intermediárias) com as etapas 1 e 2 já preenchidas. Dados de uma etapa que não passou na validação não são guardados. <span class="ref">Cenário de revisão HU-01</span> <span class="novo">PROPOSTA</span></li>
+      <li>Começar novo não apaga o rascunho existente. Quantos rascunhos por operador e por quanto tempo ficam guardados: a definir. <span class="novo">PROPOSTA</span></li>
+    </ol>
+  </section>
+
+  <!-- ═════════════════════════ TELA 2 ═════════════════════════ -->
+  <div class="mk-screen" id="t2"><h2>2. Etapa 1 · Dados básicos (com erros de validação)</h2><span class="mk-route">POST /contratos/wizard/basico/</span></div>
+  <div class="app">
+    <nav class="app-nav">
+      <span class="brand"><img src="assets/ms-simbolo-claro.svg" alt="">Gestão de Contratos</span>
+      <span class="item caret">Cobrança</span>
+      <span class="item caret">Financeiro</span>
+      <span class="item active caret">Contratos</span>
+      <span class="item caret">Cadastros</span>
+      <span class="item caret">Notificações</span>
+      <span class="item caret">Ana Souza</span>
+    </nav>
+    <div class="app-body">
+      <div class="breadcrumb"><span>Contratos</span><span>Novo contrato</span></div>
+      <div class="stepper">
+        <div class="step current"><span class="n">1</span>Dados básicos</div>
+        <div class="step"><span class="n">2</span>Juros</div>
+        <div class="step"><span class="n">3</span>Intermediárias</div>
+        <div class="step"><span class="n">4</span>Confirmar</div>
+      </div>
+
+      <div class="alert a-err"><span class="ico">⚠</span><div><strong>Corrija 2 campos para continuar.</strong> Os demais dados foram mantidos. <span class="pin">1</span></div></div>
+
+      <div class="split">
+        <div class="card">
+          <div class="card-head"><h3>Partes e imóvel</h3></div>
+          <div class="card-body">
+            <div class="grid g-3">
+              <div class="field"><label for="b-imob">Imobiliária/Beneficiário <span class="req">*</span></label><select id="b-imob" class="select"><option>Imobiliária Horizonte</option></select></div>
+              <div class="field"><label for="b-comp">Comprador <span class="req">*</span></label><select id="b-comp" class="select"><option>Marcos Antônio Ribeiro · 123.456.789-00</option></select></div>
+              <div class="field"><label for="b-imov">Imóvel <span class="req">*</span></label><select id="b-imov" class="select"><option>Residencial Vale Verde · Quadra 7 · Lote 12</option></select><span class="hint">Só imóveis disponíveis.</span></div>
+            </div>
+            <hr>
+            <div class="grid g-3">
+              <div class="field"><label for="b-num">Número do contrato <span class="req">*</span></label><input id="b-num" class="input invalid" value="CTR-2026-0041"><span class="field-error">Já existe um contrato com este número nesta imobiliária. <span class="pin">2</span></span></div>
+              <div class="field"><label for="b-data">Data do contrato <span class="req">*</span></label><input id="b-data" class="input" value="13/12/2026"></div>
+              <div class="field"><label for="b-pv">Data do primeiro vencimento <span class="req">*</span></label><input id="b-pv" class="input" value="10/01/2027"></div>
+              <div class="field"><label for="b-vt">Valor total do contrato <span class="req">*</span></label><input id="b-vt" class="input" value="R$ 100.000,00"></div>
+              <div class="field"><label for="b-ve">Valor de entrada</label><input id="b-ve" class="input invalid" value="R$ 100.000,00"><span class="field-error">Entrada não pode ser maior ou igual ao valor total. <span class="pin">3</span></span></div>
+              <div class="field"><label for="b-np">Número de parcelas <span class="req">*</span></label><input id="b-np" class="input" value="120"><span class="hint">De 1 a 360 meses.</span></div>
+              <div class="field"><label for="b-dia">Dia de vencimento <span class="req">*</span></label><input id="b-dia" class="input" value="10"><span class="hint">1 a 31. Em meses curtos vence no último dia.</span></div>
+              <div class="field"><label for="b-amort">Sistema de amortização <span class="req">*</span></label><select id="b-amort" class="select"><option>Tabela Price (prestação fixa por ciclo)</option><option>SAC (amortização constante, prestação decrescente)</option></select></div>
+            </div>
+            <hr>
+            <h3 style="margin-bottom:8px">Atraso e reajuste</h3>
+            <div class="grid g-4">
+              <div class="field"><label for="b-jm">Juros de mora (% a.m.)</label><input id="b-jm" class="input" value="1,00"></div>
+              <div class="field"><label for="b-mu">Multa (%)</label><input id="b-mu" class="input" value="2,00"></div>
+              <div class="field"><label for="b-ind">Índice de correção</label><select id="b-ind" class="select"><option>IPCA</option><option>IGP-M</option><option>INCC</option><option>IGP-DI</option><option>INPC</option><option>TR</option><option>SELIC</option><option>Valor fixo (sem correção)</option></select></div>
+              <div class="field"><label for="b-prazo">Reajustar a cada (meses)</label><input id="b-prazo" class="input" value="12"><span class="hint">1 a 120. Padrão: 12.</span></div>
+              <div class="field"><label for="b-fb">Índice substituto</label><select id="b-fb" class="select"><option>INPC</option></select></div>
+              <div class="field"><label for="b-sp">Spread de reajuste (p.p.)</label><input id="b-sp" class="input" value="0,0000"></div>
+              <div class="field"><label for="b-piso">Piso de reajuste (%)</label><input id="b-piso" class="input" placeholder="sem piso"></div>
+              <div class="field"><label for="b-teto">Teto de reajuste (%)</label><input id="b-teto" class="input" placeholder="sem teto"></div>
+            </div>
+          </div>
+          <div class="card-foot"><button class="btn">Cancelar</button><button class="btn btn-primary">Próximo: Juros →</button></div>
+        </div>
+
+        <div class="stack">
+          <div class="kpi destaque"><div class="label">Valor financiado</div><div class="value">R$ 0,00</div><div class="sub">Valor total − entrada <span class="pin">4</span></div></div>
+          <div class="card"><div class="card-body small">
+            <p class="strong">Como fica o reajuste</p>
+            <p class="muted">Parcelas 1 a 12 formam o ciclo 1 e não são reajustadas. A cada 12 parcelas começa um novo ciclo, reajustado pelo IPCA.</p>
+            <p class="muted" style="margin:0">Com "Valor fixo" o contrato nunca é reajustado e o boleto nunca fica bloqueado por reajuste. <span class="pin">5</span></p>
+          </div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <section class="mk-notes">
+    <h3>Anotações</h3>
+    <ol>
+      <li>O erro aparece no próprio campo e o resto do formulário continua preenchido. <span class="ref">DoD "erro sem perder dados"</span></li>
+      <li>O número é sugerido no formato CTR-ANO-SEQUÊNCIA e pode ser alterado, mas é único por imobiliária. <span class="ref">RN-01 · CT-04</span></li>
+      <li>Entrada precisa ser menor que o valor total. <span class="ref">RN-02 · CT-03</span></li>
+      <li>Calculado na hora; com os valores corretos (R$ 100.000,00 − R$ 20.000,00) mostra R$ 80.000,00. <span class="ref">RN-03</span></li>
+      <li>Texto de apoio já previsto nas regras do contrato; ciclo = (nº da parcela − 1) ÷ prazo + 1. <span class="ref">RN-04 · RN-08</span></li>
+    </ol>
+  </section>
+
+  <!-- ═════════════════════════ TELA 3 ═════════════════════════ -->
+  <div class="mk-screen" id="t3"><h2>3. Etapa 2 · Juros por ciclo (opcional)</h2><span class="mk-route">GET /contratos/wizard/juros/</span></div>
+  <div class="app">
+    <nav class="app-nav">
+      <span class="brand"><img src="assets/ms-simbolo-claro.svg" alt="">Gestão de Contratos</span>
+      <span class="item caret">Cobrança</span>
+      <span class="item caret">Financeiro</span>
+      <span class="item active caret">Contratos</span>
+      <span class="item caret">Cadastros</span>
+      <span class="item caret">Notificações</span>
+      <span class="item caret">Ana Souza</span>
+    </nav>
+    <div class="app-body">
+      <div class="breadcrumb"><span>Contratos</span><span>Novo contrato</span><span>CTR-2026-0042</span></div>
+      <div class="stepper">
+        <div class="step done"><span class="n">✓</span>Dados básicos</div>
+        <div class="step current"><span class="n">2</span>Juros</div>
+        <div class="step"><span class="n">3</span>Intermediárias</div>
+        <div class="step"><span class="n">4</span>Confirmar</div>
+      </div>
+      <div class="alert a-info"><span class="ico">i</span><div>Informe a taxa de juros de cada faixa de ciclos. Deixe "Até o ciclo" em branco para valer até o fim do contrato. <strong>Etapa opcional:</strong> sem faixas, as parcelas não têm juros embutidos (modo simples). <span class="pin">1</span></div></div>
+
+      <div class="card">
+        <div class="card-head"><h3>Tabela de juros do contrato</h3><span class="badge">1 faixa</span></div>
+        <div class="table-wrap">
+          <table class="table">
+            <thead><tr><th>Do ciclo</th><th>Até o ciclo</th><th>Parcelas</th><th class="right">Juros (% a.m.)</th><th>Observações</th><th></th></tr></thead>
+            <tbody>
+              <tr>
+                <td><label for="j-ini" style="position:absolute;left:-9999px">Do ciclo</label><input id="j-ini" class="input" value="1" style="max-width:80px"></td>
+                <td><label for="j-fim" style="position:absolute;left:-9999px">Até o ciclo</label><input id="j-fim" class="input" placeholder="(em aberto)" style="max-width:120px"></td>
+                <td class="muted nowrap">1 a 120 <span class="pin">2</span></td>
+                <td class="right"><label for="j-tx" style="position:absolute;left:-9999px">Juros</label><input id="j-tx" class="input right" value="0,6000" style="max-width:110px"></td>
+                <td><label for="j-obs" style="position:absolute;left:-9999px">Observações</label><input id="j-obs" class="input" placeholder="Opcional"></td>
+                <td><button class="btn btn-sm btn-ghost">Remover</button></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="card-foot" style="justify-content:space-between"><button class="btn btn-sm">+ Adicionar faixa</button><span class="small muted">Ex.: ciclo 1 a 0%, ciclos 2 a 6 a 0,60%, ciclo 7 em diante a 0,85%.</span></div>
+      </div>
+
+      <div class="row between" style="margin-top:16px">
+        <button class="btn">← Voltar</button>
+        <div class="actions"><button class="btn btn-ghost">Pular (sem juros)</button><button class="btn btn-primary">Próximo: Intermediárias →</button></div>
+      </div>
+    </div>
+  </div>
+  <section class="mk-notes">
+    <h3>Anotações</h3>
+    <ol>
+      <li>Cada faixa vira um registro de juros por ciclo do contrato; sem faixa, o sistema opera em modo simples. <span class="ref">CA-4</span></li>
+      <li>Mostra as parcelas cobertas pela faixa, para o operador conferir sem fazer conta (prazo de reajuste 12). <span class="ref">RN-08</span></li>
+    </ol>
+  </section>
+
+  <!-- ═════════════════════════ TELA 4 ═════════════════════════ -->
+  <div class="mk-screen" id="t4"><h2>4. Etapa 3 · Intermediárias (soma acima do limite)</h2><span class="mk-route">POST /contratos/wizard/intermediarias/</span></div>
+  <div class="app">
+    <nav class="app-nav">
+      <span class="brand"><img src="assets/ms-simbolo-claro.svg" alt="">Gestão de Contratos</span>
+      <span class="item caret">Cobrança</span>
+      <span class="item caret">Financeiro</span>
+      <span class="item active caret">Contratos</span>
+      <span class="item caret">Cadastros</span>
+      <span class="item caret">Notificações</span>
+      <span class="item caret">Ana Souza</span>
+    </nav>
+    <div class="app-body">
+      <div class="breadcrumb"><span>Contratos</span><span>Novo contrato</span><span>CTR-2026-0042</span></div>
+      <div class="stepper">
+        <div class="step done"><span class="n">✓</span>Dados básicos</div>
+        <div class="step done"><span class="n">✓</span>Juros</div>
+        <div class="step current"><span class="n">3</span>Intermediárias</div>
+        <div class="step"><span class="n">4</span>Confirmar</div>
+      </div>
+
+      <div class="tabs" role="tablist" aria-label="Como cadastrar as intermediárias">
+        <span class="tab">Padrão (por intervalo)</span>
+        <span class="tab active">Manual (datas e valores) <span class="pin">1</span></span>
+        <span class="tab">Nenhuma</span>
+      </div>
+
+      <div class="alert a-err"><span class="ico">⚠</span><div><strong>A soma das intermediárias passa do limite.</strong> Soma informada R$ 70.000,00; o máximo é 80% do valor financiado, R$ 64.000,00. Reduza R$ 6.000,00 ou escolha "Nenhuma". <span class="pin">2</span></div></div>
+
+      <div class="card">
+        <div class="table-wrap">
+          <table class="table">
+            <thead><tr><th>Seq.</th><th>Mês</th><th class="right">Valor (R$)</th><th></th></tr></thead>
+            <tbody>
+              <tr class="linha-erro"><td>1</td><td><label for="i-m1" style="position:absolute;left:-9999px">Mês da intermediária 1</label><input id="i-m1" class="input" value="12 · dez/2027" style="max-width:160px"></td><td class="right"><label for="i-v1" style="position:absolute;left:-9999px">Valor da intermediária 1</label><input id="i-v1" class="input right" value="35.000,00" style="max-width:140px"></td><td><button class="btn btn-sm btn-ghost">Remover</button></td></tr>
+              <tr class="linha-erro"><td>2</td><td><label for="i-m2" style="position:absolute;left:-9999px">Mês da intermediária 2</label><input id="i-m2" class="input" value="24 · dez/2028" style="max-width:160px"></td><td class="right"><label for="i-v2" style="position:absolute;left:-9999px">Valor da intermediária 2</label><input id="i-v2" class="input right" value="35.000,00" style="max-width:140px"></td><td><button class="btn btn-sm btn-ghost">Remover</button></td></tr>
+            </tbody>
+            <tfoot><tr><td colspan="2">Soma</td><td class="right err">R$ 70.000,00</td><td></td></tr></tfoot>
+          </table>
+        </div>
+        <div class="card-body">
+          <div class="grid g-3">
+            <div class="kpi"><div class="label">Valor financiado</div><div class="value">R$ 80.000,00</div></div>
+            <div class="kpi"><div class="label">Limite (80%)</div><div class="value">R$ 64.000,00</div></div>
+            <div class="kpi perigo"><div class="label">Soma informada</div><div class="value">R$ 70.000,00</div><div class="sub">87,5% do financiado</div></div>
+          </div>
+        </div>
+        <div class="card-foot" style="justify-content:space-between"><button class="btn btn-sm">+ Adicionar intermediária</button><span class="small muted">Rascunho salvo às 10:42 (etapas 1 e 2). <span class="pin">3</span></span></div>
+      </div>
+
+      <div class="row between" style="margin-top:16px">
+        <button class="btn">← Voltar</button>
+        <button class="btn btn-primary">Próximo: Confirmar →</button>
+      </div>
+    </div>
+  </div>
+  <section class="mk-notes">
+    <h3>Anotações</h3>
+    <ol>
+      <li>Três modos: Padrão (valor, mês da primeira, intervalo e quantidade), Manual (lista de meses e valores) e Nenhuma. <span class="ref">CA-5</span></li>
+      <li>Limite de 80% sobre o valor financiado (valor total − entrada). A mensagem diz quanto reduzir. <span class="ref">RN-03 · CT-05</span></li>
+      <li>Indicação de rascunho gravado: a etapa com erro não é gravada; ao retomar, volta para esta etapa com os dados das etapas 1 e 2. <span class="ref">Cenário de revisão HU-01</span> <span class="novo">PROPOSTA</span></li>
+    </ol>
+  </section>
+
+  <!-- ═════════════════════════ TELA 5 ═════════════════════════ -->
+  <div class="mk-screen" id="t5"><h2>5. Etapa 4 · Revisar e confirmar</h2><span class="mk-route">GET /contratos/wizard/preview/</span></div>
+  <div class="app">
+    <nav class="app-nav">
+      <span class="brand"><img src="assets/ms-simbolo-claro.svg" alt="">Gestão de Contratos</span>
+      <span class="item caret">Cobrança</span>
+      <span class="item caret">Financeiro</span>
+      <span class="item active caret">Contratos</span>
+      <span class="item caret">Cadastros</span>
+      <span class="item caret">Notificações</span>
+      <span class="item caret">Ana Souza</span>
+    </nav>
+    <div class="app-body">
+      <div class="breadcrumb"><span>Contratos</span><span>Novo contrato</span><span>CTR-2026-0042</span></div>
+      <div class="stepper">
+        <div class="step done"><span class="n">✓</span>Dados básicos</div>
+        <div class="step done"><span class="n">✓</span>Juros</div>
+        <div class="step done"><span class="n">✓</span>Intermediárias</div>
+        <div class="step current"><span class="n">4</span>Confirmar</div>
+      </div>
+      <div class="alert a-info"><span class="ico">i</span><div>Confira os números. <strong>Nada foi gravado como contrato ainda</strong>; o contrato e as parcelas só são criados ao clicar em "Criar contrato". <span class="pin">1</span></div></div>
+
+      <div class="grid g-4">
+        <div class="kpi"><div class="label">Valor total</div><div class="value">R$ 100.000,00</div></div>
+        <div class="kpi"><div class="label">Entrada</div><div class="value">R$ 20.000,00</div></div>
+        <div class="kpi destaque"><div class="label">Financiado</div><div class="value">R$ 80.000,00</div></div>
+        <div class="kpi"><div class="label">Intermediárias</div><div class="value">0</div><div class="sub">R$ 0,00 · modo Nenhuma</div></div>
+        <div class="kpi sucesso"><div class="label">Prestação ciclo 1 <span class="pin">2</span></div><div class="value">R$ 937,13</div><div class="sub">Tabela Price · 0,60% a.m. · estimada</div></div>
+        <div class="kpi"><div class="label">Prestação último ciclo</div><div class="value">R$ 937,13</div><div class="sub">antes dos reajustes de IPCA</div></div>
+        <div class="kpi"><div class="label">Parcelas</div><div class="value">120×</div><div class="sub">10/01/2027 a 10/12/2036</div></div>
+        <div class="kpi"><div class="label">Reajuste</div><div class="value">IPCA</div><div class="sub">a cada 12 meses · 10 ciclos</div></div>
+      </div>
+
+      <div class="grid g-2" style="margin-top:16px">
+        <div class="card">
+          <div class="card-head"><h3>Dados básicos</h3><button class="btn btn-sm btn-ghost">Editar</button></div>
+          <div class="card-body">
+            <dl class="dl">
+              <dt>Contrato</dt><dd>CTR-2026-0042</dd>
+              <dt>Comprador</dt><dd>Marcos Antônio Ribeiro · 123.456.789-00</dd>
+              <dt>Imóvel</dt><dd>Residencial Vale Verde · Quadra 7 · Lote 12</dd>
+              <dt>Data do contrato</dt><dd>13/12/2026</dd>
+              <dt>1º vencimento</dt><dd>10/01/2027 (todo dia 10)</dd>
+              <dt>Atraso</dt><dd>Multa 2,00% · juros 1,00% a.m.</dd>
+            </dl>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-head"><h3>Juros e intermediárias</h3><button class="btn btn-sm btn-ghost">Editar</button></div>
+          <div class="card-body">
+            <dl class="dl">
+              <dt>Juros</dt><dd>Ciclo 1 em diante: 0,60% a.m.</dd>
+              <dt>Intermediárias</dt><dd>Nenhuma</dd>
+            </dl>
+            <p class="small" style="margin-top:12px"><a href="HU-02-parcelas.html#t1">Ver tabela de parcelas (prévia) →</a> <span class="pin">3</span></p>
+          </div>
+        </div>
+      </div>
+
+      <div class="row between" style="margin-top:16px">
+        <button class="btn">← Voltar</button>
+        <button class="btn btn-success">Criar contrato <span class="pin">4</span></button>
+      </div>
+    </div>
+  </div>
+  <section class="mk-notes">
+    <h3>Anotações</h3>
+    <ol>
+      <li>A prévia não grava nada no banco. <span class="ref">CA-6 · DoD</span></li>
+      <li>PMT = 80.000 × 0,006 ÷ (1 − 1,006<sup>−120</sup>) = R$ 937,13. Com SAC o cartão mostra 1ª prestação R$ 1.146,67 e última R$ 670,27. <span class="ref">RN-06 · RN-07</span></li>
+      <li>Abre a prévia parcela a parcela (amortização, juros e saldo), sem gravar. Detalhada na HU-02. <span class="ref">HU-02 CA-6</span></li>
+      <li>Grava tudo numa única transação (contrato, juros, intermediárias, parcelas e amortização) e abre o contrato criado em <code>/contratos/&lt;id&gt;/</code>. O botão fica travado após o 1º clique; um segundo envio do mesmo rascunho (duplo clique ou outra aba) abre o contrato já criado, sem gerar outro, e o rascunho é apagado. <span class="ref">CA-7 · CA-8 · Cenário de revisão HU-01</span> <span class="novo">PROPOSTA</span></li>
+    </ol>
+  </section>
+
+</div>
+</body>
+</html>

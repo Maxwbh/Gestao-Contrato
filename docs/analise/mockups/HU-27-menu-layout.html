@@ -1,126 +1,244 @@
-<!DOCTYPE html>
-<html class="light" lang="pt-BR"><head>
-<meta charset="utf-8"/>
-<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
-<title>Menu — Cobrança (HU-27) | ContractHub</title>
-<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&amp;family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
-<style>
-  .material-symbols-outlined { font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24; vertical-align: middle; }
-  body { font-family: Inter, sans-serif; }
-</style>
-<script>
-  tailwind.config = { theme: { extend: { colors: {
-    "primary": "#091426", "primary-2": "#0b1c30", "secondary": "#0058be", "success": "#22c55e",
-    "warning": "#f59e0b", "danger": "#ef4444", "ink": "#0b1c30",
-    "surface-border": "#e2e8f0", "background": "#f8f9ff", "muted": "#64748b",
-    "hover": "#eff4ff"
-  }, borderRadius: { "xl": "0.5rem", "full": "0.75rem" } } } };
-</script>
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HU-27 · Menu por rotina</title>
+<link rel="stylesheet" href="assets/mockup.css">
 </head>
-<body class="bg-background text-ink">
+<body>
+<div class="mk-doc">
 
-<!-- ===== NAVBAR (topo, escuro — ContractHub) ===== -->
-<header class="bg-primary text-white">
-  <div class="max-w-[1280px] mx-auto px-4 h-14 flex items-center gap-1">
-    <div class="flex items-center gap-2 font-bold text-[1.05rem] mr-4">
-      <span class="material-symbols-outlined">contract</span> Gestão de Contratos
+  <header class="mk-header">
+    <div>
+      <div class="mk-id">HU-27 · Navegação</div>
+      <h1>Menu orientado à rotina e por perfil</h1>
+      <div class="mk-meta">Modelo de tela <span class="mk-tag">proposta para validação</span>
+        <a href="../historias-usuario/HU-27.md">Abrir a HU</a><a href="index.html">Todos os modelos</a></div>
     </div>
-    <nav class="flex items-center gap-1 text-sm">
-      <a class="px-3 py-2 rounded hover:bg-white/10 flex items-center gap-1" href="#"><span class="material-symbols-outlined text-[18px]">dashboard</span> Dashboard</a>
-      <!-- Cobrança (ATIVO + aberto) -->
-      <a class="px-3 py-2 rounded bg-white/10 font-semibold flex items-center gap-1 relative" href="#" style="box-shadow: inset 0 -3px 0 #2170e4">
-        <span class="material-symbols-outlined text-[18px]">payments</span> Cobrança
-        <span class="material-symbols-outlined text-[18px]">arrow_drop_down</span>
-      </a>
-      <a class="px-3 py-2 rounded hover:bg-white/10 flex items-center gap-1" href="#"><span class="material-symbols-outlined text-[18px]">attach_money</span> Financeiro <span class="material-symbols-outlined text-[18px]">arrow_drop_down</span></a>
-      <a class="px-3 py-2 rounded hover:bg-white/10 flex items-center gap-1" href="#"><span class="material-symbols-outlined text-[18px]">description</span> Contratos <span class="material-symbols-outlined text-[18px]">arrow_drop_down</span></a>
-      <a class="px-3 py-2 rounded hover:bg-white/10 flex items-center gap-1" href="#"><span class="material-symbols-outlined text-[18px]">database</span> Cadastros <span class="material-symbols-outlined text-[18px]">arrow_drop_down</span></a>
-      <a class="px-3 py-2 rounded hover:bg-white/10 flex items-center gap-1" href="#"><span class="material-symbols-outlined text-[18px]">notifications</span> Notificações <span class="material-symbols-outlined text-[18px]">arrow_drop_down</span></a>
+  </header>
+
+  <ul class="mk-screens">
+    <li><a href="#t1">1. Desktop: Cobrança × Financeiro</a></li>
+    <li><a href="#t2">2. Item ativo conforme a tela</a></li>
+    <li><a href="#t3">3. Menus por perfil</a></li>
+    <li><a href="#t4">4. Celular: mesma ordem e mesmos destinos</a></li>
+  </ul>
+
+  <!-- ============================================================ -->
+  <div class="mk-screen" id="t1"><h2>1. Desktop: menu Cobrança aberto, comparado ao Financeiro</h2><span class="mk-route">templates/base.html · #dd-cobranca · #dd-financeiro</span></div>
+  <div class="app">
+    <nav class="app-nav">
+      <span class="brand"><img src="assets/ms-simbolo-claro.svg" alt="">Gestão de Contratos</span>
+      <span class="item active caret">Cobrança <span class="pin">1</span></span>
+      <span class="item caret">Financeiro</span>
+      <span class="item caret">Contratos</span>
+      <span class="item caret">Cadastros</span>
+      <span class="item caret">Notificações</span>
+      <span class="item caret">Ana Souza</span>
     </nav>
-    <div class="ml-auto flex items-center gap-3 text-white/85">
-      <span class="material-symbols-outlined">dark_mode</span>
-      <span class="material-symbols-outlined">search</span>
-      <kbd class="text-[.66rem] font-semibold bg-white/10 border border-white/20 rounded px-1.5 py-0.5">Ctrl K</kbd>
-      <span class="flex items-center gap-1 text-sm"><span class="material-symbols-outlined">account_circle</span> maxwbh</span>
+    <div class="app-body">
+      <div class="grid g-2">
+        <div class="card">
+          <div class="card-head"><h3>Cobrança ▾</h3><span class="small muted">rotina do mês</span></div>
+          <div class="card-body">
+            <ul style="list-style:none;margin:0;padding:0">
+              <li style="padding:6px 0" class="strong">Cobrança do Mês <span class="pin">2</span></li>
+              <li class="small muted" style="text-transform:uppercase;letter-spacing:.05em;padding-top:10px">Passo a passo</li>
+              <li style="padding:6px 0">Gerar Boletos do Mês</li>
+              <li style="padding:6px 0">Enviar Remessa ao Banco <span class="pin">3</span></li>
+              <li style="padding:6px 0">Receber Retorno do Banco</li>
+              <li class="small muted" style="text-transform:uppercase;letter-spacing:.05em;padding-top:10px">Acompanhamento</li>
+              <li style="padding:6px 0">Conciliação &amp; Saúde</li>
+              <li style="padding:6px 0">Régua de Cobrança</li>
+            </ul>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-head"><h3>Financeiro ▾</h3><span class="small muted">análise e gestão</span></div>
+          <div class="card-body">
+            <ul style="list-style:none;margin:0;padding:0">
+              <li style="padding:6px 0">Dashboard Financeiro</li>
+              <li class="small muted" style="text-transform:uppercase;letter-spacing:.05em;padding-top:10px">Parcelas &amp; Boletos</li>
+              <li style="padding:6px 0">Todas as Parcelas</li>
+              <li style="padding:6px 0">Parcelas do Mês</li>
+              <li style="padding:6px 0">Boletos Pendentes</li>
+              <li style="padding:6px 0">Boletos Gerados</li>
+              <li class="small muted" style="text-transform:uppercase;letter-spacing:.05em;padding-top:10px">Reajustes</li>
+              <li style="padding:6px 0">Pendentes</li>
+              <li style="padding:6px 0">Histórico</li>
+              <li class="small muted" style="text-transform:uppercase;letter-spacing:.05em;padding-top:10px">Relatórios &amp; Conciliação</li>
+              <li style="padding:6px 0">Relatórios Financeiros</li>
+              <li style="padding:6px 0">Conciliação Bancária <span class="pin">4</span></li>
+            </ul>
+          </div>
+        </div>
+      </div>
+      <p class="small muted" style="margin-top:12px">Sem "Dashboard" genérico no topo e sem lupa de busca (Ctrl+K e / continuam abrindo a busca). <span class="pin">5</span></p>
     </div>
   </div>
-</header>
+  <section class="mk-notes">
+    <h3>Anotações</h3>
+    <ol>
+      <li>Topo: Cobrança · Financeiro · Contratos · Cadastros · Notificações · nome do usuário. <span class="ref">CA-1 · CT-01</span></li>
+      <li>O hub é o primeiro item do menu Cobrança, que é um menu de topo. A RN-03 da HU ainda diz que a rotina é um grupo dentro de Financeiro, o que contradiz a decisão registrada; o índice também deve citar Cobrança como topo. <span class="ref">Proposta HU-27 · CA-5 · RN-03</span> <span class="novo">PROPOSTA</span> (corrigir texto da HU)</li>
+      <li>Rótulos de ação, sem "CNAB". Se a HU-23 adotar "Preparar arquivo para o banco" e "Importar respostas do banco", o menu acompanha: "a definir". <span class="ref">CA-5 · CA-7 · RN-02 · CT-03</span></li>
+      <li>Financeiro não repete os itens da rotina. "Conciliação Bancária" (painel antigo) e "Conciliação &amp; Saúde" convivem; manter as duas entradas está "a definir". <span class="ref">CA-6 · CT-02 · CT-06</span></li>
+      <li>Busca fora do menu, atalho mantido. <span class="ref">CA-3 · RN-05 · CT-05</span></li>
+    </ol>
+  </section>
 
-<!-- ===== Dropdown "Cobrança" aberto ===== -->
-<div class="relative">
-  <div class="max-w-[1280px] mx-auto px-4">
-    <div class="absolute left-[8.5rem] top-1 w-[320px] bg-white rounded-xl border border-surface-border shadow-2xl overflow-hidden">
-      <!-- Item-âncora: hub -->
-      <a href="#" class="flex items-start gap-3 px-4 py-3 bg-secondary/5 hover:bg-secondary/10 border-l-4 border-secondary">
-        <span class="material-symbols-outlined text-secondary">route</span>
-        <span>
-          <span class="block font-bold text-secondary">Cobrança do Mês</span>
-          <span class="block text-xs text-muted">Assistente passo a passo do ciclo mensal</span>
-        </span>
-        <span class="material-symbols-outlined text-secondary ml-auto text-[18px]">bolt</span>
-      </a>
-
-      <div class="px-4 pt-3 pb-1 text-[.68rem] font-bold uppercase tracking-wider text-muted">Passo a passo</div>
-      <a href="#" class="flex items-center gap-3 px-4 py-2.5 hover:bg-hover">
-        <span class="material-symbols-outlined text-ink text-[20px]">request_quote</span> Gerar Boletos do Mês
-        <span class="ml-auto text-[.6rem] font-bold text-white bg-secondary rounded-full w-5 h-5 flex items-center justify-center">1</span>
-      </a>
-      <a href="#" class="flex items-center gap-3 px-4 py-2.5 hover:bg-hover">
-        <span class="material-symbols-outlined text-ink text-[20px]">send</span> Gerar Arquivo Remessa
-        <span class="ml-auto text-[.6rem] font-bold text-white bg-secondary/70 rounded-full w-5 h-5 flex items-center justify-center">2</span>
-      </a>
-      <a href="#" class="flex items-center gap-3 px-4 py-2.5 hover:bg-hover">
-        <span class="material-symbols-outlined text-ink text-[20px]">account_balance</span> Receber Arquivo Retorno
-        <span class="ml-auto text-[.6rem] font-bold text-white bg-secondary/40 rounded-full w-5 h-5 flex items-center justify-center">3</span>
-      </a>
-
-      <div class="px-4 pt-3 pb-1 text-[.68rem] font-bold uppercase tracking-wider text-muted">Acompanhamento</div>
-      <a href="#" class="flex items-center gap-3 px-4 py-2.5 hover:bg-hover">
-        <span class="material-symbols-outlined text-ink text-[20px]">monitor_heart</span> Conciliação &amp; Saúde
-      </a>
-      <a href="#" class="flex items-center gap-3 px-4 py-2.5 hover:bg-hover">
-        <span class="material-symbols-outlined text-ink text-[20px]">tune</span> Régua de Cobrança
-      </a>
-      <div class="h-2"></div>
+  <!-- ============================================================ -->
+  <div class="mk-screen" id="t2"><h2>2. Item ativo: Cobrança × Financeiro no mesmo módulo</h2><span class="mk-route">request.resolver_match.url_name</span></div>
+  <div class="app">
+    <nav class="app-nav">
+      <span class="brand"><img src="assets/ms-simbolo-claro.svg" alt="">Gestão de Contratos</span>
+      <span class="item active caret">Cobrança</span>
+      <span class="item caret">Financeiro</span>
+      <span class="item caret">Contratos</span>
+      <span class="item caret">Cadastros</span>
+      <span class="item caret">Notificações</span>
+      <span class="item caret">Ana Souza</span>
+    </nav>
+    <div class="app-body">
+      <div class="breadcrumb"><span>Cobrança</span><span>Enviar Remessa ao Banco</span></div>
+      <p class="muted">Tela <span class="mono">/financeiro/remessa/</span>: acende <strong>Cobrança</strong>. <span class="pin">1</span></p>
     </div>
   </div>
+  <div class="app" style="margin-top:12px">
+    <nav class="app-nav">
+      <span class="brand"><img src="assets/ms-simbolo-claro.svg" alt="">Gestão de Contratos</span>
+      <span class="item caret">Cobrança</span>
+      <span class="item active caret">Financeiro</span>
+      <span class="item caret">Contratos</span>
+      <span class="item caret">Cadastros</span>
+      <span class="item caret">Notificações</span>
+      <span class="item caret">Ana Souza</span>
+    </nav>
+    <div class="app-body">
+      <div class="breadcrumb"><span>Financeiro</span><span>Parcelas do Mês</span></div>
+      <p class="muted">Tela <span class="mono">/financeiro/parcelas/mes/</span>: acende <strong>Financeiro</strong>. <span class="pin">2</span></p>
+    </div>
+  </div>
+  <section class="mk-notes">
+    <h3>Anotações</h3>
+    <ol>
+      <li>Cobrança acende em: Cobrança do Mês, Gerar Boletos, Remessa, Retorno e Conciliação &amp; Saúde. O trilho dessas telas hoje começa com "Financeiro /"; trocar para "Cobrança /" é <span class="novo">PROPOSTA</span>. <span class="ref">CA-4 · CA-10</span></li>
+      <li>As demais telas do módulo financeiro acendem Financeiro. A tela do painel de conciliação Boleto-API (<span class="mono">painel_conciliacao_boleto_api</span>) não está na lista da Cobrança: "a definir". <span class="ref">CA-4</span></li>
+    </ol>
+  </section>
+
+  <!-- ============================================================ -->
+  <div class="mk-screen" id="t3"><h2>3. Menus que mudam com o perfil</h2><span class="mk-route">templates/base.html · #dd-user · #dd-cadastros</span></div>
+  <div class="app">
+    <nav class="app-nav">
+      <span class="brand"><img src="assets/ms-simbolo-claro.svg" alt="">Gestão de Contratos</span>
+      <span class="item caret">Cobrança</span>
+      <span class="item caret">Financeiro</span>
+      <span class="item caret">Contratos</span>
+      <span class="item caret">Cadastros</span>
+      <span class="item caret">Notificações</span>
+      <span class="item active caret">Ana Souza</span>
+    </nav>
+    <div class="app-body">
+      <div class="grid g-3">
+        <div class="card">
+          <div class="card-head"><h3>Ana Souza ▾</h3><span class="badge">usuária comum</span></div>
+          <div class="card-body">
+            <ul style="list-style:none;margin:0;padding:0">
+              <li style="padding:6px 0">Meu Perfil</li>
+              <li style="padding:6px 0">Alterar Senha</li>
+              <li style="padding:6px 0">Modo Escuro</li>
+              <li style="padding:6px 0;border-top:1px solid var(--ms-linha);margin-top:6px">Sair</li>
+            </ul>
+            <span class="pin">1</span>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-head"><h3>Bruno Teixeira ▾</h3><span class="badge b-azul">staff/superuser</span></div>
+          <div class="card-body">
+            <ul style="list-style:none;margin:0;padding:0">
+              <li style="padding:6px 0">Meu Perfil</li>
+              <li style="padding:6px 0">Alterar Senha</li>
+              <li style="padding:6px 0">Modo Escuro</li>
+              <li class="small muted" style="text-transform:uppercase;letter-spacing:.05em;padding-top:10px;border-top:1px solid var(--ms-linha);margin-top:6px">Administração</li>
+              <li style="padding:4px 0">Configurações do Sistema</li>
+              <li style="padding:4px 0">Acessos de Usuários</li>
+              <li style="padding:4px 0">Custos de IA · Limites de IA</li>
+              <li style="padding:4px 0">Configuração de Tokens · Workflow IA</li>
+              <li style="padding:4px 0">Log de Auditoria</li>
+              <li style="padding:4px 0">Dados de Teste · Django Admin</li>
+              <li style="padding:6px 0;border-top:1px solid var(--ms-linha);margin-top:6px">Sair</li>
+            </ul>
+            <span class="pin">2</span>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-head"><h3>Cadastros ▾</h3><span class="badge b-azul">administrador</span></div>
+          <div class="card-body">
+            <ul style="list-style:none;margin:0;padding:0">
+              <li class="small muted" style="text-transform:uppercase;letter-spacing:.05em">Estrutura</li>
+              <li style="padding:6px 0">Contabilidades</li>
+              <li style="padding:6px 0">Imobiliárias</li>
+              <li style="padding:6px 0">Imóveis</li>
+              <li class="small muted" style="text-transform:uppercase;letter-spacing:.05em;padding-top:10px">Pessoas</li>
+              <li style="padding:6px 0">Compradores</li>
+              <li style="padding:6px 0">Usuários <span class="pin">3</span></li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <section class="mk-notes">
+    <h3>Anotações</h3>
+    <ol>
+      <li>Usuária comum vê Modo Escuro e não vê Administração. <span class="ref">CA-2 · RN-04 · CT-04</span></li>
+      <li>Administração aparece só para staff/superuser, dentro do menu do nome. <span class="ref">CA-2 · RN-04</span></li>
+      <li>"Usuários" em Cadastros aparece para quem é administrador pelo perfil da HU-28 (ADMIN) ou staff/superuser. A HU-27 não cita esse item; incluí-lo no CA-7 da HU para acompanhar a HU-28 é <span class="novo">PROPOSTA</span>. <span class="ref">Cenário de revisão HU-27 · HU-28.4 · RN-07</span></li>
+    </ol>
+  </section>
+
+  <!-- ============================================================ -->
+  <div class="mk-screen" id="t4"><h2>4. Celular: menu lateral com a mesma ordem e os mesmos destinos</h2><span class="mk-route">templates/base.html · #mobile-sidenav</span></div>
+  <div class="phones">
+    <div class="phone">
+      <div class="phone-bar"></div>
+      <nav class="app-nav"><span class="brand"><img src="assets/ms-simbolo-claro.svg" alt="">Gestão de Contratos</span><span class="item">☰</span></nav>
+      <div class="app-body">
+        <ul style="list-style:none;margin:0;padding:0">
+          <li class="small muted" style="text-transform:uppercase;letter-spacing:.05em">Cobrança <span class="pin">1</span></li>
+          <li style="padding:5px 0" class="strong">Cobrança do Mês</li>
+          <li style="padding:5px 0">Gerar Boletos do Mês</li>
+          <li style="padding:5px 0">Enviar Remessa ao Banco</li>
+          <li style="padding:5px 0">Receber Retorno do Banco</li>
+          <li style="padding:5px 0">Conciliação &amp; Saúde</li>
+          <li style="padding:5px 0">Régua de Cobrança</li>
+          <li class="small muted" style="text-transform:uppercase;letter-spacing:.05em;padding-top:10px">Financeiro</li>
+          <li style="padding:5px 0">Dashboard Financeiro</li>
+          <li style="padding:5px 0">Todas as Parcelas · Parcelas do Mês</li>
+          <li style="padding:5px 0">Boletos Pendentes · Boletos Gerados <span class="pin">2</span></li>
+          <li style="padding:5px 0">Reajustes Pendentes · Histórico</li>
+          <li style="padding:5px 0">Relatórios Financeiros · Conciliação Bancária</li>
+          <li class="small muted" style="text-transform:uppercase;letter-spacing:.05em;padding-top:10px">Contratos · Cadastros · Notificações</li>
+          <li style="padding:5px 0" class="muted">mesmos itens dos menus do desktop</li>
+          <li class="small muted" style="text-transform:uppercase;letter-spacing:.05em;padding-top:10px">Ana Souza</li>
+          <li style="padding:5px 0">Meu Perfil · Alterar Senha · Modo Escuro</li>
+          <li style="padding:5px 0">[Administração, se staff] <span class="pin">3</span></li>
+          <li style="padding:5px 0">Sair</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+  <section class="mk-notes">
+    <h3>Anotações</h3>
+    <ol>
+      <li>O título da seção hoje é "Cobrança do Mês"; para bater com o desktop, passa a "Cobrança". Ao abrir Cobrança do Mês no celular e no desktop, o destino é o mesmo (<span class="mono">/financeiro/cobranca/</span>). <span class="ref">CA-9 · RN-06 · CT-07 · Cenário de revisão HU-27</span> <span class="novo">PROPOSTA</span></li>
+      <li>Divergência atual: no celular faltam "Boletos Pendentes" e "Boletos Gerados", e os rótulos de reajuste são outros ("Reajustes Pendentes"/"Histórico de Reajustes"). Igualar ao desktop. <span class="ref">CA-9 · RN-06</span> <span class="novo">PROPOSTA</span></li>
+      <li>Divergência atual: no celular, "Admin" tem só 3 itens (Acessos, Dados de Teste, Django Admin) e fica antes do perfil; no desktop são 9 itens dentro do menu do nome. Igualar. <span class="ref">CA-2 · CA-9 · RN-04</span> <span class="novo">PROPOSTA</span></li>
+    </ol>
+  </section>
+
 </div>
-
-<!-- ===== Painel comparativo (didático) ===== -->
-<main class="max-w-[1280px] mx-auto px-4 pt-[26rem] pb-10">
-  <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
-    <div class="bg-white rounded-xl border border-surface-border p-5">
-      <h3 class="font-bold mb-1 flex items-center gap-2"><span class="material-symbols-outlined text-secondary">payments</span> Cobrança <span class="text-xs font-normal text-muted">(rotina da contadora — linguagem de negócio)</span></h3>
-      <ul class="text-sm mt-3 space-y-1.5">
-        <li class="font-semibold text-secondary">★ Cobrança do Mês <span class="font-normal text-muted">(hub)</span></li>
-        <li class="text-[.7rem] uppercase tracking-wider text-muted pt-1">Passo a passo</li>
-        <li>· Gerar Boletos do Mês</li>
-        <li>· Gerar Arquivo Remessa</li>
-        <li>· Receber Arquivo Retorno</li>
-        <li class="text-[.7rem] uppercase tracking-wider text-muted pt-1">Acompanhamento</li>
-        <li>· Conciliação &amp; Saúde</li>
-        <li>· Régua de Cobrança</li>
-      </ul>
-      <p class="text-xs text-success mt-3 flex items-center gap-1"><span class="material-symbols-outlined text-[16px]">check_circle</span> Sem jargão "CNAB" · rotina em destaque</p>
-    </div>
-    <div class="bg-white rounded-xl border border-surface-border p-5">
-      <h3 class="font-bold mb-1 flex items-center gap-2"><span class="material-symbols-outlined">attach_money</span> Financeiro <span class="text-xs font-normal text-muted">(análise &amp; gestão — enxuto)</span></h3>
-      <ul class="text-sm mt-3 space-y-1.5">
-        <li>· Dashboard Financeiro</li>
-        <li>· Todas as Parcelas</li>
-        <li>· Parcelas do Mês</li>
-        <li class="text-[.7rem] uppercase tracking-wider text-muted pt-1">Boletos</li>
-        <li>· Pendentes de Geração · Boletos Gerados</li>
-        <li class="text-[.7rem] uppercase tracking-wider text-muted pt-1">Reajustes</li>
-        <li>· Pendentes · Histórico</li>
-        <li class="text-[.7rem] uppercase tracking-wider text-muted pt-1">Relatórios &amp; Conciliação</li>
-        <li>· <span class="text-secondary font-semibold">Relatórios Financeiros</span> <span class="text-xs text-muted">(novo no menu)</span></li>
-        <li>· Conciliação Bancária <span class="text-xs text-muted">(técnica)</span></li>
-      </ul>
-    </div>
-  </div>
-  <p class="text-center text-xs text-muted mt-6">HU-27 — reorganização do menu orientada à rotina da Contadora. Protótipo ContractHub (Tailwind + Material Symbols).</p>
-</main>
-
-</body></html>
+</body>
+</html>
