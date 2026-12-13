@@ -1312,7 +1312,7 @@ class ImovelListView(LoginRequiredMixin, PaginacaoMixin, ListView):
         overlays = {}
         for ov in LoteamentoOverlay.objects.filter(ativo=True, nome_loteamento__in=loteamentos):
             overlays[ov.nome_loteamento] = {
-                'url': request.build_absolute_uri(ov.imagem.url),
+                'url': self.request.build_absolute_uri(ov.imagem.url),
                 'bounds': ov.bounds(),
                 'opacidade': ov.opacidade,
             }

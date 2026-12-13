@@ -334,7 +334,7 @@ def _processar_regra(regra, result):
     N-03: Executa uma RegrarNotificacao: encontra as parcelas na data-alvo e envia.
     """
     from financeiro.models import Parcela, TipoParcela
-    from notificacoes.models import TipoGatilho
+    from notificacoes.models import TipoGatilho, TipoNotificacao
     from datetime import date, timedelta
 
     hoje = date.today()
@@ -419,7 +419,9 @@ def _processar_regra(regra, result):
                     'NUMEROCONTRATO': parcela.contrato.numero_contrato,
                     'NOMEIMOBILIARIA': imob_nome,
                 }
-                subj_r, body_r, _ = regra.template.renderizar(ctx)
+                subj_r, body_r, _, whatsapp_r = regra.template.renderizar(ctx)
+                if regra.tipo_notificacao == TipoNotificacao.WHATSAPP and whatsapp_r:
+                    body_r = whatsapp_r
                 if subj_r:
                     assunto = f"{PREFIXO} {subj_r}"
                 if body_r:

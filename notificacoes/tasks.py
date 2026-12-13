@@ -108,7 +108,9 @@ def _preparar_notificacao_vencimento(parcela, tipo_notificacao, template=None):
     }
 
     if template:
-        assunto, mensagem, _ = template.renderizar(contexto)
+        assunto, mensagem, _, mensagem_whatsapp = template.renderizar(contexto)
+        if tipo_notificacao == TipoNotificacao.WHATSAPP and mensagem_whatsapp:
+            mensagem = mensagem_whatsapp
     else:
         assunto = f"Parcela {parcela.numero_parcela}/{parcela.contrato.numero_parcelas} a vencer"
         mensagem = (
