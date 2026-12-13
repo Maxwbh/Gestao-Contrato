@@ -35,6 +35,20 @@ def validar_soma_intermediarias(contrato):
         contrato.valor_total - contrato.valor_entrada
     )
 
+    verificar_limite_intermediarias(soma_intermediarias, valor_financiado)
+
+
+def verificar_limite_intermediarias(soma_intermediarias, valor_financiado):
+    """
+    Regra HU-01 RN-03 / HU-14 RN-02 sobre valores já somados (sem consultar o
+    banco) — usada também pelo assistente, antes de o contrato existir.
+
+    Raises:
+        ValidationError: Se a soma exceder 80% do valor financiado
+    """
+    soma_intermediarias = Decimal(str(soma_intermediarias or 0))
+    valor_financiado = Decimal(str(valor_financiado or 0))
+
     # Margem de tolerancia: intermediarias podem representar ate 80% do financiado
     # para garantir que as parcelas normais tenham valor significativo
     limite_intermediarias = valor_financiado * Decimal('0.80')
@@ -42,9 +56,10 @@ def validar_soma_intermediarias(contrato):
     if soma_intermediarias > limite_intermediarias:
         raise ValidationError({
             'intermediarias': (
-                f'A soma das prestacoes intermediarias (R$ {soma_intermediarias:,.2f}) '
-                f'excede 80% do valor financiado (R$ {limite_intermediarias:,.2f}). '
-                f'Valor financiado: R$ {valor_financiado:,.2f}.'
+                f'A soma das prestações intermediárias (R$ {soma_intermediarias:,.2f}) '
+                f'ultrapassa o limite de 80% do valor financiado '
+                f'(limite R$ {limite_intermediarias:,.2f}; '
+                f'valor financiado R$ {valor_financiado:,.2f}).'
             )
         })
 

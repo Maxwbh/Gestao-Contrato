@@ -1451,8 +1451,12 @@ class Contrato(TimeStampedModel):
         )
         meses_ocupados = max(0, meses_ocupados)
 
-        # Valores pagos (entrada + parcelas normais + intermediárias quitadas)
-        total_pago_parcelas = self.parcelas.filter(pago=True).aggregate(
+        # Valores pagos (entrada + parcelas normais + intermediárias quitadas).
+        # HU-11: a parcela vinculada a uma intermediária paga já entra na soma
+        # das intermediárias — excluída aqui para não contar o valor duas vezes.
+        total_pago_parcelas = self.parcelas.filter(pago=True).exclude(
+            intermediaria_origem__paga=True
+        ).aggregate(
             total=Sum('valor_pago')
         )['total'] or Decimal('0.00')
         total_pago_intermediarias = self.intermediarias.filter(paga=True).aggregate(

@@ -904,27 +904,29 @@ def registrar_pagamento(request, hid):
             if data_pagamento > parcela.data_vencimento:
                 valor_juros, valor_multa = parcela.calcular_juros_multa(data_pagamento)
 
-            parcela.registrar_pagamento(
-                valor_pago=valor_pago,
-                data_pagamento=data_pagamento,
-                observacoes=observacoes
-            )
+            # Parcela + histórico na mesma transação: sem parcela paga sem histórico.
+            with transaction.atomic():
+                parcela.registrar_pagamento(
+                    valor_pago=valor_pago,
+                    data_pagamento=data_pagamento,
+                    observacoes=observacoes
+                )
 
-            # Criar registro no histórico com comprovante e forma de pagamento
-            historico = HistoricoPagamento.objects.create(
-                parcela=parcela,
-                data_pagamento=data_pagamento,
-                valor_pago=valor_pago,
-                valor_parcela=parcela.valor_atual,
-                valor_juros=valor_juros,
-                valor_multa=valor_multa,
-                forma_pagamento=forma_pagamento,
-                observacoes=observacoes,
-                origem_pagamento='MANUAL',
-            )
-            if comprovante:
-                historico.comprovante = comprovante
-                historico.save(update_fields=['comprovante'])
+                # Criar registro no histórico com comprovante e forma de pagamento
+                historico = HistoricoPagamento.objects.create(
+                    parcela=parcela,
+                    data_pagamento=data_pagamento,
+                    valor_pago=valor_pago,
+                    valor_parcela=parcela.valor_atual,
+                    valor_juros=valor_juros,
+                    valor_multa=valor_multa,
+                    forma_pagamento=forma_pagamento,
+                    observacoes=observacoes,
+                    origem_pagamento='MANUAL',
+                )
+                if comprovante:
+                    historico.comprovante = comprovante
+                    historico.save(update_fields=['comprovante'])
 
             registrar_auditoria(
                 request, 'PAGAMENTO', 'Parcela', parcela.pk,
@@ -935,6 +937,7 @@ def registrar_pagamento(request, hid):
         except Exception as e:
             logger.exception("Erro ao registrar pagamento parcela pk=%s: %s", pk, e)
             messages.error(request, f'Erro ao registrar pagamento: {str(e)}')
+            parcela.refresh_from_db()  # descarta o estado em memória da transação desfeita
 
     context = {
         'parcela': parcela,
@@ -3824,24 +3827,26 @@ def pagar_parcela_ajax(request, hid):
             parcela.data_pagamento_boleto = timezone.now()
             parcela.valor_pago_boleto = valor_pago
 
-        parcela.save()
+        # Parcela + histórico + quitação na mesma transação (como no formulário).
+        with transaction.atomic():
+            parcela.save()
 
-        # Registrar historico
-        HistoricoPagamento.objects.create(
-            parcela=parcela,
-            data_pagamento=data_pagamento,
-            valor_pago=valor_pago,
-            valor_parcela=parcela.valor_atual,
-            valor_juros=valor_juros,
-            valor_multa=valor_multa,
-            valor_desconto=valor_desconto,
-            forma_pagamento=forma_pagamento,
-            observacoes=observacoes,
-            origem_pagamento='MANUAL',
-        )
+            # Registrar historico
+            HistoricoPagamento.objects.create(
+                parcela=parcela,
+                data_pagamento=data_pagamento,
+                valor_pago=valor_pago,
+                valor_parcela=parcela.valor_atual,
+                valor_juros=valor_juros,
+                valor_multa=valor_multa,
+                valor_desconto=valor_desconto,
+                forma_pagamento=forma_pagamento,
+                observacoes=observacoes,
+                origem_pagamento='MANUAL',
+            )
 
-        # HU-04: última parcela paga → contrato QUITADO
-        parcela.contrato.sincronizar_quitacao()
+            # HU-04: última parcela paga → contrato QUITADO
+            parcela.contrato.sincronizar_quitacao()
 
         return JsonResponse({
             'sucesso': True,
