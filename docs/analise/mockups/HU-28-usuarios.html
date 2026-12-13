@@ -1,0 +1,286 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HU-28 · Cadastro e Gestão de Usuários do Sistema</title>
+<link rel="stylesheet" href="assets/mockup.css">
+</head>
+<body>
+<div class="mk-doc">
+
+  <header class="mk-header">
+    <div>
+      <div class="mk-id">HU-28 · Cadastros / Usuários</div>
+      <h1>Cadastro e Gestão de Usuários do Sistema</h1>
+      <div class="mk-meta">Modelo de tela <span class="mk-tag">proposta para validação</span>
+        <a href="../historias-usuario/HU-28.md">Abrir a HU</a><a href="index.html">Todos os modelos</a></div>
+    </div>
+  </header>
+
+  <ul class="mk-screens">
+    <li><a href="#t1">1. Usuários do meu escopo</a></li>
+    <li><a href="#t2">2. Novo usuário (convite)</a></li>
+    <li><a href="#t3">3. Editar acessos por imobiliária</a></li>
+    <li><a href="#t4">4. Revogar vínculo × desativar conta</a></li>
+    <li><a href="#t5">5. Último administrador</a></li>
+    <li><a href="#t6">6. Auditoria antes e depois</a></li>
+  </ul>
+
+  <!-- ═════════════ 1. Lista ═════════════ -->
+  <div class="mk-screen" id="t1"><h2>1. Usuários do meu escopo</h2><span class="mk-route">GET /usuarios/</span></div>
+  <div class="app">
+    <nav class="app-nav">
+      <span class="brand"><img src="assets/ms-simbolo-claro.svg" alt="">Gestão de Contratos</span>
+      <span class="item caret">Cobrança</span>
+      <span class="item caret">Financeiro</span>
+      <span class="item caret">Contratos</span>
+      <span class="item active caret">Cadastros</span>
+      <span class="item caret">Notificações</span>
+      <span class="item caret">Ana Souza</span>
+    </nav>
+    <div class="app-body">
+      <div class="breadcrumb"><span>Cadastros</span><span>Usuários</span></div>
+      <div class="page-head">
+        <div><h1>Usuários do Sistema</h1><p>Você administra: Contabilidade Alfa — Imobiliária Horizonte e Imobiliária Central. <span class="pin">1</span></p></div>
+        <div class="actions"><button class="btn btn-primary">+ Novo usuário</button></div>
+      </div>
+      <div class="filters">
+        <div class="field" style="flex:1"><label for="u-busca">Buscar</label><input id="u-busca" class="input" placeholder="Nome ou e-mail"></div>
+        <div class="field"><label for="u-sit">Situação</label><select id="u-sit" class="select"><option>Todas</option><option>Ativo</option><option>Convite pendente</option><option>Troca de senha pendente</option><option>Desativado</option></select></div>
+      </div>
+      <div class="card"><div class="table-wrap">
+        <table class="table">
+          <thead><tr><th>Usuário</th><th>E-mail</th><th>Perfil</th><th>Imobiliárias (no seu escopo)</th><th>Situação <span class="pin">2</span></th><th class="right">Ações</th></tr></thead>
+          <tbody>
+            <tr><td class="strong">Ana Souza <span class="small muted">(você)</span></td><td>exemplo@exemplo.com.br</td><td><span class="badge b-azul">Administrador</span></td><td>Horizonte, Central</td><td><span class="badge b-ok">Ativo</span></td><td class="right"><button class="btn btn-sm">Editar acessos</button></td></tr>
+            <tr class="sel"><td class="strong">Carlos Mendes</td><td>exemplo@exemplo.com.br</td><td><span class="badge">Usuário comum</span></td><td>Horizonte <span class="small muted">+ 1 fora do seu escopo</span></td><td><span class="badge b-ok">Ativo</span></td><td class="right"><button class="btn btn-sm">Editar acessos</button> <button class="btn btn-sm btn-danger">Revogar vínculo</button> <span class="pin">3</span></td></tr>
+            <tr><td class="strong">Fernanda Alves</td><td>exemplo@exemplo.com.br</td><td><span class="badge">Usuário comum</span></td><td>Central</td><td><span class="badge b-warn">Convite pendente</span><br><span class="small muted">enviado 13/12/2026 · vence 16/12/2026</span></td><td class="right"><button class="btn btn-sm">↻ Reenviar convite</button> <span class="pin">4</span></td></tr>
+            <tr><td class="strong">Ricardo Teixeira</td><td>exemplo@exemplo.com.br</td><td><span class="badge">Usuário comum</span></td><td>Horizonte</td><td><span class="badge b-info">Troca de senha pendente</span></td><td class="right"><button class="btn btn-sm">Editar acessos</button> <button class="btn btn-sm btn-danger">Revogar vínculo</button></td></tr>
+            <tr><td class="strong muted">Beatriz Nunes</td><td class="muted">exemplo@exemplo.com.br</td><td><span class="badge">Usuário comum</span></td><td class="muted">—</td><td><span class="badge b-err">Desativado</span></td><td class="right muted small">só administrador global reativa</td></tr>
+          </tbody>
+        </table>
+      </div></div>
+      <div class="alert a-info" style="margin-top:16px"><span class="ico">ℹ</span><div>"Desativar conta" (bloqueia o login em todas as imobiliárias) aparece só para administrador global. <span class="pin">5</span></div></div>
+    </div>
+  </div>
+  <section class="mk-notes">
+    <h3>Anotações</h3>
+    <ol>
+      <li>Tela e item de menu só para administradores; usuário comum não vê o item e, pelo endereço direto, recebe "acesso negado" com registro em auditoria. A lista mostra só quem tem vínculo com as imobiliárias do administrador. <span class="ref">HU-28.4 · HU-28.6 · RN-1 · RN-2</span></li>
+      <li>Situações já existentes: Ativo, Convite pendente, Troca de senha pendente, Desativado. <span class="ref">HU-28.6</span></li>
+      <li>"Revogar vínculo" tira o acesso só às imobiliárias do seu escopo; o vínculo de Carlos com outra imobiliária continua. Hoje só existe "Desativar" (conta inteira). <span class="ref">HU-28.6 · Cenário de revisão HU-28</span> <span class="novo">PROPOSTA</span></li>
+      <li>Reenviar gera link novo e invalida o anterior; só o mais recente vale. Validade de 72 h conforme HU-28.2, mas o prazo final está a definir antes da homologação. <span class="ref">HU-28.2 · Pontos adicionais</span> <span class="novo">PROPOSTA</span></li>
+      <li>Hoje qualquer administrador desativa a conta inteira; a HU reserva isso ao administrador global (superusuário/staff). <span class="ref">HU-28.6</span> <span class="novo">PROPOSTA</span></li>
+    </ol>
+  </section>
+
+  <!-- ═════════════ 2. Novo usuário ═════════════ -->
+  <div class="mk-screen" id="t2"><h2>2. Novo usuário — com convite por e-mail e erros</h2><span class="mk-route">POST /usuarios/novo/</span></div>
+  <div class="app">
+    <nav class="app-nav">
+      <span class="brand"><img src="assets/ms-simbolo-claro.svg" alt="">Gestão de Contratos</span>
+      <span class="item caret">Cobrança</span>
+      <span class="item caret">Financeiro</span>
+      <span class="item caret">Contratos</span>
+      <span class="item active caret">Cadastros</span>
+      <span class="item caret">Notificações</span>
+      <span class="item caret">Ana Souza</span>
+    </nav>
+    <div class="app-body">
+      <div class="breadcrumb"><span>Cadastros</span><span>Usuários</span><span>Novo</span></div>
+      <div class="page-head">
+        <div><h1>Novo Usuário do Sistema</h1></div>
+        <span class="badge b-azul">Somente administradores cadastram usuários</span>
+      </div>
+      <div class="alert a-err"><span class="ico">✕</span><div>Corrija os campos destacados. Nada foi criado. <span class="pin">1</span></div></div>
+      <div class="card">
+        <div class="card-head"><h3>1 · Dados do usuário</h3></div>
+        <div class="card-body stack">
+          <div class="grid g-2">
+            <div class="field"><label for="n-nome">Nome <span class="req">*</span></label><input id="n-nome" class="input" value="Gustavo"></div>
+            <div class="field"><label for="n-sob">Sobrenome <span class="req">*</span></label><input id="n-sob" class="input" value="Ferraz"></div>
+          </div>
+          <div class="field"><label for="n-email">E-mail <span class="req">*</span> <span class="muted">— será o login</span></label><input id="n-email" class="input invalid" value="exemplo@exemplo.com.br"><span class="field-error">Já existe usuário com este e-mail.</span></div>
+          <div class="field"><span class="strong small">Perfil de acesso <span class="err">*</span></span>
+            <label class="check"><input type="checkbox"> Administrador</label>
+            <span class="hint">Desligado = usuário comum (só opera). Ligado = pode cadastrar e gerenciar usuários, no próprio escopo. <span class="pin">2</span></span></div>
+          <label class="check"><input type="checkbox" checked> Enviar convite por e-mail em vez de senha</label>
+          <p class="hint">Marcado: os campos de senha somem; o funcionário define a própria senha pelo link e não entra antes disso. <span class="pin">3</span></p>
+        </div>
+        <div class="card-head" style="border-top:1px solid var(--ms-linha)"><h3>2 · Acessos <span class="small muted">(limitado ao seu escopo)</span> <span class="pin">4</span></h3></div>
+        <div class="card-body">
+          <table class="table">
+            <thead><tr><th>Contabilidade Alfa</th><th class="center">Editar</th><th class="center">Excluir</th></tr></thead>
+            <tbody>
+              <tr><td><label class="check"><input type="checkbox"> Imobiliária Horizonte</label></td><td class="center"><input type="checkbox" checked aria-label="Editar em Horizonte"></td><td class="center"><input type="checkbox" aria-label="Excluir em Horizonte"></td></tr>
+              <tr><td><label class="check"><input type="checkbox"> Imobiliária Central</label></td><td class="center"><input type="checkbox" checked aria-label="Editar em Central"></td><td class="center"><input type="checkbox" aria-label="Excluir em Central"></td></tr>
+            </tbody>
+          </table>
+          <p class="field-error">⚠ Pelo menos 1 acesso é obrigatório. <span class="pin">5</span></p>
+        </div>
+        <div class="card-foot"><button class="btn">Cancelar</button><button class="btn btn-primary">Criar usuário e enviar convite</button></div>
+      </div>
+    </div>
+  </div>
+  <section class="mk-notes">
+    <h3>Anotações</h3>
+    <ol>
+      <li>Criação de uma vez só: usuário e acessos juntos, ou nada. <span class="ref">HU-28.1</span></li>
+      <li>Perfil (administra usuários ou não) é independente das permissões Editar/Excluir de cada imobiliária. Administrador não cria superusuário. <span class="ref">HU-28.7 · RN-8 · RN-9</span></li>
+      <li>Sem convite, aparecem Senha inicial e Confirmar senha, com troca obrigatória no primeiro acesso. <span class="ref">HU-28.2 · RN-6</span></li>
+      <li>Só aparecem contabilidades e imobiliárias do administrador; o servidor confere de novo e recusa (com auditoria) qualquer tentativa fora do escopo. <span class="ref">HU-28.3 · RN-2</span></li>
+      <li>Sem nenhuma imobiliária marcada, o cadastro não é salvo. <span class="ref">RN-3</span></li>
+    </ol>
+  </section>
+
+  <!-- ═════════════ 3. Editar acessos ═════════════ -->
+  <div class="mk-screen" id="t3"><h2>3. Editar acessos por imobiliária</h2><span class="mk-route">GET /usuarios/&lt;pk&gt;/acessos/ (proposta)</span></div>
+  <div class="app">
+    <nav class="app-nav">
+      <span class="brand"><img src="assets/ms-simbolo-claro.svg" alt="">Gestão de Contratos</span>
+      <span class="item caret">Cobrança</span>
+      <span class="item caret">Financeiro</span>
+      <span class="item caret">Contratos</span>
+      <span class="item active caret">Cadastros</span>
+      <span class="item caret">Notificações</span>
+      <span class="item caret">Ana Souza</span>
+    </nav>
+    <div class="app-body">
+      <div class="breadcrumb"><span>Cadastros</span><span>Usuários</span><span>Carlos Mendes</span></div>
+      <div class="page-head">
+        <div><h1>Acessos de Carlos Mendes</h1><p>Usuário comum · exemplo@exemplo.com.br · <span class="badge b-ok">Ativo</span></p></div>
+      </div>
+      <div class="card">
+        <div class="table-wrap"><table class="table">
+          <thead><tr><th>Contabilidade</th><th>Imobiliária</th><th class="center">Acesso</th><th class="center">Editar</th><th class="center">Excluir</th><th class="right">Ação</th></tr></thead>
+          <tbody>
+            <tr><td>Contabilidade Alfa</td><td class="strong">Imobiliária Horizonte</td><td class="center"><input type="checkbox" checked aria-label="Acesso Horizonte"></td><td class="center"><input type="checkbox" checked aria-label="Editar Horizonte"></td><td class="center"><input type="checkbox" aria-label="Excluir Horizonte"></td><td class="right"><button class="btn btn-sm btn-danger">Revogar vínculo</button></td></tr>
+            <tr><td>Contabilidade Alfa</td><td class="strong">Imobiliária Central</td><td class="center"><input type="checkbox" aria-label="Acesso Central"></td><td class="center"><input type="checkbox" checked disabled aria-label="Editar Central"></td><td class="center"><input type="checkbox" disabled aria-label="Excluir Central"></td><td class="right muted small">sem vínculo</td></tr>
+            <tr><td class="muted">Contabilidade Beta</td><td class="muted">Imobiliária Litoral Sul</td><td class="center muted" colspan="3">fora do seu escopo — não pode ser alterado aqui <span class="pin">1</span></td><td class="right muted small">—</td></tr>
+          </tbody>
+        </table></div>
+        <div class="card-foot"><button class="btn">Cancelar</button><button class="btn btn-primary">Salvar acessos <span class="pin">2</span></button></div>
+      </div>
+    </div>
+  </div>
+  <section class="mk-notes">
+    <h3>Anotações</h3>
+    <ol>
+      <li>Vínculos fora do escopo do administrador aparecem só como informação (ou nem aparecem — a definir), sem como alterar. <span class="ref">HU-28.3 · RN-2 · RN-9</span> <span class="novo">PROPOSTA</span></li>
+      <li>Uma tela por usuário, em grade por contabilidade, com as mesmas regras do cadastro. Hoje a edição é um acesso de cada vez em Administração → Acessos de Usuários. Ao salvar, cada mudança vai para a auditoria com antes e depois (tela 6). <span class="ref">HU-28.3 · HU-28.6 · RN-7</span> <span class="novo">PROPOSTA</span></li>
+    </ol>
+  </section>
+
+  <!-- ═════════════ 4. Revogar × desativar ═════════════ -->
+  <div class="mk-screen" id="t4"><h2>4. Revogar vínculo local × desativar conta globalmente</h2><span class="mk-route">POST /usuarios/&lt;pk&gt;/desativar/ · revogar: proposta</span></div>
+  <div class="grid g-2">
+    <div class="modal-stage">
+      <div class="modal">
+        <div class="modal-head"><h3>Revogar vínculo de Carlos Mendes?</h3></div>
+        <div class="modal-body stack">
+          <p>Carlos deixa de acessar a <strong>Imobiliária Horizonte</strong>. <span class="pin">1</span></p>
+          <div class="compare">
+            <div><h3>Hoje</h3>Imobiliária Horizonte (editar)<br>Imobiliária Litoral Sul (editar)</div>
+            <div><h3>Depois</h3><span class="muted" style="text-decoration:line-through">Imobiliária Horizonte</span><br>Imobiliária Litoral Sul (editar)</div>
+          </div>
+          <p class="small muted">A conta continua ativa para as outras imobiliárias.</p>
+        </div>
+        <div class="modal-foot"><button class="btn">Cancelar</button><button class="btn btn-danger">Revogar vínculo</button></div>
+      </div>
+    </div>
+    <div class="modal-stage">
+      <div class="modal">
+        <div class="modal-head"><h3>Desativar a conta de Carlos Mendes?</h3><span class="badge b-err">Administrador global</span></div>
+        <div class="modal-body stack">
+          <div class="alert a-warn"><span class="ico">⚠</span><div>Carlos <strong>não conseguirá entrar</strong> no sistema, em nenhuma imobiliária (2 vínculos). <span class="pin">2</span></div></div>
+          <div class="field"><label for="d-mot">Motivo</label><input id="d-mot" class="input" value="Desligado da empresa em 15/12/2026"><span class="hint">Opcional; vai para a auditoria. <span class="pin">3</span></span></div>
+        </div>
+        <div class="modal-foot"><button class="btn">Cancelar</button><button class="btn btn-danger">Desativar conta</button></div>
+      </div>
+    </div>
+  </div>
+  <section class="mk-notes">
+    <h3>Anotações</h3>
+    <ol>
+      <li>Revogar retira só o vínculo com as imobiliárias do administrador; o vínculo B permanece. <span class="ref">HU-28.6 · Cenário de revisão HU-28</span> <span class="novo">PROPOSTA</span></li>
+      <li>Desativar a conta (bloqueio de login em todas as imobiliárias) só para o administrador global. Já existe para qualquer administrador; a restrição é proposta. Ninguém desativa a própria conta (já existe). <span class="ref">HU-28.6</span> <span class="novo">PROPOSTA</span></li>
+      <li>Campo de motivo: a HU não pede; se fica: a definir. <span class="novo">PROPOSTA</span></li>
+    </ol>
+  </section>
+
+  <!-- ═════════════ 5. Último admin ═════════════ -->
+  <div class="mk-screen" id="t5"><h2>5. Proteção do último administrador</h2><span class="mk-route">POST /usuarios/&lt;pk&gt;/desativar/</span></div>
+  <div class="app">
+    <nav class="app-nav">
+      <span class="brand"><img src="assets/ms-simbolo-claro.svg" alt="">Gestão de Contratos</span>
+      <span class="item caret">Cobrança</span>
+      <span class="item caret">Financeiro</span>
+      <span class="item caret">Contratos</span>
+      <span class="item active caret">Cadastros</span>
+      <span class="item caret">Notificações</span>
+      <span class="item caret">Roberto Lima</span>
+    </nav>
+    <div class="app-body">
+      <div class="breadcrumb"><span>Cadastros</span><span>Usuários</span></div>
+      <div class="alert a-err"><span class="ico">✕</span><div><strong>Não foi possível desativar Ana Souza.</strong> Ela é a única administradora ativa da Imobiliária Horizonte e da Imobiliária Central. Marque outro usuário como Administrador nessas imobiliárias e tente de novo. <span class="pin">1</span></div></div>
+      <div class="card"><div class="table-wrap"><table class="table">
+        <thead><tr><th>Usuário</th><th>Perfil</th><th>Imobiliárias</th><th>Situação</th><th class="right">Ações</th></tr></thead>
+        <tbody>
+          <tr class="linha-erro"><td class="strong">Ana Souza</td><td><span class="badge b-azul">Administrador</span> <span class="small muted">único</span></td><td>Horizonte, Central</td><td><span class="badge b-ok">Ativo</span></td><td class="right"><button class="btn btn-sm btn-danger" disabled>Desativar conta</button> <span class="pin">2</span></td></tr>
+          <tr><td class="strong">Carlos Mendes</td><td><span class="badge">Usuário comum</span></td><td>Horizonte, Litoral Sul</td><td><span class="badge b-ok">Ativo</span></td><td class="right"><button class="btn btn-sm">Editar acessos</button> <button class="btn btn-sm btn-danger">Desativar conta</button></td></tr>
+        </tbody>
+      </table></div></div>
+    </div>
+  </div>
+  <section class="mk-notes">
+    <h3>Anotações</h3>
+    <ol>
+      <li>Nenhuma organização pode ficar sem administrador ativo: vale para desativar a conta, revogar o vínculo e desligar o perfil Administrador. Se "organização" é a imobiliária ou a contabilidade: a definir (o modelo usa a imobiliária). <span class="ref">Pontos adicionais · Cenário de revisão HU-28</span> <span class="novo">PROPOSTA</span></li>
+      <li>O botão já vem desabilitado quando a ação deixaria a organização sem administrador; o servidor confere de novo. <span class="novo">PROPOSTA</span></li>
+    </ol>
+  </section>
+
+  <!-- ═════════════ 6. Auditoria ═════════════ -->
+  <div class="mk-screen" id="t6"><h2>6. Auditoria antes e depois</h2><span class="mk-route">GET /auditoria/?acao=ACESSO_REVOGADO</span></div>
+  <div class="app">
+    <nav class="app-nav">
+      <span class="brand"><img src="assets/ms-simbolo-claro.svg" alt="">Gestão de Contratos</span>
+      <span class="item caret">Cobrança</span>
+      <span class="item caret">Financeiro</span>
+      <span class="item caret">Contratos</span>
+      <span class="item caret">Cadastros</span>
+      <span class="item caret">Notificações</span>
+      <span class="item active caret">Roberto Lima</span>
+    </nav>
+    <div class="app-body">
+      <div class="breadcrumb"><span>Administração</span><span>Log de Auditoria</span></div>
+      <div class="page-head"><div><h1>Log de Auditoria</h1><p>Últimos 200 eventos críticos do sistema.</p></div></div>
+      <div class="filters">
+        <div class="field"><label for="a-acao">Filtrar por ação</label><select id="a-acao" class="select"><option>Usuários e acessos</option></select></div>
+        <button class="btn btn-ghost">Limpar</button>
+      </div>
+      <div class="card"><div class="table-wrap"><table class="table">
+        <thead><tr><th>Data/Hora</th><th>Ação</th><th>Quem fez</th><th>Para quem</th><th>Escopo</th><th>Antes → depois <span class="pin">1</span></th></tr></thead>
+        <tbody>
+          <tr><td>15/12/2026 10:42:07</td><td><span class="badge b-warn">Vínculo revogado</span></td><td>Ana Souza</td><td>Carlos Mendes</td><td>Imobiliária Horizonte</td><td class="small">Horizonte (editar), Litoral Sul (editar) → Litoral Sul (editar)</td></tr>
+          <tr><td>15/12/2026 10:15:33</td><td><span class="badge b-info">Acesso alterado</span></td><td>Ana Souza</td><td>Ricardo Teixeira</td><td>Imobiliária Horizonte</td><td class="small">editar ✔ excluir ✖ → editar ✔ excluir ✔</td></tr>
+          <tr><td>15/12/2026 09:58:12</td><td><span class="badge b-err">Desativação recusada</span></td><td>Roberto Lima</td><td>Ana Souza</td><td>Horizonte, Central</td><td class="small">Ativo → Ativo (último administrador) <span class="pin">2</span></td></tr>
+          <tr><td>13/12/2026 16:20:45</td><td><span class="badge b-ok">Convite reenviado</span></td><td>Ana Souza</td><td>Fernanda Alves</td><td>Imobiliária Central</td><td class="small">convite de 10/12 → convite de 13/12 (anterior invalidado)</td></tr>
+          <tr><td>12/12/2026 11:03:51</td><td><span class="badge b-err">Fora do escopo</span></td><td>Carlos Mendes</td><td>—</td><td>Imobiliária Litoral Sul</td><td class="small">tentativa de acessar Usuários sem ser administrador (negado) <span class="pin">3</span></td></tr>
+        </tbody>
+      </table></div></div>
+    </div>
+  </div>
+  <section class="mk-notes">
+    <h3>Anotações</h3>
+    <ol>
+      <li>Cada concessão, alteração, revogação e desativação registra autor, usuário afetado, escopo, data e a situação antes e depois. Hoje o log guarda só uma descrição livre. <span class="ref">RN-7 · HU-28.6 · Pontos adicionais</span> <span class="novo">PROPOSTA</span></li>
+      <li>Tentativa barrada pela proteção do último administrador também fica registrada (a definir se registra ou não). <span class="novo">PROPOSTA</span></li>
+      <li>Acesso negado à tela de usuários e concessão fora do escopo geram registro. <span class="ref">HU-28.3 · HU-28.4</span></li>
+    </ol>
+  </section>
+
+</div>
+</body>
+</html>
