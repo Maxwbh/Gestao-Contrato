@@ -7,7 +7,7 @@ Email: maxwbh@gmail.com
 from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.mixins import LoginRequiredMixin
-from django.http import JsonResponse
+from django.http import JsonResponse, Http404
 from django.views.decorators.http import require_http_methods
 # csrf_exempt removido por questões de segurança - endpoints agora verificam permissões
 from django.core.management import call_command
@@ -2027,6 +2027,65 @@ class GerenciaUsuariosMixin(LoginRequiredMixin):
         return super().dispatch(request, *args, **kwargs)
 
 
+def _negar_fora_do_escopo(request, descricao):
+    """Registra a tentativa na auditoria e responde 403."""
+    from django.core.exceptions import PermissionDenied
+    registrar_auditoria(request, 'ACESSO_NEGADO_ESCOPO', entidade='GestaoUsuarios',
+                        descricao=descricao)
+    raise PermissionDenied(descricao)
+
+
+def _usuarios_internos_do_escopo(user):
+    """Usuários internos (não compradores) visíveis ao gestor — HU-28.3/28.6.
+
+    Permissão total vê todos; os demais, só quem tem acesso ativo a alguma
+    imobiliária do próprio escopo.
+    """
+    qs = get_user_model().objects.filter(acesso_comprador__isnull=True)
+    if not usuario_tem_permissao_total(user):
+        imob_ids = list(get_imobiliarias_usuario(user).values_list('id', flat=True))
+        qs = qs.filter(acessos__imobiliaria_id__in=imob_ids, acessos__ativo=True).distinct()
+    return qs
+
+
+def _acessos_do_escopo(user):
+    """Acessos ativos cuja imobiliária está no escopo do gestor — HU-28.3."""
+    qs = AcessoUsuario.objects.filter(ativo=True)
+    if not usuario_tem_permissao_total(user):
+        qs = qs.filter(imobiliaria__in=get_imobiliarias_usuario(user))
+    return qs
+
+
+def _imobiliarias_onde_e_ultimo_admin(usuario, imobiliaria_ids=None):
+    """Imobiliárias em que `usuario` é o último administrador ativo.
+
+    Administrador = PerfilUsuario.papel ADMIN, conta ativa e AcessoUsuario
+    ativo na imobiliária. Usado para impedir que a imobiliária fique sem
+    administrador (HU-28, pontos adicionais de aceite).
+    """
+    if not (usuario.is_active and PerfilUsuario.objects.filter(
+            usuario=usuario, papel=PerfilUsuario.PAPEL_ADMIN).exists()):
+        return []
+    meus = AcessoUsuario.objects.filter(usuario=usuario, ativo=True)
+    if imobiliaria_ids is not None:
+        meus = meus.filter(imobiliaria_id__in=imobiliaria_ids)
+    ultimos = []
+    for ac in meus.select_related('imobiliaria'):
+        outros = AcessoUsuario.objects.filter(
+            imobiliaria_id=ac.imobiliaria_id, ativo=True, usuario__is_active=True,
+            usuario__perfil__papel=PerfilUsuario.PAPEL_ADMIN,
+        ).exclude(usuario=usuario)
+        if not outros.exists():
+            ultimos.append(ac.imobiliaria)
+    return ultimos
+
+
+def _msg_ultimo_admin(usuario, imobiliarias):
+    nomes = ', '.join(i.nome for i in imobiliarias)
+    return (f'{usuario.get_username()} é o último administrador ativo de {nomes}. '
+            'Defina outro administrador para essa imobiliária antes de prosseguir.')
+
+
 class UsuarioListView(GerenciaUsuariosMixin, PaginacaoMixin, ListView):
     """Lista os usuários internos do escopo do administrador (HU-28.6)."""
     template_name = 'core/usuario_list.html'
@@ -2034,14 +2093,9 @@ class UsuarioListView(GerenciaUsuariosMixin, PaginacaoMixin, ListView):
     paginate_by = 25
 
     def get_queryset(self):
-        User = get_user_model()
-        qs = User.objects.select_related('perfil').order_by('is_active', 'first_name', 'username')
-        # Só usuários internos (exclui compradores do portal).
-        qs = qs.filter(acesso_comprador__isnull=True)
-        if not usuario_tem_permissao_total(self.request.user):
-            # Escopo: usuários que têm acesso a alguma imobiliária do gestor.
-            imob_ids = list(get_imobiliarias_usuario(self.request.user).values_list('id', flat=True))
-            qs = qs.filter(acessos__imobiliaria_id__in=imob_ids, acessos__ativo=True).distinct()
+        # Só usuários internos (exclui compradores do portal), no escopo do gestor.
+        qs = _usuarios_internos_do_escopo(self.request.user).select_related('perfil').order_by(
+            'is_active', 'first_name', 'username')
         search = self.request.GET.get('search')
         if search:
             qs = qs.filter(Q(first_name__icontains=search) | Q(last_name__icontains=search) |
@@ -2051,6 +2105,8 @@ class UsuarioListView(GerenciaUsuariosMixin, PaginacaoMixin, ListView):
     def get_context_data(self, **kwargs):
         ctx = super().get_context_data(**kwargs)
         ctx['search'] = self.request.GET.get('search', '')
+        # Desativar a conta é global: só para o administrador global (HU-28.6).
+        ctx['pode_desativar_conta'] = usuario_tem_permissao_total(self.request.user)
         return ctx
 
 
@@ -2081,17 +2137,36 @@ class UsuarioCreateView(GerenciaUsuariosMixin, View):
                 messages.success(request, f'Usuário {user.get_full_name() or user.email} criado. '
                                           'A senha deve ser trocada no primeiro acesso.')
             return redirect('core:listar_usuarios')
+        if getattr(form, 'fora_do_escopo', None):
+            registrar_auditoria(request, 'ACESSO_NEGADO_ESCOPO', entidade='Imobiliaria',
+                                descricao=f'Cadastro de usuário recusado: imobiliária(s) '
+                                          f'{form.fora_do_escopo} fora do escopo')
         messages.error(request, 'Corrija os erros abaixo.')
         return render(request, self.template_name, {'form': form})
 
 
 class UsuarioDesativarView(GerenciaUsuariosMixin, View):
-    """Desativa (soft) um usuário interno (HU-28.6)."""
+    """Desativa (soft) a conta de um usuário interno — ação global (HU-28.6).
+
+    Só o administrador global (`usuario_tem_permissao_total`) desativa contas;
+    superuser só é desativado por outro superuser. O administrador local
+    revoga o vínculo com a imobiliária (excluir acesso), não a conta.
+    """
     def post(self, request, pk):
+        if not usuario_tem_permissao_total(request.user):
+            _negar_fora_do_escopo(
+                request, f'Tentativa de desativar a conta do usuário {pk} sem ser administrador global')
         User = get_user_model()
         user = get_object_or_404(User, pk=pk, acesso_comprador__isnull=True)
+        if user.is_superuser and not request.user.is_superuser:
+            _negar_fora_do_escopo(
+                request, f'Tentativa de desativar o superusuário {user.get_username()}')
         if user == request.user:
             messages.error(request, 'Você não pode desativar a própria conta.')
+            return redirect('core:listar_usuarios')
+        ultimos = _imobiliarias_onde_e_ultimo_admin(user)
+        if ultimos:
+            messages.error(request, _msg_ultimo_admin(user, ultimos))
             return redirect('core:listar_usuarios')
         user.is_active = False
         user.save(update_fields=['is_active'])
@@ -2104,8 +2179,7 @@ class UsuarioDesativarView(GerenciaUsuariosMixin, View):
 class UsuarioReenviarConviteView(GerenciaUsuariosMixin, View):
     """Reenvia o link de definição de senha (HU-28.2/28.6)."""
     def post(self, request, pk):
-        User = get_user_model()
-        user = get_object_or_404(User, pk=pk, acesso_comprador__isnull=True)
+        user = get_object_or_404(_usuarios_internos_do_escopo(request.user), pk=pk)
         _enviar_convite_definir_senha(request, user)
         messages.success(request, f'Convite reenviado para {user.email}.')
         return redirect('core:listar_usuarios')
@@ -2145,7 +2219,7 @@ class AcessoUsuarioListView(GerenciaUsuariosMixin, PaginacaoMixin, ListView):
     paginate_by = 20
 
     def get_queryset(self):
-        queryset = AcessoUsuario.objects.filter(ativo=True).select_related(
+        queryset = _acessos_do_escopo(self.request.user).select_related(
             'usuario', 'contabilidade', 'imobiliaria'
         ).order_by('usuario__username', 'contabilidade__nome', 'imobiliaria__nome')
 
@@ -2171,10 +2245,12 @@ class AcessoUsuarioListView(GerenciaUsuariosMixin, PaginacaoMixin, ListView):
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
-        context['total_acessos'] = AcessoUsuario.objects.filter(ativo=True).count()
+        user = self.request.user
+        context['total_acessos'] = _acessos_do_escopo(user).count()
         context['search'] = self.request.GET.get('search', '')
-        context['usuarios'] = get_user_model().objects.filter(is_active=True).order_by('username')
-        context['contabilidades'] = Contabilidade.objects.filter(ativo=True).order_by('nome')
+        context['usuarios'] = _usuarios_internos_do_escopo(user).filter(
+            is_active=True).order_by('username')
+        context['contabilidades'] = get_contabilidades_usuario(user).order_by('nome')
         return context
 
 
@@ -2198,6 +2274,7 @@ class AcessoUsuarioCreateView(GerenciaUsuariosMixin, CreateView):
         return super().form_valid(form)
 
     def form_invalid(self, form):
+        _auditar_acesso_fora_do_escopo(self.request, form)
         messages.error(self.request, 'Erro ao criar acesso. Verifique os dados.')
         return super().form_invalid(form)
 
@@ -2215,13 +2292,24 @@ class AcessoUsuarioUpdateView(GerenciaUsuariosMixin, UpdateView):
         return kw
 
     def get_queryset(self):
-        return AcessoUsuario.objects.filter(ativo=True)
+        return _acessos_do_escopo(self.request.user)
 
     def form_valid(self, form):
+        # Trocar usuário/imobiliária de um acesso revoga o vínculo anterior:
+        # não pode deixar a imobiliária original sem administrador.
+        original = AcessoUsuario.objects.select_related('usuario').get(pk=self.object.pk)
+        if (original.usuario_id, original.imobiliaria_id) != (
+                form.instance.usuario_id, form.instance.imobiliaria_id):
+            ultimos = _imobiliarias_onde_e_ultimo_admin(
+                original.usuario, [original.imobiliaria_id])
+            if ultimos:
+                form.add_error(None, _msg_ultimo_admin(original.usuario, ultimos))
+                return self.form_invalid(form)
         messages.success(self.request, 'Acesso atualizado com sucesso!')
         return super().form_valid(form)
 
     def form_invalid(self, form):
+        _auditar_acesso_fora_do_escopo(self.request, form)
         messages.error(self.request, 'Erro ao atualizar acesso. Verifique os dados.')
         return super().form_invalid(form)
 
@@ -2232,17 +2320,40 @@ class AcessoUsuarioDeleteView(GerenciaUsuariosMixin, DeleteView):
     success_url = reverse_lazy('core:listar_acessos')
 
     def get_queryset(self):
-        return AcessoUsuario.objects.filter(ativo=True)
+        return _acessos_do_escopo(self.request.user)
 
     def form_valid(self, form):
         self.object = self.get_object()
+        alvo = self.object.usuario
+        ultimos = _imobiliarias_onde_e_ultimo_admin(alvo, [self.object.imobiliaria_id])
+        if ultimos:
+            messages.error(self.request, _msg_ultimo_admin(alvo, ultimos))
+            return redirect(self.success_url)
         self.object.ativo = False
         self.object.save()
+        perfil = PerfilUsuario.objects.filter(usuario=alvo).first()
+        papel = perfil.get_papel_display() if perfil else 'sem perfil'
+        registrar_auditoria(
+            self.request, 'ACESSO_REVOGADO', entidade='AcessoUsuario',
+            entidade_pk=self.object.pk,
+            descricao=(f'Vínculo revogado: usuário {alvo.get_username()} · imobiliária '
+                       f'{self.object.imobiliaria.nome} (id {self.object.imobiliaria_id}) · '
+                       f'perfil {papel} · pode_editar={self.object.pode_editar} · '
+                       f'pode_excluir={self.object.pode_excluir}'))
         messages.success(
             self.request,
             f'Acesso de {self.object.usuario.username} a {self.object.imobiliaria.nome} removido!'
         )
         return redirect(self.success_url)
+
+
+def _auditar_acesso_fora_do_escopo(request, form):
+    """Registra em auditoria um POST de acesso recusado por escopo (RN-2)."""
+    if getattr(form, 'fora_do_escopo', None):
+        registrar_auditoria(request, 'ACESSO_NEGADO_ESCOPO', entidade='AcessoUsuario',
+                            entidade_pk=getattr(form.instance, 'pk', None),
+                            descricao='Concessão de acesso recusada fora do escopo: '
+                                      + ' '.join(form.fora_do_escopo))
 
 
 # =============================================================================
@@ -2272,9 +2383,13 @@ def api_listar_acessos_usuario(request, usuario_id):
     try:
         User = get_user_model()
         usuario = get_object_or_404(User, pk=usuario_id)
-        acessos = AcessoUsuario.objects.filter(
-            usuario=usuario, ativo=True
+        # Só os acessos a imobiliárias do escopo de quem consulta (HU-28.3);
+        # usuário sem nenhum acesso no escopo → 404.
+        acessos = _acessos_do_escopo(request.user).filter(
+            usuario=usuario
         ).select_related('contabilidade', 'imobiliaria')
+        if not usuario_tem_permissao_total(request.user) and not acessos.exists():
+            raise Http404('Usuário fora do seu escopo.')
 
         data = []
         for acesso in acessos:
@@ -2293,6 +2408,8 @@ def api_listar_acessos_usuario(request, usuario_id):
             })
 
         return JsonResponse({'status': 'success', 'acessos': data})
+    except Http404:
+        raise
     except Exception as e:
         logger.exception("Erro ao listar acessos usuario_id=%s: %s", usuario_id, e)
         return JsonResponse({'status': 'error', 'message': str(e)}, status=500)

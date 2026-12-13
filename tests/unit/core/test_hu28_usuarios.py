@@ -162,17 +162,18 @@ class TestEscopo:
         assert f'imob_{im_a.id}' in form.fields
         assert f'imob_{im_b.id}' not in form.fields  # fora do escopo
 
-    def test_post_de_imob_alheia_ignorado(self, client, admin_escopo, contab_imobs):
+    def test_post_de_imob_alheia_recusado(self, client, admin_escopo, contab_imobs):
         _, im_a, im_b = contab_imobs
         client.force_login(admin_escopo)
-        # tenta forçar acesso à imob_b (fora do escopo) além da im_a
+        # tenta forçar acesso à imob_b (fora do escopo) além da im_a: o
+        # formulário inteiro é recusado e nada é gravado.
         data = {'first_name': 'Ana', 'last_name': 'R', 'email': 'ana@x.com',
                 'senha1': 'Contab@2026', 'senha2': 'Contab@2026',
                 f'imob_{im_a.id}': 'on', f'imob_{im_b.id}': 'on'}
-        client.post(reverse('core:criar_usuario'), data)
-        u = User.objects.get(email='ana@x.com')
-        assert AcessoUsuario.objects.filter(usuario=u, imobiliaria=im_a).exists()
-        assert not AcessoUsuario.objects.filter(usuario=u, imobiliaria=im_b).exists()
+        r = client.post(reverse('core:criar_usuario'), data)
+        assert r.status_code == 200
+        assert not User.objects.filter(email='ana@x.com').exists()
+        assert not AcessoUsuario.objects.filter(imobiliaria=im_b).exists()
 
     def test_acessousuarioform_escopo(self, admin_escopo, contab_imobs):
         from core.forms import AcessoUsuarioForm
@@ -243,17 +244,20 @@ class TestExclusividade:
 @pytest.mark.django_db
 class TestCicloVida:
     def test_desativar(self, client, admin_escopo, contab_imobs):
+        # Desativar a conta é global: só o administrador global (staff/superuser).
         cont, im_a, _ = contab_imobs
         from tests.fixtures.factories import UserFactory, AcessoUsuarioFactory
         alvo = UserFactory()
         AcessoUsuarioFactory(usuario=alvo, contabilidade=cont, imobiliaria=im_a)
-        client.force_login(admin_escopo)
+        client.force_login(UserFactory(is_staff=True))
         client.post(reverse('core:desativar_usuario', args=[alvo.pk]))
         alvo.refresh_from_db()
         assert alvo.is_active is False
 
-    def test_nao_desativa_a_si(self, client, admin_escopo):
-        client.force_login(admin_escopo)
-        client.post(reverse('core:desativar_usuario', args=[admin_escopo.pk]))
-        admin_escopo.refresh_from_db()
-        assert admin_escopo.is_active is True
+    def test_nao_desativa_a_si(self, client):
+        from tests.fixtures.factories import UserFactory
+        staff = UserFactory(is_staff=True)
+        client.force_login(staff)
+        client.post(reverse('core:desativar_usuario', args=[staff.pk]))
+        staff.refresh_from_db()
+        assert staff.is_active is True

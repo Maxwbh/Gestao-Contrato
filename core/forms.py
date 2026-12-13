@@ -16,6 +16,10 @@ from .models import (
     MetodoCobranca,
 )
 from django.contrib.auth import get_user_model
+import logging
+import re
+
+logger = logging.getLogger(__name__)
 
 
 class ContabilidadeForm(forms.ModelForm):
@@ -1287,14 +1291,21 @@ class AcessoUsuarioForm(forms.ModelForm):
     def clean(self):
         cleaned = super().clean()
         # RN-2 (defesa em profundidade): mesmo com a UI limitada, revalida o
-        # escopo no servidor — não confia no que veio no POST.
+        # escopo no servidor — não confia no que veio no POST. Um id fora do
+        # escopo já falha na escolha do campo (queryset limitado); aqui ele é
+        # identificado, vira erro explícito e fica registrado em log.
+        self.fora_do_escopo = []
         if self._conts is not None:
-            cont = cleaned.get('contabilidade')
-            imob = cleaned.get('imobiliaria')
-            if cont is not None and not self._conts.filter(pk=cont.pk).exists():
-                self.add_error('contabilidade', 'Fora do seu escopo de acesso.')
-            if imob is not None and not self._imobs.filter(pk=imob.pk).exists():
-                self.add_error('imobiliaria', 'Fora do seu escopo de acesso.')
+            for nome, qs in (('contabilidade', self._conts), ('imobiliaria', self._imobs)):
+                bruto = str(self.data.get(self.add_prefix(nome)) or '').strip()
+                if bruto.isdigit() and not qs.filter(pk=int(bruto)).exists():
+                    self.fora_do_escopo.append(f'{nome}={bruto}')
+                    if 'Fora do seu escopo de acesso.' not in self.errors.get(nome, []):
+                        self.add_error(nome, 'Fora do seu escopo de acesso.')
+            if self.fora_do_escopo:
+                logger.warning('Concessão de acesso fora do escopo recusada: cadastrador=%s %s',
+                               getattr(self.cadastrador, 'pk', None),
+                               ' '.join(self.fora_do_escopo))
         return cleaned
 
 
@@ -1369,6 +1380,18 @@ class NovoUsuarioForm(forms.Form):
                     validate_password(s1)
                 except ValidationError as e:
                     self.add_error('senha1', e)
+
+        # RN-2: imobiliária fora do escopo enviada no POST → recusa o
+        # formulário inteiro (nada é gravado) e registra em log.
+        self.fora_do_escopo = sorted(
+            int(m.group(1)) for k in self.data.keys()
+            if (m := re.fullmatch(r'imob_(\d+)', k)) and int(m.group(1)) not in self._imob_ids)
+        if self.fora_do_escopo:
+            logger.warning('Cadastro de usuário com imobiliária fora do escopo recusado: '
+                           'cadastrador=%s imobiliarias=%s',
+                           getattr(self.cadastrador, 'pk', None), self.fora_do_escopo)
+            raise ValidationError('Há imobiliária fora do seu escopo de acesso. '
+                                  'Nenhum dado foi gravado.')
 
         # Acessos selecionados — dentro do escopo (RN-2), ao menos 1 (RN-3).
         self.acessos = []

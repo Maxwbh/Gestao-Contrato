@@ -1576,7 +1576,7 @@ class AcessoUsuario(TimeStampedModel):
         """Valida imobiliária↔contabilidade e a exclusividade Comprador × Usuário."""
         from django.core.exceptions import ValidationError
 
-        if self.imobiliaria and self.contabilidade:
+        if self.imobiliaria_id and self.contabilidade_id:
             if self.imobiliaria.contabilidade_id != self.contabilidade_id:
                 raise ValidationError({
                     'imobiliaria': 'A imobiliária deve pertencer à contabilidade selecionada'
@@ -1942,6 +1942,7 @@ class LogAuditoria(models.Model):
         ('USUARIO_CRIADO',      'Usuário criado'),
         ('USUARIO_DESATIVADO',  'Usuário desativado'),
         ('ACESSO_CONCEDIDO',    'Acesso concedido'),
+        ('ACESSO_REVOGADO',     'Acesso revogado'),
         ('ACESSO_NEGADO_ESCOPO', 'Acesso negado (fora do escopo)'),
     ]
 
