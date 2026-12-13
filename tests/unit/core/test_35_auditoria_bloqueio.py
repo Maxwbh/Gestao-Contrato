@@ -321,6 +321,8 @@ class TestWizardBloqueioStep1:
             usuario=user, imobiliaria=imovel.imobiliaria,
             contabilidade=imovel.imobiliaria.contabilidade,
         )
+        # D17: o comprador precisa estar no escopo do usuário
+        comprador.imobiliarias.add(imovel.imobiliaria)
         resp = self._client(user).post(
             reverse('contratos:wizard', kwargs={'step': 'basico'}),
             data=self._payload_basico(comprador, imovel),

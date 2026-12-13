@@ -6,6 +6,7 @@ Email: maxwbh@gmail.com
 Empresa: M&S do Brasil LTDA
 """
 from django.db import models
+from django.db.models import Q
 from decimal import Decimal
 from django.core.validators import (
     EmailValidator, RegexValidator, MinValueValidator, MaxValueValidator,
@@ -1460,6 +1461,17 @@ class Comprador(TimeStampedModel):
         verbose_name='Bloqueado em',
     )
 
+    # D17: vínculo cadastral direto com as imobiliárias (pode ser mais de uma).
+    # Define quem enxerga o cadastro, junto com os contratos — ver
+    # `compradores_visiveis`.
+    imobiliarias = models.ManyToManyField(
+        'Imobiliaria',
+        through='CompradorImobiliaria',
+        related_name='compradores_vinculados',
+        blank=True,
+        verbose_name='Imobiliárias vinculadas',
+    )
+
     class Meta:
         verbose_name = 'Comprador'
         verbose_name_plural = 'Compradores'
@@ -1506,6 +1518,60 @@ class Comprador(TimeStampedModel):
             return self.nome
         else:
             return self.nome_fantasia if self.nome_fantasia else self.nome
+
+
+class CompradorImobiliaria(models.Model):
+    """D17: vínculo cadastral entre comprador e imobiliária.
+
+    Criado no cadastro do comprador (imobiliárias do operador), ao criar um
+    contrato (imobiliária do contrato) e, para a base existente, pela migração
+    a partir dos contratos.
+    """
+    ORIGEM_CADASTRO = 'CADASTRO'
+    ORIGEM_CONTRATO = 'CONTRATO'
+    ORIGEM_MIGRACAO = 'MIGRACAO'
+    ORIGEM_ADMIN = 'ADMIN'
+    ORIGEM_CHOICES = [
+        (ORIGEM_CADASTRO, 'Cadastro do comprador'),
+        (ORIGEM_CONTRATO, 'Contrato'),
+        (ORIGEM_MIGRACAO, 'Migração (contratos existentes)'),
+        (ORIGEM_ADMIN, 'Administração'),
+    ]
+
+    comprador = models.ForeignKey(
+        Comprador, on_delete=models.CASCADE,
+        related_name='vinculos_imobiliaria', verbose_name='Comprador',
+    )
+    imobiliaria = models.ForeignKey(
+        'Imobiliaria', on_delete=models.CASCADE,
+        related_name='vinculos_comprador', verbose_name='Imobiliária',
+    )
+    origem = models.CharField(
+        max_length=10, choices=ORIGEM_CHOICES, default=ORIGEM_ADMIN,
+        verbose_name='Origem do vínculo',
+    )
+    criado_em = models.DateTimeField(auto_now_add=True, verbose_name='Vinculado em')
+
+    class Meta:
+        verbose_name = 'Vínculo comprador × imobiliária'
+        verbose_name_plural = 'Vínculos comprador × imobiliária'
+        constraints = [
+            models.UniqueConstraint(fields=['comprador', 'imobiliaria'],
+                                    name='uniq_comprador_imobiliaria'),
+        ]
+
+    def __str__(self):
+        return f'{self.comprador_id} ↔ {self.imobiliaria_id}'
+
+
+def vincular_comprador_imobiliaria(comprador, imobiliaria, origem=CompradorImobiliaria.ORIGEM_CADASTRO):
+    """Garante o vínculo cadastral (idempotente). Retorna o vínculo."""
+    vinculo, _ = CompradorImobiliaria.objects.get_or_create(
+        comprador_id=getattr(comprador, 'pk', comprador),
+        imobiliaria_id=getattr(imobiliaria, 'pk', imobiliaria),
+        defaults={'origem': origem},
+    )
+    return vinculo
 
 
 # =============================================================================
@@ -1808,6 +1874,35 @@ def get_imobiliarias_usuario(user, contabilidade=None):
         qs = qs.filter(contabilidade=contabilidade)
 
     return qs.distinct()
+
+
+def compradores_visiveis(user, queryset=None):
+    """D17: escopo único de visualização de compradores.
+
+    Staff/superuser veem todos. Os demais veem o comprador que tem vínculo
+    cadastral com alguma imobiliária do usuário OU contrato numa imobiliária
+    do usuário. Comprador sem vínculo e sem contrato só aparece para
+    staff/superuser. `queryset` (opcional) é restringido, não substituído.
+    """
+    qs = Comprador.objects.all() if queryset is None else queryset
+    if user is None or not getattr(user, 'is_authenticated', False):
+        return qs.none()
+    if usuario_tem_permissao_total(user):
+        return qs
+    imob_ids = list(get_imobiliarias_usuario(user).values_list('id', flat=True))
+    if not imob_ids:
+        return qs.none()
+    ids = Comprador.objects.filter(
+        Q(vinculos_imobiliaria__imobiliaria_id__in=imob_ids)
+        | Q(contratos__imobiliaria_id__in=imob_ids)
+    ).values('pk')
+    return qs.filter(pk__in=ids)
+
+
+def usuario_pode_ver_comprador(user, comprador) -> bool:
+    """D17: True se o comprador está no escopo de `compradores_visiveis`."""
+    pk = getattr(comprador, 'pk', comprador)
+    return compradores_visiveis(user).filter(pk=pk).exists()
 
 
 def usuarios_elegiveis_para_acesso(gestor, incluir_desativados=False):

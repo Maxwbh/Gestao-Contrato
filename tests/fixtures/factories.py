@@ -195,7 +195,8 @@ class CompradorFactory(DjangoModelFactory):
     class Meta:
         model = Comprador
 
-    # NOTA: Comprador NÃO tem campo imobiliaria - é associado via Contrato
+    # NOTA: Comprador não tem FK de imobiliária. O vínculo (D17) é o M2M
+    # `imobiliarias`, criado ao gerar um Contrato ou explicitamente.
     tipo_pessoa = 'PF'
     nome = factory.Faker('name', locale='pt_BR')
     cpf = factory.Sequence(lambda n: f'325.513.{n:03d}-{(n % 99):02d}')

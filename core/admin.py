@@ -6,7 +6,7 @@ Email: maxwbh@gmail.com
 """
 from django.contrib import admin
 from django.utils.html import format_html
-from .models import Contabilidade, Imobiliaria, Imovel, Comprador, ParametroSistema, LoteamentoOverlay, AcessoNegado, LogAuditoria, PerfilUsuario
+from .models import Contabilidade, Imobiliaria, Imovel, Comprador, CompradorImobiliaria, ParametroSistema, LoteamentoOverlay, AcessoNegado, LogAuditoria, PerfilUsuario
 
 
 @admin.register(PerfilUsuario)
@@ -102,8 +102,18 @@ class ImovelAdmin(admin.ModelAdmin):
     )
 
 
+class CompradorImobiliariaInline(admin.TabularInline):
+    """D17: vínculos cadastrais do comprador com imobiliárias (o administrador
+    vincula aqui um comprador já existente a outra imobiliária)."""
+    model = CompradorImobiliaria
+    extra = 0
+    fields = ['imobiliaria', 'origem', 'criado_em']
+    readonly_fields = ['criado_em']
+
+
 @admin.register(Comprador)
 class CompradorAdmin(admin.ModelAdmin):
+    inlines = [CompradorImobiliariaInline]
     list_display = ['nome', 'cpf', 'email', 'celular', 'estado_civil', 'ativo']
     list_filter = ['estado_civil', 'ativo', 'notificar_email', 'notificar_sms', 'notificar_whatsapp', 'criado_em']
     search_fields = ['nome', 'cpf', 'email', 'telefone', 'celular']

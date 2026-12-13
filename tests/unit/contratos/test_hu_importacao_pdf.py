@@ -462,8 +462,9 @@ class TestProcessadorImportacao:
     def test_match_comprador_por_cpf(self, db, usuario_logado):
         from contratos.services.importacao_ia import ProcessadorImportacao
         from tests.fixtures.factories import CompradorFactory
-        user, _, _, _ = usuario_logado
+        user, _, imobiliaria, _ = usuario_logado
         comprador = CompradorFactory(cpf='123.456.789-09')
+        comprador.imobiliarias.add(imobiliaria)  # D17: só casa comprador do escopo
         dados = {'comprador': {'cpf': '123.456.789-09', 'nome': comprador.nome, 'tipo_pessoa': 'PF'}}
         resultado = ProcessadorImportacao().processar(dados, user)
         assert resultado['comprador_match'] == comprador
@@ -639,6 +640,7 @@ class TestConfirmarImportacao:
         from tests.fixtures.factories import CompradorFactory, ImovelFactory
         user, client, imobiliaria, _ = usuario_logado
         comprador = CompradorFactory()
+        comprador.imobiliarias.add(imobiliaria)  # D17: comprador no escopo
         imovel = ImovelFactory(imobiliaria=imobiliaria)
 
         imp = self._importacao_em_revisao(user, dados_extraidos_exemplo)
@@ -660,6 +662,7 @@ class TestConfirmarImportacao:
         from tests.fixtures.factories import CompradorFactory, ImovelFactory
         user, client, imobiliaria, _ = usuario_logado
         comprador = CompradorFactory()
+        comprador.imobiliarias.add(imobiliaria)  # D17: comprador no escopo
         imovel = ImovelFactory(imobiliaria=imobiliaria)
 
         imp = self._importacao_em_revisao(user, dados_extraidos_exemplo)
@@ -716,6 +719,7 @@ class TestConfirmarImportacao:
         from tests.fixtures.factories import CompradorFactory, ImovelFactory
         user, client, imobiliaria, _ = usuario_logado
         comprador = CompradorFactory()
+        comprador.imobiliarias.add(imobiliaria)  # D17: comprador no escopo
         imovel = ImovelFactory(imobiliaria=imobiliaria)
 
         imp = self._importacao_em_revisao(user, dados_extraidos_exemplo)
@@ -734,6 +738,7 @@ class TestConfirmarImportacao:
         from tests.fixtures.factories import CompradorFactory, ImovelFactory
         user, client, imobiliaria, _ = usuario_logado
         comprador = CompradorFactory()
+        comprador.imobiliarias.add(imobiliaria)  # D17: comprador no escopo
         imovel = ImovelFactory(imobiliaria=imobiliaria)
 
         dados_com_interm = {**dados_extraidos_exemplo, 'prestacoes_intermediarias': [

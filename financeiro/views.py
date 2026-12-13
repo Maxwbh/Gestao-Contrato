@@ -567,12 +567,13 @@ def listar_parcelas(request):
 
     # Dados para os filtros — HU-18: só o escopo do usuário (staff/superuser veem tudo)
     imobiliarias = _imobs_para_usuario(request.user).order_by('nome')
-    compradores = Comprador.objects.filter(ativo=True).order_by('nome')
+    # D17: compradores do filtro pelo escopo único (vínculo ou contrato).
+    from core.models import compradores_visiveis
+    compradores = compradores_visiveis(request.user, Comprador.objects.filter(ativo=True)).order_by('nome')
     contas_bancarias = ContaBancaria.objects.filter(ativo=True).select_related('imobiliaria').order_by('imobiliaria__nome', 'banco')
     imob_ids = _imob_ids_restritos(request.user)
     if imob_ids is not None:
         parcelas = parcelas.filter(contrato__imobiliaria_id__in=imob_ids)
-        compradores = compradores.filter(contratos__imobiliaria_id__in=imob_ids).distinct()
         contas_bancarias = contas_bancarias.filter(imobiliaria_id__in=imob_ids)
 
     # Filtro por Status de Pagamento
