@@ -188,32 +188,75 @@ class CNABService:
                 return 0.0
         return 0.0
 
-    def _buscar_parcela_por_nosso_numero(self, nosso_numero: str, conta_bancaria=None):
-        """
-        Busca Parcela pelo nosso_numero com fallback de strip de zeros à esquerda.
+    @staticmethod
+    def _chave_nosso_numero(valor) -> str:
+        """Só letras e dígitos, em maiúsculas, sem zeros à esquerda ('000023-1' → '231')."""
+        return re.sub(r'[^0-9A-Za-z]', '', str(valor or '')).upper().lstrip('0')
 
-        Estratégia (por conta_bancaria quando fornecida):
-        1. Exact match + conta_bancaria
-        2. endswith(stripped) + conta_bancaria  ← CNAB envia zero-padded, DB pode ter curto
-        3. Exact match global
-        4. endswith(stripped) global
+    def _indice_nosso_numero(self, conta_bancaria) -> list:
+        """
+        Índice dos boletos da conta do retorno, por nosso número normalizado.
+
+        Só entram parcelas da própria conta (e, por consequência, da imobiliária
+        dela): um retorno nunca baixa nem rejeita boleto de outra conta.
+        Três níveis, do mais forte ao mais fraco — o retorno pode trazer o valor
+        impresso (com carteira/convênio/DV), o sequencial com DV ou só o sequencial:
+          1. nosso_numero / nosso_numero_formatado gravados
+          2. sequencial + DV
+          3. sequencial
         """
         from financeiro.models import Parcela
-        nn_stripped = nosso_numero.lstrip('0') if nosso_numero else ''
 
-        if conta_bancaria:
-            qs_conta = Parcela.objects.filter(conta_bancaria=conta_bancaria)
-            parcela = qs_conta.filter(nosso_numero=nosso_numero).first()
-            if not parcela and nn_stripped:
-                parcela = qs_conta.filter(nosso_numero__endswith=nn_stripped).first()
-            if parcela:
-                return parcela
+        niveis = [{}, {}, {}]
+        if not conta_bancaria:
+            return niveis
+        parcelas = (
+            Parcela.objects.filter(conta_bancaria=conta_bancaria)
+            .exclude(nosso_numero='')
+            .select_related('conta_bancaria')
+        )
+        for p in parcelas:
+            seq = p.get_nosso_numero_sequencial(conta_bancaria)
+            dv = self._chave_nosso_numero(p.nosso_numero_dv) if p.nosso_numero_dv else ''
+            chaves = (
+                {self._chave_nosso_numero(p.nosso_numero),
+                 self._chave_nosso_numero(p.nosso_numero_formatado)},
+                {self._chave_nosso_numero(f'{seq}{dv}')} if seq and dv else set(),
+                {self._chave_nosso_numero(seq)} if seq else set(),
+            )
+            for nivel, conjunto in zip(niveis, chaves):
+                for chave in conjunto - {''}:
+                    nivel.setdefault(chave, set()).add(p.pk)
+        return niveis
 
-        # Fallback global (sem filtro de conta)
-        parcela = Parcela.objects.filter(nosso_numero=nosso_numero).first()
-        if not parcela and nn_stripped:
-            parcela = Parcela.objects.filter(nosso_numero__endswith=nn_stripped).first()
-        return parcela
+    def _buscar_parcela_por_nosso_numero(self, nosso_numero: str, conta_bancaria=None, indice=None):
+        """
+        Busca a Parcela da conta do retorno pelo nosso número, com correspondência
+        exata após normalização (zeros à esquerda, separadores e DV).
+        A parcela é lida do banco a cada chamada: registros anteriores do mesmo
+        arquivo podem tê-la alterado.
+
+        Sem conta, ou sem correspondência única na conta, devolve None: o item
+        fica como "Parcela não encontrada" e nenhum outro boleto é tocado.
+        """
+        chave = self._chave_nosso_numero(nosso_numero)
+        if not chave or not conta_bancaria:
+            return None
+        if indice is None:
+            indice = self._indice_nosso_numero(conta_bancaria)
+        for nivel in indice:
+            candidatas = nivel.get(chave)
+            if not candidatas:
+                continue
+            if len(candidatas) == 1:
+                from financeiro.models import Parcela
+                return Parcela.objects.filter(pk=next(iter(candidatas))).first()
+            logger.warning(
+                "[Retorno] Nosso número %s ambíguo na conta %s (%d boletos) — item não baixado",
+                nosso_numero, conta_bancaria, len(candidatas),
+            )
+            return None
+        return None
 
     @staticmethod
     def _mensagem_erro_remessa(response, layout) -> str:
@@ -960,6 +1003,12 @@ class CNABService:
             registros_erro = 0
             valor_total_pago = Decimal('0.00')
 
+            indice_nn = self._indice_nosso_numero(conta)
+            # Um arquivo pode trazer várias ocorrências do mesmo título (ex.: entrada
+            # confirmada e liquidação): cada registro vira um item. No reprocessamento,
+            # o n-ésimo registro de (nosso número, ocorrência) reaproveita o n-ésimo item.
+            vistos = {}
+
             with transaction.atomic():
                 for reg in retornos:
                     total_registros += 1
@@ -995,12 +1044,26 @@ class CNABService:
                         if codigo_ocorrencia in OCORRENCIAS_CNAB:
                             tipo_ocorrencia, descricao = OCORRENCIAS_CNAB[codigo_ocorrencia]
 
-                        parcela = self._buscar_parcela_por_nosso_numero(nosso_numero, conta)
+                        parcela = self._buscar_parcela_por_nosso_numero(
+                            nosso_numero, conta, indice=indice_nn,
+                        )
 
-                        item, criado = ItemRetorno.objects.get_or_create(
-                            arquivo_retorno=arquivo_retorno,
-                            nosso_numero=nosso_numero,
-                            defaults=dict(
+                        chave_item = (nosso_numero, codigo_ocorrencia)
+                        ordem = vistos.get(chave_item, 0)
+                        vistos[chave_item] = ordem + 1
+                        existentes = list(
+                            ItemRetorno.objects.filter(
+                                arquivo_retorno=arquivo_retorno,
+                                nosso_numero=nosso_numero,
+                                codigo_ocorrencia=codigo_ocorrencia,
+                            ).order_by('id')
+                        )
+                        if ordem < len(existentes):
+                            item = existentes[ordem]
+                        else:
+                            item = ItemRetorno.objects.create(
+                                arquivo_retorno=arquivo_retorno,
+                                nosso_numero=nosso_numero,
                                 parcela=parcela,
                                 codigo_ocorrencia=codigo_ocorrencia,
                                 descricao_ocorrencia=descricao,
@@ -1009,9 +1072,8 @@ class CNABService:
                                 valor_pago=valor_pago if valor_pago > 0 else None,
                                 data_ocorrencia=data_ocorrencia,
                                 data_credito=data_credito,
-                            ),
-                        )
-                        if not criado:
+                            )
+                        if ordem < len(existentes):
                             registros_processados += (1 if item.processado else 0)
                             continue
 
