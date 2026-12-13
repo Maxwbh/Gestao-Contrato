@@ -1,0 +1,298 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HU-05 · Reajuste de parcelas</title>
+<link rel="stylesheet" href="assets/mockup.css">
+</head>
+<body>
+<div class="mk-doc">
+
+  <header class="mk-header">
+    <div>
+      <div class="mk-id">HU-05 · Financeiro</div>
+      <h1>Reajuste de parcelas</h1>
+      <div class="mk-meta">Modelo de tela <span class="mk-tag">proposta para validação</span>
+        <a href="../historias-usuario/HU-05.md">Abrir a HU</a><a href="index.html">Todos os modelos</a></div>
+    </div>
+  </header>
+
+  <ul class="mk-screens">
+    <li><a href="#t1">1. Reajustes pendentes</a></li>
+    <li><a href="#t2">2. Prévia antes × depois</a></li>
+    <li><a href="#t3">3. Confirmar aplicação</a></li>
+    <li><a href="#t4">4. Não é possível calcular</a></li>
+    <li><a href="#t5">5. Reajuste aplicado</a></li>
+  </ul>
+
+  <!-- ═════════════════════════ TELA 1 ═════════════════════════ -->
+  <div class="mk-screen" id="t1"><h2>1. Reajustes pendentes</h2><span class="mk-route">GET /financeiro/reajustes/pendentes/</span></div>
+  <div class="app">
+    <nav class="app-nav">
+      <span class="brand"><img src="assets/ms-simbolo-claro.svg" alt="">Gestão de Contratos</span>
+      <span class="item caret">Cobrança</span>
+      <span class="item active caret">Financeiro</span>
+      <span class="item caret">Contratos</span>
+      <span class="item caret">Cadastros</span>
+      <span class="item caret">Notificações</span>
+      <span class="item caret">Ana Souza</span>
+    </nav>
+    <div class="app-body">
+      <div class="breadcrumb"><span>Financeiro</span><span>Reajustes pendentes</span></div>
+      <div class="page-head">
+        <div><h1>Reajustes pendentes</h1><p>Contratos com ciclo de reajuste no período. Aprove ou edite por linha, ou selecione vários para aplicar em lote.</p></div>
+        <div class="actions"><span class="small muted">2 selecionados</span><button class="btn">Aplicar informado em lote <span class="pin">4</span></button><button class="btn btn-primary">Aplicar calculado em lote <span class="pin">3</span></button></div>
+      </div>
+      <div class="card">
+        <div class="table-wrap">
+          <table class="table">
+            <thead><tr><th><span style="position:absolute;left:-9999px">Selecionar</span></th><th>Contrato / Data</th><th>Comprador / Imóvel</th><th>Ciclo / Parcelas</th><th>Índice / Período <span class="pin">1</span></th><th class="right">Prestação atual</th><th class="right">Correção</th><th class="right">Prestação nova</th><th class="right">Ações</th></tr></thead>
+            <tbody>
+              <tr class="sel">
+                <td><input type="checkbox" checked aria-label="Selecionar CTR-2025-0018"></td>
+                <td class="strong">CTR-2025-0018<br><span class="small muted">05/11/2025</span></td>
+                <td>Juliana Prado Menezes<br><span class="small muted">Quadra 3 · Lote 05</span></td>
+                <td>2<br><span class="small muted">13–24</span></td>
+                <td>IPCA<br><span class="small muted">12/2025 a 11/2026</span></td>
+                <td class="right money">R$ 1.000,00</td>
+                <td class="right money">5,0000%</td>
+                <td class="right money strong">R$ 1.050,00</td>
+                <td class="right"><div class="actions" style="justify-content:flex-end"><button class="btn btn-sm">Editar</button><button class="btn btn-sm btn-primary">Ver prévia e aprovar <span class="pin">2</span></button></div></td>
+              </tr>
+              <tr class="sel">
+                <td><input type="checkbox" checked aria-label="Selecionar CTR-2024-0007"></td>
+                <td class="strong">CTR-2024-0007<br><span class="small muted">02/11/2024</span></td>
+                <td>Fernanda Lopes Araújo<br><span class="small muted">Quadra 5 · Lote 03</span></td>
+                <td>3<br><span class="small muted">25–36</span> <span class="badge b-info">Price</span></td>
+                <td>INCC<br><span class="small muted">12/2025 a 11/2026</span></td>
+                <td class="right money">R$ 2.310,45</td>
+                <td class="right money">4,2000%</td>
+                <td class="right money strong">R$ 2.407,49*<br><span class="small muted">Price recalcula a prestação</span></td>
+                <td class="right"><div class="actions" style="justify-content:flex-end"><button class="btn btn-sm">Editar</button><button class="btn btn-sm btn-primary">Ver prévia e aprovar</button></div></td>
+              </tr>
+              <tr>
+                <td><input type="checkbox" aria-label="Selecionar CTR-2025-0021"></td>
+                <td class="strong">CTR-2025-0021<br><span class="small muted">20/12/2025</span></td>
+                <td>Roberto Carvalho Lima<br><span class="small muted">Quadra 2 · Lote 14</span></td>
+                <td>2<br><span class="small muted">13–24</span> <span class="badge b-ciano">Antecipado</span></td>
+                <td>IGP-M<br><span class="small muted">01/2026 a 12/2026</span></td>
+                <td class="right money">R$ 1.450,00</td>
+                <td class="right muted">—<br><span class="small">índice de 12/2026 ainda não publicado</span></td>
+                <td class="right muted">Calcula ao aprovar</td>
+                <td class="right"><button class="btn btn-sm">Editar</button></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+  <section class="mk-notes">
+    <h3>Anotações</h3>
+    <ol>
+      <li>Período de referência calculado pelo sistema: início = data do contrato + (ciclo − 2) × prazo + 1 mês; fim = data do contrato + (ciclo − 1) × prazo. Contratos aparecem 1 mês antes do aniversário (CTR-2025-0021, aniversário 20/12/2026). <span class="ref">CA-3 · CA-10 · CA-13 · RN-05</span></li>
+      <li>Hoje o botão "Aprovar" aplica direto. Proposta: abrir a prévia antes × depois do contrato (tela 2) antes de aplicar. <span class="ref">Proposta para validação</span> <span class="novo">PROPOSTA</span></li>
+      <li>Aplica o índice calculado de cada contrato selecionado. <span class="ref">CA-11</span></li>
+      <li>Aplica um percentual único digitado pelo operador, com observações opcionais. <span class="ref">CA-12</span></li>
+    </ol>
+  </section>
+
+  <!-- ═════════════════════════ TELA 2 ═════════════════════════ -->
+  <div class="mk-screen" id="t2"><h2>2. Prévia antes × depois</h2><span class="mk-route">GET /financeiro/contrato/18/reajuste/ · dados de …/reajuste/preview/</span></div>
+  <div class="app">
+    <nav class="app-nav">
+      <span class="brand"><img src="assets/ms-simbolo-claro.svg" alt="">Gestão de Contratos</span>
+      <span class="item caret">Cobrança</span>
+      <span class="item active caret">Financeiro</span>
+      <span class="item caret">Contratos</span>
+      <span class="item caret">Cadastros</span>
+      <span class="item caret">Notificações</span>
+      <span class="item caret">Ana Souza</span>
+    </nav>
+    <div class="app-body">
+      <div class="breadcrumb"><span>Contratos</span><span>CTR-2025-0018</span><span>Aplicar reajuste</span></div>
+      <div class="page-head">
+        <div><h1>Reajuste · Contrato CTR-2025-0018</h1><p>Juliana Prado Menezes · Quadra 3 · Lote 05 · Índice IPCA · reajuste a cada 12 meses · modo simples (sem tabela de juros)</p></div>
+        <div class="actions"><button class="btn">Voltar ao contrato</button></div>
+      </div>
+      <div class="alert a-info"><span class="ico">i</span><div>Esta é uma <strong>prévia</strong>. Nenhuma parcela muda até você clicar em "Aplicar reajuste". <span class="pin">1</span></div></div>
+
+      <div class="split">
+        <div class="stack">
+          <div class="card">
+            <div class="card-head"><h3>Prévia por parcela</h3><span class="badge">12 parcelas</span></div>
+            <div class="table-wrap">
+              <table class="table">
+                <thead><tr><th>#</th><th>Vencimento</th><th class="right">Valor anterior</th><th class="right">% aplicado</th><th class="right">Valor novo</th><th class="right">Diferença</th><th class="center">Boleto</th></tr></thead>
+                <tbody>
+                  <tr><td>13</td><td>05/12/2026</td><td class="right money">1.000,00</td><td class="right">5,0000%</td><td class="right money strong">1.050,00</td><td class="right money ok">+50,00</td><td class="center"><span class="badge b-warn">Emitido · será refeito</span> <span class="pin">3</span></td></tr>
+                  <tr><td>14</td><td>05/01/2027</td><td class="right money">1.000,00</td><td class="right">5,0000%</td><td class="right money strong">1.050,00</td><td class="right money ok">+50,00</td><td class="center"><span class="badge">Não gerado</span></td></tr>
+                  <tr><td>15</td><td>05/02/2027</td><td class="right money">1.000,00</td><td class="right">5,0000%</td><td class="right money strong">1.050,00</td><td class="right money ok">+50,00</td><td class="center"><span class="badge">Não gerado</span></td></tr>
+                  <tr><td class="muted center" colspan="7">⋯ parcelas 16 a 23, mesmos valores ⋯</td></tr>
+                  <tr><td>24</td><td>05/11/2027</td><td class="right money">1.000,00</td><td class="right">5,0000%</td><td class="right money strong">1.050,00</td><td class="right money ok">+50,00</td><td class="center"><span class="badge">Não gerado</span></td></tr>
+                </tbody>
+                <tfoot><tr><td colspan="2">Total</td><td class="right money">12.000,00</td><td></td><td class="right money">12.600,00</td><td class="right money">+600,00</td><td></td></tr></tfoot>
+              </table>
+            </div>
+          </div>
+          <div class="compare">
+            <div><h3>Antes</h3><div class="strong" style="font-size:20px">R$ 1.000,00</div><div class="small muted">por parcela · total R$ 12.000,00</div></div>
+            <div><h3>Depois</h3><div class="strong" style="font-size:20px">R$ 1.050,00</div><div class="small muted">por parcela · total R$ 12.600,00 (+R$ 600,00)</div></div>
+          </div>
+        </div>
+
+        <div class="stack">
+          <div class="card">
+            <div class="card-head"><h3>Como foi calculado <span class="pin">2</span></h3></div>
+            <div class="card-body">
+              <dl class="dl">
+                <dt>Ciclo</dt><dd>2 (parcelas 13 a 24)</dd>
+                <dt>Índice</dt><dd>IPCA</dd>
+                <dt>Período</dt><dd>12/2025 a 11/2026</dd>
+                <dt>Método</dt><dd>Número-índice (fim ÷ base − 1)</dd>
+                <dt>Base</dt><dd>Valor atual de cada parcela</dd>
+              </dl>
+              <table class="calc" style="margin-top:10px">
+                <tr><td>Acumulado do índice</td><td>5,0000%</td></tr>
+                <tr><td>+ Spread</td><td>0,0000 p.p.</td></tr>
+                <tr><td>Piso / teto</td><td>— / —</td></tr>
+                <tr><td>Ajuste do operador</td><td>0,0000 p.p.</td></tr>
+                <tr class="total"><td>% aplicado às parcelas</td><td>5,0000%</td></tr>
+              </table>
+            </div>
+          </div>
+          <div class="card">
+            <div class="card-head"><h3>Ajustes (opcional)</h3></div>
+            <div class="card-body">
+              <div class="grid g-2">
+                <div class="field"><label for="aj-pp">Ajuste em p.p.</label><input id="aj-pp" class="input" placeholder="Ex.: −1,0000"><span class="hint">− desconto · + acréscimo</span></div>
+                <div class="field"><label for="aj-rs">Ajuste em R$/parcela</label><input id="aj-rs" class="input" placeholder="0,00"></div>
+              </div>
+              <div class="field" style="margin-top:10px"><label for="aj-obs">Observações</label><textarea id="aj-obs" class="textarea">Reajuste anual — IPCA acumulado 12/2025 a 11/2026.</textarea></div>
+            </div>
+            <div class="card-foot"><button class="btn">Cancelar <span class="pin">4</span></button><button class="btn btn-success">Aplicar reajuste 5,0000%</button></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <section class="mk-notes">
+    <h3>Anotações</h3>
+    <ol>
+      <li>A prévia não grava nada. <span class="ref">CA-1 · DoD</span></li>
+      <li>Mostra índice, período, base e cada passo do percentual (spread → ajuste → piso → teto). Em contrato com tabela de juros (modo Price) a base é o saldo devedor das parcelas em aberto e a tela mostra saldo antes, saldo corrigido e a nova prestação. Valor de IPCA fictício. <span class="ref">CA-4 · CA-5 · CA-6 · Proposta para validação</span> <span class="novo">PROPOSTA</span></li>
+      <li>Boleto já emitido da parcela 13 será refeito com o novo valor ao aplicar. <span class="ref">CA-8</span></li>
+      <li>Cancelar sai sem alterar nada: as parcelas continuam em R$ 1.000,00. <span class="ref">Cenário de revisão HU-05</span> <span class="novo">PROPOSTA</span></li>
+    </ol>
+  </section>
+
+  <!-- ═════════════════════════ TELA 3 ═════════════════════════ -->
+  <div class="mk-screen" id="t3"><h2>3. Confirmar aplicação</h2><span class="mk-route">POST /financeiro/contrato/18/reajuste/api/</span></div>
+  <div class="app">
+    <nav class="app-nav">
+      <span class="brand"><img src="assets/ms-simbolo-claro.svg" alt="">Gestão de Contratos</span>
+      <span class="item caret">Cobrança</span>
+      <span class="item active caret">Financeiro</span>
+      <span class="item caret">Contratos</span>
+      <span class="item caret">Cadastros</span>
+      <span class="item caret">Notificações</span>
+      <span class="item caret">Ana Souza</span>
+    </nav>
+    <div class="app-body">
+      <div class="modal-stage">
+        <div class="modal" role="dialog" aria-labelledby="mr-t">
+          <div class="modal-head"><h3 id="mr-t">Aplicar reajuste do ciclo 2?</h3></div>
+          <div class="modal-body">
+            <ul style="margin:0;padding-left:18px">
+              <li>12 parcelas (13 a 24) passam de R$ 1.000,00 para R$ 1.050,00 (+5,0000% IPCA).</li>
+              <li>1 boleto já emitido (parcela 13) será refeito com o novo valor. <span class="pin">1</span></li>
+              <li>Os boletos do ciclo 2 deixam de ficar bloqueados (HU-06).</li>
+            </ul>
+            <p class="small muted" style="margin-top:10px">Fica registrado quem aplicou, quando e de qual computador (IP). <span class="pin">2</span></p>
+          </div>
+          <div class="modal-foot"><button class="btn">Voltar à prévia</button><button class="btn btn-success">Aplicar reajuste</button></div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <section class="mk-notes">
+    <h3>Anotações</h3>
+    <ol>
+      <li>Aplicação numa única transação; o botão fica travado após o clique para não reajustar duas vezes. <span class="ref">CA-2 · CA-8</span></li>
+      <li>Registro de reajuste com usuário, IP, data e parâmetros usados (spread, piso, teto). <span class="ref">CA-9 · RN-06</span></li>
+    </ol>
+  </section>
+
+  <!-- ═════════════════════════ TELA 4 ═════════════════════════ -->
+  <div class="mk-screen" id="t4"><h2>4. Não é possível calcular ou aplicar</h2><span class="mk-route">GET /financeiro/contrato/&lt;id&gt;/reajuste/</span></div>
+  <div class="app">
+    <nav class="app-nav">
+      <span class="brand"><img src="assets/ms-simbolo-claro.svg" alt="">Gestão de Contratos</span>
+      <span class="item caret">Cobrança</span>
+      <span class="item active caret">Financeiro</span>
+      <span class="item caret">Contratos</span>
+      <span class="item caret">Cadastros</span>
+      <span class="item caret">Notificações</span>
+      <span class="item caret">Ana Souza</span>
+    </nav>
+    <div class="app-body">
+      <div class="alert a-err"><span class="ico">⚠</span><div><strong>Ciclo 2 deve ser aplicado antes do ciclo 3.</strong> Contrato CTR-2024-0011 ainda não tem o reajuste do ciclo 2. <a href="#t2">Abrir o ciclo 2 →</a> <span class="pin">1</span></div></div>
+      <div class="alert a-warn"><span class="ico">⚠</span><div><strong>IGP-M não cadastrado para 01/2026 a 12/2026.</strong> Usado o índice substituto do contrato: <strong>IPCA</strong>. Confira antes de aplicar; o registro do reajuste guarda o índice efetivamente usado. <span class="pin">2</span></div></div>
+      <div class="alert a-warn"><span class="ico">⚠</span><div><strong>Índice não disponível.</strong> Nem o IGP-M nem o substituto têm valores para o período. Importe os índices em <a href="#t4">Cadastros → Índices de reajuste</a> e volte a esta página.</div></div>
+      <div class="card">
+        <div class="empty">
+          <div class="ico">✓</div>
+          <h3>Nenhum reajuste pendente</h3>
+          <p>Contrato CTR-2026-0042 está em dia com os reajustes. Próximo reajuste previsto para 13/12/2027. <span class="pin">3</span></p>
+        </div>
+      </div>
+    </div>
+  </div>
+  <section class="mk-notes">
+    <h3>Anotações</h3>
+    <ol>
+      <li>Não pula ciclos. <span class="ref">RN-03 · CT-03</span></li>
+      <li>Índice principal indisponível → tenta o substituto e avisa qual foi usado. <span class="ref">CA-7 · CT-04</span></li>
+      <li>Ciclo 1 e contratos com valor fixo nunca têm reajuste pendente. <span class="ref">RN-01 · RN-04</span></li>
+    </ol>
+  </section>
+
+  <!-- ═════════════════════════ TELA 5 ═════════════════════════ -->
+  <div class="mk-screen" id="t5"><h2>5. Reajuste aplicado</h2><span class="mk-route">GET /contratos/Vt3kL9/ · aba Reajustes</span></div>
+  <div class="app">
+    <nav class="app-nav">
+      <span class="brand"><img src="assets/ms-simbolo-claro.svg" alt="">Gestão de Contratos</span>
+      <span class="item caret">Cobrança</span>
+      <span class="item caret">Financeiro</span>
+      <span class="item active caret">Contratos</span>
+      <span class="item caret">Cadastros</span>
+      <span class="item caret">Notificações</span>
+      <span class="item caret">Ana Souza</span>
+    </nav>
+    <div class="app-body">
+      <div class="breadcrumb"><span>Contratos</span><span>CTR-2025-0018</span></div>
+      <div class="alert a-ok"><span class="ico">✓</span><div><strong>Reajuste do ciclo 2 aplicado.</strong> 12 parcelas atualizadas · 1 boleto refeito · boletos do ciclo 2 liberados. <span class="pin">1</span></div></div>
+      <div class="tabs"><span class="tab">Resumo</span><span class="tab">Parcelas</span><span class="tab active">Reajustes</span></div>
+      <div class="card">
+        <div class="table-wrap">
+          <table class="table">
+            <thead><tr><th class="center">Ciclo</th><th>Índice</th><th>Período</th><th class="right">% bruto</th><th class="right">% aplicado</th><th>Parcelas</th><th>Data</th><th>Por</th></tr></thead>
+            <tbody>
+              <tr><td class="center">2</td><td>IPCA</td><td>12/2025 a 11/2026</td><td class="right">5,0000%</td><td class="right ok strong">5,0000%</td><td>13–24</td><td>13/12/2026</td><td>Ana Souza</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+  <section class="mk-notes">
+    <h3>Anotações</h3>
+    <ol>
+      <li>Retorno com parcelas atualizadas e boletos refeitos; o contrato passa ao ciclo 2. <span class="ref">CA-8 · DoD</span></li>
+    </ol>
+  </section>
+
+</div>
+</body>
+</html>

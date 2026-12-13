@@ -1,0 +1,228 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HU-06 · Bloqueio de boleto por reajuste</title>
+<link rel="stylesheet" href="assets/mockup.css">
+</head>
+<body>
+<div class="mk-doc">
+
+  <header class="mk-header">
+    <div>
+      <div class="mk-id">HU-06 · Financeiro</div>
+      <h1>Bloqueio de boleto por reajuste</h1>
+      <div class="mk-meta">Modelo de tela <span class="mk-tag">proposta para validação</span>
+        <a href="../historias-usuario/HU-06.md">Abrir a HU</a><a href="index.html">Todos os modelos</a></div>
+    </div>
+  </header>
+
+  <ul class="mk-screens">
+    <li><a href="#t1">1. Parcela bloqueada (com permissão de reajuste)</a></li>
+    <li><a href="#t2">2. Mesma parcela, outros perfis</a></li>
+    <li><a href="#t3">3. Contratos com boleto bloqueado</a></li>
+    <li><a href="#t4">4. Depois de aplicar o reajuste</a></li>
+  </ul>
+
+  <!-- ═════════════════════════ TELA 1 ═════════════════════════ -->
+  <div class="mk-screen" id="t1"><h2>1. Parcela bloqueada (operador com permissão de reajuste)</h2><span class="mk-route">GET /financeiro/parcelas/Lw6pD2/</span></div>
+  <div class="app">
+    <nav class="app-nav">
+      <span class="brand"><img src="assets/ms-simbolo-claro.svg" alt="">Gestão de Contratos</span>
+      <span class="item caret">Cobrança</span>
+      <span class="item active caret">Financeiro</span>
+      <span class="item caret">Contratos</span>
+      <span class="item caret">Cadastros</span>
+      <span class="item caret">Notificações</span>
+      <span class="item caret">Ana Souza</span>
+    </nav>
+    <div class="app-body">
+      <div class="breadcrumb"><span>Financeiro</span><span>Parcelas</span><span>CTR-2025-0018 · Parcela 14</span></div>
+      <div class="page-head">
+        <div><h1>Parcela 14/60 <span class="badge b-info">A vencer</span></h1><p>Juliana Prado Menezes · 987.654.321-00 · Residencial Vale Verde · Quadra 3 · Lote 05</p></div>
+      </div>
+
+      <div class="alert a-warn"><span class="ico">⚠</span><div style="flex:1">
+        <strong>Boleto bloqueado: reajuste do ciclo 2 pendente.</strong> <span class="pin">1</span><br>
+        O contrato fez aniversário em 05/11/2026 e o reajuste pelo IPCA (12/2025 a 11/2026) ainda não foi aplicado. Enquanto isso, as parcelas 13 a 24 não podem ter boleto emitido, para o comprador não receber cobrança com valor desatualizado.
+        <div class="actions" style="margin-top:10px"><a class="btn btn-primary" href="HU-05-reajuste.html#t2">Aplicar reajuste do ciclo 2 <span class="pin">2</span></a><a class="btn" href="#t3">Ver todos os pendentes</a></div>
+      </div></div>
+
+      <div class="grid g-2">
+        <div class="card">
+          <div class="card-head"><h3>Informações da parcela</h3></div>
+          <div class="card-body">
+            <dl class="dl">
+              <dt>Vencimento</dt><dd>05/01/2027</dd>
+              <dt>Valor atual</dt><dd>R$ 1.000,00 <span class="small muted">(antes do reajuste)</span></dd>
+              <dt>Ciclo</dt><dd>2</dd>
+            </dl>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-head"><h3>Boleto</h3><span class="badge b-warn">Bloqueado</span></div>
+          <div class="card-body"><p class="small muted">Será liberado assim que o reajuste do ciclo 2 for aplicado, já com o valor novo.</p></div>
+          <div class="card-foot"><button class="btn" disabled title="Bloqueado: Reajuste do ciclo 2 pendente">Gerar boleto</button><button class="btn btn-success">Registrar pagamento <span class="pin">3</span></button></div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <section class="mk-notes">
+    <h3>Anotações</h3>
+    <ol>
+      <li>Motivo visível ao abrir a parcela, antes de qualquer clique (já existe a frase curta). Proposta: dizer o ciclo, a data do aniversário, o índice e período e quais parcelas estão presas. Mesma informação devolvida por <code>GET …/boleto/status/</code>. <span class="ref">CA-1 · CA-7 · Proposta para validação</span> <span class="novo">PROPOSTA</span></li>
+      <li>Ação conforme a permissão: quem pode aplicar reajuste vai direto para a prévia do contrato (HU-05). Hoje o link leva só à lista de pendentes. <span class="ref">Proposta para validação</span> <span class="novo">PROPOSTA</span></li>
+      <li>Pagamento manual e por extrato (OFX) não são afetados pelo bloqueio. <span class="ref">RN-03</span></li>
+    </ol>
+  </section>
+
+  <!-- ═════════════════════════ TELA 2 ═════════════════════════ -->
+  <div class="mk-screen" id="t2"><h2>2. Mesma parcela, outros perfis</h2><span class="mk-route">GET /financeiro/parcelas/Lw6pD2/</span></div>
+  <div class="app">
+    <nav class="app-nav">
+      <span class="brand"><img src="assets/ms-simbolo-claro.svg" alt="">Gestão de Contratos</span>
+      <span class="item caret">Cobrança</span>
+      <span class="item active caret">Financeiro</span>
+      <span class="item caret">Contratos</span>
+      <span class="item caret">Cadastros</span>
+      <span class="item caret">Notificações</span>
+      <span class="item caret">Bruno Lima</span>
+    </nav>
+    <div class="app-body">
+      <div class="grid g-2">
+        <div class="card">
+          <div class="card-head"><h3>Operador sem permissão de reajuste</h3></div>
+          <div class="card-body">
+            <div class="alert a-warn" style="margin:0"><span class="ico">⚠</span><div>
+              <strong>Boleto bloqueado: reajuste do ciclo 2 pendente.</strong><br>
+              Você não tem permissão para aplicar reajustes. Peça a um responsável pelo financeiro da Imobiliária Horizonte para aplicar o reajuste do contrato CTR-2025-0018. <span class="pin">1</span>
+              <div class="actions" style="margin-top:10px"><button class="btn btn-sm">Avisar responsável</button><button class="btn btn-sm btn-ghost">Ver todos os pendentes</button></div>
+            </div></div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-head"><h3>Administrador</h3></div>
+          <div class="card-body">
+            <div class="alert a-warn" style="margin:0 0 12px"><span class="ico">⚠</span><div><strong>Boleto bloqueado: reajuste do ciclo 2 pendente.</strong></div></div>
+            <div class="actions"><button class="btn btn-primary">Aplicar reajuste do ciclo 2</button><button class="btn btn-danger">Gerar mesmo assim <span class="pin">2</span></button></div>
+            <p class="small muted" style="margin-top:8px">Emite com o valor atual (R$ 1.000,00), sem reajuste. Uso administrativo.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <section class="mk-notes">
+    <h3>Anotações</h3>
+    <ol>
+      <li>Sem permissão: o texto diz quem resolve. "Avisar responsável" (notificação interna) e a quem ela vai: a definir. <span class="ref">Proposta para validação</span> <span class="novo">PROPOSTA</span></li>
+      <li>Geração forçada (<code>force=True</code>) ignora o bloqueio; hoje não tem botão na tela. Proposta: só para administrador, com confirmação. Se exige motivo registrado: a definir. <span class="ref">CA-6</span> <span class="novo">PROPOSTA</span></li>
+    </ol>
+  </section>
+
+  <!-- ═════════════════════════ TELA 3 ═════════════════════════ -->
+  <div class="mk-screen" id="t3"><h2>3. Contratos com boleto bloqueado, por imobiliária</h2><span class="mk-route">GET /financeiro/reajustes/pendentes/</span></div>
+  <div class="app">
+    <nav class="app-nav">
+      <span class="brand"><img src="assets/ms-simbolo-claro.svg" alt="">Gestão de Contratos</span>
+      <span class="item caret">Cobrança</span>
+      <span class="item active caret">Financeiro</span>
+      <span class="item caret">Contratos</span>
+      <span class="item caret">Cadastros</span>
+      <span class="item caret">Notificações</span>
+      <span class="item caret">Ana Souza</span>
+    </nav>
+    <div class="app-body">
+      <div class="breadcrumb"><span>Financeiro</span><span>Reajustes pendentes</span></div>
+      <div class="page-head">
+        <div><h1>Reajustes pendentes</h1><p>Contratos cujo reajuste venceu e que estão com boleto bloqueado.</p></div>
+      </div>
+      <div class="filters">
+        <div class="field"><label for="fl-imob">Imobiliária</label><select id="fl-imob" class="select"><option>Todas</option></select></div>
+        <label class="check"><input type="checkbox" checked> Só com boleto bloqueado <span class="pin">1</span></label>
+      </div>
+      <div class="grid g-3">
+        <div class="kpi perigo"><div class="label">Contratos bloqueados</div><div class="value">3</div></div>
+        <div class="kpi atencao"><div class="label">Parcelas sem boleto</div><div class="value">64</div><div class="sub">12 + 40 + 12</div></div>
+        <div class="kpi"><div class="label">Imobiliárias</div><div class="value">2</div></div>
+      </div>
+
+      <div class="card" style="margin-top:16px">
+        <div class="card-head"><h3>Imobiliária Horizonte</h3><span class="badge">2 contratos</span></div>
+        <div class="table-wrap">
+          <table class="table">
+            <thead><tr><th>Contrato</th><th>Comprador</th><th>Ciclo pendente</th><th>Venceu em</th><th>Parcelas bloqueadas</th><th class="right">Ação</th></tr></thead>
+            <tbody>
+              <tr><td class="strong">CTR-2025-0018</td><td>Juliana Prado Menezes</td><td>2 · IPCA</td><td>05/11/2026</td><td>13–24 (12)</td><td class="right"><button class="btn btn-sm btn-primary">Aplicar ciclo 2</button></td></tr>
+              <tr><td class="strong">CTR-2024-0011</td><td>Paulo Henrique Batista</td><td>2 e 3 · IGP-M <span class="pin">2</span></td><td>01/10/2025</td><td>21–60 (40)</td><td class="right"><button class="btn btn-sm btn-primary">Aplicar ciclo 2</button></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+      <div class="card" style="margin-top:16px">
+        <div class="card-head"><h3>Horizonte Lançamentos</h3><span class="badge">1 contrato</span></div>
+        <div class="table-wrap">
+          <table class="table">
+            <thead><tr><th>Contrato</th><th>Comprador</th><th>Ciclo pendente</th><th>Venceu em</th><th>Parcelas bloqueadas</th><th class="right">Ação</th></tr></thead>
+            <tbody>
+              <tr><td class="strong">CTR-2025-0033</td><td>Aline Moraes Freitas</td><td>2 · INCC <span class="badge b-err">Bloqueio geral</span> <span class="pin">3</span></td><td>15/09/2026</td><td>13–24 (12)</td><td class="right"><button class="btn btn-sm btn-primary">Aplicar ciclo 2</button></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+  <section class="mk-notes">
+    <h3>Anotações</h3>
+    <ol>
+      <li>Lista os contratos com bloqueio ativo, agrupados por imobiliária. O filtro e as colunas "Venceu em" e "Parcelas bloqueadas" são propostas sobre a grade atual (HU-05). <span class="ref">CA-4</span> <span class="novo">PROPOSTA</span></li>
+      <li>Ciclos em sequência: com o 2 e o 3 vencidos, a ação oferece primeiro o ciclo 2. <span class="ref">CA-2 · HU-05 RN-03</span></li>
+      <li>Bloqueio geral marcado no contrato: trava todos os boletos do contrato, não só os do ciclo. <span class="ref">CA-3</span></li>
+    </ol>
+  </section>
+
+  <!-- ═════════════════════════ TELA 4 ═════════════════════════ -->
+  <div class="mk-screen" id="t4"><h2>4. Depois de aplicar o reajuste do ciclo 2</h2><span class="mk-route">GET /contratos/Np7cZ5/ · aba Parcelas</span></div>
+  <div class="app">
+    <nav class="app-nav">
+      <span class="brand"><img src="assets/ms-simbolo-claro.svg" alt="">Gestão de Contratos</span>
+      <span class="item caret">Cobrança</span>
+      <span class="item caret">Financeiro</span>
+      <span class="item active caret">Contratos</span>
+      <span class="item caret">Cadastros</span>
+      <span class="item caret">Notificações</span>
+      <span class="item caret">Ana Souza</span>
+    </nav>
+    <div class="app-body">
+      <div class="breadcrumb"><span>Contratos</span><span>CTR-2024-0011</span></div>
+      <div class="alert a-ok"><span class="ico">✓</span><div><strong>Reajuste do ciclo 2 aplicado.</strong> 4 parcelas liberadas para boleto. 36 continuam bloqueadas pelo ciclo 3. <span class="pin">1</span></div></div>
+      <div class="card">
+        <div class="card-head"><h3>Boletos por ciclo · Paulo Henrique Batista</h3></div>
+        <div class="table-wrap">
+          <table class="table">
+            <thead><tr><th class="center">Ciclo</th><th>Parcelas em aberto</th><th>Reajuste</th><th>Boleto</th></tr></thead>
+            <tbody>
+              <tr><td class="center">1</td><td class="muted">nenhuma (1–12 pagas)</td><td>Não se aplica</td><td><span class="badge b-ok">Liberado</span></td></tr>
+              <tr class="sel"><td class="center">2</td><td>21–24 (4)</td><td>Aplicado em 13/12/2026</td><td><span class="badge b-ok">✓ Liberado agora</span> <span class="pin">2</span></td></tr>
+              <tr><td class="center">3</td><td>25–36 (12)</td><td class="warn">Pendente · venceu em 01/10/2026</td><td><span class="badge b-warn">Bloqueado · reajuste do ciclo 3 pendente</span></td></tr>
+              <tr><td class="center">4</td><td>37–48 (12)</td><td class="muted">Ainda não venceu</td><td><span class="badge b-warn">Bloqueado · depende do ciclo 3</span> <span class="pin">3</span></td></tr>
+              <tr><td class="center">5</td><td>49–60 (12)</td><td class="muted">Ainda não venceu</td><td><span class="badge b-warn">Bloqueado · depende do ciclo 3</span></td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="card-foot"><button class="btn">Gerar boletos liberados (4)</button><button class="btn btn-primary">Aplicar reajuste do ciclo 3</button></div>
+      </div>
+    </div>
+  </div>
+  <section class="mk-notes">
+    <h3>Anotações</h3>
+    <ol>
+      <li>O bloqueio do ciclo aplicado é levantado automaticamente; a mensagem diz quantas parcelas ficaram livres e quantas continuam presas. <span class="ref">CA-5 · CT-05 · Cenário de revisão HU-06</span> <span class="novo">PROPOSTA</span></li>
+      <li>Só as parcelas elegíveis (ciclo 2) são liberadas. <span class="ref">RN-04</span></li>
+      <li>Verificação em cascata: parcela do ciclo 4 confere os ciclos 2, 3 e 4; para no primeiro vencido sem reajuste (o 3). Quadro por ciclo: <span class="novo">PROPOSTA</span>. <span class="ref">CA-2 · RN-05 · CT-04</span></li>
+    </ol>
+  </section>
+
+</div>
+</body>
+</html>

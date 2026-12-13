@@ -1,134 +1,228 @@
-<!DOCTYPE html>
-<html class="light" lang="pt-BR"><head>
-<meta charset="utf-8"/>
-<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
-<title>Conciliação & Saúde da Cobrança | ContractHub</title>
-<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&amp;family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
-<style>
-  .material-symbols-outlined { font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24; }
-  ::-webkit-scrollbar { width: 6px; height: 6px; }
-  ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 10px; }
-</style>
-<script id="tailwind-config">
-  tailwind.config = {
-    theme: { extend: { colors: {
-      "primary": "#091426", "secondary": "#0058be", "success": "#22c55e",
-      "warning": "#f59e0b", "danger": "#ef4444", "error": "#ba1a1a",
-      "surface-border": "#e2e8f0", "background": "#f8f9ff",
-      "surface-container-low": "#eff4ff", "surface-container-high": "#dce9ff",
-      "on-surface-variant": "#45474c", "outline-variant": "#c5c6cd",
-      "primary-fixed": "#d8e3fb"
-    }, borderRadius: { "xl": "0.5rem", "full": "0.75rem" }, fontFamily: { sans: ["Inter"] } } }
-  };
-</script>
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HU-26 · Conciliação e saúde da cobrança</title>
+<link rel="stylesheet" href="assets/mockup.css">
 </head>
-<body class="bg-background font-sans text-primary">
+<body>
+<div class="mk-doc">
 
-<!-- Sidebar -->
-<aside class="fixed top-0 left-0 w-64 h-screen bg-white border-r border-surface-border flex flex-col py-6 z-50">
-  <div class="px-6 mb-8 flex items-center gap-2"><span class="material-symbols-outlined text-secondary">apartment</span><span class="font-bold text-lg">ContractHub</span></div>
-  <nav class="flex-1 flex flex-col">
-    <a class="flex items-center px-6 py-3 text-on-surface-variant hover:bg-surface-container-high" href="#"><span class="material-symbols-outlined mr-3">dashboard</span>Dashboard</a>
-    <a class="flex items-center px-6 py-3 text-on-surface-variant hover:bg-surface-container-high" href="#"><span class="material-symbols-outlined mr-3">description</span>Contratos</a>
-    <a class="flex items-center px-6 py-3 text-on-surface-variant hover:bg-surface-container-high" href="#"><span class="material-symbols-outlined mr-3">payments</span>Cobrança do Mês</a>
-    <a class="flex items-center px-6 py-3 bg-surface-container-low text-secondary font-bold border-r-4 border-secondary" href="#"><span class="material-symbols-outlined mr-3">account_balance</span>Conciliação</a>
-    <a class="flex items-center px-6 py-3 text-on-surface-variant hover:bg-surface-container-high" href="#"><span class="material-symbols-outlined mr-3">assessment</span>Relatórios</a>
-  </nav>
-  <div class="px-6 pt-6 border-t border-outline-variant flex items-center gap-3"><div class="w-10 h-10 rounded-full bg-primary-fixed flex items-center justify-center text-primary font-bold">MC</div><div><p class="text-sm font-bold">Maria Contadora</p><p class="text-xs text-on-surface-variant">Cobrança</p></div></div>
-</aside>
+  <header class="mk-header">
+    <div>
+      <div class="mk-id">HU-26 · Cobrança</div>
+      <h1>Painel de Conciliação &amp; Saúde da Cobrança</h1>
+      <div class="mk-meta">Modelo de tela <span class="mk-tag">proposta para validação</span>
+        <a href="../historias-usuario/HU-26.md">Abrir a HU</a><a href="index.html">Todos os modelos</a></div>
+    </div>
+  </header>
 
-<!-- Top bar -->
-<header class="fixed top-0 right-0 w-[calc(100%-16rem)] h-16 bg-white border-b border-surface-border z-40 flex justify-between items-center px-6">
-  <div class="relative"><span class="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-on-surface-variant">search</span><input class="pl-10 pr-4 py-2 bg-surface-container-low border border-outline-variant rounded-lg text-sm w-80 outline-none" placeholder="Buscar..." type="text"/></div>
-  <div class="flex items-center gap-5 text-on-surface-variant"><span class="material-symbols-outlined relative">notifications<span class="absolute top-0 right-0 w-2 h-2 bg-danger rounded-full"></span></span><span class="material-symbols-outlined">settings</span><span class="material-symbols-outlined">help</span></div>
-</header>
+  <ul class="mk-screens">
+    <li><a href="#t1">1. Competência, recebido no mês e carteira</a></li>
+    <li><a href="#t2">2. Pendências por faixa, recusados e últimas baixas</a></li>
+    <li><a href="#t3">3. Competência sem títulos</a></li>
+  </ul>
 
-<main class="ml-64 pt-16 min-h-screen">
-<div class="p-6 max-w-[1280px] mx-auto">
+  <!-- ============================================================ -->
+  <div class="mk-screen" id="t1"><h2>1. Os três recortes: competência, recebido no mês e carteira atual</h2><span class="mk-route">GET /financeiro/cobranca/conciliacao/</span></div>
+  <div class="app">
+    <nav class="app-nav">
+      <span class="brand"><img src="assets/ms-simbolo-claro.svg" alt="">Gestão de Contratos</span>
+      <span class="item active caret">Cobrança</span>
+      <span class="item caret">Financeiro</span>
+      <span class="item caret">Contratos</span>
+      <span class="item caret">Cadastros</span>
+      <span class="item caret">Notificações</span>
+      <span class="item caret">Ana Souza</span>
+    </nav>
+    <div class="app-body">
+      <div class="breadcrumb"><span>Cobrança</span><span>Cobrança do Mês</span><span>Conciliação &amp; Saúde</span></div>
+      <div class="page-head">
+        <div><h1>Conciliação &amp; Saúde da Cobrança</h1><p>O que já foi pago, o que falta e o que está atrasado.</p></div>
+        <div class="actions"><button class="btn">Exportar (.csv)</button><button class="btn">Imprimir</button></div>
+      </div>
+      <div class="filters">
+        <div class="field"><label for="c-imob">Imobiliária</label><select id="c-imob" class="select"><option>Imobiliária Horizonte</option></select></div>
+        <div class="field"><label for="c-comp">Competência (mês de vencimento)</label><select id="c-comp" class="select"><option>Dezembro/2026</option></select></div>
+        <span class="hint">Hoje: 13/12/2026</span>
+      </div>
 
-  <!-- Breadcrumb + title -->
-  <div class="mb-6">
-    <nav class="flex text-xs text-on-surface-variant mb-2"><span>Financeiro</span><span class="mx-2">/</span><span>Cobrança</span><span class="mx-2">/</span><span class="text-primary font-bold">Conciliação & Saúde</span></nav>
-    <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
-      <div><h2 class="text-2xl font-bold">Conciliação &amp; Saúde da Cobrança</h2><p class="text-sm text-on-surface-variant mt-1">O que entrou, o que falta e o que está vencido — por período e imobiliária.</p></div>
-      <div class="flex gap-2 items-end">
-        <select class="bg-surface-container-low border border-outline-variant rounded px-3 py-2 text-sm outline-none"><option>Todas as Imobiliárias</option></select>
-        <select class="bg-surface-container-low border border-outline-variant rounded px-3 py-2 text-sm outline-none"><option selected>Junho 2026</option></select>
-        <button class="flex items-center gap-2 px-4 py-2 border border-secondary text-secondary font-semibold rounded text-sm hover:bg-secondary/5"><span class="material-symbols-outlined text-sm">download</span>Exportar</button>
+      <h2 style="margin:4px 0 10px">Competência Dezembro/2026 <span class="small muted">(títulos que vencem em dezembro)</span></h2>
+      <div class="grid g-3">
+        <div class="kpi destaque">
+          <div class="label">% Conciliado <span class="pin">1</span></div>
+          <div class="value">80%</div>
+          <div class="sub">R$ 80.000,00 de R$ 100.000,00 até 13/12</div>
+          <div class="progress" style="margin-top:6px"><span style="width:80%"></span></div>
+        </div>
+        <div class="kpi"><div class="label">Em aberto da competência</div><div class="value">R$ 20.000,00</div><div class="sub">16 boletos · 6 já vencidos</div></div>
+        <div class="kpi perigo"><div class="label">Recusados pelo banco</div><div class="value">1</div><div class="sub"><a href="#t2">ver</a></div></div>
+      </div>
+      <div class="card" style="margin-top:12px">
+        <div class="card-head"><h3>Como chegamos aos 80% <span class="pin">2</span></h3></div>
+        <div class="card-body">
+          <table class="calc">
+            <tr><td>Pagos em dezembro (títulos de dezembro)</td><td>R$ 76.250,00</td></tr>
+            <tr><td>Antecipados antes de dezembro (títulos de dezembro)</td><td>R$ 3.750,00</td></tr>
+            <tr><td>Estornos até 13/12</td><td>− R$ 0,00</td></tr>
+            <tr class="total"><td>Liquidado até a data de corte (13/12)</td><td>R$ 80.000,00</td></tr>
+            <tr><td>Em aberto em 13/12</td><td>R$ 20.000,00</td></tr>
+            <tr class="total"><td>Total da competência (sem cancelados)</td><td>R$ 100.000,00</td></tr>
+          </table>
+        </div>
+      </div>
+
+      <div class="grid g-2" style="margin-top:16px">
+        <div class="card">
+          <div class="card-head"><h3>Recebido no mês <span class="pin">3</span></h3><span class="small muted">por data de pagamento · 01/12 a 13/12</span></div>
+          <div class="card-body">
+            <div class="strong" style="font-size:20px">R$ 88.750,00 <span class="small muted">· 71 baixas</span></div>
+            <table class="calc" style="margin-top:8px">
+              <tr><td>Títulos de dezembro</td><td>R$ 76.250,00</td></tr>
+              <tr><td>Atrasados de outubro e novembro</td><td>R$ 7.500,00</td></tr>
+              <tr><td>Antecipação de janeiro/2027</td><td>R$ 5.000,00</td></tr>
+            </table>
+            <h3 style="margin:14px 0 6px">Por origem <span class="pin">4</span></h3>
+            <table class="table">
+              <thead><tr><th scope="col">Origem</th><th scope="col" class="right">Baixas</th><th scope="col" class="right">Valor</th><th scope="col" class="right">%</th></tr></thead>
+              <tbody>
+                <tr><td><span class="badge b-azul">CNAB</span> arquivo do banco</td><td class="right">40</td><td class="right money">R$ 50.000,00</td><td class="right">56%</td></tr>
+                <tr><td><span class="badge b-ciano">BOLETO-API</span> Sicoob/C6</td><td class="right">15</td><td class="right money">R$ 18.750,00</td><td class="right">21%</td></tr>
+                <tr><td><span class="badge b-ok">PIX</span></td><td class="right">10</td><td class="right money">R$ 12.500,00</td><td class="right">14%</td></tr>
+                <tr><td><span class="badge b-warn">OFX</span> extrato</td><td class="right">4</td><td class="right money">R$ 5.000,00</td><td class="right">6%</td></tr>
+                <tr><td><span class="badge">MANUAL</span></td><td class="right">2</td><td class="right money">R$ 2.500,00</td><td class="right">3%</td></tr>
+              </tbody>
+              <tfoot><tr><td>Total</td><td class="right">71</td><td class="right money">R$ 88.750,00</td><td class="right">100%</td></tr></tfoot>
+            </table>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-head"><h3>Carteira atual <span class="pin">5</span></h3><span class="small muted">todos os vencimentos, não pagos, em 13/12</span></div>
+          <div class="card-body">
+            <div class="grid g-2">
+              <a class="kpi" href="#t2"><div class="label">A vencer</div><div class="value" style="font-size:18px">R$ 412.500,00</div><div class="sub">330 títulos · inclui vencendo hoje</div></a>
+              <a class="kpi atencao" href="#t2"><div class="label">1–30 dias</div><div class="value" style="font-size:18px">R$ 7.657,50</div><div class="sub">6 títulos</div></a>
+              <a class="kpi atencao" href="#t2"><div class="label">31–60 dias</div><div class="value" style="font-size:18px">R$ 2.577,50</div><div class="sub">2 títulos</div></a>
+              <a class="kpi perigo" href="#t2"><div class="label">61+ dias</div><div class="value" style="font-size:18px">R$ 1.301,67</div><div class="sub">1 título</div></a>
+            </div>
+            <dl class="dl" style="margin-top:12px">
+              <dt>Total vencido</dt><dd>R$ 11.536,67 · 9 títulos (com encargos)</dd>
+              <dt>Carteira em aberto</dt><dd>R$ 424.036,67 · 339 títulos</dd>
+            </dl>
+            <p class="small muted" style="margin-top:8px">Clique numa faixa para filtrar as pendências. <span class="pin">6</span></p>
+          </div>
+        </div>
       </div>
     </div>
   </div>
+  <section class="mk-notes">
+    <h3>Anotações</h3>
+    <ol>
+      <li>Indicador principal = valor liquidado dos títulos da competência até a data de corte ÷ valor total da competência. Mostra "R$ x de R$ y até dd/mm". Os R$ 400.000,00 que vencem depois de dezembro não entram e o indicador continua em 80%. <span class="ref">CA-2 · RN-02 · CT-01</span> <span class="novo">PROPOSTA</span></li>
+      <li>Memória de cálculo: corte = último dia do mês ou hoje, o que vier primeiro (aqui 13/12). Conta antecipações desses títulos até o corte, desconta estornos, exclui cancelados e usa a mesma base de valor para o pago e o em aberto. Exibir a memória é <span class="novo">PROPOSTA</span>. Se a base é valor nominal ou atualizado: "a definir". <span class="ref">RN-02</span></li>
+      <li>"Recebido no mês" é fluxo de caixa por data de pagamento. Inclui atrasados e antecipações de outros meses e por isso não substitui o numerador da competência. <span class="ref">RN-02 · CA-2</span> <span class="novo">PROPOSTA</span></li>
+      <li>A soma por origem fecha com o total recebido, sem contar duas vezes. A linha BOLETO-API reúne as baixas da cobrança registrada. <span class="ref">CA-3 · RN-03 · RN-03b · CT-02 · CT-07</span></li>
+      <li>Carteira atual: todos os vencimentos em aberto, com encargos no valor dos atrasados. Faixas sem sobreposição: vencendo hoje (0 dia) = A vencer; 1 a 30; 31 a 60 (o dia 60 fica aqui); 61 ou mais. A tela atual usa "60+" e deve passar a "61+". <span class="ref">CA-4 · RN-02 · RN-04 · CT-03</span> <span class="novo">PROPOSTA</span></li>
+      <li>Cada faixa filtra a tabela de pendências (tela 2). <span class="ref">CA-4 · CT-04</span></li>
+    </ol>
+  </section>
 
-  <!-- KPIs de saúde -->
-  <div class="grid grid-cols-2 lg:grid-cols-5 gap-6 mb-8">
-    <div class="bg-secondary/5 border border-secondary/30 p-5 rounded-xl shadow-sm"><p class="text-xs font-bold text-secondary uppercase mb-2">% Conciliado</p><h3 class="text-2xl font-bold text-secondary">80%</h3><div class="w-full h-2 bg-secondary/15 rounded-full mt-2"><div class="h-2 bg-secondary rounded-full" style="width:80%"></div></div></div>
-    <div class="bg-white p-5 border border-surface-border rounded-xl shadow-sm"><p class="text-xs font-bold text-on-surface-variant uppercase mb-2">Recebido</p><h3 class="text-2xl font-bold text-success">R$ 80.000</h3><p class="text-xs text-on-surface-variant">112 baixas</p></div>
-    <div class="bg-white p-5 border border-surface-border rounded-xl shadow-sm"><p class="text-xs font-bold text-on-surface-variant uppercase mb-2">Pendente</p><h3 class="text-2xl font-bold">R$ 20.000</h3><p class="text-xs text-on-surface-variant">30 boletos</p></div>
-    <div class="bg-danger/5 border border-danger/30 p-5 rounded-xl shadow-sm"><p class="text-xs font-bold text-danger uppercase mb-2">Vencido</p><h3 class="text-2xl font-bold text-danger">R$ 8.400</h3><p class="text-xs text-on-surface-variant">11 parcelas</p></div>
-    <div class="bg-warning/5 border border-warning/30 p-5 rounded-xl shadow-sm"><p class="text-xs font-bold text-warning uppercase mb-2">Rejeitados</p><h3 class="text-2xl font-bold text-warning">4</h3><a class="text-xs text-warning font-semibold" href="#">reincluir →</a></div>
-  </div>
+  <!-- ============================================================ -->
+  <div class="mk-screen" id="t2"><h2>2. Pendências filtradas pela faixa 31–60, recusados e últimas baixas</h2><span class="mk-route">GET /financeiro/cobranca/conciliacao/?faixa=31-60</span></div>
+  <div class="app">
+    <nav class="app-nav">
+      <span class="brand"><img src="assets/ms-simbolo-claro.svg" alt="">Gestão de Contratos</span>
+      <span class="item active caret">Cobrança</span>
+      <span class="item caret">Financeiro</span>
+      <span class="item caret">Contratos</span>
+      <span class="item caret">Cadastros</span>
+      <span class="item caret">Notificações</span>
+      <span class="item caret">Ana Souza</span>
+    </nav>
+    <div class="app-body">
+      <div class="breadcrumb"><span>Cobrança</span><span>Conciliação &amp; Saúde</span></div>
+      <div class="card">
+        <div class="card-head"><h3>Pendências · faixa 31–60 dias <span class="badge b-azul">filtro ativo ✕</span></h3><span class="small muted">2 de 339 títulos em aberto</span></div>
+        <div class="table-wrap"><table class="table">
+          <thead><tr><th scope="col">Contrato · Comprador</th><th scope="col">Vencimento</th><th scope="col" class="right">Atraso</th><th scope="col" class="right">Valor atualizado</th><th scope="col">Situação</th><th scope="col">Baixa esperada por</th><th scope="col" class="right">Ações</th></tr></thead>
+          <tbody>
+            <tr><td><span class="mono">CTR-2026-025</span> · Gustavo Ribeiro</td><td>10/11/2026</td><td class="right warn">33 d</td><td class="right money">R$ 1.288,75</td><td><span class="badge b-warn">Vencido</span></td><td>Arquivo do banco (Bradesco)</td><td class="right"><button class="btn btn-sm">Baixa manual</button> <button class="btn btn-sm">2ª via</button> <button class="btn btn-sm">Notificar</button> <span class="pin">1</span></td></tr>
+            <tr><td><span class="mono">CTR-2026-033</span> · Helena Martins</td><td>10/11/2026</td><td class="right warn">33 d</td><td class="right money">R$ 1.288,75</td><td><span class="badge b-warn">Vencido</span></td><td>API (Sicoob)</td><td class="right"><button class="btn btn-sm">Baixa manual</button> <button class="btn btn-sm">2ª via</button> <button class="btn btn-sm">Notificar</button></td></tr>
+          </tbody>
+          <tfoot><tr><td colspan="3">Total da faixa</td><td class="right money">R$ 2.577,50</td><td colspan="3"></td></tr></tfoot>
+        </table></div>
+      </div>
 
-  <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-8">
-    <!-- Recebido por origem -->
-    <div class="bg-white p-5 border border-surface-border rounded-xl shadow-sm">
-      <h3 class="font-bold mb-4">Recebido por origem</h3>
-      <div class="space-y-3 text-sm">
-        <div><div class="flex justify-between mb-1"><span class="flex items-center gap-2"><span class="w-2.5 h-2.5 rounded-full bg-secondary"></span>CNAB (retorno)</span><span class="font-semibold">R$ 50.000</span></div><div class="w-full h-2 bg-surface-container-high rounded-full"><div class="h-2 bg-secondary rounded-full" style="width:62%"></div></div></div>
-        <div><div class="flex justify-between mb-1"><span class="flex items-center gap-2"><span class="w-2.5 h-2.5 rounded-full bg-success"></span>PIX (webhook)</span><span class="font-semibold">R$ 20.000</span></div><div class="w-full h-2 bg-surface-container-high rounded-full"><div class="h-2 bg-success rounded-full" style="width:25%"></div></div></div>
-        <div><div class="flex justify-between mb-1"><span class="flex items-center gap-2"><span class="w-2.5 h-2.5 rounded-full bg-warning"></span>OFX (extrato)</span><span class="font-semibold">R$ 8.000</span></div><div class="w-full h-2 bg-surface-container-high rounded-full"><div class="h-2 bg-warning rounded-full" style="width:10%"></div></div></div>
-        <div><div class="flex justify-between mb-1"><span class="flex items-center gap-2"><span class="w-2.5 h-2.5 rounded-full bg-primary"></span>Manual</span><span class="font-semibold">R$ 2.000</span></div><div class="w-full h-2 bg-surface-container-high rounded-full"><div class="h-2 bg-primary rounded-full" style="width:3%"></div></div></div>
+      <div class="grid g-2" style="margin-top:16px">
+        <div class="card">
+          <div class="card-head"><h3>Recusados pelo banco (1)</h3></div>
+          <div class="card-body row between">
+            <div><span class="mono">CTR-2026-017</span> · Carla Mendes · R$ 1.250,00<div class="small muted">03 · CEP do pagador inválido · já voltou para o próximo arquivo</div></div>
+            <button class="btn btn-sm btn-primary">Ver no arquivo do banco <span class="pin">2</span></button>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-head"><h3>Últimas baixas</h3></div>
+          <div class="table-wrap"><table class="table">
+            <thead><tr><th scope="col">Data</th><th scope="col">Contrato</th><th scope="col" class="right">Valor</th><th scope="col">Origem</th></tr></thead>
+            <tbody>
+              <tr><td>13/12</td><td class="mono">CTR-2026-030</td><td class="right money">R$ 1.250,00</td><td><span class="badge b-ciano">BOLETO-API</span></td></tr>
+              <tr><td>12/12</td><td class="mono">CTR-2026-041</td><td class="right money">R$ 1.250,00</td><td><span class="badge b-ok">PIX</span></td></tr>
+              <tr><td>11/12</td><td class="mono">CTR-2026-008</td><td class="right money">R$ 5.000,00</td><td><span class="badge b-azul">CNAB</span></td></tr>
+            </tbody>
+          </table></div>
+          <span class="pin">3</span>
+        </div>
       </div>
     </div>
-    <!-- Aging -->
-    <div class="bg-white p-5 border border-surface-border rounded-xl shadow-sm">
-      <h3 class="font-bold mb-4">Aging de inadimplência <span class="text-xs font-normal text-on-surface-variant">(clique para filtrar)</span></h3>
-      <div class="grid grid-cols-4 gap-3 text-center">
-        <button class="p-3 rounded-xl border border-surface-border hover:border-secondary"><p class="text-lg font-bold">R$ 11.600</p><p class="text-xs text-on-surface-variant mt-1">A vencer (19)</p></button>
-        <button class="p-3 rounded-xl border border-warning/40 bg-warning/5"><p class="text-lg font-bold text-warning">R$ 4.200</p><p class="text-xs text-on-surface-variant mt-1">1–30 (6)</p></button>
-        <button class="p-3 rounded-xl border border-surface-border hover:border-secondary"><p class="text-lg font-bold">R$ 2.800</p><p class="text-xs text-on-surface-variant mt-1">31–60 (3)</p></button>
-        <button class="p-3 rounded-xl border border-danger/40 bg-danger/5"><p class="text-lg font-bold text-danger">R$ 1.400</p><p class="text-xs text-on-surface-variant mt-1">60+ (2)</p></button>
-      </div>
-    </div>
   </div>
+  <section class="mk-notes">
+    <h3>Anotações</h3>
+    <ol>
+      <li>Ações por linha usam telas que já existem: baixa manual (HU-04), 2ª via (HU-08) e notificar (HU-20; hoje abre o detalhe da parcela). Depois de uma ação, os indicadores são recalculados. A coluna "baixa esperada por" é <span class="novo">PROPOSTA</span>. <span class="ref">CA-5 · CA-6 · RN-01 · CT-06</span></li>
+      <li>O boleto recusado já volta sozinho para o próximo arquivo quando a resposta do banco é importada (HU-23 RN-18). Por isso a ação é "ver", não "reincluir". <span class="ref">CA-7 · RN-05 · CT-05</span></li>
+      <li>Últimas baixas com selo de origem. Recarregar a tela nunca altera dados. <span class="ref">CA-8 · RN-07</span></li>
+    </ol>
+  </section>
 
-  <!-- Tabela de pendências -->
-  <div class="bg-white border border-surface-border rounded-xl shadow-sm mb-8">
-    <div class="px-6 py-4 border-b border-surface-border bg-surface-container-low rounded-t-xl flex justify-between items-center">
-      <h3 class="font-bold">Pendências do período</h3><span class="text-xs text-on-surface-variant">30 boletos não pagos</span>
-    </div>
-    <table class="w-full text-sm">
-      <thead class="text-xs uppercase text-on-surface-variant bg-surface-container-low/50"><tr>
-        <th class="text-left px-6 py-3">Contrato / Comprador</th><th class="text-left px-4 py-3">Vencimento</th>
-        <th class="text-center px-4 py-3">Atraso</th><th class="text-right px-4 py-3">Valor atualizado</th>
-        <th class="text-center px-4 py-3">Estado</th><th class="text-right px-6 py-3">Ações</th></tr></thead>
-      <tbody class="divide-y divide-surface-border">
-        <tr><td class="px-6 py-3"><span class="font-bold">CTR-2026-018</span> · João Souza</td><td class="px-4">10/06/2026</td><td class="text-center text-warning font-bold">6 d</td><td class="text-right font-semibold">R$ 1.832,40</td><td class="text-center"><span class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-warning/15 text-warning">VENCIDO</span></td><td class="text-right px-6 whitespace-nowrap"><button class="text-secondary text-xs font-semibold mr-2">Baixa</button><button class="text-secondary text-xs font-semibold mr-2">2ª via</button><button class="text-secondary text-xs font-semibold">Notificar</button></td></tr>
-        <tr><td class="px-6 py-3"><span class="font-bold">CTR-2026-031</span> · Ana Lima</td><td class="px-4">20/06/2026</td><td class="text-center text-on-surface-variant">—</td><td class="text-right font-semibold">R$ 1.800,00</td><td class="text-center"><span class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-secondary/15 text-secondary">REGISTRADO</span></td><td class="text-right px-6 whitespace-nowrap"><button class="text-secondary text-xs font-semibold mr-2">Baixa</button><button class="text-on-surface-variant text-xs">Notificar</button></td></tr>
-      </tbody>
-    </table>
-  </div>
-
-  <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
-    <!-- Rejeitados -->
-    <div class="bg-white p-5 border border-warning/30 rounded-xl shadow-sm">
-      <h3 class="font-bold mb-3 flex items-center gap-2"><span class="material-symbols-outlined text-warning">report</span>Boletos rejeitados (4)</h3>
-      <div class="space-y-2 text-sm">
-        <div class="flex justify-between items-center p-3 rounded-xl bg-warning/5"><div><p class="font-semibold">CTR-2026-009 · Carlos M.</p><p class="text-xs text-on-surface-variant">Motivo: CEP do sacado inválido (cód. 03)</p></div><button class="px-3 py-1.5 bg-primary text-white text-xs font-semibold rounded">Reincluir na remessa</button></div>
-        <div class="flex justify-between items-center p-3 rounded-xl bg-warning/5"><div><p class="font-semibold">CTR-2026-014 · Beatriz R.</p><p class="text-xs text-on-surface-variant">Motivo: agência/conta divergente (cód. 24)</p></div><button class="px-3 py-1.5 bg-primary text-white text-xs font-semibold rounded">Reincluir na remessa</button></div>
+  <!-- ============================================================ -->
+  <div class="mk-screen" id="t3"><h2>3. Competência sem títulos</h2><span class="mk-route">GET /financeiro/cobranca/conciliacao/?mes=3&amp;ano=2026</span></div>
+  <div class="app">
+    <nav class="app-nav">
+      <span class="brand"><img src="assets/ms-simbolo-claro.svg" alt="">Gestão de Contratos</span>
+      <span class="item active caret">Cobrança</span>
+      <span class="item caret">Financeiro</span>
+      <span class="item caret">Contratos</span>
+      <span class="item caret">Cadastros</span>
+      <span class="item caret">Notificações</span>
+      <span class="item caret">Ana Souza</span>
+    </nav>
+    <div class="app-body">
+      <div class="breadcrumb"><span>Cobrança</span><span>Conciliação &amp; Saúde</span></div>
+      <div class="filters">
+        <div class="field"><label for="c3-imob">Imobiliária</label><select id="c3-imob" class="select"><option>Imobiliária Horizonte</option></select></div>
+        <div class="field"><label for="c3-comp">Competência (mês de vencimento)</label><select id="c3-comp" class="select"><option>Março/2026</option></select></div>
       </div>
-    </div>
-    <!-- Recém-conciliados -->
-    <div class="bg-white p-5 border border-surface-border rounded-xl shadow-sm">
-      <h3 class="font-bold mb-3 flex items-center gap-2"><span class="material-symbols-outlined text-success">task_alt</span>Recém-conciliados</h3>
-      <table class="w-full text-sm"><tbody class="divide-y divide-surface-border">
-        <tr><td class="py-2">16/06 · CTR-2026-002</td><td class="text-right font-semibold">R$ 1.800,00</td><td class="text-right pl-3"><span class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-success/15 text-success">PIX</span></td></tr>
-        <tr><td class="py-2">16/06 · CTR-2026-007</td><td class="text-right font-semibold">R$ 2.400,00</td><td class="text-right pl-3"><span class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-secondary/15 text-secondary">CNAB</span></td></tr>
-        <tr><td class="py-2">15/06 · CTR-2026-011</td><td class="text-right font-semibold">R$ 1.200,00</td><td class="text-right pl-3"><span class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-warning/15 text-warning">OFX</span></td></tr>
-      </tbody></table>
+      <div class="grid g-3">
+        <div class="kpi"><div class="label">% Conciliado</div><div class="value muted">Sem títulos</div><div class="sub">nenhum título vence em março/2026 <span class="pin">1</span></div></div>
+        <div class="kpi"><div class="label">Em aberto da competência</div><div class="value">—</div></div>
+        <div class="kpi"><div class="label">Recusados pelo banco</div><div class="value">0</div></div>
+      </div>
+      <div class="card" style="margin-top:16px"><div class="card-body row between">
+        <div><div class="strong">Recebido em março/2026</div><div class="small muted">por data de pagamento</div></div>
+        <div class="strong">R$ 0,00 · 0 baixas <span class="pin">2</span></div>
+      </div></div>
     </div>
   </div>
+  <section class="mk-notes">
+    <h3>Anotações</h3>
+    <ol>
+      <li>Sem títulos na competência, o indicador mostra "Sem títulos" em vez de 0% ou 100%, que dariam a impressão de atraso total ou de mês fechado. <span class="ref">RN-02</span> <span class="novo">PROPOSTA</span></li>
+      <li>O recebido no mês e a carteira atual continuam calculados por fora (a carteira não aparece aqui, mas segue igual à tela 1, porque não depende da competência). <span class="ref">RN-02</span></li>
+    </ol>
+  </section>
 
 </div>
-</main>
-</body></html>
+</body>
+</html>

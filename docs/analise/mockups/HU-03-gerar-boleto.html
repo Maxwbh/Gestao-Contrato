@@ -1,0 +1,261 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HU-03 · Gerar boleto individual</title>
+<link rel="stylesheet" href="assets/mockup.css">
+</head>
+<body>
+<div class="mk-doc">
+
+  <header class="mk-header">
+    <div>
+      <div class="mk-id">HU-03 · Financeiro</div>
+      <h1>Gerar boleto individual</h1>
+      <div class="mk-meta">Modelo de tela <span class="mk-tag">proposta para validação</span>
+        <a href="../historias-usuario/HU-03.md">Abrir a HU</a><a href="index.html">Todos os modelos</a></div>
+    </div>
+  </header>
+
+  <ul class="mk-screens">
+    <li><a href="#t1">1. Parcela sem boleto</a></li>
+    <li><a href="#t2">2. Emitido localmente (registro por arquivo)</a></li>
+    <li><a href="#t3">3. Enviado pela API do banco (aguardando confirmação)</a></li>
+    <li><a href="#t4">4. Não foi possível gerar</a></li>
+    <li><a href="#t5">5. Cancelar boleto</a></li>
+  </ul>
+
+  <!-- ═════════════════════════ TELA 1 ═════════════════════════ -->
+  <div class="mk-screen" id="t1"><h2>1. Parcela sem boleto</h2><span class="mk-route">GET /financeiro/parcelas/Pa9fK3/</span></div>
+  <div class="app">
+    <nav class="app-nav">
+      <span class="brand"><img src="assets/ms-simbolo-claro.svg" alt="">Gestão de Contratos</span>
+      <span class="item caret">Cobrança</span>
+      <span class="item active caret">Financeiro</span>
+      <span class="item caret">Contratos</span>
+      <span class="item caret">Cadastros</span>
+      <span class="item caret">Notificações</span>
+      <span class="item caret">Ana Souza</span>
+    </nav>
+    <div class="app-body">
+      <div class="breadcrumb"><span>Financeiro</span><span>Parcelas</span><span>CTR-2026-0015 · Parcela 3</span></div>
+      <div class="page-head">
+        <div><h1>Parcela 3/60 <span class="badge b-info">A vencer</span></h1><p>Luciana Ferraz Duarte · 321.654.987-00 · Residencial Vale Verde · Quadra 1 · Lote 04</p></div>
+        <div class="actions"><button class="btn">Voltar</button><button class="btn">Ver contrato</button><button class="btn btn-success">Registrar pagamento</button></div>
+      </div>
+
+      <div class="grid g-2">
+        <div class="card">
+          <div class="card-head"><h3>Informações da parcela</h3></div>
+          <div class="card-body">
+            <dl class="dl">
+              <dt>Contrato</dt><dd>CTR-2026-0015</dd>
+              <dt>Vencimento</dt><dd>15/01/2027</dd>
+              <dt>Valor original</dt><dd>R$ 1.180,00</dd>
+              <dt>Valor atual</dt><dd>R$ 1.180,00</dd>
+              <dt>Ciclo de reajuste</dt><dd>1 (sem reajuste)</dd>
+            </dl>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-head"><h3>Boleto</h3><span class="badge">Não gerado</span></div>
+          <div class="card-body">
+            <p class="small muted">Conta de cobrança: <strong class="strong">Itaú (341) · ag. 1234 · conta 56789-0 · carteira 175</strong> <span class="pin">1</span></p>
+            <ol class="timeline">
+              <li><span class="strong">1. Emitir o documento</span><div class="quando">O sistema gera PDF, linha digitável e PIX.</div></li>
+              <li><span class="strong">2. Enviar ao banco</span><div class="quando">Por arquivo: "Preparar arquivo para o banco" (remessa CNAB 400) no menu Cobrança.</div></li>
+              <li><span class="strong">3. Banco confirma o registro</span><div class="quando">Quando o arquivo de retorno do banco for importado.</div></li>
+            </ol>
+          </div>
+          <div class="card-foot"><button class="btn btn-primary">Gerar boleto <span class="pin">2</span></button></div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <section class="mk-notes">
+    <h3>Anotações</h3>
+    <ol>
+      <li>Mostra a conta usada e, logo abaixo, as 3 etapas do boleto para <em>esta</em> conta: emissão local com registro por arquivo (aqui) ou registro direto pela API do banco (tela 3). Bancos sem arquivo de remessa (ex.: Inter, Nubank) mostram só emissão + registro online. <span class="ref">RN-08 · RN-09 · Proposta para validação</span> <span class="novo">PROPOSTA</span></li>
+      <li>Envia <code>POST /financeiro/parcelas/&lt;id&gt;/boleto/gerar/</code>. Antes, o sistema confere se a parcela está paga e se há bloqueio por reajuste (HU-06). Se já existe boleto, devolve o mesmo, sem gerar outro. <span class="ref">CA-1 · CA-2 · CA-3 · RN-01</span></li>
+    </ol>
+  </section>
+
+  <!-- ═════════════════════════ TELA 2 ═════════════════════════ -->
+  <div class="mk-screen" id="t2"><h2>2. Boleto emitido localmente (registro por arquivo)</h2><span class="mk-route">GET /financeiro/parcelas/Pa9fK3/</span></div>
+  <div class="app">
+    <nav class="app-nav">
+      <span class="brand"><img src="assets/ms-simbolo-claro.svg" alt="">Gestão de Contratos</span>
+      <span class="item caret">Cobrança</span>
+      <span class="item active caret">Financeiro</span>
+      <span class="item caret">Contratos</span>
+      <span class="item caret">Cadastros</span>
+      <span class="item caret">Notificações</span>
+      <span class="item caret">Ana Souza</span>
+    </nav>
+    <div class="app-body">
+      <div class="breadcrumb"><span>Financeiro</span><span>Parcelas</span><span>CTR-2026-0015 · Parcela 3</span></div>
+      <div class="alert a-ok"><span class="ico">✓</span><div><strong>Boleto emitido.</strong> O aviso ao comprador (e-mail/WhatsApp) foi agendado e sai em instantes. <span class="pin">1</span></div></div>
+
+      <div class="split">
+        <div class="card">
+          <div class="card-head"><h3>Dados do boleto</h3><span class="badge b-azul">Emitido · aguardando envio ao banco</span></div>
+          <div class="card-body">
+            <dl class="dl">
+              <dt>Nosso número</dt><dd class="mono">175/00001234-5</dd>
+              <dt>Nº do documento</dt><dd class="mono">CTR-2026-0015-003</dd>
+              <dt>Valor</dt><dd>R$ 1.180,00</dd>
+              <dt>Vencimento</dt><dd>15/01/2027</dd>
+              <dt>Emitido em</dt><dd>13/12/2026 às 10:02 por Ana Souza</dd>
+            </dl>
+            <hr>
+            <div class="field"><label for="ld">Linha digitável</label><input id="ld" class="input mono" value="34191.75009 01234.512345 67890.120002 3 10780000118000" readonly></div>
+            <div class="field" style="margin-top:10px"><label for="pix">PIX copia e cola</label><input id="pix" class="input mono" value="00020126580014br.gov.bcb.pix0136exemplo-chave-pix-ficticia5204000053039865406118000…" readonly></div>
+          </div>
+          <div class="card-foot"><button class="btn btn-danger">Cancelar boleto</button><button class="btn">Enviar por WhatsApp</button><button class="btn">Enviar por e-mail</button><button class="btn">Visualizar</button><button class="btn btn-primary">⤓ Baixar PDF</button></div>
+        </div>
+        <div class="card">
+          <div class="card-head"><h3>Situação no banco <span class="pin">2</span></h3></div>
+          <div class="card-body">
+            <ol class="timeline">
+              <li><span class="strong ok">✓ Documento emitido</span><div class="quando">13/12/2026 10:02</div></li>
+              <li><span class="strong">Enviar ao banco</span><div class="quando">Pendente: incluir no próximo arquivo para o banco.</div></li>
+              <li><span class="muted">Registro confirmado pelo banco</span><div class="quando">Aguarda o arquivo de retorno.</div></li>
+            </ol>
+          </div>
+          <div class="card-foot"><button class="btn btn-primary">Preparar arquivo para o banco <span class="pin">3</span></button></div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <section class="mk-notes">
+    <h3>Anotações</h3>
+    <ol>
+      <li>O aviso ao comprador é agendado em segundo plano e não segura a tela. <span class="ref">CA-6</span></li>
+      <li>Separa "documento emitido" de "registrado no banco": na emissão local o boleto fica como Gerado até o retorno do banco confirmar (status Registrado no Banco). <span class="ref">CA-5 · Proposta para validação</span> <span class="novo">PROPOSTA</span></li>
+      <li>Próxima ação conforme a conta: leva à geração do arquivo de remessa (HU-23) já com este boleto. Termo técnico: remessa CNAB 400. <span class="ref">Proposta para validação · HU-23</span> <span class="novo">PROPOSTA</span></li>
+    </ol>
+  </section>
+
+  <!-- ═════════════════════════ TELA 3 ═════════════════════════ -->
+  <div class="mk-screen" id="t3"><h2>3. Enviado pela API do banco, aguardando confirmação</h2><span class="mk-route">GET /financeiro/parcelas/Rb2wX7/</span></div>
+  <div class="app">
+    <nav class="app-nav">
+      <span class="brand"><img src="assets/ms-simbolo-claro.svg" alt="">Gestão de Contratos</span>
+      <span class="item caret">Cobrança</span>
+      <span class="item active caret">Financeiro</span>
+      <span class="item caret">Contratos</span>
+      <span class="item caret">Cadastros</span>
+      <span class="item caret">Notificações</span>
+      <span class="item caret">Ana Souza</span>
+    </nav>
+    <div class="app-body">
+      <div class="breadcrumb"><span>Financeiro</span><span>Parcelas</span><span>CTR-2026-0019 · Parcela 2</span></div>
+      <div class="page-head">
+        <div><h1>Parcela 2/48 <span class="badge b-info">A vencer</span></h1><p>Renato Oliveira Campos · 456.789.123-00 · Quadra 6 · Lote 21 · R$ 1.420,00 · vence 20/01/2027</p></div>
+      </div>
+      <div class="alert a-warn"><span class="ico">↻</span><div><strong>Aguardando confirmação do banco.</strong> O pedido de registro foi enviado ao C6 Bank às 10:05. Assim que o banco confirmar, a linha digitável e o PDF ficam disponíveis. <span class="pin">1</span></div></div>
+
+      <div class="split">
+        <div class="card">
+          <div class="card-head"><h3>Boleto</h3><span class="badge b-warn">Registro pedido</span></div>
+          <div class="card-body">
+            <p class="small muted">Conta: <strong class="strong">C6 Bank (336) · cobrança registrada pela API do banco</strong></p>
+            <dl class="dl">
+              <dt>Valor</dt><dd>R$ 1.420,00</dd>
+              <dt>Vencimento</dt><dd>20/01/2027</dd>
+              <dt>Protocolo do pedido</dt><dd class="mono">C6-20261213-000871</dd>
+              <dt>Última consulta</dt><dd>13/12/2026 às 10:20 · sem resposta do banco</dd>
+            </dl>
+          </div>
+          <div class="card-foot"><button class="btn" disabled>⤓ Baixar PDF</button><button class="btn" disabled>Enviar ao comprador</button><button class="btn btn-primary">Consultar situação no banco <span class="pin">2</span></button></div>
+        </div>
+        <div class="card">
+          <div class="card-head"><h3>Situação no banco</h3></div>
+          <div class="card-body">
+            <ol class="timeline">
+              <li><span class="strong ok">✓ Documento montado</span><div class="quando">13/12/2026 10:05</div></li>
+              <li><span class="strong ok">✓ Pedido de registro enviado ao banco</span><div class="quando">13/12/2026 10:05</div></li>
+              <li><span class="strong warn">Confirmação do banco</span><div class="quando">Aguardando (há 15 min) <span class="pin">3</span></div></li>
+            </ol>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <section class="mk-notes">
+    <h3>Anotações</h3>
+    <ol>
+      <li>Na conta com API (C6, Sicoob, Inter) o registro é feito na emissão; a tela deixa claro que o pedido foi enviado mas o banco ainda não confirmou. Se o comprador pode receber o boleto antes da confirmação: a definir (o modelo bloqueia download e envio). <span class="ref">Cenário de revisão HU-03</span> <span class="novo">PROPOSTA</span></li>
+      <li>Consulta a situação pelo <code>GET /financeiro/parcelas/&lt;id&gt;/boleto/status/</code>. Consultar nunca emite outro título: continua "aguardando" até o banco responder. <span class="ref">CA-7 · Cenário de revisão HU-03</span> <span class="novo">PROPOSTA</span></li>
+      <li>Tempo de espera visível. Depois de quanto tempo sem resposta alertar o operador: a definir. <span class="novo">PROPOSTA</span></li>
+    </ol>
+  </section>
+
+  <!-- ═════════════════════════ TELA 4 ═════════════════════════ -->
+  <div class="mk-screen" id="t4"><h2>4. Não foi possível gerar (mensagens)</h2><span class="mk-route">POST /financeiro/parcelas/&lt;id&gt;/boleto/gerar/</span></div>
+  <div class="app">
+    <nav class="app-nav">
+      <span class="brand"><img src="assets/ms-simbolo-claro.svg" alt="">Gestão de Contratos</span>
+      <span class="item caret">Cobrança</span>
+      <span class="item active caret">Financeiro</span>
+      <span class="item caret">Contratos</span>
+      <span class="item caret">Cadastros</span>
+      <span class="item caret">Notificações</span>
+      <span class="item caret">Ana Souza</span>
+    </nav>
+    <div class="app-body">
+      <p class="small muted">Cada caixa é a mensagem que aparece no lugar do botão "Gerar boleto", conforme o motivo.</p>
+      <div class="alert a-err"><span class="ico">⚠</span><div><strong>Nenhuma conta bancária configurada.</strong> Cadastre a conta de cobrança da Imobiliária Horizonte para emitir boletos. <a href="#t4">Cadastrar conta bancária →</a> <span class="pin">1</span></div></div>
+      <div class="alert a-info"><span class="ico">i</span><div><strong>Parcela já paga.</strong> Não é possível gerar boleto para parcela quitada em 05/12/2026. <span class="pin">2</span></div></div>
+      <div class="alert a-err"><span class="ico">⚠</span><div><strong>Este banco não emite boleto pelo sistema.</strong> A conta usa BTG Pactual (208), que não está entre os bancos suportados. Troque a conta de cobrança. <span class="pin">3</span></div></div>
+      <div class="alert a-warn"><span class="ico">⚠</span><div><strong>Geração bloqueada:</strong> Reajuste do ciclo 2 pendente. <a href="HU-06-bloqueio-reajuste.html#t1">Resolver reajuste pendente →</a> <span class="pin">4</span></div></div>
+    </div>
+  </div>
+  <section class="mk-notes">
+    <h3>Anotações</h3>
+    <ol>
+      <li>Leva ao cadastro da conta bancária. <span class="ref">CT-03</span></li>
+      <li>Parcela paga não gera boleto. <span class="ref">RN-01 · CT-02</span></li>
+      <li>Só bancos da tabela de bancos suportados emitem boleto. Hoje o erro só aparece na hora de gerar; o ideal é recusar no cadastro da conta (evolução já recomendada na HU). <span class="ref">RN-08 · gap conhecido</span> <span class="novo">PROPOSTA</span></li>
+      <li>Bloqueio por reajuste: detalhado na HU-06. A geração forçada (<code>force=True</code>) é de uso administrativo. <span class="ref">CA-2 · CA-4 · CT-04 · CT-05</span></li>
+    </ol>
+  </section>
+
+  <!-- ═════════════════════════ TELA 5 ═════════════════════════ -->
+  <div class="mk-screen" id="t5"><h2>5. Cancelar boleto</h2><span class="mk-route">POST /financeiro/parcelas/Pa9fK3/boleto/cancelar/</span></div>
+  <div class="app">
+    <nav class="app-nav">
+      <span class="brand"><img src="assets/ms-simbolo-claro.svg" alt="">Gestão de Contratos</span>
+      <span class="item caret">Cobrança</span>
+      <span class="item active caret">Financeiro</span>
+      <span class="item caret">Contratos</span>
+      <span class="item caret">Cadastros</span>
+      <span class="item caret">Notificações</span>
+      <span class="item caret">Ana Souza</span>
+    </nav>
+    <div class="app-body">
+      <div class="modal-stage">
+        <div class="modal" role="dialog" aria-labelledby="mc-t">
+          <div class="modal-head"><h3 id="mc-t">Cancelar boleto da parcela 3</h3></div>
+          <div class="modal-body">
+            <p>Nosso número <span class="mono">175/00001234-5</span> · R$ 1.180,00 · vence 15/01/2027.</p>
+            <div class="field"><label for="mot">Motivo do cancelamento <span class="req">*</span></label><textarea id="mot" class="textarea">Comprador pediu troca do dia de vencimento.</textarea><span class="hint">Fica registrado no histórico da parcela. <span class="pin">1</span></span></div>
+            <div class="alert a-warn" style="margin:12px 0 0"><span class="ico">⚠</span><div>Este boleto ainda não foi enviado ao banco. Se já tivesse sido registrado, o cancelamento também precisaria ir ao banco (pedido de baixa). <span class="pin">2</span></div></div>
+          </div>
+          <div class="modal-foot"><button class="btn">Voltar</button><button class="btn btn-danger">Cancelar boleto</button></div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <section class="mk-notes">
+    <h3>Anotações</h3>
+    <ol>
+      <li>Motivo obrigatório; o boleto passa a Cancelado. <span class="ref">CA-8 · RN-07</span></li>
+      <li>Aviso conforme a etapa em que o boleto está (só emitido ou já registrado). Como o pedido de baixa chega ao banco: a definir com a HU-23. <span class="ref">Proposta para validação</span> <span class="novo">PROPOSTA</span></li>
+    </ol>
+  </section>
+
+</div>
+</body>
+</html>

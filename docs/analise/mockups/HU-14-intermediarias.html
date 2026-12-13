@@ -1,0 +1,227 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HU-14 · Prestações intermediárias</title>
+<link rel="stylesheet" href="assets/mockup.css">
+</head>
+<body>
+<div class="mk-doc">
+
+  <header class="mk-header">
+    <div>
+      <div class="mk-id">HU-14 · Contratos</div>
+      <h1>Gestão de prestações intermediárias</h1>
+      <div class="mk-meta">Modelo de tela <span class="mk-tag">proposta para validação</span>
+        <a href="../historias-usuario/HU-14.md">Abrir a HU</a><a href="index.html">Todos os modelos</a></div>
+    </div>
+  </header>
+
+  <ul class="mk-screens">
+    <li><a href="#t1">1. Intermediárias do contrato</a></li>
+    <li><a href="#t2">2. Nova intermediária</a></li>
+    <li><a href="#t3">3. Bloqueio: limite de 80%</a></li>
+    <li><a href="#t4">4. Registrar pagamento</a></li>
+  </ul>
+
+  <!-- ─────────────────────────────── 1 ─────────────────────────────── -->
+  <div class="mk-screen" id="t1"><h2>1. Intermediárias do contrato</h2><span class="mk-route">GET /contratos/&lt;contrato&gt;/intermediarias/</span></div>
+  <div class="app">
+    <nav class="app-nav">
+      <span class="brand"><img src="assets/ms-simbolo-claro.svg" alt="">Gestão de Contratos</span>
+      <span class="item caret">Cobrança</span>
+      <span class="item caret">Financeiro</span>
+      <span class="item active caret">Contratos</span>
+      <span class="item caret">Cadastros</span>
+      <span class="item caret">Notificações</span>
+      <span class="item caret">Ana Souza</span>
+    </nav>
+    <div class="app-body">
+      <div class="breadcrumb"><span>Contratos</span><span>CTR-2026-0042</span><span>Intermediárias</span></div>
+      <div class="page-head">
+        <div><h1>Prestações intermediárias</h1><p>Contrato CTR-2026-0042 · Marcos Aurélio Pinheiro · Residencial Vale Verde, Quadra 3, Lote 12</p></div>
+        <div class="actions"><button class="btn">← Voltar ao contrato</button><button class="btn btn-primary">+ Nova intermediária</button></div>
+      </div>
+      <div class="grid g-4">
+        <div class="kpi"><div class="label">Total</div><div class="value">2</div></div>
+        <div class="kpi sucesso"><div class="label">Pagas</div><div class="value">1</div></div>
+        <div class="kpi"><div class="label">Pendentes</div><div class="value">1</div></div>
+        <div class="kpi atencao"><div class="label">Valor pendente</div><div class="value">R$ 5.215,00</div><div class="sub">valor reajustado</div></div>
+      </div>
+
+      <div class="card" style="margin-top:16px">
+        <div class="card-head"><span class="strong">Composição do valor financiado <span class="pin">1</span></span><span class="badge b-ok">Confere</span></div>
+        <div class="card-body grid g-2">
+          <table class="calc" aria-label="Composição do valor financiado">
+            <tr><td>Capital das intermediárias</td><td>R$ 10.000,00</td></tr>
+            <tr><td>Capital das parcelas normais (120 parcelas)</td><td>R$ 70.000,00</td></tr>
+            <tr class="total"><td>Valor financiado</td><td>R$ 80.000,00</td></tr>
+          </table>
+          <div class="stack">
+            <div class="row between small"><span>Limite das intermediárias (80% do financiado) <span class="pin">2</span></span><span class="strong">R$ 10.000,00 de R$ 64.000,00</span></div>
+            <div class="progress"><span style="width:15.6%"></span></div>
+            <p class="small muted">Ainda cabem R$ 54.000,00 em novas intermediárias.</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="card" style="margin-top:16px">
+        <div class="card-head"><span class="strong">Lista de intermediárias</span></div>
+        <div class="table-wrap">
+          <table class="table">
+            <thead><tr><th>#</th><th>Mês</th><th>Vencimento</th><th class="right">Capital</th><th class="right">Valor reajustado</th><th>Situação</th><th>Boleto</th><th>Pago em</th><th>Ações</th></tr></thead>
+            <tbody>
+              <tr><td>1</td><td>6</td><td>10/06/2026</td><td class="right money">R$ 5.000,00</td><td class="right money">R$ 5.000,00</td><td><span class="badge b-ok">Paga</span></td><td><span class="badge">Pago</span></td><td>10/06/2026</td><td><span class="small muted">Sem ações (paga) <span class="pin">3</span></span></td></tr>
+              <tr><td>2</td><td>18</td><td>10/06/2027</td><td class="right money">R$ 5.000,00</td><td class="right money">R$ 5.215,00</td><td><span class="badge">Pendente</span></td><td><span class="badge b-info">Boleto gerado</span></td><td>—</td><td><div class="actions"><button class="btn btn-sm">Boleto <span class="pin">4</span></button><button class="btn btn-sm btn-success">Pagar</button><button class="btn btn-sm">Editar</button><button class="btn btn-sm btn-danger">Excluir</button></div></td></tr>
+            </tbody>
+            <tfoot><tr><td colspan="3">Total</td><td class="right money">R$ 10.000,00</td><td class="right money">R$ 10.215,00</td><td colspan="4"></td></tr></tfoot>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+  <section class="mk-notes">
+    <h3>Anotações</h3>
+    <ol>
+      <li>Mostra quanto do financiado é capital das intermediárias e quanto fica nas parcelas normais, conferindo com o cronograma da HU-02: R$ 80.000,00 = R$ 10.000,00 + R$ 70.000,00, sem descontar a intermediária duas vezes. A coluna “Capital” é o valor original, sem reajuste. <span class="ref">Proposta e cenário HU-14</span> <span class="novo">PROPOSTA</span></li>
+      <li>Soma das intermediárias × limite de 80% do valor financiado. <span class="ref">CA-3 · RN-02</span></li>
+      <li>Intermediária paga não mostra Editar nem Excluir. Se a ação chegar ao servidor, a resposta é “Intermediária já paga não pode ser editada”. <span class="ref">RN-01 · CT-04</span></li>
+      <li>Gerar ou ver o boleto da intermediária, com as mesmas validações do boleto normal e o mesmo bloqueio por reajuste pendente (HU-06). <span class="ref">CA-7 · RN-04</span></li>
+    </ol>
+  </section>
+
+  <!-- ─────────────────────────────── 2 ─────────────────────────────── -->
+  <div class="mk-screen" id="t2"><h2>2. Nova intermediária</h2><span class="mk-route">POST /contratos/&lt;contrato&gt;/intermediarias/criar/</span></div>
+  <div class="app">
+    <nav class="app-nav">
+      <span class="brand"><img src="assets/ms-simbolo-claro.svg" alt="">Gestão de Contratos</span>
+      <span class="item caret">Cobrança</span>
+      <span class="item caret">Financeiro</span>
+      <span class="item active caret">Contratos</span>
+      <span class="item caret">Cadastros</span>
+      <span class="item caret">Notificações</span>
+      <span class="item caret">Ana Souza</span>
+    </nav>
+    <div class="app-body">
+      <div class="modal-stage">
+        <div class="modal">
+          <div class="modal-head"><h3>Nova intermediária</h3><span class="muted">✕</span></div>
+          <div class="modal-body stack">
+            <div class="grid g-2">
+              <div class="field">
+                <label for="mes">Mês de vencimento <span class="req">*</span></label>
+                <input id="mes" class="input" value="30">
+                <span class="hint">Vence em 10/06/2028 (mês 30 do contrato) <span class="pin">1</span></span>
+              </div>
+              <div class="field">
+                <label for="val">Valor (R$) <span class="req">*</span></label>
+                <input id="val" class="input" value="15.000,00">
+              </div>
+            </div>
+            <div class="field"><label for="obs">Observações</label><textarea id="obs" class="textarea">Acordo com o comprador em 12/12/2026 (13º salário).</textarea></div>
+            <table class="calc" aria-label="Prévia do limite">
+              <tr><td>Intermediárias atuais</td><td>R$ 10.000,00</td></tr>
+              <tr><td>Esta intermediária</td><td>R$ 15.000,00</td></tr>
+              <tr class="total"><td>Total após incluir (31,25% do financiado) <span class="pin">2</span></td><td>R$ 25.000,00</td></tr>
+            </table>
+            <div class="alert a-warn"><span class="ico">⚠</span><div>O valor das parcelas normais <strong>não</strong> é recalculado automaticamente. Se for preciso, faça o ajuste do cronograma à parte. <span class="pin">3</span></div></div>
+          </div>
+          <div class="modal-foot"><button class="btn">Cancelar</button><button class="btn btn-primary">Salvar intermediária</button></div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <section class="mk-notes">
+    <h3>Anotações</h3>
+    <ol>
+      <li>Hoje o formulário pede o mês do contrato (1 a nº de parcelas), não a data. A tela mostra a data que resulta. A HU fala em <span class="mono">data_vencimento</span>: escolher entre mês ou data é <strong>a definir</strong>. <span class="ref">CA-3</span></li>
+      <li>Prévia da soma contra o limite de 80% antes de salvar. <span class="ref">RN-02 · CT-01</span> <span class="novo">PROPOSTA</span></li>
+      <li>Incluir ou excluir intermediária não muda o PMT das parcelas normais; o ajuste é manual. Se o capital das parcelas normais deve ser reconciliado no mesmo momento: <strong>a definir</strong> com a HU-02. <span class="ref">RN-05</span></li>
+    </ol>
+  </section>
+
+  <!-- ─────────────────────────────── 3 ─────────────────────────────── -->
+  <div class="mk-screen" id="t3"><h2>3. Bloqueio: limite de 80%</h2><span class="mk-route">POST /contratos/&lt;contrato&gt;/intermediarias/criar/ → erro</span></div>
+  <div class="app">
+    <nav class="app-nav">
+      <span class="brand"><img src="assets/ms-simbolo-claro.svg" alt="">Gestão de Contratos</span>
+      <span class="item caret">Cobrança</span>
+      <span class="item caret">Financeiro</span>
+      <span class="item active caret">Contratos</span>
+      <span class="item caret">Cadastros</span>
+      <span class="item caret">Notificações</span>
+      <span class="item caret">Ana Souza</span>
+    </nav>
+    <div class="app-body">
+      <div class="modal-stage">
+        <div class="modal">
+          <div class="modal-head"><h3>Nova intermediária</h3><span class="muted">✕</span></div>
+          <div class="modal-body stack">
+            <div class="alert a-err"><span class="ico">✕</span><div><strong>Não foi possível salvar.</strong> A soma das intermediárias ficaria em R$ 65.000,00 (81,25% do financiado). O máximo é R$ 64.000,00 (80%). <span class="pin">1</span></div></div>
+            <div class="grid g-2">
+              <div class="field"><label for="mes2">Mês de vencimento <span class="req">*</span></label><input id="mes2" class="input" value="36"></div>
+              <div class="field">
+                <label for="val2">Valor (R$) <span class="req">*</span></label>
+                <input id="val2" class="input invalid" value="55.000,00" aria-describedby="e2">
+                <span class="field-error" id="e2">Máximo para esta intermediária: R$ 54.000,00 <span class="pin">2</span></span>
+              </div>
+            </div>
+          </div>
+          <div class="modal-foot"><button class="btn">Cancelar</button><button class="btn btn-primary" disabled>Salvar intermediária</button></div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <section class="mk-notes">
+    <h3>Anotações</h3>
+    <ol>
+      <li>Rejeita quando a soma passa de 80% do valor financiado. Conferir no código: a view de criação hoje valida o máximo de 30 intermediárias; a checagem dos 80% precisa ser confirmada. <span class="ref">RN-02 · CT-02</span></li>
+      <li>Mostra o valor máximo que ainda cabe, para a operadora corrigir sem fazer conta. <span class="novo">PROPOSTA</span></li>
+    </ol>
+  </section>
+
+  <!-- ─────────────────────────────── 4 ─────────────────────────────── -->
+  <div class="mk-screen" id="t4"><h2>4. Registrar pagamento</h2><span class="mk-route">POST /contratos/intermediarias/&lt;pk&gt;/pagar/</span></div>
+  <div class="app">
+    <nav class="app-nav">
+      <span class="brand"><img src="assets/ms-simbolo-claro.svg" alt="">Gestão de Contratos</span>
+      <span class="item caret">Cobrança</span>
+      <span class="item caret">Financeiro</span>
+      <span class="item active caret">Contratos</span>
+      <span class="item caret">Cadastros</span>
+      <span class="item caret">Notificações</span>
+      <span class="item caret">Ana Souza</span>
+    </nav>
+    <div class="app-body">
+      <div class="modal-stage">
+        <div class="modal">
+          <div class="modal-head"><h3>Pagamento da intermediária 2</h3><span class="muted">✕</span></div>
+          <div class="modal-body stack">
+            <dl class="dl"><dt>Contrato</dt><dd>CTR-2026-0042 · Marcos Aurélio Pinheiro</dd><dt>Vencimento</dt><dd>10/06/2027</dd><dt>Valor reajustado</dt><dd>R$ 5.215,00</dd></dl>
+            <div class="grid g-3">
+              <div class="field"><label for="vp">Valor pago (R$) <span class="req">*</span></label><input id="vp" class="input" value="5.215,00"></div>
+              <div class="field"><label for="dp">Data do pagamento <span class="req">*</span></label><input id="dp" class="input" value="13/12/2026"></div>
+              <div class="field"><label for="fp">Forma de pagamento <span class="req">*</span> <span class="pin">1</span></label>
+                <select id="fp" class="select"><option>PIX</option><option>Dinheiro</option><option>Transferência Bancária</option><option>Boleto</option><option>Cartão de Crédito</option><option>Cartão de Débito</option><option>Cheque</option></select></div>
+            </div>
+            <div class="field"><label for="ob4">Observações</label><input id="ob4" class="input" value="Pagamento antecipado"></div>
+          </div>
+          <div class="modal-foot"><button class="btn">Cancelar</button><button class="btn btn-success">Confirmar pagamento <span class="pin">2</span></button></div>
+        </div>
+      </div>
+      <div class="alert a-ok" style="margin-top:16px"><span class="ico">✓</span><div>Pagamento de R$ 5.215,00 registrado. A intermediária 2 agora está paga e não pode mais ser editada nem excluída. <span class="pin">3</span></div></div>
+    </div>
+  </div>
+  <section class="mk-notes">
+    <h3>Anotações</h3>
+    <ol>
+      <li>Forma de pagamento com as mesmas opções do histórico de pagamentos. Hoje a view de pagamento lê só valor, data e observações; o campo forma é novo. <span class="ref">CA-6</span> <span class="novo">PROPOSTA</span></li>
+      <li>Marca a intermediária como paga e cria o registro no histórico de pagamentos com origem “Manual” e tipo “Intermediária”. Conferir no código se o histórico já é criado (hoje a view sincroniza a parcela vinculada). <span class="ref">RN-03 · CT-05</span></li>
+      <li>Depois de paga, a linha volta para a tela 1 sem Editar e Excluir. <span class="ref">RN-01</span></li>
+    </ol>
+  </section>
+
+</div>
+</body>
+</html>

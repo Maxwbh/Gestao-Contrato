@@ -6,7 +6,7 @@
 > deve ser criado aqui.
 >
 > Desenvolvido por **Maxwell da Silva Oliveira** (maxwbh@gmail.com) — M&S do Brasil LTDA
-> Última atualização: 2026-12-12
+> Última atualização: 2026-12-13
 
 ---
 
@@ -18,13 +18,11 @@ docs/analise/
 ├── historias-usuario/     ← Histórias de Usuário (HU-01 … HU-28) + INDICE
 │   ├── INDICE.md          ← índice mestre: matriz de rastreabilidade + fluxo macro
 │   ├── HU-01.md … HU-28.md
-└── mockups/               ← protótipos visuais / wireframes (HTML, imagens)
-    ├── HU-23-remessa-layout.html
-    ├── HU-23-retorno-layout.html
-    ├── HU-24-geracao-layout.html
-    ├── HU-25-cobranca-hub-layout.html
-    ├── HU-26-conciliacao-saude-layout.html
-    └── HU-27-menu-layout.html
+└── mockups/               ← modelos de tela das HUs (HTML estático)
+    ├── index.html         ← galeria com todas as HUs e telas
+    ├── _modelo.html       ← modelo-base para novas telas
+    ├── assets/            ← estilos (tokens M&S) e símbolo da marca
+    └── HU-01-….html … HU-28-….html
 ```
 
 ---
@@ -71,18 +69,33 @@ docs/analise/
 
 ## Mockups / Protótipos
 
-Wireframes e protótipos de alta fidelidade que acompanham as HUs.
+Um modelo de tela por HU, com a identidade visual do sistema. Cada arquivo mostra
+as telas e estados da HU (principal, formulário, erro, vazio, resultado) e, abaixo
+de cada tela, anotações numeradas que citam os critérios (CA), regras (RN) e
+cenários (CT). O que a HU propõe e ainda não existe no código aparece como
+**PROPOSTA**; o que a HU não decide aparece como **a definir**.
 
-| Mockup | HU | Descrição |
-|--------|----|-----------|
-| [HU-23-remessa-layout.html](mockups/HU-23-remessa-layout.html) | HU-23 | Tela de Gestão de Arquivos Remessa — Passos 1–4 (Tailwind + Material Symbols) |
-| [HU-23-retorno-layout.html](mockups/HU-23-retorno-layout.html) | HU-23 | Tela de Processamento de Retorno Bancário — Passo 5 (Tailwind + Material Symbols) |
-| [HU-24-geracao-layout.html](mockups/HU-24-geracao-layout.html) | HU-24 | Tela de Geração de Boletos do Mês + modal de configuração do lote (Tailwind + Material Symbols) |
-| [HU-25-cobranca-hub-layout.html](mockups/HU-25-cobranca-hub-layout.html) | HU-25 | Hub "Cobrança do Mês" — stepper 1·2·3, KPIs do ciclo, painel do passo ativo, ação encadeada (Tailwind + Material Symbols) |
-| [HU-26-conciliacao-saude-layout.html](mockups/HU-26-conciliacao-saude-layout.html) | HU-26 | Painel de Conciliação & Saúde — KPIs, recebido por origem, aging, pendências e rejeitados (Tailwind + Material Symbols) |
-| [HU-27-menu-layout.html](mockups/HU-27-menu-layout.html) | HU-27 | Navbar com dropdown "Cobrança" aberto (hub + passo a passo + acompanhamento) e "Financeiro" enxuto (Tailwind + Material Symbols) |
+📐 **[Galeria dos modelos de tela →](mockups/index.html)** — 28 HUs, 29 arquivos.
 
-> Para abrir um mockup HTML, faça o download e abra no navegador (usam CDN do Tailwind).
+| HU | Modelo | HU | Modelo |
+|----|--------|----|--------|
+| HU-01 | [Criação de contrato](mockups/HU-01-wizard-contrato.html) | HU-15 | [Índices econômicos](mockups/HU-15-indices.html) |
+| HU-02 | [Geração de parcelas](mockups/HU-02-parcelas.html) | HU-16 | [Arquivos do banco (CNAB)](mockups/HU-16-cnab-arquivos.html) |
+| HU-03 | [Gerar boleto individual](mockups/HU-03-gerar-boleto.html) | HU-17 | [Renegociação](mockups/HU-17-renegociacao.html) |
+| HU-04 | [Pagamento de parcela](mockups/HU-04-pagamento.html) | HU-18 | [Relatórios financeiros](mockups/HU-18-relatorios.html) |
+| HU-05 | [Reajuste](mockups/HU-05-reajuste.html) | HU-19 | [Chatbot WhatsApp](mockups/HU-19-chatbot-whatsapp.html) |
+| HU-06 | [Bloqueio por reajuste](mockups/HU-06-bloqueio-reajuste.html) | HU-20 | [Notificações](mockups/HU-20-notificacoes.html) |
+| HU-07 | [Carnê](mockups/HU-07-carne-layout.html) | HU-21 | [Portal do comprador](mockups/HU-21-portal-comprador.html) |
+| HU-08 | [Segunda via](mockups/HU-08-segunda-via.html) | HU-22 | [Mapa de lotes](mockups/HU-22-mapa-lotes.html) |
+| HU-09 | [Quitação e antecipação](mockups/HU-09-antecipacao.html) | HU-23 | [Preparar arquivo](mockups/HU-23-remessa-layout.html) · [Respostas do banco](mockups/HU-23-retorno-layout.html) |
+| HU-10 | [Baixa pelo OFX](mockups/HU-10-importacao-ofx.html) | HU-24 | [Gerar boletos do mês](mockups/HU-24-geracao-layout.html) |
+| HU-11 | [Rescisão](mockups/HU-11-rescisao.html) | HU-25 | [Cobrança do Mês](mockups/HU-25-cobranca-hub-layout.html) |
+| HU-12 | [Cessão de direitos](mockups/HU-12-cessao-direitos.html) | HU-26 | [Conciliação e saúde](mockups/HU-26-conciliacao-saude-layout.html) |
+| HU-13 | [Link público do boleto](mockups/HU-13-link-publico.html) | HU-27 | [Menu por rotina](mockups/HU-27-menu-layout.html) |
+| HU-14 | [Intermediárias](mockups/HU-14-intermediarias.html) | HU-28 | [Usuários](mockups/HU-28-usuarios.html) |
+
+> Os modelos são HTML estático, sem CDN nem JavaScript: abrem direto no navegador a
+> partir do repositório baixado. Novas telas partem de [`_modelo.html`](mockups/_modelo.html).
 
 ---
 

@@ -1,152 +1,296 @@
-<!DOCTYPE html>
-<html class="light" lang="pt-BR"><head>
-<meta charset="utf-8"/>
-<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
-<title>Gerar Carnê (Lote de Boletos) | ContractHub</title>
-<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&amp;family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
-<style>
-  .material-symbols-outlined { font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24; }
-  ::-webkit-scrollbar { width: 6px; height: 6px; }
-  ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 10px; }
-</style>
-<script id="tailwind-config">
-  tailwind.config = {
-    theme: { extend: { colors: {
-      "primary": "#091426", "secondary": "#0058be", "success": "#22c55e",
-      "warning": "#f59e0b", "danger": "#ef4444", "error": "#ba1a1a",
-      "surface-border": "#e2e8f0", "background": "#f8f9ff",
-      "surface-container-low": "#eff4ff", "surface-container-high": "#dce9ff",
-      "on-surface-variant": "#45474c", "outline-variant": "#c5c6cd",
-      "primary-fixed": "#d8e3fb"
-    }, borderRadius: { "xl": "0.5rem", "full": "0.75rem" }, fontFamily: { sans: ["Inter"] } } }
-  };
-</script>
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HU-07 · Gerar carnê (lote de boletos)</title>
+<link rel="stylesheet" href="assets/mockup.css">
 </head>
-<body class="bg-background font-sans text-primary">
+<body>
+<div class="mk-doc">
 
-<!-- Overlay (modal sobre a página de detalhe do contrato) -->
-<div class="fixed inset-0 bg-primary/40 flex items-start justify-center overflow-y-auto p-6 z-50">
-  <div class="bg-white w-full max-w-3xl rounded-xl shadow-2xl my-6">
-
-    <!-- Header -->
-    <div class="flex items-center justify-between px-6 py-4 border-b border-surface-border bg-primary text-white rounded-t-xl">
-      <h3 class="font-bold flex items-center gap-2 text-lg">
-        <span class="material-symbols-outlined">receipt_long</span> Gerar Carnê — Lote de Boletos
-      </h3>
-      <span class="material-symbols-outlined cursor-pointer">close</span>
+  <header class="mk-header">
+    <div>
+      <div class="mk-id">HU-07 · Cobrança / Contratos</div>
+      <h1>Gerar carnê (lote de boletos)</h1>
+      <div class="mk-meta">Modelo de tela <span class="mk-tag">proposta para validação</span>
+        <a href="../historias-usuario/HU-07.md">Abrir a HU</a><a href="index.html">Todos os modelos</a></div>
     </div>
+  </header>
 
-    <div class="p-6 space-y-6">
+  <ul class="mk-screens">
+    <li><a href="#t1">1. Escolher quantas parcelas</a></li>
+    <li><a href="#t2">2. Resultado com falhas</a></li>
+    <li><a href="#t3">3. Repetir só as falhas</a></li>
+    <li><a href="#t4">4. Carnê completo</a></li>
+    <li><a href="#t5">5. Nada a gerar (bloqueio)</a></li>
+  </ul>
 
-      <!-- Contexto do contrato -->
-      <div class="flex flex-wrap gap-4 text-sm">
-        <div class="flex-1 min-w-[200px] bg-surface-container-low rounded-lg px-4 py-3">
-          <p class="text-xs uppercase font-bold text-on-surface-variant">Contrato</p>
-          <p class="font-bold">CTR-2026-031 · João da Silva</p>
+  <!-- ═══════════════ 1. Seleção ═══════════════ -->
+  <div class="mk-screen" id="t1"><h2>1. Escolher quantas parcelas entram no carnê</h2><span class="mk-route">GET /contratos/&lt;hid&gt;/ · diálogo “Gerar carnê”</span></div>
+  <div class="app">
+    <nav class="app-nav">
+      <span class="brand"><img src="assets/ms-simbolo-claro.svg" alt="">Gestão de Contratos</span>
+      <span class="item caret">Cobrança</span>
+      <span class="item caret">Financeiro</span>
+      <span class="item active caret">Contratos</span>
+      <span class="item caret">Cadastros</span>
+      <span class="item caret">Notificações</span>
+      <span class="item caret">Ana Souza</span>
+    </nav>
+    <div class="app-body">
+      <div class="breadcrumb"><span>Contratos</span><span>VV-2025-031</span><span>Gerar carnê</span></div>
+      <div class="modal-stage">
+        <div class="modal lg" role="dialog" aria-labelledby="t1-tit">
+          <div class="modal-head"><h3 id="t1-tit">Gerar carnê · VV-2025-031 · Marcos Aurélio Pinto</h3><span class="muted">✕</span></div>
+          <div class="modal-body">
+            <dl class="dl" style="margin-bottom:14px">
+              <dt>Loteamento</dt><dd>Residencial Vale Verde · Quadra 4, Lote 12</dd>
+              <dt>Correção</dt><dd>IPCA · reajuste a cada 12 meses · ciclo atual 2</dd>
+              <dt>Banco</dt><dd>Conta principal da Imobiliária Horizonte</dd>
+            </dl>
+            <div class="grid g-3" style="margin-bottom:14px">
+              <div class="kpi sucesso"><div class="label">Podem ser geradas</div><div class="value">11</div><div class="sub">parcelas 14 a 24</div></div>
+              <div class="kpi"><div class="label">Já têm boleto</div><div class="value">1</div><div class="sub">parcela 13</div></div>
+              <div class="kpi atencao"><div class="label">Aguardando reajuste</div><div class="value">48</div><div class="sub">a partir da parcela 25</div></div>
+            </div>
+
+            <div class="field" style="margin-bottom:6px">
+              <label for="qtd">Quantos meses de boleto? <span class="req">*</span> <span class="pin">1</span></label>
+              <div class="row">
+                <button class="btn btn-sm">6 meses</button>
+                <button class="btn btn-sm">12 meses</button>
+                <button class="btn btn-sm btn-primary">20 meses</button>
+                <input class="input" id="qtd" type="number" min="1" value="20" style="max-width:90px">
+              </div>
+              <span class="hint">20 é o recomendado para quem reajusta por ano; 6 para quem reemite o carnê a cada semestre.</span>
+            </div>
+
+            <div class="alert a-warn" style="margin-top:12px"><span class="ico">⚠</span>
+              <div><strong>Você pediu 20, o carnê vai parar na parcela 25.</strong> <span class="pin">2</span><br>
+              A parcela 25 começa o ciclo 3 e o reajuste desse ciclo ainda não foi aplicado (“Reajuste do ciclo 3 pendente”). As seguintes também ficam de fora.
+              <a href="#">Aplicar reajuste do ciclo 3</a></div>
+            </div>
+
+            <div class="table-wrap">
+              <table class="table">
+                <caption class="small muted" style="text-align:left;padding:4px 0">Parcelas consideradas (próximas não pagas, por vencimento) <span class="pin">3</span></caption>
+                <thead><tr><th>Parcela</th><th>Vencimento</th><th class="right">Valor</th><th>Ciclo</th><th>O que vai acontecer</th></tr></thead>
+                <tbody>
+                  <tr><td>13</td><td>15/01/2026</td><td class="right money">R$ 1.854,00</td><td>2</td><td><span class="badge">Já tem boleto · ignorada</span></td></tr>
+                  <tr><td>14</td><td>15/02/2026</td><td class="right money">R$ 1.854,00</td><td>2</td><td><span class="badge b-ok">Será gerado</span></td></tr>
+                  <tr><td colspan="5" class="muted">Parcelas 15 a 23 · ciclo 2 · serão geradas</td></tr>
+                  <tr><td>24</td><td>15/12/2026</td><td class="right money">R$ 1.854,00</td><td>2</td><td><span class="badge b-ok">Será gerado</span></td></tr>
+                  <tr class="linha-erro"><td colspan="5" class="center warn"><strong>Geração para aqui</strong> · reajuste do ciclo 3 pendente</td></tr>
+                  <tr><td class="muted">25</td><td class="muted">15/01/2027</td><td class="right money muted">R$ 1.854,00</td><td class="muted">3</td><td><span class="badge b-warn">Aguardando reajuste</span></td></tr>
+                  <tr><td colspan="5" class="muted">e mais 7 parcelas do pedido (26 a 32) aguardando reajuste</td></tr>
+                </tbody>
+                <tfoot><tr><td colspan="2">11 boletos a gerar</td><td class="right money">R$ 20.394,00</td><td colspan="2"></td></tr></tfoot>
+              </table>
+            </div>
+
+            <label class="check" style="margin-top:12px"><input type="checkbox"> Gerar mesmo com reajuste pendente (uso administrativo) <span class="pin">4</span></label>
+          </div>
+          <div class="modal-foot">
+            <button class="btn">Cancelar</button>
+            <button class="btn btn-primary">Gerar 11 boletos</button>
+          </div>
         </div>
-        <div class="min-w-[150px] bg-surface-container-low rounded-lg px-4 py-3">
-          <p class="text-xs uppercase font-bold text-on-surface-variant">Tipo de Correção</p>
-          <p class="font-bold">IPCA <span class="text-xs font-normal text-on-surface-variant">· ciclo a cada 12m</span></p>
-        </div>
-        <div class="min-w-[140px] bg-surface-container-low rounded-lg px-4 py-3">
-          <p class="text-xs uppercase font-bold text-on-surface-variant">Ciclo atual</p>
-          <p class="font-bold">2 <span class="text-xs font-normal text-on-surface-variant">· aplicado</span></p>
-        </div>
-      </div>
-
-      <!-- Resumo (KPIs) -->
-      <div class="grid grid-cols-3 gap-4">
-        <div class="text-center rounded-lg border border-success/30 bg-success/5 py-3">
-          <p class="text-2xl font-bold text-success">12</p>
-          <p class="text-xs text-on-surface-variant font-semibold uppercase">Disponíveis</p>
-        </div>
-        <div class="text-center rounded-lg border border-warning/30 bg-warning/5 py-3">
-          <p class="text-2xl font-bold text-warning">11</p>
-          <p class="text-xs text-on-surface-variant font-semibold uppercase">Bloqueadas (reajuste)</p>
-        </div>
-        <div class="text-center rounded-lg border border-secondary/30 bg-secondary/5 py-3">
-          <p class="text-2xl font-bold text-secondary">1</p>
-          <p class="text-xs text-on-surface-variant font-semibold uppercase">Já com boleto</p>
-        </div>
-      </div>
-
-      <!-- Quantidade -->
-      <div>
-        <label class="block text-xs font-bold text-on-surface-variant mb-2 uppercase tracking-wider">Quantidade de boletos a gerar</label>
-        <div class="flex items-center gap-2">
-          <button class="px-4 py-2 border border-outline-variant rounded text-sm font-semibold hover:bg-surface-container-high">6</button>
-          <button class="px-4 py-2 border border-secondary bg-secondary text-white rounded text-sm font-semibold">12</button>
-          <button class="px-4 py-2 border border-outline-variant rounded text-sm font-semibold hover:bg-surface-container-high">20</button>
-          <input class="w-24 text-center border border-outline-variant rounded px-3 py-2 text-sm" type="number" value="20"/>
-          <button class="px-4 py-2 border border-secondary text-secondary rounded text-sm font-semibold hover:bg-secondary/5">Máx (12)</button>
-          <span class="ml-auto text-xs text-on-surface-variant">12 parcela(s) disponível(eis) para geração</span>
-        </div>
-      </div>
-
-      <!-- Aviso: pediu mais do que pode -->
-      <div class="flex items-start gap-3 rounded-lg border border-warning/40 bg-warning/5 px-4 py-3 text-sm">
-        <span class="material-symbols-outlined text-warning">lock_clock</span>
-        <div>
-          <p class="font-bold text-warning">Pediu 20, libera 12 — o carnê pára na primeira bloqueada.</p>
-          <p class="text-on-surface-variant mt-0.5">A parcela <strong>13</strong> inicia o <strong>ciclo 3</strong>, cujo reajuste vence em 01/01/2027 e ainda não foi aplicado. Aplique o reajuste do ciclo 3 para liberar as parcelas 13 a 24.</p>
-          <a class="inline-flex items-center gap-1 text-secondary font-semibold mt-1" href="#">Aplicar reajuste do ciclo 3 <span class="material-symbols-outlined text-sm">arrow_forward</span></a>
-        </div>
-      </div>
-
-      <!-- Preview das parcelas -->
-      <div>
-        <label class="block text-xs font-bold text-on-surface-variant mb-2 uppercase tracking-wider">Parcelas que serão geradas</label>
-        <div class="border border-surface-border rounded-lg overflow-hidden max-h-72 overflow-y-auto">
-          <table class="w-full text-sm">
-            <thead class="text-xs uppercase text-on-surface-variant bg-surface-container-low sticky top-0">
-              <tr>
-                <th class="text-left px-4 py-2">#</th>
-                <th class="text-left px-4 py-2">Vencimento</th>
-                <th class="text-right px-4 py-2">Valor</th>
-                <th class="text-center px-4 py-2">Ciclo</th>
-                <th class="text-left px-4 py-2">Status</th>
-              </tr>
-            </thead>
-            <tbody class="divide-y divide-surface-border">
-              <!-- Liberadas (serão geradas) -->
-              <tr class="bg-success/5"><td class="px-4 py-2 font-bold">13<span class="text-on-surface-variant font-normal text-xs"> (já)</span></td><td class="px-4 py-2">15/06/2026</td><td class="px-4 py-2 text-right">R$ 1.800,00</td><td class="px-4 py-2 text-center"><span class="px-2 py-0.5 rounded-full bg-secondary/15 text-secondary text-xs font-bold">2</span></td><td class="px-4 py-2 text-secondary"><span class="material-symbols-outlined text-sm align-middle">task_alt</span> Já possui boleto</td></tr>
-              <tr><td class="px-4 py-2 font-bold">14</td><td class="px-4 py-2">15/07/2026</td><td class="px-4 py-2 text-right">R$ 1.800,00</td><td class="px-4 py-2 text-center"><span class="px-2 py-0.5 rounded-full bg-secondary/15 text-secondary text-xs font-bold">2</span></td><td class="px-4 py-2 text-success"><span class="material-symbols-outlined text-sm align-middle">check</span> Será gerado</td></tr>
-              <tr><td class="px-4 py-2 font-bold">…</td><td class="px-4 py-2 text-on-surface-variant" colspan="4">parcelas 15 a 23 (ciclo 2) — serão geradas</td></tr>
-              <tr><td class="px-4 py-2 font-bold">24</td><td class="px-4 py-2">15/05/2027</td><td class="px-4 py-2 text-right">R$ 1.800,00</td><td class="px-4 py-2 text-center"><span class="px-2 py-0.5 rounded-full bg-secondary/15 text-secondary text-xs font-bold">2</span></td><td class="px-4 py-2 text-success"><span class="material-symbols-outlined text-sm align-middle">check</span> Será gerado</td></tr>
-
-              <!-- Linha de corte -->
-              <tr class="bg-warning/10">
-                <td class="px-4 py-2 text-center text-warning" colspan="5">
-                  <span class="material-symbols-outlined text-sm align-middle">block</span>
-                  <span class="font-bold">Geração interrompida aqui</span> — reajuste do ciclo 3 pendente
-                </td>
-              </tr>
-
-              <!-- Bloqueadas -->
-              <tr class="text-on-surface-variant"><td class="px-4 py-2 font-bold">25</td><td class="px-4 py-2">15/06/2027</td><td class="px-4 py-2 text-right">R$ 1.800,00</td><td class="px-4 py-2 text-center"><span class="px-2 py-0.5 rounded-full bg-warning/15 text-warning text-xs font-bold">3</span></td><td class="px-4 py-2"><span class="material-symbols-outlined text-sm align-middle">lock</span> Aguardando reajuste do ciclo 3</td></tr>
-              <tr class="text-on-surface-variant"><td class="px-4 py-2" colspan="5">… e mais 10 parcela(s) bloqueada(s)</td></tr>
-            </tbody>
-          </table>
-        </div>
-      </div>
-
-    </div>
-
-    <!-- Footer -->
-    <div class="flex items-center justify-between px-6 py-4 border-t border-surface-border bg-surface-container-low rounded-b-xl">
-      <label class="flex items-center gap-2 text-xs text-on-surface-variant">
-        <input class="rounded border-outline-variant" type="checkbox"/> Forçar geração ignorando bloqueio de reajuste (uso administrativo)
-      </label>
-      <div class="flex gap-2">
-        <button class="px-5 py-2.5 border border-outline-variant rounded text-sm font-semibold hover:bg-surface-container-high">Cancelar</button>
-        <button class="px-5 py-2.5 bg-primary text-white rounded text-sm font-semibold flex items-center gap-2 shadow-lg">
-          <span class="material-symbols-outlined text-base">barcode</span> Gerar 11 boleto(s)
-        </button>
       </div>
     </div>
-
   </div>
-</div>
+  <section class="mk-notes">
+    <h3>Anotações</h3>
+    <ol>
+      <li>Campo de quantidade com padrão 20 e mínimo 1. Atalhos 6/12/20 meses. Hoje o diálogo abre com 1 e atalhos 1/6/12; o padrão 20 e o atalho “20 meses” são proposta. Se o contrato tiver menos parcelas abertas que o pedido, gera só as que existem, sem erro. <span class="ref">CA-1 · CA-10 · RN-02 · RN-03 · CT-03</span> <span class="novo">PROPOSTA</span></li>
+      <li>Gera a sequência liberada e para na primeira parcela bloqueada por reajuste. As seguintes ficam de fora por cascata. Quando não há bloqueio mas o reajuste vence em menos de 3 meses, este quadro vira um aviso azul só informativo (“O reajuste do ciclo 3 vence em 15/01/2027”) e não impede a geração. <span class="ref">CA-4 · CA-11 · CT-02</span></li>
+      <li>Prévia das próximas N parcelas não pagas (pagas e canceladas não aparecem). A parcela que já tem boleto é contada como <em>ignorada</em>, e não como erro. <span class="ref">CA-3 · RN-01</span></li>
+      <li>Opção “force”, que já existe na chamada, exposta só para perfil administrativo. Quem pode ver essa opção ainda está <strong>a definir</strong>. <span class="ref">Pré-condições</span> <span class="novo">PROPOSTA</span></li>
+    </ol>
+  </section>
 
-</body></html>
+  <!-- ═══════════════ 2. Resultado parcial ═══════════════ -->
+  <div class="mk-screen" id="t2"><h2>2. Resultado: concluídos, ignorados e com erro separados</h2><span class="mk-route">POST /financeiro/contrato/&lt;id&gt;/gerar-carne/</span></div>
+  <div class="app">
+    <nav class="app-nav">
+      <span class="brand"><img src="assets/ms-simbolo-claro.svg" alt="">Gestão de Contratos</span>
+      <span class="item caret">Cobrança</span>
+      <span class="item caret">Financeiro</span>
+      <span class="item active caret">Contratos</span>
+      <span class="item caret">Cadastros</span>
+      <span class="item caret">Notificações</span>
+      <span class="item caret">Ana Souza</span>
+    </nav>
+    <div class="app-body">
+      <div class="breadcrumb"><span>Contratos</span><span>VV-2025-031</span><span>Gerar carnê</span></div>
+      <div class="modal-stage">
+        <div class="modal lg" role="dialog" aria-labelledby="t2-tit">
+          <div class="modal-head"><h3 id="t2-tit">Carnê gerado em parte · VV-2025-031</h3><span class="muted">✕</span></div>
+          <div class="modal-body">
+            <div class="alert a-warn"><span class="ico">⚠</span><div><strong>9 de 11 boletos foram gerados.</strong> 2 falharam no banco. Os 9 que deram certo já estão salvos e não serão refeitos. <span class="pin">1</span></div></div>
+            <div class="grid g-4" style="margin-bottom:14px">
+              <div class="kpi sucesso"><div class="label">Gerados</div><div class="value">9</div></div>
+              <div class="kpi perigo"><div class="label">Com erro</div><div class="value">2</div></div>
+              <div class="kpi"><div class="label">Ignorados</div><div class="value">1</div><div class="sub">já tinham boleto</div></div>
+              <div class="kpi atencao"><div class="label">Fora do carnê</div><div class="value">8</div><div class="sub">reajuste pendente</div></div>
+            </div>
+            <p class="small muted">Pedido: 20 = 9 gerados + 2 com erro + 1 ignorado + 8 fora do carnê.</p>
+
+            <div class="tabs" role="tablist"><span class="tab">Gerados (9)</span><span class="tab active">Com erro (2)</span><span class="tab">Ignorados (1)</span><span class="tab">Fora do carnê (8)</span> <span class="pin">2</span></div>
+            <div class="table-wrap">
+              <table class="table">
+                <thead><tr><th>Parcela</th><th>Vencimento</th><th class="right">Valor</th><th>Motivo</th><th>Pode repetir?</th></tr></thead>
+                <tbody>
+                  <tr class="linha-erro"><td>17</td><td>15/05/2026</td><td class="right money">R$ 1.854,00</td><td>Falha ao gerar boleto no lote</td><td><span class="badge b-ok">Sim</span></td></tr>
+                  <tr class="linha-erro"><td>21</td><td>15/09/2026</td><td class="right money">R$ 1.854,00</td><td>Banco não respondeu a tempo</td><td><span class="badge b-ok">Sim</span> <span class="pin">3</span></td></tr>
+                </tbody>
+              </table>
+            </div>
+            <p class="small muted" style="margin-top:8px">Na aba “Gerados”: parcelas 14, 15, 16, 18, 19, 20, 22, 23 e 24, cada uma com o seu nosso número.</p>
+          </div>
+          <div class="modal-foot">
+            <button class="btn">Fechar</button>
+            <button class="btn">⤓ Baixar carnê parcial (10 boletos)</button>
+            <button class="btn btn-primary">↻ Repetir só as 2 falhas</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <section class="mk-notes">
+    <h3>Anotações</h3>
+    <ol>
+      <li>Falha numa parcela não derruba o lote; o resultado fica na tela até a pessoa fechar. Hoje o sistema mostra só um aviso rápido e recarrega a página. <span class="ref">CA-2 · CA-6 · CT-04</span> <span class="novo">PROPOSTA</span></li>
+      <li>Separar o retorno em quatro grupos: gerados, com erro, ignorados (já tinham boleto) e fora do carnê (bloqueio de reajuste). <span class="ref">Proposta HU-07 · Definição de pronto</span> <span class="novo">PROPOSTA</span></li>
+      <li>“Pode repetir?” indica se a falha é elegível para nova tentativa. Falha de comunicação com o banco pode ser repetida. Falha de cadastro (ex.: “Nenhuma conta bancária disponível”) só depois de corrigir o cadastro. A lista exata de erros repetíveis está <strong>a definir</strong>. <span class="ref">Proposta HU-07</span> <span class="novo">PROPOSTA</span></li>
+    </ol>
+  </section>
+
+  <!-- ═══════════════ 3. Repetir falhas ═══════════════ -->
+  <div class="mk-screen" id="t3"><h2>3. Repetir só as falhas</h2><span class="mk-route">POST /financeiro/contrato/&lt;id&gt;/gerar-carne/ (só parcelas 17 e 21)</span></div>
+  <div class="app">
+    <nav class="app-nav">
+      <span class="brand"><img src="assets/ms-simbolo-claro.svg" alt="">Gestão de Contratos</span>
+      <span class="item caret">Cobrança</span>
+      <span class="item caret">Financeiro</span>
+      <span class="item active caret">Contratos</span>
+      <span class="item caret">Cadastros</span>
+      <span class="item caret">Notificações</span>
+      <span class="item caret">Ana Souza</span>
+    </nav>
+    <div class="app-body">
+      <div class="modal-stage">
+        <div class="modal" role="dialog" aria-labelledby="t3-tit">
+          <div class="modal-head"><h3 id="t3-tit">Repetir 2 boletos que falharam</h3><span class="muted">✕</span></div>
+          <div class="modal-body">
+            <p>Vamos tentar de novo apenas:</p>
+            <table class="table" style="margin-bottom:12px">
+              <thead><tr><th>Parcela</th><th>Vencimento</th><th class="right">Valor</th></tr></thead>
+              <tbody>
+                <tr><td>17</td><td>15/05/2026</td><td class="right money">R$ 1.854,00</td></tr>
+                <tr><td>21</td><td>15/09/2026</td><td class="right money">R$ 1.854,00</td></tr>
+              </tbody>
+            </table>
+            <div class="alert a-info"><span class="ico">i</span><div>Os 9 boletos já gerados <strong>continuam com o mesmo nosso número</strong>; não vão ser emitidos de novo. <span class="pin">1</span></div></div>
+          </div>
+          <div class="modal-foot"><button class="btn">Voltar</button><button class="btn btn-primary">Repetir 2 boletos</button></div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <section class="mk-notes">
+    <h3>Anotações</h3>
+    <ol>
+      <li>A nova tentativa manda só as parcelas com erro elegível. Parcelas que já têm boleto continuam fora, e o nosso número delas não muda. Ao final, cada parcela tem um título único. <span class="ref">Cenário de revisão HU-07 · RN-06</span> <span class="novo">PROPOSTA</span></li>
+    </ol>
+  </section>
+
+  <!-- ═══════════════ 4. Concluído ═══════════════ -->
+  <div class="mk-screen" id="t4"><h2>4. Carnê completo para baixar</h2><span class="mk-route">GET /financeiro/contrato/&lt;id&gt;/carne/pdf/ · GET /financeiro/contrato/&lt;id&gt;/boletos/zip/</span></div>
+  <div class="app">
+    <nav class="app-nav">
+      <span class="brand"><img src="assets/ms-simbolo-claro.svg" alt="">Gestão de Contratos</span>
+      <span class="item caret">Cobrança</span>
+      <span class="item caret">Financeiro</span>
+      <span class="item active caret">Contratos</span>
+      <span class="item caret">Cadastros</span>
+      <span class="item caret">Notificações</span>
+      <span class="item caret">Ana Souza</span>
+    </nav>
+    <div class="app-body">
+      <div class="modal-stage">
+        <div class="modal lg" role="dialog" aria-labelledby="t4-tit">
+          <div class="modal-head"><h3 id="t4-tit">Carnê pronto · VV-2025-031</h3><span class="muted">✕</span></div>
+          <div class="modal-body">
+            <div class="alert a-ok"><span class="ico">✓</span><div><strong>As 2 parcelas foram geradas.</strong> O carnê agora tem 12 boletos (parcelas 13 a 24), um nosso número por parcela. <span class="pin">1</span></div></div>
+            <div class="table-wrap">
+              <table class="table">
+                <thead><tr><th>Parcela</th><th>Vencimento</th><th>Nosso número</th><th class="right">Valor</th><th>Situação</th></tr></thead>
+                <tbody>
+                  <tr><td>13</td><td>15/01/2026</td><td class="mono">00004201</td><td class="right money">R$ 1.854,00</td><td><span class="badge">Já existia</span></td></tr>
+                  <tr><td>14</td><td>15/02/2026</td><td class="mono">00004310</td><td class="right money">R$ 1.854,00</td><td><span class="badge b-ok">Gerado</span></td></tr>
+                  <tr><td colspan="5" class="muted">Parcelas 15, 16, 18, 19, 20, 22 e 23 · geradas na 1ª tentativa</td></tr>
+                  <tr class="sel"><td>17</td><td>15/05/2026</td><td class="mono">00004319</td><td class="right money">R$ 1.854,00</td><td><span class="badge b-azul">Gerado ao repetir</span></td></tr>
+                  <tr class="sel"><td>21</td><td>15/09/2026</td><td class="mono">00004320</td><td class="right money">R$ 1.854,00</td><td><span class="badge b-azul">Gerado ao repetir</span></td></tr>
+                  <tr><td>24</td><td>15/12/2026</td><td class="mono">00004318</td><td class="right money">R$ 1.854,00</td><td><span class="badge b-ok">Gerado</span></td></tr>
+                </tbody>
+                <tfoot><tr><td colspan="3">12 boletos</td><td class="right money">R$ 22.248,00</td><td></td></tr></tfoot>
+              </table>
+            </div>
+          </div>
+          <div class="modal-foot">
+            <button class="btn">Fechar</button>
+            <button class="btn">⤓ Boletos separados (ZIP) <span class="pin">2</span></button>
+            <button class="btn btn-primary">⤓ Baixar carnê em PDF</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <section class="mk-notes">
+    <h3>Anotações</h3>
+    <ol>
+      <li>Cada boleto gerado fica com situação “Gerado” e nosso número próprio; o PDF é guardado na parcela. Ainda está <strong>a definir</strong> se o PDF do carnê inclui a parcela 13, que já tinha boleto antes desta operação. Aqui ela foi incluída. <span class="ref">CA-7 · RN-05 · RN-06</span></li>
+      <li>ZIP com um PDF por boleto, nomeado pelo número da parcela. Para vários contratos de uma vez existe o envio em lote <span class="mono">POST /financeiro/api/carne/multiplos/</span>. <span class="ref">CA-8 · CA-9 · CT-05</span></li>
+    </ol>
+  </section>
+
+  <!-- ═══════════════ 5. Bloqueio ═══════════════ -->
+  <div class="mk-screen" id="t5"><h2>5. Nada a gerar: primeira parcela bloqueada</h2><span class="mk-route">GET /contratos/&lt;hid&gt;/ · diálogo “Gerar carnê”</span></div>
+  <div class="app">
+    <nav class="app-nav">
+      <span class="brand"><img src="assets/ms-simbolo-claro.svg" alt="">Gestão de Contratos</span>
+      <span class="item caret">Cobrança</span>
+      <span class="item caret">Financeiro</span>
+      <span class="item active caret">Contratos</span>
+      <span class="item caret">Cadastros</span>
+      <span class="item caret">Notificações</span>
+      <span class="item caret">Ana Souza</span>
+    </nav>
+    <div class="app-body">
+      <div class="modal-stage">
+        <div class="modal" role="dialog" aria-labelledby="t5-tit">
+          <div class="modal-head"><h3 id="t5-tit">Gerar carnê · VV-2025-047 · Lúcia Ferraz Dias</h3><span class="muted">✕</span></div>
+          <div class="modal-body">
+            <div class="empty">
+              <div class="ico">⚠</div>
+              <h3>Nenhum boleto pode ser gerado agora</h3>
+              <p>A próxima parcela em aberto (13, vencimento 10/01/2026) depende do reajuste do ciclo 2, que ainda não foi aplicado. <span class="pin">1</span></p>
+              <a class="btn btn-primary" href="#">Aplicar reajuste do ciclo 2</a>
+            </div>
+          </div>
+          <div class="modal-foot"><button class="btn">Fechar</button><button class="btn btn-primary" disabled>Gerar 0 boletos</button></div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <section class="mk-notes">
+    <h3>Anotações</h3>
+    <ol>
+      <li>Mensagem clara de bloqueio, com atalho para a tela de reajuste. O botão de gerar fica desabilitado. <span class="ref">CA-4 · Definição de pronto (bloqueio com mensagem clara)</span></li>
+    </ol>
+  </section>
+
+</div>
+</body>
+</html>

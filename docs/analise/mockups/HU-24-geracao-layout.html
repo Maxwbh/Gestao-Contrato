@@ -1,512 +1,284 @@
-<!DOCTYPE html>
-
-<html class="light" lang="pt-BR"><head>
-<meta charset="utf-8"/>
-<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
-<title>Geração de Boletos do Mês | ContractHub</title>
-<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&amp;family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
-<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@100..900&amp;display=swap" rel="stylesheet"/>
-<style>
-        .material-symbols-outlined {
-            font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
-        }
-        .sidebar-active {
-            border-right: 4px solid #0058be;
-            font-weight: 700;
-            color: #0058be;
-        }
-        /* Custom scrollbar for data density */
-        ::-webkit-scrollbar {
-            width: 6px;
-            height: 6px;
-        }
-        ::-webkit-scrollbar-track {
-            background: #f1f5f9;
-        }
-        ::-webkit-scrollbar-thumb {
-            background: #cbd5e1;
-            border-radius: 10px;
-        }
-    </style>
-<script id="tailwind-config">
-        tailwind.config = {
-            darkMode: "class",
-            theme: {
-                extend: {
-                    "colors": {
-                        "surface-container-highest": "#d3e4fe",
-                        "on-secondary-fixed": "#001a42",
-                        "tertiary-fixed-dim": "#ddc39d",
-                        "surface-variant": "#d3e4fe",
-                        "on-error": "#ffffff",
-                        "tertiary-fixed": "#fadfb8",
-                        "inverse-surface": "#213145",
-                        "surface-container-lowest": "#ffffff",
-                        "warning": "#f59e0b",
-                        "surface-dim": "#cbdbf5",
-                        "on-tertiary-fixed-variant": "#564427",
-                        "danger": "#ef4444",
-                        "surface-border": "#e2e8f0",
-                        "primary-fixed": "#d8e3fb",
-                        "on-primary": "#ffffff",
-                        "secondary-fixed-dim": "#adc6ff",
-                        "outline-variant": "#c5c6cd",
-                        "tertiary-container": "#35260c",
-                        "background": "#f8f9ff",
-                        "success": "#22c55e",
-                        "on-tertiary-fixed": "#271902",
-                        "primary-container": "#1e293b",
-                        "on-secondary-container": "#fefcff",
-                        "on-surface-variant": "#45474c",
-                        "on-tertiary-container": "#a38c6a",
-                        "surface-tint": "#545f73",
-                        "surface-bright": "#f8f9ff",
-                        "on-primary-container": "#8590a6",
-                        "error-container": "#ffdad6",
-                        "on-error-container": "#93000a",
-                        "error": "#ba1a1a",
-                        "primary": "#091426",
-                        "on-secondary": "#ffffff",
-                        "tertiary": "#1e1200",
-                        "surface-container-high": "#dce9ff",
-                        "on-tertiary": "#ffffff",
-                        "secondary-fixed": "#d8e2ff",
-                        "surface-container-low": "#eff4ff",
-                        "inverse-primary": "#bcc7de",
-                        "on-surface": "#0b1c30",
-                        "on-secondary-fixed-variant": "#004395",
-                        "on-background": "#0b1c30",
-                        "secondary": "#0058be",
-                        "surface": "#f8f9ff",
-                        "on-primary-fixed-variant": "#3c475a",
-                        "on-primary-fixed": "#111c2d",
-                        "outline": "#75777d",
-                        "primary-fixed-dim": "#bcc7de",
-                        "secondary-container": "#2170e4",
-                        "surface-container": "#e5eeff",
-                        "surface-background": "#f8fafc",
-                        "inverse-on-surface": "#eaf1ff"
-                    },
-                    "borderRadius": {
-                        "DEFAULT": "0.125rem",
-                        "lg": "0.25rem",
-                        "xl": "0.5rem",
-                        "full": "0.75rem"
-                    },
-                    "spacing": {
-                        "stack-lg": "24px",
-                        "gutter": "24px",
-                        "margin-mobile": "16px",
-                        "margin-desktop": "32px",
-                        "stack-sm": "4px",
-                        "container-max-width": "1280px",
-                        "base": "8px",
-                        "stack-md": "12px"
-                    },
-                    "fontFamily": {
-                        "body-lg": ["Inter"],
-                        "headline-lg-mobile": ["Inter"],
-                        "headline-sm": ["Inter"],
-                        "headline-md": ["Inter"],
-                        "label-md": ["Inter"],
-                        "headline-lg": ["Inter"],
-                        "mono-sm": ["Courier Prime"],
-                        "body-md": ["Inter"]
-                    },
-                    "fontSize": {
-                        "body-lg": ["16px", { "lineHeight": "24px", "fontWeight": "400" }],
-                        "headline-lg-mobile": ["24px", { "lineHeight": "32px", "fontWeight": "700" }],
-                        "headline-sm": ["20px", { "lineHeight": "28px", "fontWeight": "600" }],
-                        "headline-md": ["24px", { "lineHeight": "32px", "letterSpacing": "-0.01em", "fontWeight": "600" }],
-                        "label-md": ["12px", { "lineHeight": "16px", "letterSpacing": "0.05em", "fontWeight": "600" }],
-                        "headline-lg": ["32px", { "lineHeight": "40px", "letterSpacing": "-0.02em", "fontWeight": "700" }],
-                        "mono-sm": ["13px", { "lineHeight": "18px", "fontWeight": "400" }],
-                        "body-md": ["14px", { "lineHeight": "20px", "fontWeight": "400" }]
-                    }
-                },
-            },
-        }
-    </script>
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HU-24 · Gerar boletos do mês</title>
+<link rel="stylesheet" href="assets/mockup.css">
 </head>
-<body class="bg-surface-background text-on-surface font-body-md">
-<!-- Side Navigation Shell -->
-<aside class="h-screen w-64 fixed left-0 top-0 bg-surface dark:bg-surface-dim border-r border-outline-variant dark:border-outline flex flex-col py-6 z-50">
-<div class="px-6 mb-10">
-<h1 class="text-headline-sm font-headline-sm text-primary dark:text-inverse-primary">ContractHub</h1>
-<p class="text-xs text-on-surface-variant">Enterprise Legal</p>
-</div>
-<nav class="flex-1">
-<a class="flex items-center px-6 py-3 text-on-surface-variant hover:bg-surface-container-high transition-colors" href="#">
-<span class="material-symbols-outlined mr-3">dashboard</span>
-                Dashboard
-            </a>
-<a class="flex items-center px-6 py-3 text-on-surface-variant hover:bg-surface-container-high transition-colors" href="#">
-<span class="material-symbols-outlined mr-3">description</span>
-                Contracts
-            </a>
-<a class="flex items-center px-6 py-3 sidebar-active hover:bg-surface-container-high transition-colors" href="#">
-<span class="material-symbols-outlined mr-3">payments</span>
-                Financials
-            </a>
-<a class="flex items-center px-6 py-3 text-on-surface-variant hover:bg-surface-container-high transition-colors" href="#">
-<span class="material-symbols-outlined mr-3">corporate_fare</span>
-                Entities
-            </a>
-<a class="flex items-center px-6 py-3 text-on-surface-variant hover:bg-surface-container-high transition-colors" href="#">
-<span class="material-symbols-outlined mr-3">assessment</span>
-                Reports
-            </a>
-</nav>
-<div class="px-6 pt-6 border-t border-outline-variant">
-<div class="flex items-center gap-3">
-<div class="w-10 h-10 rounded-full bg-primary-fixed flex items-center justify-center text-primary font-bold">JD</div>
-<div class="overflow-hidden">
-<p class="text-sm font-bold truncate">João Da Silva</p>
-<p class="text-xs text-on-surface-variant truncate">Gestor Financeiro</p>
-</div>
-</div>
-</div>
-</aside>
-<!-- Top App Bar -->
-<header class="fixed top-0 right-0 w-[calc(100%-16rem)] h-16 bg-surface-container-lowest dark:bg-inverse-surface border-b border-outline-variant dark:border-outline shadow-sm z-40 flex justify-between items-center px-gutter">
-<div class="flex items-center gap-4">
-<div class="relative">
-<span class="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-on-surface-variant">search</span>
-<input class="pl-10 pr-4 py-2 bg-surface-container-low border border-outline-variant rounded-lg text-sm w-80 focus:ring-2 focus:ring-secondary/20 focus:border-secondary outline-none transition-all" placeholder="Buscar contratos ou clientes..." type="text"/>
-</div>
-</div>
-<div class="flex items-center gap-6">
-<button class="text-on-surface-variant hover:text-secondary transition-colors relative">
-<span class="material-symbols-outlined">notifications</span>
-<span class="absolute top-0 right-0 w-2 h-2 bg-danger rounded-full border border-white"></span>
-</button>
-<button class="text-on-surface-variant hover:text-secondary transition-colors">
-<span class="material-symbols-outlined">settings</span>
-</button>
-<button class="text-on-surface-variant hover:text-secondary transition-colors">
-<span class="material-symbols-outlined">help</span>
-</button>
-</div>
-</header>
-<!-- Main Content Area -->
-<main class="ml-64 pt-16 min-h-screen">
-<div class="p-gutter max-w-screen-container-max-width mx-auto">
-<!-- Breadcrumb & Title Section -->
-<div class="mb-8">
-<nav class="flex text-label-md font-label-md text-on-surface-variant mb-2">
-<span class="hover:text-primary cursor-pointer">Financeiro</span>
-<span class="mx-2">/</span>
-<span class="text-primary font-bold">Geração de Boletos</span>
-</nav>
-<div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
-<h2 class="text-headline-md font-headline-md text-primary">Geração de Boletos do Mês</h2>
-<div class="flex items-center gap-3">
-<button class="flex items-center gap-2 px-4 py-2 border border-secondary text-secondary font-semibold rounded hover:bg-secondary/5 transition-all text-sm active:scale-95">
-                            Gerar Remessa
-                            <span class="material-symbols-outlined text-sm">link</span>
-</button>
-<button class="flex items-center gap-2 px-6 py-2 bg-primary text-white font-semibold rounded shadow-lg hover:bg-primary/90 transition-all text-sm active:scale-95" onclick="document.getElementById('modal-gerar-boletos').classList.remove('hidden')">
-<span class="material-symbols-outlined text-sm">bolt</span>
-                            Gerar Boletos
-                        </button>
-</div>
-</div>
-</div>
-<!-- Controls / Filters -->
-<div class="bg-white p-4 border border-surface-border rounded-xl shadow-sm mb-8 flex flex-wrap items-end gap-6">
-<div class="flex-1 min-w-[200px]">
-<label class="block text-xs font-bold text-on-surface-variant mb-2 uppercase tracking-wider">IMOBILIÁRIA</label>
-<select class="w-full bg-surface-container-low border border-outline-variant rounded px-3 py-2 text-sm focus:border-secondary outline-none">
-<option>Todas as Imobiliárias</option>
-<option>Imobiliária Central (Imob A)</option>
-<option>Imobiliária Prime (Imob B)</option>
-</select>
-</div>
-<div class="w-48">
-<label class="block text-xs font-bold text-on-surface-variant mb-2 uppercase tracking-wider">COMPETÊNCIA</label>
-<select class="w-full bg-surface-container-low border border-outline-variant rounded px-3 py-2 text-sm focus:border-secondary outline-none">
-<option selected="">Junho 2026</option>
-<option>Maio 2026</option>
-<option>Abril 2026</option>
-</select>
-</div>
-<div class="w-56">
-<label class="block text-xs font-bold text-on-surface-variant mb-2 uppercase tracking-wider">QTDE. POR CONTRATO</label>
-<select class="w-full bg-surface-container-low border border-outline-variant rounded px-3 py-2 text-sm focus:border-secondary outline-none">
-<option>1 boleto</option>
-<option>2 boletos</option>
-<option>3 boletos</option>
-<option>6 boletos</option>
-<option>12 boletos</option>
-</select>
-</div>
-<button class="p-2 border border-outline-variant rounded hover:bg-surface-container-low transition-colors">
-<span class="material-symbols-outlined">filter_list</span>
-</button>
-</div>
-<!-- KPI Cards -->
-<div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-6 mb-8">
-<!-- KPI A Gerar -->
-<div class="bg-white p-5 border border-surface-border rounded-xl shadow-sm">
-<p class="text-xs font-bold text-on-surface-variant uppercase tracking-wider mb-2">A Gerar</p>
-<div class="flex items-end justify-between">
-<div>
-<h3 class="text-headline-sm font-bold text-primary">142</h3>
-<p class="text-xs text-on-surface-variant">boletos elegíveis</p>
-</div>
-<span class="flex items-center text-success text-xs font-bold bg-success/10 px-1 rounded">
-<span class="material-symbols-outlined text-xs">trending_up</span>
-                            +12%
-                        </span>
-</div>
-</div>
-<!-- KPI Valor -->
-<div class="bg-white p-5 border border-surface-border rounded-xl shadow-sm">
-<p class="text-xs font-bold text-on-surface-variant uppercase tracking-wider mb-2">Valor Total</p>
-<h3 class="text-headline-sm font-bold text-primary">R$ 245.800,00</h3>
-<p class="text-xs text-on-surface-variant">referente ao período</p>
-</div>
-<!-- KPI Contratos -->
-<div class="bg-white p-5 border border-surface-border rounded-xl shadow-sm">
-<p class="text-xs font-bold text-on-surface-variant uppercase tracking-wider mb-2">Contratos</p>
-<h3 class="text-headline-sm font-bold text-primary">85</h3>
-<p class="text-xs text-on-surface-variant">com pendência</p>
-</div>
-<!-- KPI Bloqueados -->
-<div class="bg-warning/5 border border-warning/30 p-5 rounded-xl shadow-sm">
-<div class="flex justify-between items-start mb-2">
-<p class="text-xs font-bold text-warning uppercase tracking-wider">Bloqueados</p>
-<span class="material-symbols-outlined text-warning text-sm">lock</span>
-</div>
-<h3 class="text-headline-sm font-bold text-on-surface">6 boletos</h3>
-<a class="text-xs text-secondary font-bold hover:underline" href="#">Ver pendentes</a>
-</div>
-<!-- KPI Intermediárias -->
-<div class="bg-white p-5 border border-surface-border rounded-xl shadow-sm">
-<p class="text-xs font-bold text-on-surface-variant uppercase tracking-wider mb-2">Intermediárias</p>
-<h3 class="text-headline-sm font-bold text-primary">12</h3>
-<p class="text-xs text-on-surface-variant">prestações elegíveis</p>
-</div>
-</div>
-<!-- Main Conferência Section -->
-<div class="space-y-8 mb-12">
-<!-- Group 1 -->
-<div class="bg-white border border-surface-border rounded-xl shadow-sm overflow-hidden">
-<div class="bg-surface-container-low px-6 py-4 flex items-center justify-between border-b border-surface-border">
-<div class="flex items-center gap-3">
-<div class="w-8 h-8 rounded bg-primary text-white flex items-center justify-center font-bold text-xs">IA</div>
-<h4 class="font-bold text-primary">Imobiliária Central (Imob A)</h4>
-</div>
-<span class="text-xs bg-primary-fixed text-on-primary-fixed px-3 py-1 rounded-full font-bold">52 Contratos Ativos</span>
-</div>
-<div class="overflow-x-auto">
-<table class="w-full text-sm text-left">
-<thead class="bg-slate-50 border-b border-surface-border text-on-surface-variant uppercase text-[10px] font-bold">
-<tr>
-<th class="px-6 py-3">Contrato</th>
-<th class="px-6 py-3">Comprador</th>
-<th class="px-6 py-3">Elegíveis</th>
-<th class="px-6 py-3">Bloqueados</th>
-<th class="px-6 py-3">Já Gerados</th>
-<th class="px-6 py-3">Valor Total</th>
-<th class="px-6 py-3 text-right">Ações</th>
-</tr>
-</thead>
-<tbody class="divide-y divide-surface-border">
-<tr class="hover:bg-slate-50 transition-colors">
-<td class="px-6 py-4 font-mono-sm text-primary">#CTR-2024-089</td>
-<td class="px-6 py-4 font-semibold text-on-surface">Ricardo Mendonça de Alencar</td>
-<td class="px-6 py-4">01</td>
-<td class="px-6 py-4">00</td>
-<td class="px-6 py-4"><span class="bg-slate-100 text-on-surface-variant px-2 py-0.5 rounded text-[10px] font-bold">NÃO GERADO</span></td>
-<td class="px-6 py-4 font-bold">R$ 2.450,00</td>
-<td class="px-6 py-4 text-right flex justify-end gap-2">
-<button class="p-1.5 text-on-surface-variant hover:bg-slate-200 rounded transition-colors" title="Ver detalhes">
-<span class="material-symbols-outlined text-sm">visibility</span>
-</button>
-<button class="bg-primary text-white px-3 py-1 text-xs rounded font-bold hover:bg-primary/90 transition-all">Gerar</button>
-</td>
-</tr>
-<tr class="bg-warning/5 hover:bg-warning/10 transition-colors border-l-4 border-l-warning">
-<td class="px-6 py-4 font-mono-sm text-primary">#CTR-2024-112</td>
-<td class="px-6 py-4 font-semibold text-on-surface">Mariana Luzia Ferreira</td>
-<td class="px-6 py-4">00</td>
-<td class="px-6 py-4 font-bold text-warning">01</td>
-<td class="px-6 py-4"><span class="bg-warning/10 text-warning px-2 py-0.5 rounded text-[10px] font-bold uppercase">Bloqueado Reajuste</span></td>
-<td class="px-6 py-4 font-bold">R$ 1.890,50</td>
-<td class="px-6 py-4 text-right flex justify-end gap-2">
-<button class="p-1.5 text-on-surface-variant hover:bg-slate-200 rounded transition-colors" title="Ver detalhes">
-<span class="material-symbols-outlined text-sm">visibility</span>
-</button>
-<button class="bg-slate-200 text-slate-500 px-3 py-1 text-xs rounded font-bold cursor-not-allowed">Bloqueado</button>
-</td>
-</tr>
-<tr class="hover:bg-slate-50 transition-colors">
-<td class="px-6 py-4 font-mono-sm text-primary">#CTR-2023-445</td>
-<td class="px-6 py-4 font-semibold text-on-surface">Condomínio Solar das Águas</td>
-<td class="px-6 py-4">02</td>
-<td class="px-6 py-4">00</td>
-<td class="px-6 py-4"><span class="bg-success/10 text-success px-2 py-0.5 rounded text-[10px] font-bold">GERADO (1/2)</span></td>
-<td class="px-6 py-4 font-bold">R$ 12.000,00</td>
-<td class="px-6 py-4 text-right flex justify-end gap-2">
-<button class="p-1.5 text-on-surface-variant hover:bg-slate-200 rounded transition-colors" title="Ver detalhes">
-<span class="material-symbols-outlined text-sm">visibility</span>
-</button>
-<button class="bg-primary text-white px-3 py-1 text-xs rounded font-bold hover:bg-primary/90 transition-all">Gerar Pendente</button>
-</td>
-</tr>
-</tbody>
-</table>
-</div>
-<div class="px-6 py-3 bg-slate-50 border-t border-surface-border text-center">
-<button class="text-xs font-bold text-secondary hover:underline flex items-center justify-center gap-1 mx-auto">
-                            Ver todos os contratos desta imobiliária
-                            <span class="material-symbols-outlined text-sm">keyboard_arrow_down</span>
-</button>
-</div>
-</div>
-<!-- Group 2 -->
-<div class="bg-white border border-surface-border rounded-xl shadow-sm overflow-hidden">
-<div class="bg-surface-container-low px-6 py-4 flex items-center justify-between border-b border-surface-border">
-<div class="flex items-center gap-3">
-<div class="w-8 h-8 rounded bg-secondary text-white flex items-center justify-center font-bold text-xs">IP</div>
-<h4 class="font-bold text-primary">Imobiliária Prime (Imob B)</h4>
-</div>
-<span class="text-xs bg-primary-fixed text-on-primary-fixed px-3 py-1 rounded-full font-bold">33 Contratos Ativos</span>
-</div>
-<div class="p-12 text-center">
-<span class="material-symbols-outlined text-4xl text-slate-200 mb-2">pending_actions</span>
-<p class="text-sm text-on-surface-variant">Carregando dados da imobiliária...</p>
-</div>
-</div>
-</div>
-<!-- Post-Generation Summary -->
-<div class="bg-primary-container text-on-primary-container p-gutter rounded-xl shadow-xl border border-white/10 mb-12">
-<div class="flex items-start justify-between mb-8">
-<div>
-<h4 class="text-headline-sm font-bold text-white mb-2">Resumo da Última Geração</h4>
-<p class="text-on-primary-container">Processamento concluído em 22/05/2026 às 14:35</p>
-</div>
-<div class="flex gap-4">
-<div class="text-center bg-white/10 px-4 py-2 rounded-lg backdrop-blur-md border border-white/5">
-<p class="text-[10px] font-bold uppercase opacity-60 mb-1">Sucesso</p>
-<p class="text-xl font-bold text-success">128</p>
-</div>
-<div class="text-center bg-white/10 px-4 py-2 rounded-lg backdrop-blur-md border border-white/5">
-<p class="text-[10px] font-bold uppercase opacity-60 mb-1">Bloqueados</p>
-<p class="text-xl font-bold text-warning">06</p>
-</div>
-<div class="text-center bg-white/10 px-4 py-2 rounded-lg backdrop-blur-md border border-white/5">
-<p class="text-[10px] font-bold uppercase opacity-60 mb-1">Erros</p>
-<p class="text-xl font-bold text-danger">02</p>
-</div>
-</div>
-</div>
-<div class="space-y-4">
-<p class="text-xs font-bold uppercase tracking-widest text-white/50">Detalhes de Erros de Processamento</p>
-<div class="bg-black/20 rounded-lg overflow-hidden border border-white/5">
-<div class="grid grid-cols-12 bg-black/30 px-4 py-2 text-[10px] font-bold uppercase text-white/40">
-<div class="col-span-2">Parcela ID</div>
-<div class="col-span-3">Contrato</div>
-<div class="col-span-7">Motivo do Erro</div>
-</div>
-<div class="divide-y divide-white/5">
-<div class="grid grid-cols-12 px-4 py-3 text-xs items-center hover:bg-white/5 transition-colors">
-<div class="col-span-2 font-mono-sm">#PARC-99812</div>
-<div class="col-span-3 text-white/80">#CTR-2024-001</div>
-<div class="col-span-7 flex items-center gap-2">
-<span class="w-1.5 h-1.5 rounded-full bg-danger"></span>
-                                    Configuração de conta bancária inválida ou inexistente.
-                                </div>
-</div>
-<div class="grid grid-cols-12 px-4 py-3 text-xs items-center hover:bg-white/5 transition-colors">
-<div class="col-span-2 font-mono-sm">#PARC-99815</div>
-<div class="col-span-3 text-white/80">#CTR-2024-055</div>
-<div class="col-span-7 flex items-center gap-2">
-<span class="w-1.5 h-1.5 rounded-full bg-danger"></span>
-                                    Erro de comunicação com o gateway de boletos (Timeout).
-                                </div>
-</div>
-</div>
-</div>
-</div>
-<div class="mt-8 pt-6 border-t border-white/10 flex justify-end">
-<button class="text-white hover:text-success flex items-center gap-2 text-sm font-bold transition-all">
-<span class="material-symbols-outlined text-sm">download</span>
-                        Baixar relatório completo de logs (.csv)
-                    </button>
-</div>
-</div>
-</div>
-</main>
-<!-- Footer -->
-<footer class="ml-64 py-6 border-t border-surface-border text-center text-on-surface-variant text-xs">
-        © 2026 ContractHub - Enterprise Legal Management v4.2.1 | Suporte: 0800 555 1234
-    </footer>
-<!-- Modal: Configurar Geração de Lote -->
-<div class="fixed inset-0 z-50 flex items-center justify-center bg-black/30 backdrop-blur-sm hidden" id="modal-gerar-boletos">
-<div class="bg-white w-full max-w-md rounded-xl shadow-xl overflow-hidden border border-surface-border animate-in fade-in zoom-in duration-200">
-<div class="px-6 py-4 border-b border-surface-border flex justify-between items-center bg-surface-container-lowest">
-<h3 class="text-headline-sm font-bold text-primary">Configurar Geração de Lote</h3>
-<button class="text-on-surface-variant hover:text-danger transition-colors p-1" onclick="document.getElementById('modal-gerar-boletos').classList.add('hidden')">
-<span class="material-symbols-outlined">close</span>
-</button>
-</div>
-<div class="p-6 space-y-6">
-<div>
-<label class="block text-xs font-bold text-on-surface-variant mb-2 uppercase tracking-wider">Quantidade de boletos por contrato</label>
-<input class="w-full bg-surface-container-low border border-outline-variant rounded px-3 py-2 text-sm focus:ring-2 focus:ring-secondary/20 focus:border-secondary outline-none transition-all" min="1" type="number" value="1"/>
-</div>
-<div>
-<label class="block text-xs font-bold text-on-surface-variant mb-2 uppercase tracking-wider">Tipo de Boleto</label>
-<select class="w-full bg-surface-container-low border border-outline-variant rounded px-3 py-2 text-sm focus:ring-2 focus:ring-secondary/20 focus:border-secondary outline-none transition-all">
-<option value="folha">Folha (A4)</option>
-<option value="carne">Carnê (3 por folha)</option>
-</select>
-</div>
-<div class="flex items-center justify-between p-3 bg-surface-container-low rounded-lg border border-outline-variant/30">
-<div class="flex flex-col">
-<span class="text-sm font-bold text-on-surface">Incluir Intermediárias?</span>
-<span class="text-[10px] text-on-surface-variant uppercase font-medium">Gera prestações de reforço/anuais</span>
-</div>
-<label class="relative inline-flex items-center cursor-pointer">
-<input checked="" class="sr-only peer" type="checkbox"/>
-<div class="w-11 h-6 bg-slate-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-secondary"></div>
-</label>
-</div>
-</div>
-<div class="px-6 py-4 bg-slate-50 border-t border-surface-border flex justify-end gap-3">
-<button class="px-4 py-2 text-sm font-bold text-on-surface-variant hover:bg-slate-200 rounded transition-colors active:scale-95" onclick="document.getElementById('modal-gerar-boletos').classList.add('hidden')">Cancelar</button>
-<button class="px-6 py-2 bg-primary text-white text-sm font-bold rounded shadow-lg hover:bg-primary/90 transition-all active:scale-95 flex items-center gap-2">
-<span class="material-symbols-outlined text-sm">check</span>
-                Confirmar Geração
-            </button>
-</div>
-</div>
-</div>
-<script>
-    // Micro-interactions and UI logic
-    document.querySelectorAll('button').forEach(btn => {
-        btn.addEventListener('click', function(e) {
-            if(!this.classList.contains('cursor-not-allowed')) {
-                const ripple = document.createElement('div');
-                ripple.className = 'absolute bg-white/20 rounded-full w-2 h-2 animate-ping pointer-events-none';
-                ripple.style.left = e.offsetX + 'px';
-                ripple.style.top = e.offsetY + 'px';
-                this.appendChild(ripple);
-                setTimeout(() => ripple.remove(), 500);
-            }
-        });
-    });
+<body>
+<div class="mk-doc">
 
-    // Close modal on background click
-    const modal = document.getElementById('modal-gerar-boletos');
-    modal.addEventListener('click', function(e) {
-        if (e.target === modal) {
-            modal.classList.add('hidden');
-        }
-    });
-</script>
-</body></html>
+  <header class="mk-header">
+    <div>
+      <div class="mk-id">HU-24 · Cobrança</div>
+      <h1>Geração mensal de boletos com prévia financeira</h1>
+      <div class="mk-meta">Modelo de tela <span class="mk-tag">proposta para validação</span>
+        <a href="../historias-usuario/HU-24.md">Abrir a HU</a><a href="index.html">Todos os modelos</a></div>
+    </div>
+  </header>
+
+  <ul class="mk-screens">
+    <li><a href="#t1">1. Seleção</a></li>
+    <li><a href="#t2">2. Prévia financeira</a></li>
+    <li><a href="#t3">3. Confirmação com diferença</a></li>
+    <li><a href="#t4">4. Resultado</a></li>
+    <li><a href="#t5">5. Nada a gerar</a></li>
+  </ul>
+
+  <!-- ============================================================ -->
+  <div class="mk-screen" id="t1"><h2>1. Seleção: o que gerar</h2><span class="mk-route">GET /financeiro/boletos/</span></div>
+  <div class="app">
+    <nav class="app-nav">
+      <span class="brand"><img src="assets/ms-simbolo-claro.svg" alt="">Gestão de Contratos</span>
+      <span class="item active caret">Cobrança</span>
+      <span class="item caret">Financeiro</span>
+      <span class="item caret">Contratos</span>
+      <span class="item caret">Cadastros</span>
+      <span class="item caret">Notificações</span>
+      <span class="item caret">Ana Souza</span>
+    </nav>
+    <div class="app-body">
+      <div class="breadcrumb"><span>Cobrança</span><span>Cobrança do Mês</span><span>Gerar boletos do mês</span></div>
+      <div class="page-head">
+        <div><h1>Gerar boletos do mês</h1><p>Parcelas e intermediárias do período, de todos os contratos ou só dos que você escolher.</p></div>
+        <div class="actions"><button class="btn">Ir para o arquivo do banco →</button></div>
+      </div>
+      <div class="stepper" aria-label="Etapas">
+        <div class="step current"><span class="n">1</span>Seleção</div>
+        <div class="step"><span class="n">2</span>Prévia</div>
+        <div class="step"><span class="n">3</span>Confirmação</div>
+        <div class="step"><span class="n">4</span>Resultado</div>
+      </div>
+      <span class="pin">1</span>
+
+      <div class="filters">
+        <div class="field"><label for="s-imob">Imobiliária</label><select id="s-imob" class="select"><option>Imobiliária Horizonte</option></select></div>
+        <div class="field"><label for="s-comp">Competência</label><select id="s-comp" class="select"><option>Dezembro/2026</option></select></div>
+        <div class="field"><label for="s-qtd">Boletos por contrato</label><input id="s-qtd" class="input" type="number" value="1" min="1"><span class="hint">1 = só o do mês</span></div>
+        <div class="field"><label for="s-tipo">Formato</label><select id="s-tipo" class="select"><option>Folha (boletos avulsos)</option><option>Carnê (um PDF por contrato)</option></select></div>
+        <label class="check"><input type="checkbox" checked> Incluir intermediárias</label>
+        <span class="pin">2</span>
+      </div>
+
+      <div class="card">
+        <div class="card-head"><h3>Residencial Vale Verde · 39 contratos com boleto a gerar</h3><label class="check"><input type="checkbox" checked> Todos</label></div>
+        <div class="table-wrap">
+          <table class="table">
+            <thead><tr><th scope="col">Incluir</th><th scope="col">Contrato</th><th scope="col">Comprador</th><th scope="col">Conta de cobrança</th><th scope="col" class="right">A gerar</th><th scope="col">Situação</th><th scope="col" class="right">Valor</th></tr></thead>
+            <tbody>
+              <tr><td><input type="checkbox" checked aria-label="Incluir CTR-2026-003"></td><td class="mono">CTR-2026-003</td><td>Mariana Couto</td><td>Banco do Brasil</td><td class="right">1</td><td><span class="badge">Não gerado</span></td><td class="right money">R$ 1.250,00</td></tr>
+              <tr><td><input type="checkbox" checked aria-label="Incluir CTR-2026-008"></td><td class="mono">CTR-2026-008</td><td>Paulo Henrique Dias</td><td>Banco do Brasil</td><td class="right">1 + 1 interm.</td><td><span class="badge">Não gerado</span></td><td class="right money">R$ 6.250,00</td></tr>
+              <tr><td><input type="checkbox" checked aria-label="Incluir CTR-2026-021"></td><td class="mono">CTR-2026-021</td><td>Rodrigo Alves</td><td>Bradesco</td><td class="right">1</td><td><span class="badge">Não gerado</span></td><td class="right money">R$ 1.250,00</td></tr>
+              <tr><td><input type="checkbox" checked aria-label="Incluir CTR-2026-030"></td><td class="mono">CTR-2026-030</td><td>Juliana Ferraz</td><td>Sicoob (API)</td><td class="right">1</td><td><span class="badge">Não gerado</span></td><td class="right money">R$ 1.250,00</td></tr>
+              <tr><td><input type="checkbox" disabled aria-label="CTR-2026-012 bloqueado"></td><td class="mono">CTR-2026-012</td><td>Fernanda Rocha</td><td>Banco do Brasil</td><td class="right">0</td><td><span class="badge b-warn">Reajuste pendente</span> <span class="pin">3</span></td><td class="right money muted">—</td></tr>
+              <tr><td colspan="7" class="muted small">… mais 34 contratos</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="card-foot"><span class="muted small" style="margin-right:auto">36 contratos selecionados · 3 bloqueados</span><button class="btn btn-primary">Ver prévia →</button></div>
+      </div>
+    </div>
+  </div>
+  <section class="mk-notes">
+    <h3>Anotações</h3>
+    <ol>
+      <li>A HU propõe separar o fluxo em quatro etapas: seleção, prévia, confirmação e resultado. Hoje tudo acontece num único diálogo "Configurar Geração de Lote". <span class="ref">Proposta para validação HU-24</span> <span class="novo">PROPOSTA</span></li>
+      <li>Os controles que hoje ficam no diálogo (quantidade, Folha/Carnê, intermediárias) passam para a seleção, ao lado da imobiliária e da competência. "Boletos por contrato" maior que 1 gera os próximos N por vencimento. <span class="ref">CA-1 · CA-6 · RN-07 · RN-08 · RN-13</span></li>
+      <li>Contrato bloqueado por reajuste pendente não pode ser marcado e leva a Reajustes pendentes. Não existe "forçar" nesta tela. <span class="ref">CA-5 · RN-04 · RN-05</span></li>
+    </ol>
+  </section>
+
+  <!-- ============================================================ -->
+  <div class="mk-screen" id="t2"><h2>2. Prévia financeira antes de confirmar</h2><span class="mk-route">GET /financeiro/api/boletos/elegiveis/</span></div>
+  <div class="app">
+    <nav class="app-nav">
+      <span class="brand"><img src="assets/ms-simbolo-claro.svg" alt="">Gestão de Contratos</span>
+      <span class="item active caret">Cobrança</span>
+      <span class="item caret">Financeiro</span>
+      <span class="item caret">Contratos</span>
+      <span class="item caret">Cadastros</span>
+      <span class="item caret">Notificações</span>
+      <span class="item caret">Ana Souza</span>
+    </nav>
+    <div class="app-body">
+      <div class="breadcrumb"><span>Cobrança</span><span>Gerar boletos do mês</span></div>
+      <div class="stepper" aria-label="Etapas">
+        <div class="step done"><span class="n">✓</span>Seleção</div>
+        <div class="step current"><span class="n">2</span>Prévia</div>
+        <div class="step"><span class="n">3</span>Confirmação</div>
+        <div class="step"><span class="n">4</span>Resultado</div>
+      </div>
+      <div class="grid g-4">
+        <div class="kpi destaque"><div class="label">Boletos a gerar</div><div class="value">38</div><div class="sub">36 parcelas + 2 intermediárias</div></div>
+        <div class="kpi destaque"><div class="label">Valor a gerar</div><div class="value">R$ 55.000,00</div><div class="sub">Dezembro/2026</div></div>
+        <div class="kpi atencao"><div class="label">Bloqueados (fora do total)</div><div class="value">3</div><div class="sub">R$ 3.750,00 · ver reajustes</div></div>
+        <div class="kpi"><div class="label">Já gerados (ignorados)</div><div class="value">4</div><div class="sub">não serão gerados de novo</div></div>
+      </div>
+      <span class="pin">1</span>
+
+      <div class="card" style="margin-top:16px">
+        <div class="card-head"><h3>Por conta de cobrança <span class="pin">2</span></h3></div>
+        <div class="table-wrap">
+          <table class="table">
+            <thead><tr><th scope="col">Conta</th><th scope="col">Como chega ao banco</th><th scope="col" class="right">Boletos</th><th scope="col" class="right">Valor</th><th scope="col" class="right">Bloqueados</th></tr></thead>
+            <tbody>
+              <tr><td>Banco do Brasil · Ag. 1234-5</td><td>Arquivo do banco (CNAB 240)</td><td class="right">16</td><td class="right money">R$ 27.500,00</td><td class="right warn">2</td></tr>
+              <tr><td>Bradesco · Ag. 0456</td><td>Arquivo do banco (CNAB 400)</td><td class="right">10</td><td class="right money">R$ 12.500,00</td><td class="right">0</td></tr>
+              <tr><td>Sicoob · Ag. 3001</td><td>Registro automático (API) <span class="pin">3</span></td><td class="right">12</td><td class="right money">R$ 15.000,00</td><td class="right warn">1</td></tr>
+            </tbody>
+            <tfoot><tr><td colspan="2">Total elegível</td><td class="right">38</td><td class="right money">R$ 55.000,00</td><td class="right">3</td></tr></tfoot>
+          </table>
+        </div>
+      </div>
+      <dl class="dl" style="margin-top:12px">
+        <dt>Formato</dt><dd>Folha (boletos avulsos)</dd>
+        <dt>Aviso ao comprador</dt><dd>E-mail e WhatsApp: 1 mensagem por contrato · SMS: 1 por boleto <span class="pin">4</span></dd>
+      </dl>
+      <div class="actions" style="margin-top:12px;justify-content:flex-end"><button class="btn">← Voltar</button><button class="btn btn-primary">Confirmar geração de 38 boletos</button></div>
+    </div>
+  </div>
+  <section class="mk-notes">
+    <h3>Anotações</h3>
+    <ol>
+      <li>Bloqueados aparecem separados e não entram nos totais elegíveis. Já gerados são ignorados, não contam como erro. <span class="ref">Proposta HU-24 · RN-02 · RN-05</span> <span class="novo">PROPOSTA</span></li>
+      <li>Quantidade e valor por conta (hoje a conferência agrupa só por imobiliária e contrato). A conta é a da parcela ou, se não houver, a principal da imobiliária. <span class="ref">Proposta HU-24 · RN-11</span> <span class="novo">PROPOSTA</span></li>
+      <li>Boletos da conta com registro pela API não passam pelo arquivo do banco. Indicar isso já na prévia ajuda a entender o próximo passo (HU-25). <span class="ref">HU-25 RN-08</span></li>
+      <li>Com 1 boleto por contrato, cada canal recebe um envio. Com mais de 1: e-mail e WhatsApp mandam um PDF único; SMS manda um por boleto. <span class="ref">CA-8 · RN-14</span></li>
+    </ol>
+  </section>
+
+  <!-- ============================================================ -->
+  <div class="mk-screen" id="t3"><h2>3. Confirmação: a situação mudou desde a prévia</h2><span class="mk-route">POST /financeiro/boletos/gerar/ (revalidação)</span></div>
+  <div class="app">
+    <nav class="app-nav">
+      <span class="brand"><img src="assets/ms-simbolo-claro.svg" alt="">Gestão de Contratos</span>
+      <span class="item active caret">Cobrança</span>
+      <span class="item caret">Financeiro</span>
+      <span class="item caret">Contratos</span>
+      <span class="item caret">Cadastros</span>
+      <span class="item caret">Notificações</span>
+      <span class="item caret">Ana Souza</span>
+    </nav>
+    <div class="app-body">
+      <div class="modal-stage">
+        <div class="modal lg" role="dialog" aria-labelledby="m3-t">
+          <div class="modal-head"><h3 id="m3-t">O lote mudou desde a prévia</h3><span class="muted">✕</span></div>
+          <div class="modal-body">
+            <div class="alert a-warn"><span class="ico">⚠</span><div>A parcela 12/120 do contrato <span class="mono">CTR-2026-003</span> (Mariana Couto) foi paga às 09:41 e saiu do lote. <span class="pin">1</span></div></div>
+            <div class="compare">
+              <div>
+                <h3>Na prévia</h3>
+                <dl class="dl"><dt>Boletos</dt><dd>38</dd><dt>Valor</dt><dd>R$ 55.000,00</dd><dt>Banco do Brasil</dt><dd>16 · R$ 27.500,00</dd></dl>
+              </div>
+              <div>
+                <h3>Agora</h3>
+                <dl class="dl"><dt>Boletos</dt><dd>37 <span class="err">(−1)</span></dd><dt>Valor</dt><dd>R$ 53.750,00 <span class="err">(−R$ 1.250,00)</span></dd><dt>Banco do Brasil</dt><dd>15 · R$ 26.250,00</dd></dl>
+              </div>
+            </div>
+          </div>
+          <div class="modal-foot"><button class="btn">Voltar à prévia</button><button class="btn btn-primary">Gerar 37 boletos · R$ 53.750,00 <span class="pin">2</span></button></div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <section class="mk-notes">
+    <h3>Anotações</h3>
+    <ol>
+      <li>Antes de gerar, o lote é conferido de novo. Se algo mudou (pagamento, reajuste aplicado, novo bloqueio), a diferença é mostrada antes de concluir. <span class="ref">Cenário de revisão HU-24</span> <span class="novo">PROPOSTA</span></li>
+      <li>O botão traz os números revisados. A HU não diz se uma diferença pequena pode ser confirmada sem esta tela: "a definir" (aqui a tela aparece em qualquer diferença). <span class="novo">PROPOSTA</span></li>
+    </ol>
+  </section>
+
+  <!-- ============================================================ -->
+  <div class="mk-screen" id="t4"><h2>4. Resultado da geração</h2><span class="mk-route">POST /financeiro/boletos/gerar/</span></div>
+  <div class="app">
+    <nav class="app-nav">
+      <span class="brand"><img src="assets/ms-simbolo-claro.svg" alt="">Gestão de Contratos</span>
+      <span class="item active caret">Cobrança</span>
+      <span class="item caret">Financeiro</span>
+      <span class="item caret">Contratos</span>
+      <span class="item caret">Cadastros</span>
+      <span class="item caret">Notificações</span>
+      <span class="item caret">Ana Souza</span>
+    </nav>
+    <div class="app-body">
+      <div class="breadcrumb"><span>Cobrança</span><span>Gerar boletos do mês</span></div>
+      <div class="stepper" aria-label="Etapas">
+        <div class="step done"><span class="n">✓</span>Seleção</div>
+        <div class="step done"><span class="n">✓</span>Prévia</div>
+        <div class="step done"><span class="n">✓</span>Confirmação</div>
+        <div class="step current"><span class="n">4</span>Resultado</div>
+      </div>
+      <div class="grid g-3">
+        <div class="kpi sucesso"><div class="label">Gerados</div><div class="value">36</div><div class="sub">R$ 52.500,00</div></div>
+        <div class="kpi atencao"><div class="label">Bloqueados</div><div class="value">3</div><div class="sub">resolver reajustes</div></div>
+        <div class="kpi perigo"><div class="label">Com erro</div><div class="value">1</div><div class="sub">R$ 1.250,00 não gerado</div></div>
+      </div>
+      <span class="pin">1</span>
+      <div class="card" style="margin-top:16px">
+        <div class="card-head"><h3>Gerados por conta</h3></div>
+        <div class="table-wrap"><table class="table">
+          <thead><tr><th scope="col">Conta</th><th scope="col" class="right">Boletos</th><th scope="col" class="right">Valor</th><th scope="col">Próximo passo</th></tr></thead>
+          <tbody>
+            <tr><td>Banco do Brasil</td><td class="right">15</td><td class="right money">R$ 26.250,00</td><td>Preparar arquivo para o banco</td></tr>
+            <tr><td>Bradesco</td><td class="right">9</td><td class="right money">R$ 11.250,00</td><td>Preparar arquivo para o banco</td></tr>
+            <tr><td>Sicoob (API)</td><td class="right">12</td><td class="right money">R$ 15.000,00</td><td><span class="badge b-ok">Já registrado no banco</span></td></tr>
+          </tbody>
+          <tfoot><tr><td>Total</td><td class="right">36</td><td class="right money">R$ 52.500,00</td><td></td></tr></tfoot>
+        </table></div>
+      </div>
+      <div class="card" style="margin-top:16px">
+        <div class="card-head"><h3>Não gerados</h3><button class="btn btn-sm">Baixar relatório (.csv)</button></div>
+        <div class="table-wrap"><table class="table">
+          <thead><tr><th scope="col">Contrato</th><th scope="col">Parcela</th><th scope="col">Motivo</th><th scope="col" class="right">Ação</th></tr></thead>
+          <tbody>
+            <tr class="linha-erro"><td class="mono">CTR-2026-021</td><td>11/120</td><td>Erro: CPF do comprador inválido (123.456.789-00)</td><td class="right"><button class="btn btn-sm">Corrigir cadastro</button></td></tr>
+            <tr><td class="mono">CTR-2026-012</td><td>13/120</td><td>Bloqueado: reajuste do ciclo 2 pendente</td><td class="right"><button class="btn btn-sm">Aplicar reajuste</button></td></tr>
+            <tr><td colspan="4" class="muted small">… mais 2 bloqueados por reajuste</td></tr>
+          </tbody>
+        </table></div>
+      </div>
+      <div class="alert a-ok" style="margin-top:16px"><span class="ico">✓</span><div><strong>24 boletos prontos para o arquivo do banco</strong> (Banco do Brasil e Bradesco). <button class="btn btn-sm btn-primary">Preparar arquivo para o banco →</button> <span class="pin">2</span></div></div>
+    </div>
+  </div>
+  <section class="mk-notes">
+    <h3>Anotações</h3>
+    <ol>
+      <li>O erro numa parcela não interrompe o lote: o resultado separa gerados, bloqueados e erros. <span class="ref">CA-7 · CA-9 · RN-06 · CT-11</span></li>
+      <li>Atalho para a HU-23 só com as contas que usam arquivo. Os boletos gerados já estão elegíveis para o arquivo. Com Carnê, aparece também "Baixar carnê" por contrato. <span class="ref">CA-10 · RN-13 · CT-13</span></li>
+    </ol>
+  </section>
+
+  <!-- ============================================================ -->
+  <div class="mk-screen" id="t5"><h2>5. Nada a gerar no período</h2><span class="mk-route">GET /financeiro/boletos/</span></div>
+  <div class="app">
+    <nav class="app-nav">
+      <span class="brand"><img src="assets/ms-simbolo-claro.svg" alt="">Gestão de Contratos</span>
+      <span class="item active caret">Cobrança</span>
+      <span class="item caret">Financeiro</span>
+      <span class="item caret">Contratos</span>
+      <span class="item caret">Cadastros</span>
+      <span class="item caret">Notificações</span>
+      <span class="item caret">Ana Souza</span>
+    </nav>
+    <div class="app-body">
+      <div class="breadcrumb"><span>Cobrança</span><span>Gerar boletos do mês</span></div>
+      <div class="card"><div class="empty">
+        <div class="ico">✓</div>
+        <h3>Todos os boletos de Dezembro/2026 já foram gerados</h3>
+        <p>40 gerados · 3 aguardando reajuste. <span class="pin">1</span></p>
+        <div class="actions" style="justify-content:center"><button class="btn">Ver reajustes pendentes</button><button class="btn btn-primary">Preparar arquivo para o banco</button></div>
+      </div></div>
+    </div>
+  </div>
+  <section class="mk-notes">
+    <h3>Anotações</h3>
+    <ol>
+      <li>Sem elegíveis, o botão de gerar some. Ficam os atalhos para os bloqueados e para a etapa seguinte. Os contadores no estado vazio são <span class="novo">PROPOSTA</span>. <span class="ref">RN-02 · CT-10</span></li>
+    </ol>
+  </section>
+
+</div>
+</body>
+</html>

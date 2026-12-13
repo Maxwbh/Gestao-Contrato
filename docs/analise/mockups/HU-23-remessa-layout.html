@@ -1,374 +1,332 @@
-<!DOCTYPE html>
-<!--
-  PROTÓTIPO VISUAL — HU-23 Envio Mensal de Remessa CNAB
-  Referência de layout (ContractHub style: Tailwind + Material Symbols).
-  Não é o template de produção — serve como guia de design para a tela
-  /financeiro/remessa/. Ver docs/development/historias-usuario/HU-23.md.
--->
-<html class="light" lang="pt-BR"><head>
-<meta charset="utf-8"/>
-<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
-<title>Gestão de Arquivos Remessa | ContractHub</title>
-<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&amp;family=Courier+Prime&amp;display=swap" rel="stylesheet"/>
-<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
-<script id="tailwind-config">
-      tailwind.config = {
-        darkMode: "class",
-        theme: {
-          extend: {
-            "colors": {
-                    "primary-container": "#1e293b",
-                    "on-primary": "#ffffff",
-                    "error": "#ba1a1a",
-                    "danger": "#ef4444",
-                    "surface-container-lowest": "#ffffff",
-                    "tertiary-fixed-dim": "#ddc39d",
-                    "error-container": "#ffdad6",
-                    "primary": "#091426",
-                    "on-secondary-fixed-variant": "#004395",
-                    "tertiary": "#1e1200",
-                    "tertiary-container": "#35260c",
-                    "on-surface": "#0b1c30",
-                    "secondary-container": "#2170e4",
-                    "on-secondary-fixed": "#001a42",
-                    "surface-container-highest": "#d3e4fe",
-                    "tertiary-fixed": "#fadfb8",
-                    "outline": "#75777d",
-                    "on-surface-variant": "#45474c",
-                    "secondary-fixed": "#d8e2ff",
-                    "outline-variant": "#c5c6cd",
-                    "surface-dim": "#cbdbf5",
-                    "surface-variant": "#d3e4fe",
-                    "inverse-surface": "#213145",
-                    "surface-container-high": "#dce9ff",
-                    "secondary-fixed-dim": "#adc6ff",
-                    "on-secondary": "#ffffff",
-                    "primary-fixed": "#d8e3fb",
-                    "secondary": "#0058be",
-                    "on-tertiary": "#ffffff",
-                    "on-tertiary-container": "#a38c6a",
-                    "on-primary-fixed-variant": "#3c475a",
-                    "on-error": "#ffffff",
-                    "on-primary-fixed": "#111c2d",
-                    "inverse-on-surface": "#eaf1ff",
-                    "on-primary-container": "#8590a6",
-                    "background": "#f8f9ff",
-                    "on-secondary-container": "#fefcff",
-                    "warning": "#f59e0b",
-                    "success": "#22c55e",
-                    "on-tertiary-fixed": "#271902",
-                    "surface-container-low": "#eff4ff",
-                    "surface-border": "#e2e8f0",
-                    "on-error-container": "#93000a",
-                    "surface-tint": "#545f73",
-                    "surface-container": "#e5eeff",
-                    "on-background": "#0b1c30",
-                    "surface-bright": "#f8f9ff",
-                    "inverse-primary": "#bcc7de",
-                    "surface": "#f8f9ff",
-                    "primary-fixed-dim": "#bcc7de",
-                    "on-tertiary-fixed-variant": "#564427",
-                    "surface-background": "#f8fafc"
-            },
-            "borderRadius": {
-                    "DEFAULT": "0.125rem",
-                    "lg": "0.25rem",
-                    "xl": "0.5rem",
-                    "full": "0.75rem"
-            },
-            "spacing": {
-                    "stack-lg": "24px",
-                    "container-max-width": "1280px",
-                    "stack-sm": "4px",
-                    "stack-md": "12px",
-                    "margin-desktop": "32px",
-                    "gutter": "24px",
-                    "base": "8px",
-                    "margin-mobile": "16px"
-            },
-            "fontFamily": {
-                    "body-md": ["Inter"],
-                    "body-lg": ["Inter"],
-                    "headline-lg": ["Inter"],
-                    "headline-md": ["Inter"],
-                    "label-md": ["Inter"],
-                    "headline-sm": ["Inter"],
-                    "mono-sm": ["Courier Prime"]
-            },
-            "fontSize": {
-                    "body-md": ["14px", {"lineHeight": "20px", "fontWeight": "400"}],
-                    "body-lg": ["16px", {"lineHeight": "24px", "fontWeight": "400"}],
-                    "headline-lg": ["32px", {"lineHeight": "40px", "letterSpacing": "-0.02em", "fontWeight": "700"}],
-                    "headline-md": ["24px", {"lineHeight": "32px", "letterSpacing": "-0.01em", "fontWeight": "600"}],
-                    "label-md": ["12px", {"lineHeight": "16px", "letterSpacing": "0.05em", "fontWeight": "600"}],
-                    "headline-sm": ["20px", {"lineHeight": "28px", "fontWeight": "600"}],
-                    "mono-sm": ["13px", {"lineHeight": "18px", "fontWeight": "400"}]
-            }
-          },
-        },
-      }
-    </script>
-<style>
-        body { font-family: 'Inter', sans-serif; background-color: #f8fafc; }
-        .material-symbols-outlined { font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24; }
-        .custom-scrollbar::-webkit-scrollbar { width: 4px; }
-        .custom-scrollbar::-webkit-scrollbar-track { background: transparent; }
-        .custom-scrollbar::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 10px; }
-        .card-shadow { box-shadow: 0px 4px 12px rgba(30, 41, 59, 0.05); }
-    </style>
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HU-23 · Preparar arquivo para o banco</title>
+<link rel="stylesheet" href="assets/mockup.css">
 </head>
-<body class="text-on-surface">
-<!-- SideNavBar -->
-<nav class="h-screen w-64 fixed left-0 top-0 bg-surface border-r border-outline-variant flex flex-col py-6">
-<div class="px-6 mb-8">
-<h1 class="text-headline-sm font-headline-sm text-primary">ContractHub</h1>
-<p class="text-xs text-on-surface-variant font-semibold tracking-wider">ENTERPRISE LEGAL</p>
+<body>
+<div class="mk-doc">
+
+  <header class="mk-header">
+    <div>
+      <div class="mk-id">HU-23 · Cobrança · Tela 1 de 2</div>
+      <h1>Ciclo mensal com arquivo do banco: preparar o arquivo (remessa)</h1>
+      <div class="mk-meta">Modelo de tela <span class="mk-tag">proposta para validação</span>
+        <a href="../historias-usuario/HU-23.md">Abrir a HU</a><a href="HU-23-retorno-layout.html">Tela 2: respostas do banco</a><a href="index.html">Todos os modelos</a></div>
+    </div>
+  </header>
+
+  <ul class="mk-screens">
+    <li><a href="#entregas">Entregas 23.01 a 23.06</a></li>
+    <li><a href="#t1">1. [23.01] O que entra no arquivo</a></li>
+    <li><a href="#t2">2. [23.02] Arquivo de uma conta</a></li>
+    <li><a href="#t3">3. [23.03] Lote com falha em uma conta</a></li>
+    <li><a href="#t4">4. [23.03] Repetir a conta pendente e marcar enviado</a></li>
+    <li><a href="#t5">5. [23.06] Histórico de arquivos</a></li>
+    <li><a href="#t6">6. Nada para preparar</a></li>
+  </ul>
+
+  <section class="mk-notes" id="entregas">
+    <h3>Como a HU-23 foi dividida (seis entregas)</h3>
+    <ol>
+      <li><strong>23.01 Elegibilidade</strong>: quais boletos entram no arquivo e por que os outros ficam de fora. Tela 1 deste arquivo. <span class="ref">CA-2 · RN-01..04 · RN-12 · RN-15 · RN-16</span></li>
+      <li><strong>23.02 Remessa por conta</strong>: um arquivo por conta bancária, geração avulsa de um boleto, baixar e marcar como enviado. Tela 2. <span class="ref">CA-4 · CA-8 · CA-9 · RN-19 · RN-20</span></li>
+      <li><strong>23.03 Lote</strong>: preparar todos os arquivos de uma vez, aceitando falha em uma conta e repetindo só a que falhou. Telas 3 e 4. <span class="ref">CA-6 · CA-7 · RN-09 · RN-10 · RN-13</span></li>
+      <li><strong>23.04 Retorno</strong>: importar a resposta do banco e dar baixa nos pagos. <a href="HU-23-retorno-layout.html#t1">Tela 2, itens 1 e 2</a>. <span class="ref">CA-13..15 · RN-22</span></li>
+      <li><strong>23.05 Rejeições</strong>: boleto recusado pelo banco volta para o próximo arquivo. <a href="HU-23-retorno-layout.html#t3">Tela 2, item 3</a>. <span class="ref">RN-18 · CT-29</span></li>
+      <li><strong>23.06 Histórico e reprocessamento</strong>: histórico por conta sem misturar contas; regenerar, cancelar envio, reimportar sem duplicar. Tela 5 deste arquivo e <a href="HU-23-retorno-layout.html#t4">Tela 2, item 4</a>. <span class="ref">CA-10 · CA-11 · RN-07 · RN-08</span></li>
+    </ol>
+  </section>
+
+  <!-- ============================================================ -->
+  <div class="mk-screen" id="t1"><h2>1. [23.01] O que entra no arquivo do banco</h2><span class="mk-route">GET /financeiro/remessa/</span></div>
+  <div class="app">
+    <nav class="app-nav">
+      <span class="brand"><img src="assets/ms-simbolo-claro.svg" alt="">Gestão de Contratos</span>
+      <span class="item active caret">Cobrança</span>
+      <span class="item caret">Financeiro</span>
+      <span class="item caret">Contratos</span>
+      <span class="item caret">Cadastros</span>
+      <span class="item caret">Notificações</span>
+      <span class="item caret">Ana Souza</span>
+    </nav>
+    <div class="app-body">
+      <div class="breadcrumb"><span>Cobrança</span><span>Cobrança do Mês</span><span>Preparar arquivo para o banco</span></div>
+      <div class="page-head">
+        <div><h1>Preparar arquivo para o banco <span class="pin">1</span></h1><p>Um arquivo por conta bancária, com os boletos do mês que o banco ainda não recebeu (arquivo de remessa CNAB).</p></div>
+        <div class="actions">
+          <button class="btn">Importar respostas do banco</button>
+          <button class="btn">Histórico completo</button>
+          <button class="btn btn-primary">Preparar todos os arquivos <span class="pin">2</span></button>
+        </div>
+      </div>
+
+      <div class="filters">
+        <div class="field"><label for="f1-imob">Imobiliária</label><select id="f1-imob" class="select"><option>Imobiliária Horizonte</option></select></div>
+        <div class="field"><label for="f1-comp">Competência</label><select id="f1-comp" class="select"><option>Dezembro/2026</option></select></div>
+        <span class="hint">Hoje: 02/12/2026</span>
+      </div>
+
+      <div class="grid g-4">
+        <div class="kpi destaque"><div class="label">Boletos para enviar</div><div class="value">24</div><div class="sub">em 2 contas bancárias</div></div>
+        <div class="kpi"><div class="label">Valor total</div><div class="value">R$ 37.500,00</div><div class="sub">R$ 26.250,00 + R$ 11.250,00</div></div>
+        <div class="kpi atencao"><div class="label">Vencendo em até 1 dia útil</div><div class="value">1</div><div class="sub">pode não registrar a tempo</div></div>
+        <div class="kpi"><div class="label">Arquivos enviados no mês</div><div class="value">0</div><div class="sub">de 2 previstos</div></div>
+      </div>
+
+      <div style="margin-top:16px">
+        <div class="alert a-warn"><span class="ico">⚠</span><div><strong>3 boletos ficaram de fora</strong> <span class="pin">3</span>: 2 com vencimento no passado (o banco recusa título vencido; emita 2ª via) e 1 sem nosso número. <a href="#t1">Ver a lista</a></div></div>
+        <div class="alert a-info"><span class="ico">i</span><div><strong>Sicoob (cobrança registrada pela API do banco)</strong>: 12 boletos, R$ 15.000,00, já foram registrados online. Esta conta não precisa de arquivo. <span class="pin">4</span></div></div>
+        <div class="alert a-warn"><span class="ico">⚠</span><div><strong>Revise antes de enviar</strong>: 1 boleto do Bradesco tem comprador sem CEP (CTR-2026-044 · Rafael Lima). <button class="btn btn-sm">Revisar</button> <span class="pin">5</span></div></div>
+      </div>
+
+      <div class="row between" style="margin:8px 0 12px"><h2>Arquivos por conta bancária</h2><span class="muted small">Somente boletos não enviados com vencimento a partir de hoje <span class="pin">6</span></span></div>
+      <div class="grid g-2">
+        <div class="card">
+          <div class="card-head"><div><div class="strong">Banco do Brasil · Ag. 1234-5 · CC 67890-1</div><div class="small muted">Imobiliária Horizonte · <span class="badge">CNAB 240</span></div></div><span class="badge b-azul">15 boletos</span></div>
+          <div class="card-body row between">
+            <div><div class="small muted">Valor total</div><div class="strong" style="font-size:18px">R$ 26.250,00</div><div class="small warn">⚠ 1 vence amanhã (03/12/2026) <span class="pin">7</span></div></div>
+            <div class="actions"><button class="btn btn-sm">Ver boletos</button><button class="btn btn-primary">Gerar e baixar</button></div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-head"><div><div class="strong">Bradesco · Ag. 0456 · CC 11223-4</div><div class="small muted">Imobiliária Horizonte · <span class="badge">CNAB 400</span></div></div><span class="badge b-azul">9 boletos</span></div>
+          <div class="card-body row between">
+            <div><div class="small muted">Valor total</div><div class="strong" style="font-size:18px">R$ 11.250,00</div><div class="small muted">sem alertas de prazo</div></div>
+            <div class="actions"><button class="btn btn-sm">Ver boletos</button><button class="btn btn-primary">Gerar e baixar</button></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <section class="mk-notes">
+    <h3>Anotações</h3>
+    <ol>
+      <li>Título em linguagem simples. Hoje a tela se chama "Envio de Remessa Bancária" e o menu diz "Enviar Remessa ao Banco"; o termo técnico (remessa CNAB) fica no texto de apoio. <span class="novo">PROPOSTA</span></li>
+      <li>Gera um arquivo por conta (escopo "todos", ou "imobiliária" quando há filtro). Falha numa conta não impede as outras (ver tela 3). <span class="ref">CA-5 · CA-6 · RN-10 · RN-19</span></li>
+      <li>Hoje esses boletos já ficam de fora, mas os motivos aparecem em avisos separados. Aqui são somados num só aviso com lista. A lista detalhada é <span class="novo">PROPOSTA</span>. <span class="ref">RN-01 · RN-03 · RN-04 · CT-02 · CT-09</span></li>
+      <li>Conta com registro pela API do banco (Sicoob/C6) não gera arquivo e não aparece como grupo. O aviso já existe na tela atual. <span class="ref">RN-16 · CT-18 · HU-25 RN-08</span></li>
+      <li>Revisão antes de gerar: regras fixas (CEP, nosso número, valor, vencimento, CPF/CNPJ). Só avisa e não bloqueia. <span class="ref">CT-21 · DoD "Validação pré-geração"</span></li>
+      <li>Regra de elegibilidade da entrega 23.01: boleto gerado, com nosso número, vencimento a partir de hoje e que não está em arquivo já enviado. <span class="ref">CA-2 · RN-12</span></li>
+      <li>Alerta de prazo curto (padrão: 1 dia útil, configurável). Só avisa e não bloqueia. <span class="ref">RN-15 · CT-19</span></li>
+    </ol>
+  </section>
+
+  <!-- ============================================================ -->
+  <div class="mk-screen" id="t2"><h2>2. [23.02] Arquivo de uma conta: conferir boletos, gerar um só, baixar</h2><span class="mk-route">GET /financeiro/remessa/ (conta aberta)</span></div>
+  <div class="app">
+    <nav class="app-nav">
+      <span class="brand"><img src="assets/ms-simbolo-claro.svg" alt="">Gestão de Contratos</span>
+      <span class="item active caret">Cobrança</span>
+      <span class="item caret">Financeiro</span>
+      <span class="item caret">Contratos</span>
+      <span class="item caret">Cadastros</span>
+      <span class="item caret">Notificações</span>
+      <span class="item caret">Ana Souza</span>
+    </nav>
+    <div class="app-body">
+      <div class="breadcrumb"><span>Cobrança</span><span>Preparar arquivo para o banco</span><span>Banco do Brasil</span></div>
+      <div class="card">
+        <div class="card-head">
+          <div><div class="strong">Banco do Brasil · Ag. 1234-5 · CC 67890-1 · <span class="badge">CNAB 240</span></div><div class="small muted">15 boletos · R$ 26.250,00 · próximo número de arquivo: 8 <span class="pin">1</span></div></div>
+          <div class="actions"><button class="btn btn-primary">Gerar e baixar este arquivo <span class="pin">2</span></button></div>
+        </div>
+        <div class="table-wrap">
+          <table class="table">
+            <thead><tr><th scope="col">Contrato</th><th scope="col">Comprador</th><th scope="col">Parcela</th><th scope="col">Vencimento</th><th scope="col" class="right">Valor</th><th scope="col">Aviso</th><th scope="col" class="right">Ação</th></tr></thead>
+            <tbody>
+              <tr><td class="mono">CTR-2026-003</td><td>Mariana Couto</td><td>12/120</td><td>03/12/2026</td><td class="right money">R$ 1.250,00</td><td><span class="badge b-warn">vence amanhã</span></td><td class="right"><button class="btn btn-sm">Gerar só este <span class="pin">3</span></button></td></tr>
+              <tr><td class="mono">CTR-2026-008</td><td>Paulo Henrique Dias</td><td>Intermediária 1/4</td><td>10/12/2026</td><td class="right money">R$ 5.000,00</td><td>—</td><td class="right"><button class="btn btn-sm">Gerar só este</button></td></tr>
+              <tr><td class="mono">CTR-2026-011</td><td>Luciana Prado</td><td>Intermediária 1/4</td><td>10/12/2026</td><td class="right money">R$ 5.000,00</td><td>—</td><td class="right"><button class="btn btn-sm">Gerar só este</button></td></tr>
+              <tr><td class="mono">CTR-2026-017</td><td>Carla Mendes</td><td>11/120</td><td>10/12/2026</td><td class="right money">R$ 1.250,00</td><td>—</td><td class="right"><button class="btn btn-sm">Gerar só este</button></td></tr>
+              <tr><td colspan="7" class="muted small">… mais 11 parcelas de R$ 1.250,00 (vencimento 10/12/2026)</td></tr>
+            </tbody>
+            <tfoot><tr><td colspan="4">15 boletos (13 parcelas + 2 intermediárias)</td><td class="right money">R$ 26.250,00</td><td colspan="2"></td></tr></tfoot>
+          </table>
+        </div>
+      </div>
+
+      <div class="card" style="margin-top:16px">
+        <div class="card-head"><h3>Depois de gerar</h3></div>
+        <div class="card-body row between">
+          <div><span class="mono">remessa_BB_000008.rem</span> · 15 boletos · R$ 26.250,00 · <span class="badge b-azul">Baixado</span> <span class="pin">4</span><div class="small muted">Envie este arquivo pelo site do banco (internet banking) e depois confirme aqui.</div></div>
+          <div class="actions"><button class="btn btn-sm">Baixar de novo</button><button class="btn btn-success">Marcar como enviado ao banco <span class="pin">5</span></button></div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <section class="mk-notes">
+    <h3>Anotações</h3>
+    <ol>
+      <li>Cada arquivo tem uma única conta. O número do arquivo (NSA) é sequencial por conta e só avança quando a geração dá certo. Mostrar o "próximo número" é <span class="novo">PROPOSTA</span>. <span class="ref">RN-09 · RN-19</span></li>
+      <li>Um clique gera e baixa (escopo "conta"). Dois cliques seguidos ou dois usuários ao mesmo tempo não criam arquivo duplicado. <span class="ref">CA-8 · RN-13 · CT-14 · CT-16</span></li>
+      <li>Geração avulsa de um boleto (escopo "boleto"). Se o boleto não puder entrar, a mensagem explica o motivo. <span class="ref">RN-20 · CT-26 · CT-27</span></li>
+      <li>Estado "Baixado" = gerado e já baixado. É um estado calculado a partir da data do download, sem mudar o status gravado. Ao gerar, os boletos passam para "registrado". <span class="ref">CA-8 · RN-14 · CT-13 · CT-15</span></li>
+      <li>"Marcar como enviado" só aparece depois do download. O sistema não envia ao banco sozinho. Grava quem marcou e quando. <span class="ref">CA-9 · RN-06 · RN-17</span></li>
+    </ol>
+  </section>
+
+  <!-- ============================================================ -->
+  <div class="mk-screen" id="t3"><h2>3. [23.03] Preparar todos: uma conta deu certo, outra falhou</h2><span class="mk-route">POST /financeiro/remessa/gerar/ (escopo "todos")</span></div>
+  <div class="app">
+    <nav class="app-nav">
+      <span class="brand"><img src="assets/ms-simbolo-claro.svg" alt="">Gestão de Contratos</span>
+      <span class="item active caret">Cobrança</span>
+      <span class="item caret">Financeiro</span>
+      <span class="item caret">Contratos</span>
+      <span class="item caret">Cadastros</span>
+      <span class="item caret">Notificações</span>
+      <span class="item caret">Ana Souza</span>
+    </nav>
+    <div class="app-body">
+      <div class="modal-stage">
+        <div class="modal lg" role="dialog" aria-labelledby="m3-t">
+          <div class="modal-head"><h3 id="m3-t">Resultado: 1 de 2 arquivos prontos</h3><span class="muted">✕</span></div>
+          <div class="modal-body">
+            <div class="table-wrap">
+              <table class="table">
+                <thead><tr><th scope="col">Conta</th><th scope="col">Arquivo</th><th scope="col" class="right">Boletos</th><th scope="col" class="right">Valor</th><th scope="col">Situação</th><th scope="col" class="right">Ação</th></tr></thead>
+                <tbody>
+                  <tr><td>Banco do Brasil · CNAB 240</td><td class="mono">remessa_BB_000008.rem</td><td class="right">15</td><td class="right money">R$ 26.250,00</td><td><span class="badge b-ok">✓ Pronto</span></td><td class="right"><button class="btn btn-sm">Baixar</button></td></tr>
+                  <tr class="linha-erro"><td>Bradesco · CNAB 400</td><td class="muted">não gerado</td><td class="right">9</td><td class="right money">R$ 11.250,00</td><td><span class="badge b-err">Falhou</span> <span class="pin">1</span></td><td class="right"><button class="btn btn-sm btn-primary">↻ Tentar de novo só esta conta <span class="pin">2</span></button></td></tr>
+                </tbody>
+              </table>
+            </div>
+            <div class="alert a-err" style="margin-top:12px"><span class="ico">✕</span><div><strong>Bradesco:</strong> o serviço que monta o arquivo não respondeu. Nenhum boleto desta conta foi alterado e o número do arquivo não foi consumido. <span class="pin">3</span></div></div>
+          </div>
+          <div class="modal-foot"><button class="btn">Fechar</button><button class="btn btn-primary">Baixar o arquivo pronto <span class="pin">4</span></button></div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <section class="mk-notes">
+    <h3>Anotações</h3>
+    <ol>
+      <li>A resposta vem sempre em lista, com uma linha por conta e sucesso ou falha separados. A falha de uma conta não desfaz a outra. <span class="ref">CA-7 · RN-10 · CT-11</span></li>
+      <li>Repete só a conta que falhou (escopo "conta"). A conta que já deu certo não é gerada de novo. <span class="ref">Cenário de revisão HU-23</span> <span class="novo">PROPOSTA</span></li>
+      <li>Em caso de falha, os boletos continuam como estavam e o número do arquivo (NSA) não é consumido. O texto exato da mensagem para cada tipo de falha está "a definir". Exemplo da HU: "Remessa já enviada neste mês"; layout incompatível: CT-18b. <span class="ref">RN-09 · CT-17</span></li>
+      <li>Com um só arquivo pronto, baixa o .rem direto. Com dois ou mais, oferece um .zip único. <span class="ref">CA-7 · CA-8</span></li>
+    </ol>
+  </section>
+
+  <!-- ============================================================ -->
+  <div class="mk-screen" id="t4"><h2>4. [23.03] Conta pendente repetida: dois arquivos, marcar enviados</h2><span class="mk-route">GET /financeiro/remessa/</span></div>
+  <div class="app">
+    <nav class="app-nav">
+      <span class="brand"><img src="assets/ms-simbolo-claro.svg" alt="">Gestão de Contratos</span>
+      <span class="item active caret">Cobrança</span>
+      <span class="item caret">Financeiro</span>
+      <span class="item caret">Contratos</span>
+      <span class="item caret">Cadastros</span>
+      <span class="item caret">Notificações</span>
+      <span class="item caret">Ana Souza</span>
+    </nav>
+    <div class="app-body">
+      <div class="breadcrumb"><span>Cobrança</span><span>Preparar arquivo para o banco</span></div>
+      <div class="alert a-ok"><span class="ico">✓</span><div><strong>Arquivos de Dezembro/2026 concluídos</strong>: 2 arquivos enviados para 2 bancos. <span class="pin">1</span></div></div>
+      <div class="card">
+        <div class="card-head"><h3>Arquivos deste mês</h3><button class="btn btn-sm">Baixar os 2 (.zip)</button></div>
+        <div class="table-wrap">
+          <table class="table">
+            <thead><tr><th scope="col">Arquivo</th><th scope="col">Conta</th><th scope="col" class="right">Boletos</th><th scope="col" class="right">Valor</th><th scope="col">Situação</th><th scope="col">Enviado por</th></tr></thead>
+            <tbody>
+              <tr><td class="mono">remessa_BB_000008.rem</td><td>Banco do Brasil · CNAB 240</td><td class="right">15</td><td class="right money">R$ 26.250,00</td><td><span class="badge b-ok">Enviado ao banco</span></td><td class="small">Ana Souza · 02/12/2026 10:12</td></tr>
+              <tr><td class="mono">remessa_BRAD_000005.rem</td><td>Bradesco · CNAB 400</td><td class="right">9</td><td class="right money">R$ 11.250,00</td><td><span class="badge b-ok">Enviado ao banco</span> <span class="pin">2</span></td><td class="small">Ana Souza · 02/12/2026 10:20</td></tr>
+            </tbody>
+            <tfoot><tr><td colspan="2">Total</td><td class="right">24</td><td class="right money">R$ 37.500,00</td><td colspan="2"></td></tr></tfoot>
+          </table>
+        </div>
+      </div>
+      <div class="row" style="margin-top:12px"><span class="muted">Próximo passo:</span><button class="btn btn-primary">Importar respostas do banco →</button> <span class="pin">3</span></div>
+    </div>
+  </div>
+  <section class="mk-notes">
+    <h3>Anotações</h3>
+    <ol>
+      <li>A faixa de conclusão aparece quando todas as contas do mês estão "enviado" ou "processado". <span class="ref">CA-12 · CT-07</span></li>
+      <li>O arquivo repetido do Bradesco recebeu o número 5, sem pular número. Cada linha tem uma conta só. <span class="ref">RN-09 · RN-19 · CT-23</span></li>
+      <li>Atalho para a Tela 2 (respostas do banco), que também está no cabeçalho. <span class="ref">DoD "Navegação cruzada"</span></li>
+    </ol>
+  </section>
+
+  <!-- ============================================================ -->
+  <div class="mk-screen" id="t5"><h2>5. [23.06] Histórico de arquivos enviados ao banco</h2><span class="mk-route">GET /financeiro/cnab/remessa/</span></div>
+  <div class="app">
+    <nav class="app-nav">
+      <span class="brand"><img src="assets/ms-simbolo-claro.svg" alt="">Gestão de Contratos</span>
+      <span class="item active caret">Cobrança</span>
+      <span class="item caret">Financeiro</span>
+      <span class="item caret">Contratos</span>
+      <span class="item caret">Cadastros</span>
+      <span class="item caret">Notificações</span>
+      <span class="item caret">Ana Souza</span>
+    </nav>
+    <div class="app-body">
+      <div class="breadcrumb"><span>Cobrança</span><span>Preparar arquivo para o banco</span><span>Histórico</span></div>
+      <div class="page-head"><div><h1>Histórico de arquivos para o banco</h1><p>Todos os arquivos de remessa, por conta.</p></div></div>
+      <div class="filters">
+        <div class="field"><label for="f5-imob">Imobiliária</label><select id="f5-imob" class="select"><option>Imobiliária Horizonte</option></select></div>
+        <div class="field"><label for="f5-conta">Conta bancária</label><select id="f5-conta" class="select"><option>Todas as contas</option></select></div>
+        <div class="field"><label for="f5-mes">Mês/ano</label><select id="f5-mes" class="select"><option>Dezembro/2026</option></select></div>
+        <div class="field"><label for="f5-st">Situação</label><select id="f5-st" class="select"><option>Todas</option></select></div>
+      </div>
+      <div class="table-wrap">
+        <table class="table">
+          <thead><tr><th scope="col">Data</th><th scope="col">Conta</th><th scope="col">Nº arquivo</th><th scope="col" class="right">Boletos</th><th scope="col" class="right">Valor</th><th scope="col">Situação</th><th scope="col" class="right">Ações</th></tr></thead>
+          <tbody>
+            <tr><td>02/12/2026 10:05</td><td>Banco do Brasil · CNAB 240</td><td class="mono">8</td><td class="right">15</td><td class="right money">R$ 26.250,00</td><td><span class="badge b-ok">Enviado ao banco</span></td><td class="right"><button class="btn btn-sm">Ver</button> <button class="btn btn-sm">Cancelar envio <span class="pin">1</span></button></td></tr>
+            <tr><td>02/12/2026 10:18</td><td>Bradesco · CNAB 400</td><td class="mono">5</td><td class="right">9</td><td class="right money">R$ 11.250,00</td><td><span class="badge b-ok">Enviado ao banco</span></td><td class="right"><button class="btn btn-sm">Ver</button> <button class="btn btn-sm">Cancelar envio</button></td></tr>
+            <tr class="linha-erro"><td>02/12/2026 10:04</td><td>Bradesco · CNAB 400</td><td class="muted">—</td><td class="right">9</td><td class="right money">R$ 11.250,00</td><td><span class="badge b-err">Erro</span> <span class="pin">2</span></td><td class="right"><button class="btn btn-sm">Ver motivo</button> <button class="btn btn-sm btn-danger">Excluir</button></td></tr>
+            <tr><td>03/11/2026 09:40</td><td>Banco do Brasil · CNAB 240</td><td class="mono">7</td><td class="right">14</td><td class="right money">R$ 17.500,00</td><td><span class="badge b-ok">Processado</span></td><td class="right"><button class="btn btn-sm">Ver</button></td></tr>
+            <tr><td>03/11/2026 09:52</td><td>Bradesco · CNAB 400</td><td class="mono">4</td><td class="right">9</td><td class="right money">R$ 11.250,00</td><td><span class="badge b-ok">Processado</span></td><td class="right"><button class="btn btn-sm">Ver</button></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="small muted" style="margin-top:8px">Situações: <span class="badge">Gerado</span> <span class="badge b-azul">Baixado</span> <span class="badge b-ok">Enviado ao banco</span> <span class="badge b-ok">Processado</span> <span class="badge b-err">Erro</span> <span class="pin">3</span></p>
+    </div>
+  </div>
+  <section class="mk-notes">
+    <h3>Anotações</h3>
+    <ol>
+      <li>Cancelar envio volta o arquivo de "enviado" para "gerado" e registra quem cancelou. Arquivo enviado ou processado não pode ser gerado de novo nem excluído: para corrigir, gera-se um novo arquivo. <span class="ref">RN-07 · CT-20</span></li>
+      <li>A tentativa que falhou fica registrada, sem número de arquivo, e pode ser excluída. Regenerar só é permitido em "gerado"/"baixado" e mantém o mesmo número. <span class="ref">RN-07 · RN-09</span></li>
+      <li>O filtro por conta permite conferir a sequência de cada banco sem misturar contas (BB 7→8; Bradesco 4→5). Hoje a lista técnica filtra por imobiliária, mês, banco e situação. <span class="ref">CA-11 · Cenário de revisão HU-23</span></li>
+    </ol>
+  </section>
+
+  <!-- ============================================================ -->
+  <div class="mk-screen" id="t6"><h2>6. Nada para preparar</h2><span class="mk-route">GET /financeiro/remessa/</span></div>
+  <div class="app">
+    <nav class="app-nav">
+      <span class="brand"><img src="assets/ms-simbolo-claro.svg" alt="">Gestão de Contratos</span>
+      <span class="item active caret">Cobrança</span>
+      <span class="item caret">Financeiro</span>
+      <span class="item caret">Contratos</span>
+      <span class="item caret">Cadastros</span>
+      <span class="item caret">Notificações</span>
+      <span class="item caret">Ana Souza</span>
+    </nav>
+    <div class="app-body">
+      <div class="breadcrumb"><span>Cobrança</span><span>Preparar arquivo para o banco</span></div>
+      <div class="card">
+        <div class="empty">
+          <div class="ico">⤓</div>
+          <h3>Nenhum boleto pronto para enviar ao banco</h3>
+          <p>Os boletos de Dezembro/2026 ainda não foram gerados. <span class="pin">1</span></p>
+          <button class="btn btn-primary">Gerar boletos do mês</button>
+        </div>
+      </div>
+    </div>
+  </div>
+  <section class="mk-notes">
+    <h3>Anotações</h3>
+    <ol>
+      <li>Sem boletos elegíveis, mostra um atalho para gerar os boletos do mês (HU-24). Se existirem boletos gerados mas vencidos, a mensagem troca para "tratar boletos vencidos" (comportamento atual). <span class="ref">CA-3</span></li>
+    </ol>
+  </section>
+
 </div>
-<div class="flex-1 space-y-1">
-<a class="flex items-center px-6 py-3 text-on-surface-variant hover:bg-surface-container-high transition-colors" href="#">
-<span class="material-symbols-outlined mr-3" data-icon="dashboard">dashboard</span>
-<span class="font-body-md text-body-md">Dashboard</span>
-</a>
-<a class="flex items-center px-6 py-3 text-secondary font-bold border-r-4 border-secondary bg-surface-container-low transition-colors" href="#">
-<span class="material-symbols-outlined mr-3" data-icon="payments">payments</span>
-<span class="font-body-md text-body-md">Financials</span>
-</a>
-<a class="flex items-center px-6 py-3 text-on-surface-variant hover:bg-surface-container-high transition-colors" href="#">
-<span class="material-symbols-outlined mr-3" data-icon="description">description</span>
-<span class="font-body-md text-body-md">Contracts</span>
-</a>
-<a class="flex items-center px-6 py-3 text-on-surface-variant hover:bg-surface-container-high transition-colors" href="#">
-<span class="material-symbols-outlined mr-3" data-icon="corporate_fare">corporate_fare</span>
-<span class="font-body-md text-body-md">Entities</span>
-</a>
-<a class="flex items-center px-6 py-3 text-on-surface-variant hover:bg-surface-container-high transition-colors" href="#">
-<span class="material-symbols-outlined mr-3" data-icon="assessment">assessment</span>
-<span class="font-body-md text-body-md">Reports</span>
-</a>
-</div>
-<div class="px-6 pt-6 border-t border-outline-variant">
-<div class="flex items-center gap-3">
-<div class="w-8 h-8 rounded-full bg-primary-container flex items-center justify-center text-on-primary text-xs font-bold">RE</div>
-<div class="overflow-hidden">
-<p class="text-sm font-semibold truncate">Real Estate Admin</p>
-<p class="text-xs text-on-surface-variant truncate">Professional Plan</p>
-</div>
-</div>
-</div>
-</nav>
-<!-- TopAppBar -->
-<header class="fixed top-0 right-0 w-[calc(100%-16rem)] h-16 bg-surface-container-lowest border-b border-outline-variant shadow-sm flex justify-between items-center px-gutter z-10">
-<div class="flex items-center gap-4">
-<div class="relative">
-<span class="absolute inset-y-0 left-0 pl-3 flex items-center text-outline">
-<span class="material-symbols-outlined text-sm" data-icon="search">search</span>
-</span>
-<input class="bg-surface border-none text-body-md rounded-lg py-2 pl-10 pr-4 w-64 focus:ring-2 focus:ring-secondary/20" placeholder="Buscar contratos ou boletos..." type="text"/>
-</div>
-</div>
-<div class="flex items-center gap-6">
-<button class="text-on-surface-variant hover:text-secondary transition-transform active:scale-95">
-<span class="material-symbols-outlined" data-icon="notifications">notifications</span>
-</button>
-<button class="text-on-surface-variant hover:text-secondary transition-transform active:scale-95">
-<span class="material-symbols-outlined" data-icon="help">help</span>
-</button>
-<button class="text-on-surface-variant hover:text-secondary transition-transform active:scale-95">
-<span class="material-symbols-outlined" data-icon="settings">settings</span>
-</button>
-<div class="h-8 w-[1px] bg-outline-variant mx-2"></div>
-<div class="w-8 h-8 rounded-full bg-surface-variant"></div>
-</div>
-</header>
-<!-- Main Content -->
-<main class="ml-64 pt-16 min-h-screen bg-background">
-<div class="p-8 max-w-7xl mx-auto space-y-8">
-<!-- Breadcrumbs & Header -->
-<div class="flex flex-col md:flex-row md:items-end justify-between gap-4">
-<div>
-<nav class="flex text-label-md font-label-md text-on-surface-variant mb-2">
-<span class="hover:text-secondary cursor-pointer">Financeiro</span>
-<span class="mx-2">/</span>
-<span class="text-primary font-bold">Arquivos Remessa</span>
-</nav>
-<h2 class="font-headline-lg text-headline-lg text-primary">Gestão de Arquivos Remessa</h2>
-<p class="text-body-md text-on-surface-variant">Gere e controle o envio de arquivos CNAB para liquidação bancária.</p>
-</div>
-<div class="flex gap-3">
-<button class="px-4 py-2.5 border border-outline-variant text-primary font-semibold rounded hover:bg-surface-container-high transition-colors flex items-center gap-2">
-<span class="material-symbols-outlined text-[20px]" data-icon="filter_list">filter_list</span>
-                        Filtros Avançados
-                    </button>
-<button class="px-6 py-2.5 bg-primary text-on-primary font-semibold rounded hover:opacity-90 transition-all flex items-center gap-2">
-<span class="material-symbols-outlined text-[20px]" data-icon="file_upload">file_upload</span>
-                        Gerar Todos os Arquivos
-                    </button>
-</div>
-</div>
-<!-- Dashboard Summary Cards -->
-<div class="grid grid-cols-1 md:grid-cols-4 gap-6">
-<div class="bg-surface border border-surface-border p-6 rounded-xl card-shadow">
-<div class="flex items-center justify-between mb-4">
-<span class="p-2 bg-secondary/10 text-secondary rounded">
-<span class="material-symbols-outlined" data-icon="receipt_long">receipt_long</span>
-</span>
-<span class="text-xs font-bold text-success flex items-center gap-1">
-<span class="material-symbols-outlined text-[14px]" data-icon="trending_up">trending_up</span>
-                            12%
-                        </span>
-</div>
-<p class="text-label-md text-on-surface-variant font-label-md uppercase tracking-wider">Total Pendente</p>
-<h3 class="text-headline-md font-headline-md text-primary mt-1">452</h3>
-<p class="text-xs text-on-surface-variant mt-2">Boletos aguardando remessa</p>
-</div>
-<div class="bg-surface border border-surface-border p-6 rounded-xl card-shadow">
-<div class="flex items-center justify-between mb-4">
-<span class="p-2 bg-warning/10 text-warning rounded">
-<span class="material-symbols-outlined" data-icon="account_balance_wallet">account_balance_wallet</span>
-</span>
-<span class="text-xs font-bold text-on-surface-variant">Hoje</span>
-</div>
-<p class="text-label-md text-on-surface-variant font-label-md uppercase tracking-wider">Vlr. Total Acumulado</p>
-<h3 class="text-headline-md font-headline-md text-primary mt-1">R$ 842.150,00</h3>
-<p class="text-xs text-on-surface-variant mt-2">Volume financeiro total</p>
-</div>
-<div class="bg-surface border border-surface-border p-6 rounded-xl card-shadow">
-<div class="flex items-center justify-between mb-4">
-<span class="p-2 bg-primary/10 text-primary rounded">
-<span class="material-symbols-outlined" data-icon="account_balance">account_balance</span>
-</span>
-</div>
-<p class="text-label-md text-on-surface-variant font-label-md uppercase tracking-wider">Bancos Ativos</p>
-<h3 class="text-headline-md font-headline-md text-primary mt-1">03</h3>
-<p class="text-xs text-on-surface-variant mt-2">Itaú, Bradesco, Santander</p>
-</div>
-<div class="bg-surface border border-surface-border p-6 rounded-xl card-shadow relative overflow-hidden group">
-<div class="relative z-10">
-<div class="flex items-center justify-between mb-4">
-<span class="p-2 bg-error/10 text-error rounded">
-<span class="material-symbols-outlined" data-icon="event_busy">event_busy</span>
-</span>
-</div>
-<p class="text-label-md text-on-surface-variant font-label-md uppercase tracking-wider">Vencendo Hoje</p>
-<h3 class="text-headline-md font-headline-md text-primary mt-1">28</h3>
-<p class="text-xs text-error font-semibold mt-2">Ação urgente requerida</p>
-</div>
-</div>
-</div>
-<!-- Grouping by Bank Section -->
-<div class="space-y-4">
-<div class="flex items-center justify-between">
-<h4 class="font-headline-sm text-headline-sm text-primary">Arquivos por Instituição</h4>
-<span class="text-body-md text-on-surface-variant">Somente boletos não enviados com vencimento ≥ Hoje</span>
-</div>
-<div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-<!-- Bank Card: Itaú -->
-<div class="bg-surface border border-surface-border rounded-xl overflow-hidden card-shadow">
-<div class="bg-surface-container-low px-6 py-4 flex items-center justify-between border-b border-surface-border">
-<div class="flex items-center gap-4">
-<div class="w-10 h-10 rounded-lg bg-white flex items-center justify-center border border-outline-variant text-primary font-bold text-xs">341</div>
-<div>
-<h5 class="font-bold text-primary">Itaú Unibanco</h5>
-<p class="text-xs text-on-surface-variant uppercase tracking-widest font-bold">Layout CNAB 400</p>
-</div>
-</div>
-<span class="bg-primary-fixed text-on-primary-fixed-variant px-3 py-1 rounded-full text-label-md font-label-md">185 Boletos</span>
-</div>
-<div class="p-6 flex items-center justify-between">
-<div>
-<p class="text-label-md text-on-surface-variant uppercase">Vlr. Total</p>
-<p class="text-headline-sm font-headline-sm text-primary">R$ 342.900,00</p>
-</div>
-<button class="bg-secondary text-on-secondary px-5 py-2.5 rounded font-semibold hover:bg-secondary-container transition-all flex items-center gap-2 active:scale-95">
-<span class="material-symbols-outlined text-[20px]" data-icon="download">download</span>
-                                Gerar e Baixar
-                            </button>
-</div>
-</div>
-<!-- Bank Card: Bradesco -->
-<div class="bg-surface border border-surface-border rounded-xl overflow-hidden card-shadow">
-<div class="bg-surface-container-low px-6 py-4 flex items-center justify-between border-b border-surface-border">
-<div class="flex items-center gap-4">
-<div class="w-10 h-10 rounded-lg bg-white flex items-center justify-center border border-outline-variant text-primary font-bold text-xs">237</div>
-<div>
-<h5 class="font-bold text-primary">Bradesco</h5>
-<p class="text-xs text-on-surface-variant uppercase tracking-widest font-bold">Layout CNAB 240</p>
-</div>
-</div>
-<span class="bg-primary-fixed text-on-primary-fixed-variant px-3 py-1 rounded-full text-label-md font-label-md">267 Boletos</span>
-</div>
-<div class="p-6 flex items-center justify-between">
-<div>
-<p class="text-label-md text-on-surface-variant uppercase">Vlr. Total</p>
-<p class="text-headline-sm font-headline-sm text-primary">R$ 499.250,00</p>
-</div>
-<button class="bg-secondary text-on-secondary px-5 py-2.5 rounded font-semibold hover:bg-secondary-container transition-all flex items-center gap-2 active:scale-95">
-<span class="material-symbols-outlined text-[20px]" data-icon="download">download</span>
-                                Gerar e Baixar
-                            </button>
-</div>
-</div>
-</div>
-</div>
-<!-- Recent Activity Table -->
-<div class="bg-surface border border-surface-border rounded-xl card-shadow overflow-hidden">
-<div class="px-6 py-5 border-b border-surface-border flex items-center justify-between">
-<h4 class="font-bold text-primary">Histórico de Arquivos Gerados</h4>
-<button class="text-secondary font-semibold text-body-md hover:underline">Ver todos</button>
-</div>
-<div class="overflow-x-auto">
-<table class="w-full text-left">
-<thead>
-<tr class="bg-surface-container-low">
-<th class="px-6 py-3 text-label-md font-bold text-primary uppercase tracking-wider">Arquivo ID</th>
-<th class="px-6 py-3 text-label-md font-bold text-primary uppercase tracking-wider">Banco / Layout</th>
-<th class="px-6 py-3 text-label-md font-bold text-primary uppercase tracking-wider">Qtd. Boletos</th>
-<th class="px-6 py-3 text-label-md font-bold text-primary uppercase tracking-wider">Vlr. Total</th>
-<th class="px-6 py-3 text-label-md font-bold text-primary uppercase tracking-wider">Status</th>
-<th class="px-6 py-3 text-label-md font-bold text-primary uppercase tracking-wider text-right">Ações</th>
-</tr>
-</thead>
-<tbody class="divide-y divide-surface-border">
-<tr class="hover:bg-surface-container-lowest transition-colors">
-<td class="px-6 py-4"><div class="flex items-center gap-2"><span class="material-symbols-outlined text-on-surface-variant text-[18px]" data-icon="description">description</span><span class="font-mono-sm text-mono-sm">REM_20231027_001.txt</span></div></td>
-<td class="px-6 py-4"><p class="text-body-md font-semibold">Itaú CNAB 400</p><p class="text-xs text-on-surface-variant">27/10/2023 09:14</p></td>
-<td class="px-6 py-4 text-body-md">142</td>
-<td class="px-6 py-4 text-body-md font-semibold">R$ 212.000,00</td>
-<td class="px-6 py-4"><span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold bg-success/10 text-success"><span class="w-1.5 h-1.5 rounded-full bg-success mr-1.5"></span>Enviado ao Banco</span></td>
-<td class="px-6 py-4 text-right"><button class="p-2 text-on-surface-variant hover:text-secondary"><span class="material-symbols-outlined" data-icon="visibility">visibility</span></button><button class="p-2 text-on-surface-variant hover:text-secondary"><span class="material-symbols-outlined" data-icon="rebase_edit">rebase_edit</span></button></td>
-</tr>
-<tr class="hover:bg-surface-container-lowest transition-colors">
-<td class="px-6 py-4"><div class="flex items-center gap-2"><span class="material-symbols-outlined text-on-surface-variant text-[18px]" data-icon="description">description</span><span class="font-mono-sm text-mono-sm">REM_20231026_042.txt</span></div></td>
-<td class="px-6 py-4"><p class="text-body-md font-semibold">Bradesco CNAB 240</p><p class="text-xs text-on-surface-variant">26/10/2023 16:45</p></td>
-<td class="px-6 py-4 text-body-md">98</td>
-<td class="px-6 py-4 text-body-md font-semibold">R$ 156.400,00</td>
-<td class="px-6 py-4"><span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold bg-secondary/10 text-secondary"><span class="w-1.5 h-1.5 rounded-full bg-secondary mr-1.5"></span>Baixado</span></td>
-<td class="px-6 py-4 text-right"><button class="p-2 text-on-surface-variant hover:text-secondary"><span class="material-symbols-outlined" data-icon="visibility">visibility</span></button><button class="p-2 text-on-surface-variant hover:text-secondary"><span class="material-symbols-outlined" data-icon="cloud_upload">cloud_upload</span></button></td>
-</tr>
-<tr class="hover:bg-surface-container-lowest transition-colors">
-<td class="px-6 py-4"><div class="flex items-center gap-2"><span class="material-symbols-outlined text-on-surface-variant text-[18px]" data-icon="description">description</span><span class="font-mono-sm text-mono-sm">REM_20231026_015.txt</span></div></td>
-<td class="px-6 py-4"><p class="text-body-md font-semibold">Santander CNAB 240</p><p class="text-xs text-on-surface-variant">26/10/2023 10:22</p></td>
-<td class="px-6 py-4 text-body-md">24</td>
-<td class="px-6 py-4 text-body-md font-semibold">R$ 44.150,00</td>
-<td class="px-6 py-4"><span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold bg-outline-variant/20 text-on-surface-variant"><span class="w-1.5 h-1.5 rounded-full bg-outline-variant mr-1.5"></span>Gerado</span></td>
-<td class="px-6 py-4 text-right"><button class="p-2 text-on-surface-variant hover:text-secondary"><span class="material-symbols-outlined" data-icon="visibility">visibility</span></button><button class="p-2 text-on-surface-variant hover:text-secondary"><span class="material-symbols-outlined" data-icon="download">download</span></button></td>
-</tr>
-</tbody>
-</table>
-</div>
-<div class="p-4 bg-surface-container-lowest border-t border-surface-border text-center">
-<p class="text-xs text-on-surface-variant">Mostrando 3 de 156 arquivos gerados nos últimos 30 dias.</p>
-</div>
-</div>
-<!-- AI Confidence Hint -->
-<div class="bg-tertiary-fixed text-on-tertiary-fixed p-4 rounded-lg flex items-start gap-4">
-<span class="material-symbols-outlined text-warning" data-icon="auto_awesome">auto_awesome</span>
-<div>
-<h5 class="font-bold text-sm">IA Sugestão de Conciliação</h5>
-<p class="text-xs opacity-80">Detectamos que 12 boletos do banco Bradesco possuem inconsistências no endereço do sacado. Recomendamos revisão manual antes de gerar a remessa final.</p>
-</div>
-</div>
-</div>
-</main>
-</body></html>
+</body>
+</html>

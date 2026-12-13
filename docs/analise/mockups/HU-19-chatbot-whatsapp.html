@@ -1,0 +1,273 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HU-19 · Chatbot WhatsApp — Atendimento Automático ao Comprador</title>
+<link rel="stylesheet" href="assets/mockup.css">
+</head>
+<body>
+<div class="mk-doc">
+
+  <header class="mk-header">
+    <div>
+      <div class="mk-id">HU-19 · Notificações / WhatsApp</div>
+      <h1>Chatbot WhatsApp — Atendimento Automático ao Comprador</h1>
+      <div class="mk-meta">Modelo de tela <span class="mk-tag">proposta para validação</span>
+        <a href="../historias-usuario/HU-19.md">Abrir a HU</a><a href="index.html">Todos os modelos</a></div>
+    </div>
+  </header>
+
+  <ul class="mk-screens">
+    <li><a href="#t1">1. Início da conversa e menu</a></li>
+    <li><a href="#t2">2. 2ª via e boletos em atraso</a></li>
+    <li><a href="#t3">3. Comprovante e resumo</a></li>
+    <li><a href="#t4">4. Transferência para atendente</a></li>
+    <li><a href="#t5">5. Atendimentos (tela interna)</a></li>
+    <li><a href="#t6">6. CPF não encontrado e tempo esgotado</a></li>
+  </ul>
+
+  <!-- ═════════════ 1. Início da conversa ═════════════ -->
+  <div class="mk-screen" id="t1"><h2>1. Início da conversa e menu principal</h2><span class="mk-route">POST /notificacoes/webhook/evolution/</span></div>
+  <div class="phones">
+    <div class="phone" aria-label="Celular do comprador: número já cadastrado">
+      <div class="phone-bar"></div>
+      <div style="background:var(--ms-marinho);color:#fff;padding:10px 14px;font-weight:600;font-size:14px">Imobiliária Horizonte<br><span style="font-weight:400;font-size:11.5px;opacity:.85">conta comercial · respostas automáticas</span></div>
+      <div class="chat">
+        <div class="bubble me">oi<span class="hora">09:12</span></div>
+        <div class="bubble"><span class="pin">1</span>🏠 <strong>Gestão de Contratos</strong><br>Olá, Marcos! Como posso ajudar?<br><br>
+          1️⃣ 2ª via de boleto<br>2️⃣ Boletos em atraso<br>3️⃣ Enviar comprovante de pagamento<br>4️⃣ Meu resumo financeiro<br>0️⃣ Falar com atendente <span class="pin">2</span><br><br>
+          Responda com o <strong>número</strong> da opção.<span class="hora">09:12</span></div>
+        <div class="bubble me">segunda via<span class="hora">09:13</span></div>
+        <div class="bubble"><span class="pin">3</span>📋 <strong>Boletos disponíveis para 2ª via:</strong> …<span class="hora">09:13</span></div>
+      </div>
+    </div>
+
+    <div class="phone" aria-label="Celular do comprador: número desconhecido">
+      <div class="phone-bar"></div>
+      <div style="background:var(--ms-marinho);color:#fff;padding:10px 14px;font-weight:600;font-size:14px">Imobiliária Horizonte<br><span style="font-weight:400;font-size:11.5px;opacity:.85">conta comercial · respostas automáticas</span></div>
+      <div class="chat">
+        <div class="bubble me">Bom dia, preciso do boleto<span class="hora">10:02</span></div>
+        <div class="bubble"><span class="pin">4</span>Olá! 👋 Para acessar seus boletos, informe seu <strong>CPF</strong> (somente números):<span class="hora">10:02</span></div>
+        <div class="bubble me">12345678900<span class="hora">10:03</span></div>
+        <div class="bubble">🏠 <strong>Gestão de Contratos</strong><br>Olá, Juliana! Como posso ajudar?<br><br>1️⃣ 2ª via de boleto<br>2️⃣ Boletos em atraso<br>3️⃣ Enviar comprovante de pagamento<br>4️⃣ Meu resumo financeiro<br>0️⃣ Falar com atendente<span class="hora">10:03</span></div>
+        <div class="bubble me">voltar<span class="hora">10:04</span></div>
+        <div class="bubble"><span class="pin">5</span>🏠 Menu principal: responda <strong>1</strong>, <strong>2</strong>, <strong>3</strong>, <strong>4</strong> ou <strong>0</strong>.<span class="hora">10:04</span></div>
+      </div>
+    </div>
+  </div>
+  <section class="mk-notes">
+    <h3>Anotações</h3>
+    <ol>
+      <li>Número já cadastrado (E.164, ex.: <span class="mono">(31) 99999-0001 → +5531999990001</span>): o menu vem direto, sem pedir CPF. Mensagens enviadas pelo próprio sistema são ignoradas. <span class="ref">CA-1 · CA-2 · CA-5 · RN-05 · RN-06 · CT-01</span></li>
+      <li>Cinco opções fixas do menu, na ordem da HU. <span class="ref">CA-6</span></li>
+      <li>O comprador pode digitar o número ou palavras como "segunda via", "2a via", "boleto", "atraso", "comprovante", "paguei", "saldo", "resumo", "atendente". <span class="ref">CA-7 · CA-11 · CA-14 · CA-20 · CA-23</span></li>
+      <li>Número desconhecido: o bot pede o CPF; com o CPF encontrado, associa a conversa ao comprador e mostra o menu. <span class="ref">CA-3 · CA-4 · CT-02</span></li>
+      <li>"cancelar", "voltar", "sair" ou "menu" levam de volta ao menu principal em qualquer etapa. <span class="ref">RN-01</span></li>
+    </ol>
+  </section>
+
+  <!-- ═════════════ 2. 2ª via e atraso ═════════════ -->
+  <div class="mk-screen" id="t2"><h2>2. 2ª via de boleto e boletos em atraso</h2><span class="mk-route">estado AGUARDANDO_PARCELA_2VIA</span></div>
+  <div class="phones">
+    <div class="phone" aria-label="Fluxo de 2ª via">
+      <div class="phone-bar"></div>
+      <div style="background:var(--ms-marinho);color:#fff;padding:10px 14px;font-weight:600;font-size:14px">Imobiliária Horizonte</div>
+      <div class="chat">
+        <div class="bubble me">1<span class="hora">09:13</span></div>
+        <div class="bubble">📋 <strong>Boletos disponíveis para 2ª via:</strong><br><br>
+          1. ⚠️ Parcela 24 — Venc. 30/11/2026 — R$ 850,00<br>
+          2. 📅 Parcela 25 — Venc. 30/12/2026 — R$ 850,00<br>
+          3. 📅 Parcela 26 — Venc. 30/01/2027 — R$ 850,00 <span class="pin">1</span><br><br>
+          Qual parcela deseja? Responda com o <strong>número</strong>. (<strong>0</strong> para voltar)<span class="hora">09:13</span></div>
+        <div class="bubble me">1<span class="hora">09:14</span></div>
+        <div class="bubble"><span class="pin">2</span>✅ <strong>2ª Via — Parcela 24</strong><br>📋 Linha digitável:<br><span class="mono" style="font-size:11px">10499.12345 67890.123456 78901.234567 8 12345000087125</span><br>📅 Vencimento: 15/12/2026<br>💰 Valor: R$ 871,25<span class="hora">09:14</span></div>
+        <div class="bubble"><span class="pin">3</span>📄 <strong>boleto_parcela_24.pdf</strong><br><span class="muted small">PDF · 1 página</span><span class="hora">09:14</span></div>
+      </div>
+    </div>
+
+    <div class="phone" aria-label="Fluxo de boletos em atraso">
+      <div class="phone-bar"></div>
+      <div style="background:var(--ms-marinho);color:#fff;padding:10px 14px;font-weight:600;font-size:14px">Imobiliária Horizonte</div>
+      <div class="chat">
+        <div class="bubble me">atraso<span class="hora">09:20</span></div>
+        <div class="bubble"><span class="pin">4</span>⚠️ <strong>Boletos em atraso (valores de hoje, 15/12/2026):</strong><br><br>
+          1. Parcela 24 — Venc. 30/11/2026 (15 dias)<br>
+          &nbsp;&nbsp; Principal: R$ 850,00<br>
+          &nbsp;&nbsp; Juros (1% ao mês, 15 dias): R$ 4,25<br>
+          &nbsp;&nbsp; Multa (2%): R$ 17,00<br>
+          &nbsp;&nbsp; <strong>Total hoje: R$ 871,25</strong><br><br>
+          Responda com o <strong>número</strong> para receber a 2ª via. (<strong>0</strong> para voltar)<span class="hora">09:20</span></div>
+        <div class="bubble me">1<span class="hora">09:21</span></div>
+        <div class="bubble">✅ <strong>2ª Via — Parcela 24</strong> … <span class="muted small">(segue como na 2ª via)</span><span class="hora">09:21</span></div>
+        <div class="bubble me">2<span class="hora">09:22</span></div>
+        <div class="bubble"><span class="pin">5</span>Opção inválida. Escolha de <strong>1</strong> a <strong>1</strong> ou <strong>0</strong> para voltar.<span class="hora">09:22</span></div>
+      </div>
+    </div>
+  </div>
+  <section class="mk-notes">
+    <h3>Anotações</h3>
+    <ol>
+      <li>Lista até 5 parcelas pendentes e vencidas, com vencimento e valor; ⚠️ marca as vencidas. <span class="ref">CA-8</span></li>
+      <li>A 2ª via é gerada na hora, com encargos calculados para hoje (R$ 850,00 + R$ 4,25 + R$ 17,00 = R$ 871,25) — não reaproveita o PDF antigo. <span class="ref">CA-9 · RN-03 · CT-03</span></li>
+      <li>O PDF do boleto vai como anexo logo depois do texto com a linha digitável. <span class="ref">CA-10 · CT-03</span></li>
+      <li>Encargos pro rata: 1% ao mês × 15/30 dias = 0,5% de juros; multa de 2%. A HU pede principal, juros, multa e total em linhas separadas; hoje o bot mostra "Juros + Multa" numa linha só. <span class="ref">CA-12 · CA-13 · CT-04</span> <span class="novo">PROPOSTA</span></li>
+      <li>Número fora da lista: o bot repete as opções válidas e mantém a etapa. <span class="ref">CA-13</span></li>
+    </ol>
+  </section>
+
+  <!-- ═════════════ 3. Comprovante e resumo ═════════════ -->
+  <div class="mk-screen" id="t3"><h2>3. Envio de comprovante e resumo financeiro</h2><span class="mk-route">estados AGUARDANDO_PARCELA_COMP → AGUARDANDO_COMPROVANTE</span></div>
+  <div class="phones">
+    <div class="phone" aria-label="Envio de comprovante">
+      <div class="phone-bar"></div>
+      <div style="background:var(--ms-marinho);color:#fff;padding:10px 14px;font-weight:600;font-size:14px">Imobiliária Horizonte</div>
+      <div class="chat">
+        <div class="bubble me">paguei<span class="hora">14:05</span></div>
+        <div class="bubble"><span class="pin">1</span>📎 <strong>Comprovante de Pagamento</strong><br>A qual parcela este comprovante se refere?<br><br>1. Parcela 24 — Venc. 30/11/2026 — R$ 850,00<br>2. Parcela 25 — Venc. 30/12/2026 — R$ 850,00<br><br>Responda com o <strong>número</strong>.<span class="hora">14:05</span></div>
+        <div class="bubble me">1<span class="hora">14:06</span></div>
+        <div class="bubble">Agora envie a <strong>imagem</strong> ou <strong>PDF</strong> do comprovante de pagamento:<span class="hora">14:06</span></div>
+        <div class="bubble me">🖼 comprovante.jpg<span class="hora">14:07</span></div>
+        <div class="bubble"><span class="pin">2</span>✅ Comprovante recebido! Nossa equipe confirmará em até 1 dia útil.<span class="hora">14:07</span></div>
+      </div>
+    </div>
+
+    <div class="phone" aria-label="Resumo financeiro">
+      <div class="phone-bar"></div>
+      <div style="background:var(--ms-marinho);color:#fff;padding:10px 14px;font-weight:600;font-size:14px">Imobiliária Horizonte</div>
+      <div class="chat">
+        <div class="bubble me">4<span class="hora">14:10</span></div>
+        <div class="bubble"><span class="pin">3</span>📊 <strong>Contrato VV-0187</strong> — Residencial Vale Verde, Qd. 3 Lt. 12<br>
+          ✅ Pagas: 23 de 120<br>
+          💰 Total pago: R$ 19.550,00<br>
+          📅 Próx. venc.: 30/12/2026 — R$ 850,00<br>
+          ⚠️ Em atraso: 1 parcela(s)<br>
+          📈 Progresso: 19%<span class="hora">14:10</span></div>
+      </div>
+    </div>
+  </div>
+  <section class="mk-notes">
+    <h3>Anotações</h3>
+    <ol>
+      <li>Pode começar por "3", "comprovante", "paguei" ou mandando a imagem/PDF direto; o bot pergunta a parcela antes de receber o arquivo. <span class="ref">CA-14 · CA-15</span></li>
+      <li>O arquivo fica guardado na parcela e entra na fila de comprovantes a conferir; a equipe recebe aviso interno e e-mail. A baixa nunca é automática: alguém da imobiliária aprova. <span class="ref">CA-16 a CA-19 · RN-04 · CT-05</span></li>
+      <li>Resumo por contrato: 23 × R$ 850,00 = R$ 19.550,00 pagos; 23/120 = 19%. <span class="ref">CA-21 · CA-22</span></li>
+    </ol>
+  </section>
+
+  <!-- ═════════════ 4. Transferência ═════════════ -->
+  <div class="mk-screen" id="t4"><h2>4. Transferência para atendimento humano</h2><span class="mk-route">opção 0 · estado proposto AGUARDANDO_ATENDENTE / EM_ATENDIMENTO</span></div>
+  <div class="phones">
+    <div class="phone" aria-label="Pedido de atendente">
+      <div class="phone-bar"></div>
+      <div style="background:var(--ms-marinho);color:#fff;padding:10px 14px;font-weight:600;font-size:14px">Imobiliária Horizonte<br><span style="font-weight:400;font-size:11.5px;opacity:.85">aguardando atendente</span></div>
+      <div class="chat">
+        <div class="bubble me">0<span class="hora">15:30</span></div>
+        <div class="bubble"><span class="pin">1</span>👤 Solicitação enviada! Um atendente entrará em contato em breve.<br><br>Enquanto isso, as respostas automáticas ficam pausadas.<span class="hora">15:30</span></div>
+        <div class="bubble me">atendente<span class="hora">15:34</span></div>
+        <div class="bubble"><span class="pin">2</span>⏳ Seu pedido de atendimento já está na fila desde 15:30. Não é preciso pedir de novo.<span class="hora">15:34</span></div>
+        <div class="bubble me">quero negociar a parcela atrasada<span class="hora">15:35</span></div>
+        <div class="bubble" style="background:#EFF4FF"><span class="pin">3</span><strong>Ana Souza</strong> (Imobiliária Horizonte) assumiu o atendimento.<br>Olá, Marcos! Vi sua mensagem, vamos ver as opções para a parcela 24.<span class="hora">15:41</span></div>
+        <div class="bubble me">1<span class="hora">15:42</span></div>
+        <div class="bubble" style="background:#EFF4FF"><span class="pin">4</span><strong>Ana Souza:</strong> Pode me dizer se prefere pagar à vista ou dividir?<span class="hora">15:43</span></div>
+      </div>
+    </div>
+  </div>
+  <section class="mk-notes">
+    <h3>Anotações</h3>
+    <ol>
+      <li>"0", "atendente", "humano" ou "falar com" abre <strong>uma</strong> solicitação de atendimento, avisa a equipe por e-mail e pausa as respostas automáticas. Hoje o bot só envia o e-mail; a pausa e a situação da conversa são proposta. <span class="ref">CA-23</span> <span class="novo">PROPOSTA</span></li>
+      <li>Pedir de novo não cria segunda solicitação: o bot informa que já está na fila. <span class="ref">Cenário de revisão HU-19</span> <span class="novo">PROPOSTA</span></li>
+      <li>Quando um atendente assume na tela interna (tela 5), o comprador é avisado de quem o atende. Texto exato da mensagem: a definir. <span class="novo">PROPOSTA</span></li>
+      <li>Durante o atendimento humano, "1", "menu" etc. não disparam o bot; a mensagem vai só para o atendente. Como o bot volta (atendente encerra ou tempo sem resposta): a definir — o modelo mostra o encerramento manual na tela 5. <span class="ref">Cenário de revisão HU-19</span> <span class="novo">PROPOSTA</span></li>
+    </ol>
+  </section>
+
+  <!-- ═════════════ 5. Tela interna ═════════════ -->
+  <div class="mk-screen" id="t5"><h2>5. Atendimentos WhatsApp (tela interna)</h2><span class="mk-route">GET /notificacoes/whatsapp/atendimentos/ (proposta)</span></div>
+  <div class="app">
+    <nav class="app-nav">
+      <span class="brand"><img src="assets/ms-simbolo-claro.svg" alt="">Gestão de Contratos</span>
+      <span class="item caret">Cobrança</span>
+      <span class="item caret">Financeiro</span>
+      <span class="item caret">Contratos</span>
+      <span class="item caret">Cadastros</span>
+      <span class="item active caret">Notificações</span>
+      <span class="item caret">Ana Souza</span>
+    </nav>
+    <div class="app-body">
+      <div class="breadcrumb"><span>Notificações</span><span>WhatsApp</span><span>Atendimentos</span></div>
+      <div class="page-head">
+        <div><h1>Atendimentos WhatsApp</h1><p>Conversas em que o comprador pediu para falar com uma pessoa.</p></div>
+        <div class="actions"><button class="btn">Comprovantes a conferir (3) <span class="pin">1</span></button><button class="btn">Configuração do WhatsApp</button></div>
+      </div>
+      <div class="grid g-3">
+        <div class="kpi atencao"><div class="label">Aguardando atendente</div><div class="value">2</div><div class="sub">mais antigo há 11 min</div></div>
+        <div class="kpi destaque"><div class="label">Em atendimento</div><div class="value">1</div><div class="sub">respostas automáticas pausadas</div></div>
+        <div class="kpi"><div class="label">Encerrados hoje</div><div class="value">4</div></div>
+      </div>
+      <div class="card" style="margin-top:16px">
+        <div class="card-head"><h3>Fila de atendimento <span class="pin">2</span></h3><span class="small muted">Imobiliária Horizonte</span></div>
+        <div class="table-wrap">
+          <table class="table">
+            <thead><tr><th>Comprador</th><th>WhatsApp</th><th>Situação</th><th>Desde</th><th>Responsável</th><th class="right">Ações</th></tr></thead>
+            <tbody>
+              <tr><td class="strong">Paulo Henrique Matos</td><td class="mono">+55 31 9••••-0412</td><td><span class="badge b-warn">Aguardando atendente</span></td><td>15/12/2026 15:19</td><td class="muted">—</td><td class="right"><button class="btn btn-sm btn-primary">Assumir</button> <span class="pin">3</span></td></tr>
+              <tr><td class="strong">Número não identificado</td><td class="mono">+55 31 9••••-0999</td><td><span class="badge b-warn">Aguardando atendente</span></td><td>15/12/2026 15:27</td><td class="muted">—</td><td class="right"><button class="btn btn-sm btn-primary">Assumir</button></td></tr>
+              <tr class="sel"><td class="strong">Marcos Ribeiro</td><td class="mono">+55 31 9••••-0001</td><td><span class="badge b-azul">Em atendimento</span></td><td>15/12/2026 15:30</td><td>Ana Souza</td><td class="right"><button class="btn btn-sm">Abrir conversa</button> <button class="btn btn-sm btn-danger">Encerrar e devolver ao bot</button> <span class="pin">4</span></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+  <section class="mk-notes">
+    <h3>Anotações</h3>
+    <ol>
+      <li>A fila de comprovantes já existe, mas só no painel administrativo do Django; o atalho aqui é proposta. <span class="ref">CA-17 · RN-04 · C-11</span> <span class="novo">PROPOSTA</span></li>
+      <li>Tela nova: hoje o pedido de atendente só gera e-mail. Uma linha por conversa com solicitação aberta; o número aparece mascarado. <span class="ref">Proposta para validação HU-19</span> <span class="novo">PROPOSTA</span></li>
+      <li>"Assumir" muda a situação para "Em atendimento", registra o responsável e avisa o comprador (tela 4, nota 3). Se dois atendentes clicarem juntos, vale o primeiro. <span class="novo">PROPOSTA</span></li>
+      <li>"Encerrar e devolver ao bot" fecha a solicitação e reativa as respostas automáticas. Onde o atendente digita as respostas (aqui ou no próprio WhatsApp da imobiliária): a definir. <span class="novo">PROPOSTA</span></li>
+    </ol>
+  </section>
+
+  <!-- ═════════════ 6. Erros ═════════════ -->
+  <div class="mk-screen" id="t6"><h2>6. CPF não encontrado e tempo esgotado</h2><span class="mk-route">estado AGUARDANDO_CPF · limpar_sessoes_whatsapp</span></div>
+  <div class="phones">
+    <div class="phone" aria-label="CPF não encontrado">
+      <div class="phone-bar"></div>
+      <div style="background:var(--ms-marinho);color:#fff;padding:10px 14px;font-weight:600;font-size:14px">Imobiliária Horizonte</div>
+      <div class="chat">
+        <div class="bubble">Olá! 👋 Para acessar seus boletos, informe seu <strong>CPF</strong> (somente números):<span class="hora">11:00</span></div>
+        <div class="bubble me">111222333<span class="hora">11:01</span></div>
+        <div class="bubble"><span class="pin">1</span>CPF não encontrado (1/3). Informe apenas os 11 dígitos do CPF:<span class="hora">11:01</span></div>
+        <div class="bubble me">98765432100<span class="hora">11:02</span></div>
+        <div class="bubble">CPF não encontrado (2/3). Informe apenas os 11 dígitos do CPF:<span class="hora">11:02</span></div>
+        <div class="bubble me">98765432199<span class="hora">11:02</span></div>
+        <div class="bubble">CPF não encontrado. Entre em contato com a imobiliária para suporte.<span class="hora">11:02</span></div>
+      </div>
+    </div>
+    <div class="phone" aria-label="Tempo esgotado">
+      <div class="phone-bar"></div>
+      <div style="background:var(--ms-marinho);color:#fff;padding:10px 14px;font-weight:600;font-size:14px">Imobiliária Horizonte</div>
+      <div class="chat">
+        <div class="bubble">📋 <strong>Boletos disponíveis para 2ª via:</strong> …<br>Qual parcela deseja?<span class="hora">16:00</span></div>
+        <div class="bubble me">1<span class="hora">16:25</span></div>
+        <div class="bubble"><span class="pin">2</span>⏱ Sua sessão expirou por inatividade.<br>Digite <strong>olá</strong> para começar novamente.<span class="hora">16:25</span></div>
+        <div class="bubble me">olá<span class="hora">16:45</span></div>
+        <div class="bubble"><span class="pin">3</span>🏠 <strong>Gestão de Contratos</strong><br>Olá, Marcos! Como posso ajudar? …<span class="hora">16:45</span></div>
+      </div>
+    </div>
+  </div>
+  <section class="mk-notes">
+    <h3>Anotações</h3>
+    <ol>
+      <li>Até 3 tentativas de CPF; na terceira falha a conversa é encerrada com orientação para procurar a imobiliária. <span class="ref">RN-02</span></li>
+      <li>Passados 20 minutos sem resposta, a próxima mensagem do comprador recebe o aviso de sessão expirada (o aviso sai quando ele volta a escrever, não no minuto 20). <span class="ref">CA-26 · C-14</span></li>
+      <li>Sessões paradas há mais de 30 minutos são apagadas pela rotina de limpeza; a próxima mensagem recomeça da identificação. Se a conversa estiver com atendente humano, a limpeza não deve apagá-la: a definir. <span class="ref">CA-25 · CT-06</span></li>
+    </ol>
+  </section>
+
+</div>
+</body>
+</html>

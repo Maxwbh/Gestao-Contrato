@@ -1,0 +1,230 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HU-11 · Rescisão contratual</title>
+<link rel="stylesheet" href="assets/mockup.css">
+</head>
+<body>
+<div class="mk-doc">
+
+  <header class="mk-header">
+    <div>
+      <div class="mk-id">HU-11 · Contratos</div>
+      <h1>Calcular rescisão contratual</h1>
+      <div class="mk-meta">Modelo de tela <span class="mk-tag">proposta para validação</span>
+        <a href="../historias-usuario/HU-11.md">Abrir a HU</a><a href="index.html">Todos os modelos</a></div>
+    </div>
+  </header>
+
+  <ul class="mk-screens">
+    <li><a href="#t1">1. Simular</a></li>
+    <li><a href="#t2">2. Aprovar</a></li>
+    <li><a href="#t3">3. Efetivar</a></li>
+    <li><a href="#t4">4. Pagamento após a simulação</a></li>
+  </ul>
+
+  <!-- ═══════════════ 1. Simular ═══════════════ -->
+  <div class="mk-screen" id="t1"><h2>1. Simular a rescisão</h2><span class="mk-route">GET · POST /contratos/&lt;hid&gt;/rescisao/</span></div>
+  <div class="app">
+    <nav class="app-nav">
+      <span class="brand"><img src="assets/ms-simbolo-claro.svg" alt="">Gestão de Contratos</span>
+      <span class="item caret">Cobrança</span>
+      <span class="item caret">Financeiro</span>
+      <span class="item active caret">Contratos</span>
+      <span class="item caret">Cadastros</span>
+      <span class="item caret">Notificações</span>
+      <span class="item caret">Ana Souza</span>
+    </nav>
+    <div class="app-body">
+      <div class="breadcrumb"><span>Contratos</span><span>VV-2024-018</span><span>Rescisão</span></div>
+      <div class="page-head">
+        <div><h1>Rescisão do contrato</h1><p>VV-2024-018 · Fernando Gomes Batista · Quadra 6, Lote 3 · <span class="badge b-azul">Ativo</span> · assinado em 10/12/2024</p></div>
+        <div class="actions"><button class="btn">Voltar ao contrato</button></div>
+      </div>
+      <div class="stepper" aria-label="Etapas da rescisão"><div class="step current"><span class="n">1</span>Simular</div><div class="step"><span class="n">2</span>Aprovar</div><div class="step"><span class="n">3</span>Efetivar</div> </div>
+
+      <div class="filters">
+        <div class="field"><label for="drs">Data da rescisão <span class="req">*</span></label><input class="input" id="drs" value="10/12/2026"></div>
+        <button class="btn btn-danger">Calcular <span class="pin">1</span></button>
+      </div>
+
+      <div class="split">
+        <div class="card">
+          <div class="card-head"><h3>Simulação RS-2026-0007 · referência 10/12/2026</h3><span class="badge b-warn">Simulação</span></div>
+          <div class="card-body">
+            <h4 class="ok" style="margin-bottom:4px">Pago pelo comprador</h4>
+            <table class="calc" style="margin-bottom:14px">
+              <tr><td>Entrada paga</td><td>R$ 8.000,00</td></tr>
+              <tr><td>Parcelas pagas (24)</td><td>R$ 42.000,00</td></tr>
+              <tr><td>Intermediárias pagas</td><td>R$ 0,00</td></tr>
+              <tr class="total"><td>Total pago</td><td>R$ 50.000,00</td></tr>
+            </table>
+            <h4 class="err" style="margin-bottom:4px">Retenções sobre o saldo devedor de R$ 100.000,00 <span class="pin">2</span></h4>
+            <table class="calc">
+              <tr><td>Fruição (0,5% ao mês × 24 meses)</td><td>− R$ 12.000,00</td></tr>
+              <tr><td>Multa penal (10%)</td><td>− R$ 10.000,00</td></tr>
+              <tr><td>Despesas administrativas (12%)</td><td>− R$ 12.000,00</td></tr>
+              <tr class="total"><td>Total de retenções</td><td>R$ 34.000,00</td></tr>
+            </table>
+          </div>
+        </div>
+        <div class="stack">
+          <div class="kpi sucesso"><div class="label">Valor a devolver</div><div class="value">R$ 16.000,00</div><div class="sub">R$ 50.000,00 − R$ 34.000,00</div></div>
+          <div class="alert a-err" style="margin:0"><span class="ico">⚖</span><div><strong>Lei 13.786/2018, art. 67-A, §2º.</strong> Multa + despesas (R$ 22.000,00) passam do limite de 25% do valor pago (R$ 12.500,00). Com o limite legal, a devolução seria <strong>R$ 25.500,00</strong>. <span class="pin">3</span></div></div>
+          <p class="small muted">Percentuais deste contrato em <a href="#">Editar contrato</a>.</p>
+          <button class="btn btn-primary">Enviar para aprovação <span class="pin">4</span></button>
+        </div>
+      </div>
+    </div>
+  </div>
+  <section class="mk-notes">
+    <h3>Anotações</h3>
+    <ol>
+      <li>“Calcular” envia direto, sem diálogo de confirmação. O resultado fica na tela até a próxima ação, sem sumir sozinho. <span class="ref">CA-2 · CA-3 · CA-4 · RN-05 · CT-03 · CT-04</span></li>
+      <li>Detalhamento completo do cálculo, com os percentuais do contrato (padrão 0,5%/mês, 10% e 12%). A fruição acompanha os meses ocupados. Se as retenções forem maiores que o total pago, aparece “As retenções superam o valor pago. Não há valor a devolver.” e a devolução fica em R$ 0,00. <span class="ref">CA-5 · CA-6 · RN-01 · RN-03 · RN-04 · CT-01 · CT-02 · CT-05</span></li>
+      <li>O alerta do limite legal já existe na tela atual. <span class="ref">Tela atual</span></li>
+      <li>A simulação ganha número e guarda os pagamentos considerados. Ela continua só informativa e não altera o contrato. Hoje o cálculo não é guardado. <span class="ref">CA-7 · Proposta HU-11</span> <span class="novo">PROPOSTA</span></li>
+    </ol>
+  </section>
+
+  <!-- ═══════════════ 2. Aprovar ═══════════════ -->
+  <div class="mk-screen" id="t2"><h2>2. Aprovar a simulação</h2><span class="mk-route">GET (rota a definir) · RS-2026-0007</span></div>
+  <div class="app">
+    <nav class="app-nav">
+      <span class="brand"><img src="assets/ms-simbolo-claro.svg" alt="">Gestão de Contratos</span>
+      <span class="item caret">Cobrança</span>
+      <span class="item caret">Financeiro</span>
+      <span class="item active caret">Contratos</span>
+      <span class="item caret">Cadastros</span>
+      <span class="item caret">Notificações</span>
+      <span class="item caret">Carlos Mendes</span>
+    </nav>
+    <div class="app-body">
+      <div class="breadcrumb"><span>Contratos</span><span>VV-2024-018</span><span>Rescisão RS-2026-0007</span></div>
+      <div class="stepper" aria-label="Etapas da rescisão"><div class="step done"><span class="n">✓</span>Simular</div><div class="step current"><span class="n">2</span>Aprovar</div><div class="step"><span class="n">3</span>Efetivar</div></div>
+      <div class="split">
+        <div class="card">
+          <div class="card-head"><h3>Resumo para aprovação</h3></div>
+          <div class="card-body">
+            <dl class="dl">
+              <dt>Contrato</dt><dd>VV-2024-018 · Fernando Gomes Batista</dd>
+              <dt>Data da rescisão</dt><dd>10/12/2026</dd>
+              <dt>Total pago</dt><dd>R$ 50.000,00 (entrada + 24 parcelas)</dd>
+              <dt>Total de retenções</dt><dd>R$ 34.000,00</dd>
+              <dt>Pagamentos considerados</dt><dd>até a parcela 24 · último em 09/12/2026 <span class="pin">1</span></dd>
+            </dl>
+            <hr>
+            <fieldset style="border:0;margin:0;padding:0">
+              <legend class="small strong">Valor a devolver <span class="pin">2</span></legend>
+              <label class="check"><input type="radio" name="val"> Pelas cláusulas do contrato · R$ 16.000,00</label>
+              <label class="check"><input type="radio" name="val"> Com o limite da Lei 13.786/2018 · R$ 25.500,00</label>
+            </fieldset>
+            <div class="field" style="margin-top:12px"><label for="obs">Observação</label><textarea class="textarea" id="obs">Termo de distrato assinado pelas partes em 10/12/2026.</textarea></div>
+          </div>
+          <div class="card-foot"><button class="btn btn-danger">Devolver para nova simulação</button><button class="btn btn-success">Aprovar</button></div>
+        </div>
+        <div class="card">
+          <div class="card-head"><h3>Andamento</h3></div>
+          <div class="card-body">
+            <ul class="timeline">
+              <li><div class="quando">10/12/2026 16:05 · Ana Souza</div>Simulação RS-2026-0007 calculada</li>
+              <li><div class="quando">10/12/2026 16:07 · Ana Souza</div>Enviada para aprovação</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <section class="mk-notes">
+    <h3>Anotações</h3>
+    <ol>
+      <li>A aprovação mostra quais pagamentos entraram na conta, para o sistema perceber se algo mudou depois. <span class="ref">Proposta HU-11</span> <span class="novo">PROPOSTA</span></li>
+      <li>Quando há alerta do limite legal, quem aprova escolhe o valor. A regra, e o perfil que pode aprovar, estão <strong>a definir</strong>. Aqui mostramos a opção mais simples: escolha explícita com observação. <span class="ref">Proposta HU-11</span> <span class="novo">PROPOSTA</span></li>
+    </ol>
+  </section>
+
+  <!-- ═══════════════ 3. Efetivar ═══════════════ -->
+  <div class="mk-screen" id="t3"><h2>3. Efetivar a rescisão aprovada</h2><span class="mk-route">POST (rota a definir) · diálogo</span></div>
+  <div class="app">
+    <nav class="app-nav">
+      <span class="brand"><img src="assets/ms-simbolo-claro.svg" alt="">Gestão de Contratos</span>
+      <span class="item caret">Cobrança</span>
+      <span class="item caret">Financeiro</span>
+      <span class="item active caret">Contratos</span>
+      <span class="item caret">Cadastros</span>
+      <span class="item caret">Notificações</span>
+      <span class="item caret">Ana Souza</span>
+    </nav>
+    <div class="app-body">
+      <div class="stepper" aria-label="Etapas da rescisão"><div class="step done"><span class="n">✓</span>Simular</div><div class="step done"><span class="n">✓</span>Aprovar</div><div class="step current"><span class="n">3</span>Efetivar</div></div>
+      <div class="modal-stage">
+        <div class="modal" role="dialog" aria-labelledby="t3-tit">
+          <div class="modal-head"><h3 id="t3-tit">Efetivar rescisão do contrato VV-2024-018?</h3><span class="muted">✕</span></div>
+          <div class="modal-body">
+            <dl class="dl" style="margin-bottom:12px">
+              <dt>Simulação</dt><dd>RS-2026-0007 · aprovada por Carlos Mendes em 11/12/2026</dd>
+              <dt>Valor a devolver</dt><dd>R$ 25.500,00</dd>
+              <dt>Pagamentos</dt><dd><span class="ok">✓ sem mudança desde a simulação</span> <span class="pin">1</span></dd>
+            </dl>
+            <p class="small strong">O que vai acontecer <span class="pin">2</span></p>
+            <ul class="small" style="margin:0 0 8px;padding-left:18px">
+              <li>O contrato passa para <strong>Cancelado</strong>.</li>
+              <li>As parcelas e boletos em aberto deixam de ser cobrados <span class="muted">(forma a definir)</span>.</li>
+              <li>O lote volta a ficar disponível <span class="muted">(a definir)</span>.</li>
+            </ul>
+            <div class="alert a-warn" style="margin:0"><span class="ico">⚠</span><div>Esta ação não pode ser desfeita por aqui.</div></div>
+          </div>
+          <div class="modal-foot"><button class="btn">Voltar</button><button class="btn btn-danger">Efetivar rescisão</button></div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <section class="mk-notes">
+    <h3>Anotações</h3>
+    <ol>
+      <li>Antes de efetivar, o sistema confere se os pagamentos são os mesmos da simulação aprovada. <span class="ref">Proposta HU-11</span> <span class="novo">PROPOSTA</span></li>
+      <li>A efetivação é a única etapa que altera o contrato. A HU não detalha os efeitos. Estão <strong>a definir</strong>: o nome da situação final (hoje existe “Cancelado”), o destino das parcelas e boletos em aberto, a liberação do lote e o registro da devolução. <span class="ref">CA-7 · Proposta HU-11</span> <span class="novo">PROPOSTA</span></li>
+    </ol>
+  </section>
+
+  <!-- ═══════════════ 4. Bloqueio ═══════════════ -->
+  <div class="mk-screen" id="t4"><h2>4. Variante: pagamento registrado depois da simulação</h2><span class="mk-route">GET (rota a definir) · RS-2026-0007</span></div>
+  <div class="app">
+    <nav class="app-nav">
+      <span class="brand"><img src="assets/ms-simbolo-claro.svg" alt="">Gestão de Contratos</span>
+      <span class="item caret">Cobrança</span>
+      <span class="item caret">Financeiro</span>
+      <span class="item active caret">Contratos</span>
+      <span class="item caret">Cadastros</span>
+      <span class="item caret">Notificações</span>
+      <span class="item caret">Ana Souza</span>
+    </nav>
+    <div class="app-body">
+      <div class="stepper" aria-label="Etapas da rescisão"><div class="step done"><span class="n">✓</span>Simular</div><div class="step done"><span class="n">✓</span>Aprovar</div><div class="step current"><span class="n">3</span>Efetivar</div></div>
+      <div class="alert a-err"><span class="ico">✕</span><div><strong>Os pagamentos mudaram depois da simulação.</strong> Refaça o cálculo e envie para nova aprovação antes de efetivar. <span class="pin">1</span></div></div>
+      <div class="compare" style="margin-bottom:16px">
+        <div>
+          <h3>Na simulação (10/12/2026)</h3>
+          <dl class="dl"><dt>Parcelas pagas</dt><dd>24</dd><dt>Total pago</dt><dd>R$ 50.000,00</dd></dl>
+        </div>
+        <div>
+          <h3>Hoje (13/12/2026)</h3>
+          <dl class="dl"><dt>Parcelas pagas</dt><dd>25</dd><dt>Total pago</dt><dd>R$ 51.750,00</dd><dt>Novo pagamento</dt><dd>Parcela 25 · R$ 1.750,00 · 12/12/2026</dd></dl>
+        </div>
+      </div>
+      <div class="actions"><button class="btn btn-danger" disabled>Efetivar rescisão</button><button class="btn btn-primary">Refazer simulação <span class="pin">2</span></button></div>
+    </div>
+  </div>
+  <section class="mk-notes">
+    <h3>Anotações</h3>
+    <ol>
+      <li>A simulação antiga não pode ser efetivada se houver pagamento novo (ou estorno) depois dela. O botão “Efetivar” fica desabilitado. <span class="ref">Cenário de revisão HU-11</span> <span class="novo">PROPOSTA</span></li>
+      <li>Refazer abre a etapa 1 com a mesma data de rescisão e gera uma nova simulação, que volta para aprovação. A RS-2026-0007 fica no histórico como “substituída”. <span class="ref">Proposta HU-11</span> <span class="novo">PROPOSTA</span></li>
+    </ol>
+  </section>
+
+</div>
+</body>
+</html>

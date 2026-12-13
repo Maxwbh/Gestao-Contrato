@@ -1,0 +1,205 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HU-16 · Arquivos do banco (CNAB)</title>
+<link rel="stylesheet" href="assets/mockup.css">
+</head>
+<body>
+<div class="mk-doc">
+
+  <header class="mk-header">
+    <div>
+      <div class="mk-id">HU-16 · Financeiro / CNAB</div>
+      <h1>CNAB: histórico de remessas e retornos</h1>
+      <div class="mk-meta">Modelo de tela <span class="mk-tag">proposta para validação</span>
+        <a href="../historias-usuario/HU-16.md">Abrir a HU</a><a href="index.html">Todos os modelos</a></div>
+    </div>
+  </header>
+
+  <p class="small muted">Visão técnica e de auditoria dos arquivos trocados com o banco. O fluxo guiado do mês (preparar arquivo para o banco e receber o retorno) é da HU-23 e não se repete aqui.</p>
+
+  <ul class="mk-screens">
+    <li><a href="#t1">1. Arquivos enviados ao banco (remessas)</a></li>
+    <li><a href="#t2">2. Arquivos recebidos do banco (retornos)</a></li>
+    <li><a href="#t3">3. Detalhe do retorno por registro</a></li>
+    <li><a href="#t4">4. Reprocessar um registro</a></li>
+  </ul>
+
+  <!-- ─────────────────────────────── 1 ─────────────────────────────── -->
+  <div class="mk-screen" id="t1"><h2>1. Arquivos enviados ao banco (remessas)</h2><span class="mk-route">GET /financeiro/cnab/remessa/</span></div>
+  <div class="app">
+    <nav class="app-nav">
+      <span class="brand"><img src="assets/ms-simbolo-claro.svg" alt="">Gestão de Contratos</span>
+      <span class="item caret">Cobrança</span>
+      <span class="item active caret">Financeiro</span>
+      <span class="item caret">Contratos</span>
+      <span class="item caret">Cadastros</span>
+      <span class="item caret">Notificações</span>
+      <span class="item caret">Ana Souza</span>
+    </nav>
+    <div class="app-body">
+      <div class="breadcrumb"><span>Financeiro</span><span>Arquivos de remessa</span></div>
+      <div class="page-head">
+        <div><h1>Arquivos de remessa</h1><p>Histórico dos arquivos de cobrança (CNAB) gerados para o banco.</p></div>
+        <div class="actions"><button class="btn btn-primary">Preparar arquivo para o banco <span class="badge">7</span> <span class="pin">1</span></button></div>
+      </div>
+      <div class="card table-wrap">
+        <table class="table">
+          <thead><tr><th>Arquivo</th><th>Conta</th><th>Layout</th><th class="right">Boletos</th><th class="right">Valor</th><th>Situação</th><th>Gerado em</th><th>Ações</th></tr></thead>
+          <tbody>
+            <tr><td class="mono">CB120301.rem</td><td>Banco do Brasil (001)</td><td>CNAB 400</td><td class="right">5</td><td class="right money">R$ 5.782,10</td><td><span class="badge b-info">Gerado</span></td><td>12/12/2026 16:20</td><td><div class="actions"><button class="btn btn-sm">⤓ Baixar</button><button class="btn btn-sm">Marcar enviada <span class="pin">2</span></button><button class="btn btn-sm">↻ Regenerar</button><button class="btn btn-sm btn-danger">Excluir</button></div></td></tr>
+            <tr><td class="mono">CB110301.rem</td><td>Banco do Brasil (001)</td><td>CNAB 400</td><td class="right">5</td><td class="right money">R$ 5.782,10</td><td><span class="badge b-azul">Enviado</span></td><td>12/11/2026 15:02</td><td><div class="actions"><button class="btn btn-sm">⤓ Baixar</button><button class="btn btn-sm">Detalhes</button></div></td></tr>
+            <tr><td class="mono">I2610011.rem</td><td>Itaú (341)</td><td>CNAB 240</td><td class="right">2</td><td class="right money">R$ 2.300,50</td><td><span class="badge b-ok">Processado</span></td><td>12/10/2026 10:47</td><td><div class="actions"><button class="btn btn-sm">⤓ Baixar</button><button class="btn btn-sm">Detalhes</button></div></td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+  <section class="mk-notes">
+    <h3>Anotações</h3>
+    <ol>
+      <li>Leva ao fluxo guiado da HU-23 (Cobrança › Enviar remessa ao banco). O número é a contagem de boletos aguardando remessa. Só entram boletos Gerados ou Registrados com nosso número. <span class="ref">CA-2 · CA-8 · RN-01 · CT-02</span></li>
+      <li>Ações por situação: Gerado → baixar, marcar enviada, regenerar, excluir. Enviado ou Processado → só baixar e consultar. Não é possível excluir remessa já enviada. <span class="ref">CA-3 a CA-6</span></li>
+    </ol>
+  </section>
+
+  <!-- ─────────────────────────────── 2 ─────────────────────────────── -->
+  <div class="mk-screen" id="t2"><h2>2. Arquivos recebidos do banco (retornos)</h2><span class="mk-route">GET /financeiro/cnab/retorno/</span></div>
+  <div class="app">
+    <nav class="app-nav">
+      <span class="brand"><img src="assets/ms-simbolo-claro.svg" alt="">Gestão de Contratos</span>
+      <span class="item caret">Cobrança</span>
+      <span class="item active caret">Financeiro</span>
+      <span class="item caret">Contratos</span>
+      <span class="item caret">Cadastros</span>
+      <span class="item caret">Notificações</span>
+      <span class="item caret">Ana Souza</span>
+    </nav>
+    <div class="app-body">
+      <div class="breadcrumb"><span>Financeiro</span><span>Arquivos de retorno</span></div>
+      <div class="page-head">
+        <div><h1>Arquivos de retorno</h1><p>Arquivos (CNAB) que o banco devolveu com pagamentos e ocorrências.</p></div>
+        <div class="actions"><button class="btn btn-primary">Enviar arquivo de retorno</button></div>
+      </div>
+      <div class="filters">
+        <div class="field"><label for="r-conta">Conta bancária</label><select id="r-conta" class="select"><option>Todas as contas</option></select></div>
+        <div class="field"><label for="r-st">Situação</label><select id="r-st" class="select"><option>Todos</option><option>Pendente</option><option>Processado</option><option>Processado parcialmente</option><option>Erro</option></select></div>
+        <button class="btn">Limpar</button>
+      </div>
+      <div class="card table-wrap">
+        <table class="table">
+          <thead><tr><th>Arquivo</th><th>Conta</th><th class="right">Registros</th><th class="right">Baixados</th><th class="right">Pendentes</th><th class="right">Valor pago</th><th>Situação</th><th>Recebido em</th><th>Ações</th></tr></thead>
+          <tbody>
+            <tr class="sel"><td class="mono">CBR6431212.ret</td><td>Banco do Brasil (001)</td><td class="right">3</td><td class="right">2</td><td class="right err">1 <span class="pin">1</span></td><td class="right money">R$ 3.481,60</td><td><span class="badge b-warn">Parcial</span></td><td>13/12/2026 08:12</td><td><div class="actions"><button class="btn btn-sm">Detalhes</button><button class="btn btn-sm">⤓ Baixar</button></div></td></tr>
+            <tr><td class="mono">CBR6431111.ret</td><td>Banco do Brasil (001)</td><td class="right">4</td><td class="right">4</td><td class="right">0</td><td class="right money">R$ 4.802,10</td><td><span class="badge b-ok">Processado</span></td><td>12/11/2026 08:05</td><td><div class="actions"><button class="btn btn-sm">Detalhes</button><button class="btn btn-sm">⤓ Baixar</button></div></td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+  <section class="mk-notes">
+    <h3>Anotações</h3>
+    <ol>
+      <li>Colunas “Baixados” e “Pendentes” mostram de cara o que ainda precisa de tratamento. O arquivo original fica guardado para auditoria e pode ser baixado. <span class="ref">CA-9 · CA-13 · RN-06</span> <span class="novo">PROPOSTA</span></li>
+    </ol>
+  </section>
+
+  <!-- ─────────────────────────────── 3 ─────────────────────────────── -->
+  <div class="mk-screen" id="t3"><h2>3. Detalhe do retorno por registro</h2><span class="mk-route">GET /financeiro/cnab/retorno/&lt;id&gt;/</span></div>
+  <div class="app">
+    <nav class="app-nav">
+      <span class="brand"><img src="assets/ms-simbolo-claro.svg" alt="">Gestão de Contratos</span>
+      <span class="item caret">Cobrança</span>
+      <span class="item active caret">Financeiro</span>
+      <span class="item caret">Contratos</span>
+      <span class="item caret">Cadastros</span>
+      <span class="item caret">Notificações</span>
+      <span class="item caret">Ana Souza</span>
+    </nav>
+    <div class="app-body">
+      <div class="breadcrumb"><span>Financeiro</span><span>Arquivos de retorno</span><span>CBR6431212.ret</span></div>
+      <div class="page-head">
+        <div><h1>Retorno CBR6431212.ret <span class="badge b-warn">Processado parcialmente</span></h1><p>Banco do Brasil (001) · CNAB 400 · recebido em 13/12/2026 08:12 por Ana Souza</p></div>
+        <div class="actions"><button class="btn">⤓ Baixar arquivo original</button></div>
+      </div>
+      <div class="grid g-4">
+        <div class="kpi"><div class="label">Registros</div><div class="value">3</div></div>
+        <div class="kpi sucesso"><div class="label">Liquidações baixadas</div><div class="value">2</div><div class="sub">R$ 2.501,60</div></div>
+        <div class="kpi perigo"><div class="label">Divergências</div><div class="value">1</div><div class="sub">R$ 980,00</div></div>
+        <div class="kpi"><div class="label">Rejeições</div><div class="value">0</div></div>
+      </div>
+      <div class="tabs" style="margin-top:16px"><span class="tab active">Todos 3</span><span class="tab">Liquidações 2</span><span class="tab">Rejeições 0</span><span class="tab">Divergências 1</span> <span class="pin">1</span></div>
+      <div class="card table-wrap">
+        <table class="table">
+          <thead><tr><th>Linha</th><th>Nosso número</th><th>Ocorrência</th><th>Parcela</th><th class="right">Valor título</th><th class="right">Valor pago</th><th>Data crédito</th><th>Resultado</th><th>Ação</th></tr></thead>
+          <tbody>
+            <tr><td>2</td><td class="mono">24000000151</td><td>06 · Liquidação</td><td>CTR-2026-0042 · 15/120<br><span class="small muted">Marcos Aurélio Pinheiro</span></td><td class="right money">R$ 1.250,00</td><td class="right money">R$ 1.250,00</td><td>12/12/2026</td><td><span class="badge b-ok">✓ Baixado</span></td><td>—</td></tr>
+            <tr><td>3</td><td class="mono">24000000152</td><td>06 · Liquidação</td><td>CTR-2025-0018 · 13/96<br><span class="small muted">Helena Duarte Campos</span></td><td class="right money">R$ 1.251,60</td><td class="right money">R$ 1.251,60</td><td>12/12/2026</td><td><span class="badge b-ok">✓ Baixado</span></td><td>—</td></tr>
+            <tr class="linha-erro"><td>4 <span class="pin">2</span></td><td class="mono">24000000915</td><td>06 · Liquidação</td><td><span class="muted">Não identificada</span></td><td class="right money">R$ 980,00</td><td class="right money">R$ 980,00</td><td>12/12/2026</td><td><span class="badge b-err">Divergência</span><br><span class="small err">Nosso número não encontrado</span></td><td><button class="btn btn-sm btn-primary">Reprocessar <span class="pin">3</span></button></td></tr>
+          </tbody>
+          <tfoot><tr><td colspan="5">Total pago no arquivo</td><td class="right money">R$ 3.481,60</td><td colspan="3"></td></tr></tfoot>
+        </table>
+      </div>
+    </div>
+  </div>
+  <section class="mk-notes">
+    <h3>Anotações</h3>
+    <ol>
+      <li>Separa o resultado de cada registro em três grupos: liquidação baixada (cria pagamento com origem CNAB e marca o boleto como Pago), rejeição do banco e divergência do sistema (registro que não pôde ser aplicado). Baixa/cancelamento do banco marca o boleto como Cancelado, sem pagamento. <span class="ref">CA-12 · RN-03 · RN-04 · CT-03 · CT-05 · Proposta HU-16</span> <span class="novo">PROPOSTA</span></li>
+      <li>Identifica o registro original: número da linha no arquivo, nosso número, código e descrição da ocorrência, e o motivo da divergência. <span class="ref">RN-07 · Proposta HU-16</span> <span class="novo">PROPOSTA</span></li>
+      <li>Reprocessa só aquele registro (tela 4). Hoje só existe “Processar” para o arquivo inteiro e só enquanto ele não foi processado. <span class="ref">Cenário de revisão HU-16</span> <span class="novo">PROPOSTA</span></li>
+    </ol>
+  </section>
+
+  <!-- ─────────────────────────────── 4 ─────────────────────────────── -->
+  <div class="mk-screen" id="t4"><h2>4. Reprocessar um registro</h2><span class="mk-route">POST /financeiro/cnab/retorno/&lt;id&gt;/itens/&lt;item&gt;/reprocessar/ (proposta)</span></div>
+  <div class="app">
+    <nav class="app-nav">
+      <span class="brand"><img src="assets/ms-simbolo-claro.svg" alt="">Gestão de Contratos</span>
+      <span class="item caret">Cobrança</span>
+      <span class="item active caret">Financeiro</span>
+      <span class="item caret">Contratos</span>
+      <span class="item caret">Cadastros</span>
+      <span class="item caret">Notificações</span>
+      <span class="item caret">Ana Souza</span>
+    </nav>
+    <div class="app-body">
+      <div class="modal-stage">
+        <div class="modal lg">
+          <div class="modal-head"><h3>Reprocessar registro da linha 4</h3><span class="muted">✕</span></div>
+          <div class="modal-body stack">
+            <div class="compare">
+              <div>
+                <h3>Registro do banco</h3>
+                <dl class="dl"><dt>Nosso número</dt><dd class="mono">24000000915</dd><dt>Ocorrência</dt><dd>06 · Liquidação</dd><dt>Valor pago</dt><dd>R$ 980,00</dd><dt>Crédito</dt><dd>12/12/2026</dd></dl>
+              </div>
+              <div>
+                <h3>Parcela no sistema <span class="pin">1</span></h3>
+                <div class="field"><label for="parc">Vincular à parcela</label>
+                  <select id="parc" class="select"><option>CTR-2025-0023 · 12/120 · Rafael Nogueira Lima · nosso nº 24000000159 · R$ 980,00</option></select>
+                  <span class="hint">Sugestão pelo valor e vencimento. O nosso número do banco tem os três últimos dígitos fora de ordem.</span></div>
+              </div>
+            </div>
+            <div class="field"><label for="just">Justificativa <span class="req">*</span></label><input id="just" class="input" value="Nosso número digitado com dígitos trocados no banco; confirmado com o extrato."></div>
+            <div class="alert a-info"><span class="ico">i</span><div>As 2 liquidações já baixadas deste arquivo <strong>não</strong> serão processadas de novo. <span class="pin">2</span></div></div>
+          </div>
+          <div class="modal-foot"><button class="btn">Cancelar</button><button class="btn btn-primary">Reprocessar registro</button></div>
+        </div>
+      </div>
+      <div class="alert a-ok" style="margin-top:16px"><span class="ico">✓</span><div>Linha 4 baixada na parcela 12/120 do contrato CTR-2025-0023. Retorno CBR6431212.ret passou para <strong>Processado</strong> (3 de 3). <span class="pin">3</span></div></div>
+    </div>
+  </div>
+  <section class="mk-notes">
+    <h3>Anotações</h3>
+    <ol>
+      <li>Lado a lado: o que veio do banco × a parcela que se quer baixar. Como sugerir a parcela (valor, vencimento, nosso número parecido) é <strong>a definir</strong>; o mais simples é a escolha manual. <span class="novo">PROPOSTA</span></li>
+      <li>Idempotência: pagamento já criado não se repete (chave nosso número + data de pagamento). Só o registro escolhido é processado. <span class="ref">RN-02 · CT-04 · Cenário de revisão</span></li>
+      <li>O reprocessamento fica na auditoria (usuário, justificativa, registro original) e o arquivo muda de situação quando não sobra pendência. <span class="ref">RN-07</span> <span class="novo">PROPOSTA</span></li>
+    </ol>
+  </section>
+
+</div>
+</body>
+</html>

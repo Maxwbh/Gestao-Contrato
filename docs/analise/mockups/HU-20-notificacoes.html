@@ -1,0 +1,276 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HU-20 · Notificações e Cobrança Automática</title>
+<link rel="stylesheet" href="assets/mockup.css">
+</head>
+<body>
+<div class="mk-doc">
+
+  <header class="mk-header">
+    <div>
+      <div class="mk-id">HU-20 · Notificações</div>
+      <h1>Notificações e Cobrança Automática</h1>
+      <div class="mk-meta">Modelo de tela <span class="mk-tag">proposta para validação</span>
+        <a href="../historias-usuario/HU-20.md">Abrir a HU</a><a href="index.html">Todos os modelos</a></div>
+    </div>
+  </header>
+
+  <ul class="mk-screens">
+    <li><a href="#t1">1. Régua de cobrança</a></li>
+    <li><a href="#t2">2. Mensagem com SMS longo demais</a></li>
+    <li><a href="#t3">3. Histórico de envios</a></li>
+    <li><a href="#t4">4. Preferências de contato do comprador</a></li>
+    <li><a href="#t5">5. Envios da parcela e repetição no mesmo dia</a></li>
+  </ul>
+
+  <!-- ═════════════ 1. Régua ═════════════ -->
+  <div class="mk-screen" id="t1"><h2>1. Régua de cobrança</h2><span class="mk-route">GET /notificacoes/regras/</span></div>
+  <div class="app">
+    <nav class="app-nav">
+      <span class="brand"><img src="assets/ms-simbolo-claro.svg" alt="">Gestão de Contratos</span>
+      <span class="item caret">Cobrança</span>
+      <span class="item caret">Financeiro</span>
+      <span class="item caret">Contratos</span>
+      <span class="item caret">Cadastros</span>
+      <span class="item active caret">Notificações</span>
+      <span class="item caret">Ana Souza</span>
+    </nav>
+    <div class="app-body">
+      <div class="breadcrumb"><span>Notificações</span><span>Régua de Cobrança</span></div>
+      <div class="page-head">
+        <div><h1>Régua de Cobrança</h1><p>Configure quando e por qual canal os compradores recebem notificações de vencimento.</p></div>
+        <div class="actions"><button class="btn">Templates de Mensagens</button><button class="btn btn-primary">+ Nova Regra <span class="pin">1</span></button></div>
+      </div>
+
+      <div class="alert a-warn"><span class="ico">⚠</span><div><strong>Ambiente de testes.</strong> Nenhuma mensagem vai para o comprador: todos os envios seguem para o e-mail e o telefone de teste. <span class="pin">2</span></div></div>
+
+      <div class="card">
+        <div class="card-head"><h3>Regras configuradas (5) — Imobiliária Horizonte</h3><span class="small muted">Rodam todo dia às 08:00</span></div>
+        <div class="table-wrap">
+          <table class="table">
+            <thead><tr><th>Nome</th><th>Gatilho</th><th class="right">Dias</th><th>Canal</th><th>Template</th><th class="center">Ativa</th><th class="right">Ações</th></tr></thead>
+            <tbody>
+              <tr><td class="strong">Lembrete 5 dias antes</td><td>Dias antes do vencimento</td><td class="right">5</td><td>E-mail</td><td>Boleto - 5 dias para vencer</td><td class="center"><span class="badge b-ok">✓ Ativa</span></td><td class="right"><button class="btn btn-sm">Editar</button></td></tr>
+              <tr><td class="strong">Vence amanhã</td><td>Dias antes do vencimento</td><td class="right">1</td><td>WhatsApp</td><td>Boleto - Vence amanhã</td><td class="center"><span class="badge b-ok">✓ Ativa</span></td><td class="right"><button class="btn btn-sm">Editar</button></td></tr>
+              <tr><td class="strong">Aviso de atraso</td><td>Dias após o vencimento (inadimplência)</td><td class="right">3</td><td>E-mail</td><td>Boleto Vencido</td><td class="center"><span class="badge b-ok">✓ Ativa</span></td><td class="right"><button class="btn btn-sm">Editar</button></td></tr>
+              <tr><td class="strong">Cobrança D+10 <span class="pin">3</span></td><td>Dias após o vencimento (inadimplência)</td><td class="right">10</td><td>WhatsApp</td><td>Boleto Vencido</td><td class="center"><span class="badge b-ok">✓ Ativa</span></td><td class="right"><button class="btn btn-sm">Editar</button></td></tr>
+              <tr><td class="strong">SMS de atraso</td><td>Dias após o vencimento (inadimplência)</td><td class="right">15</td><td>SMS</td><td class="muted">— padrão —</td><td class="center"><span class="badge">Inativa</span></td><td class="right"><button class="btn btn-sm">Editar</button></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="alert a-info" style="margin-top:16px"><span class="ico">ℹ</span><div>Se nenhuma regra estiver ativa, o sistema usa o padrão: <strong>e-mail 5 dias antes</strong> do vencimento e <strong>e-mail 3 dias depois</strong> se não houver pagamento. <span class="pin">4</span></div></div>
+    </div>
+  </div>
+  <section class="mk-notes">
+    <h3>Anotações</h3>
+    <ol>
+      <li>Cada regra: nome, gatilho (antes/depois do vencimento), dias, canal e template opcional. Regras por imobiliária. <span class="ref">CA-3 · RN-03</span></li>
+      <li>Fora de produção todo envio é redirecionado para os endereços de teste; o aviso no topo deixa isso visível para quem configura. O aviso é proposta. <span class="ref">CA-7 · RN-04 · CT-03</span> <span class="novo">PROPOSTA</span></li>
+      <li>Exemplo do cenário: parcela vencida há 10 dias e não paga recebe WhatsApp. <span class="ref">CT-05</span></li>
+      <li>Sem regra ativa, valem os padrões D-5 e D+3 (dias de atraso ajustáveis na configuração do sistema). <span class="ref">CA-1 · CA-2 · RN-02</span></li>
+    </ol>
+  </section>
+
+  <!-- ═════════════ 2. Template ═════════════ -->
+  <div class="mk-screen" id="t2"><h2>2. Mensagem com SMS acima de 255 caracteres</h2><span class="mk-route">POST /notificacoes/templates/7/editar/</span></div>
+  <div class="app">
+    <nav class="app-nav">
+      <span class="brand"><img src="assets/ms-simbolo-claro.svg" alt="">Gestão de Contratos</span>
+      <span class="item caret">Cobrança</span>
+      <span class="item caret">Financeiro</span>
+      <span class="item caret">Contratos</span>
+      <span class="item caret">Cadastros</span>
+      <span class="item active caret">Notificações</span>
+      <span class="item caret">Ana Souza</span>
+    </nav>
+    <div class="app-body">
+      <div class="breadcrumb"><span>Notificações</span><span>Templates de Mensagens</span><span>Editar</span></div>
+      <div class="page-head"><div><h1>Editar template — Boleto Vencido</h1><p>Uma mensagem para os três canais: e-mail, SMS e WhatsApp.</p></div></div>
+      <div class="alert a-err"><span class="ico">✕</span><div>Corrija o campo destacado antes de salvar.</div></div>
+      <div class="card"><div class="card-body stack">
+        <div class="grid g-3">
+          <div class="field"><label for="t-nome">Nome do Template <span class="req">*</span></label><input id="t-nome" class="input" value="Aviso de atraso"></div>
+          <div class="field"><label for="t-tipo">Tipo do Template <span class="req">*</span></label><select id="t-tipo" class="select"><option>Boleto Vencido</option></select></div>
+          <div class="field"><label for="t-imob">Imobiliária</label><select id="t-imob" class="select"><option>Imobiliária Horizonte</option></select><span class="hint">Um template por tipo e imobiliária. <span class="pin">1</span></span></div>
+        </div>
+        <div class="field"><label for="t-sms">Mensagem SMS <span class="req">*</span> <span class="muted">— máx. 255 caracteres</span></label>
+          <textarea id="t-sms" class="textarea input invalid">%%COMPRADOR%%, a parcela %%PARCELA%% do contrato %%CONTRATO%% (%%IMOVEL%%) venceu em %%VENCIMENTO%% e ainda não identificamos o pagamento. Valor atualizado: %%VALOR%%. Para pagar hoje use a linha digitável %%LINHA_DIGITAVEL%% ou fale com a Imobiliária Horizonte.</textarea>
+          <div class="row between"><span class="field-error">O SMS tem 280 caracteres com os dados de exemplo. Reduza para até 255. <span class="pin">2</span></span><span class="small err strong">280 / 255</span></div>
+        </div>
+        <div class="field"><label for="t-wa">Mensagem WhatsApp</label><textarea id="t-wa" class="textarea input">Olá, *%%COMPRADOR%%*! A parcela %%PARCELA%% venceu em %%VENCIMENTO%%. Valor hoje: *%%VALOR%%*.</textarea></div>
+        <p class="small muted">E-mail (HTML) editado no editor de texto, mais abaixo. Tags disponíveis: %%COMPRADOR%%, %%CONTRATO%%, %%PARCELA%%, %%VENCIMENTO%%, %%VALOR%%, %%LINHA_DIGITAVEL%%, %%IMOVEL%% e outras. <span class="pin">3</span></p>
+      </div>
+      <div class="card-foot"><button class="btn">Pré-visualizar</button><button class="btn btn-primary">Salvar</button></div></div>
+    </div>
+  </div>
+  <section class="mk-notes">
+    <h3>Anotações</h3>
+    <ol>
+      <li>Não pode haver dois templates com o mesmo código para a mesma imobiliária. <span class="ref">RN-06</span></li>
+      <li>O contador troca as tags por valores de exemplo e mede o tamanho real; acima de 255 o formulário não salva. <span class="ref">CA-6 · CT-04</span></li>
+      <li>Mesmo template alimenta e-mail, SMS e WhatsApp. <span class="ref">CA-5</span></li>
+    </ol>
+  </section>
+
+  <!-- ═════════════ 3. Histórico ═════════════ -->
+  <div class="mk-screen" id="t3"><h2>3. Histórico de envios</h2><span class="mk-route">GET /notificacoes/painel/</span></div>
+  <div class="app">
+    <nav class="app-nav">
+      <span class="brand"><img src="assets/ms-simbolo-claro.svg" alt="">Gestão de Contratos</span>
+      <span class="item caret">Cobrança</span>
+      <span class="item caret">Financeiro</span>
+      <span class="item caret">Contratos</span>
+      <span class="item caret">Cadastros</span>
+      <span class="item active caret">Notificações</span>
+      <span class="item caret">Ana Souza</span>
+    </nav>
+    <div class="app-body">
+      <div class="breadcrumb"><span>Notificações</span><span>Painel de Mensagens</span></div>
+      <div class="page-head">
+        <div><h1>Painel de Mensagens</h1><p>Controle de envio e confirmação de entrega — E-mail, SMS e WhatsApp.</p></div>
+        <div class="actions"><button class="btn">⤓ CSV</button></div>
+      </div>
+      <div class="alert a-info"><span class="ico">↻</span><div>Última rodada da régua: <strong>15/12/2026 08:00</strong> — 44 enviadas, 6 não enviadas (canal desligado), 2 com falha, 0 repetidas no dia. <span class="pin">1</span></div></div>
+      <div class="grid g-5">
+        <div class="kpi sucesso"><div class="label">Entregues</div><div class="value">40</div><div class="sub">confirmadas pelo provedor</div></div>
+        <div class="kpi"><div class="label">Enviadas</div><div class="value">4</div><div class="sub">sem confirmação ainda</div></div>
+        <div class="kpi atencao"><div class="label">Falha — vai repetir</div><div class="value">1</div></div>
+        <div class="kpi perigo"><div class="label">Falha definitiva</div><div class="value">1</div></div>
+        <div class="kpi"><div class="label">Canal desligado</div><div class="value">6</div></div>
+      </div>
+      <div class="filters" style="margin-top:16px">
+        <div class="field"><label for="f-canal">Canal</label><select id="f-canal" class="select"><option>Todos</option></select></div>
+        <div class="field"><label for="f-sit">Situação</label><select id="f-sit" class="select"><option>Todas</option><option>Entregue</option><option>Falha — vai repetir</option><option>Falha definitiva</option><option>Canal desligado</option></select></div>
+        <div class="field"><label for="f-ini">Data início</label><input id="f-ini" class="input" value="15/12/2026"></div>
+        <div class="field"><label for="f-fim">Data fim</label><input id="f-fim" class="input" value="15/12/2026"></div>
+        <div class="field"><label for="f-busca">Busca</label><input id="f-busca" class="input" placeholder="Destinatário, assunto…"></div>
+        <button class="btn btn-primary">Filtrar</button>
+      </div>
+      <div class="card"><div class="table-wrap">
+        <table class="table">
+          <thead><tr><th>Data</th><th>Canal</th><th>Destinatário</th><th>Parcela</th><th>Regra</th><th>Situação</th><th class="right">Ações</th></tr></thead>
+          <tbody>
+            <tr><td>15/12/2026 08:00</td><td>E-mail</td><td>exemplo@exemplo.com.br</td><td>VV-0187 · 25/120</td><td>Lembrete 5 dias antes</td><td><span class="badge b-ok">Entregue</span> <span class="pin">2</span></td><td class="right"><button class="btn btn-sm">Ver</button></td></tr>
+            <tr><td>15/12/2026 08:00</td><td>WhatsApp</td><td>+55 31 9••••-0001</td><td>VV-0187 · 24/120</td><td>Cobrança D+10</td><td><span class="badge b-warn">Falha — nova tentativa (1 de 3)</span> <span class="pin">3</span></td><td class="right"><button class="btn btn-sm">Ver</button></td></tr>
+            <tr class="linha-erro"><td>15/12/2026 08:00</td><td>WhatsApp</td><td>+55 31 9••••-0412</td><td>VV-0203 · 11/96</td><td>Cobrança D+10</td><td><span class="badge b-err">Falha definitiva (3 de 3)</span></td><td class="right"><button class="btn btn-sm">↻ Reenviar</button></td></tr>
+            <tr><td>15/12/2026 08:00</td><td>SMS</td><td class="muted">—</td><td>VV-0187 · 24/120</td><td>SMS de atraso</td><td><span class="badge">Não enviada — comprador desligou SMS</span> <span class="pin">4</span></td><td class="right"><button class="btn btn-sm">Ver</button></td></tr>
+            <tr><td>15/12/2026 08:00</td><td>E-mail</td><td>exemplo@exemplo.com.br</td><td>VV-0211 · 3/120</td><td>Aviso de atraso</td><td><span class="badge b-info">Enviada · aguardando confirmação</span></td><td class="right"><button class="btn btn-sm">Ver</button></td></tr>
+          </tbody>
+        </table>
+      </div></div>
+    </div>
+  </div>
+  <section class="mk-notes">
+    <h3>Anotações</h3>
+    <ol>
+      <li>Resumo da rodada automática (o serviço já devolve enviados, ignorados e erros, mas não mostra na tela). <span class="ref">CA-10 · Fluxo do processo</span> <span class="novo">PROPOSTA</span></li>
+      <li>"Entregue" só quando o provedor confirma; "Enviada" quando saiu do sistema mas ainda sem confirmação. <span class="ref">Proposta para validação HU-20</span> <span class="novo">PROPOSTA</span></li>
+      <li>Falha com tentativas restantes é repetida automaticamente (até 3). Após a 3ª vira "Falha definitiva" e só sai por "Reenviar" manual. <span class="ref">RN-01 · Cenário de revisão HU-20</span></li>
+      <li>Canal desligado nas preferências do comprador aparece como "Não enviada", sem contar como falha e sem nova tentativa. Hoje o sistema apenas pula o envio sem registrar. <span class="ref">RN-01 complementada</span> <span class="novo">PROPOSTA</span></li>
+    </ol>
+  </section>
+
+  <!-- ═════════════ 4. Preferências ═════════════ -->
+  <div class="mk-screen" id="t4"><h2>4. Preferências de contato do comprador</h2><span class="mk-route">GET /compradores/58/editar/</span></div>
+  <div class="app">
+    <nav class="app-nav">
+      <span class="brand"><img src="assets/ms-simbolo-claro.svg" alt="">Gestão de Contratos</span>
+      <span class="item caret">Cobrança</span>
+      <span class="item caret">Financeiro</span>
+      <span class="item caret">Contratos</span>
+      <span class="item active caret">Cadastros</span>
+      <span class="item caret">Notificações</span>
+      <span class="item caret">Ana Souza</span>
+    </nav>
+    <div class="app-body">
+      <div class="breadcrumb"><span>Cadastros</span><span>Compradores</span><span>Marcos Ribeiro</span></div>
+      <div class="page-head"><div><h1>Editar comprador — Marcos Ribeiro</h1><p>CPF 123.456.789-00 · Contrato VV-0187</p></div></div>
+      <div class="split">
+        <div class="card">
+          <div class="card-head"><h3>Contato</h3></div>
+          <div class="card-body grid g-2">
+            <div class="field"><label for="c-email">E-mail</label><input id="c-email" class="input" value="exemplo@exemplo.com.br"></div>
+            <div class="field"><label for="c-cel">Celular</label><input id="c-cel" class="input" value="(31) 99999-0001"><span class="hint">Enviado como +5531999990001. <span class="pin">1</span></span></div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-head"><h3>Preferências de notificação <span class="pin">2</span></h3></div>
+          <div class="card-body stack">
+            <label class="check"><input type="checkbox" checked> Email</label>
+            <label class="check"><input type="checkbox"> SMS</label>
+            <label class="check"><input type="checkbox" checked> WhatsApp</label>
+            <p class="small muted">Canal desmarcado: a régua não envia por ele e o histórico mostra "Não enviada — canal desligado". O comprador também altera isso no portal (Meus Dados). <span class="pin">3</span></p>
+          </div>
+        </div>
+      </div>
+      <div class="actions" style="margin-top:16px;justify-content:flex-end"><button class="btn">Cancelar</button><button class="btn btn-primary">Salvar</button></div>
+    </div>
+  </div>
+  <section class="mk-notes">
+    <h3>Anotações</h3>
+    <ol>
+      <li>Telefone normalizado para o padrão internacional antes do envio. <span class="ref">CA-8 · RN-05 · CT-06</span></li>
+      <li>Campos que já existem no cadastro (e-mail ligado por padrão; SMS e WhatsApp desligados por padrão). <span class="ref">Proposta para validação HU-20</span></li>
+      <li>Texto de apoio e o registro "Não enviada" são proposta. <span class="novo">PROPOSTA</span></li>
+    </ol>
+  </section>
+
+  <!-- ═════════════ 5. Parcela ═════════════ -->
+  <div class="mk-screen" id="t5"><h2>5. Envios da parcela e repetição no mesmo dia</h2><span class="mk-route">GET /financeiro/parcelas/&lt;hid&gt;/</span></div>
+  <div class="app">
+    <nav class="app-nav">
+      <span class="brand"><img src="assets/ms-simbolo-claro.svg" alt="">Gestão de Contratos</span>
+      <span class="item caret">Cobrança</span>
+      <span class="item active caret">Financeiro</span>
+      <span class="item caret">Contratos</span>
+      <span class="item caret">Cadastros</span>
+      <span class="item caret">Notificações</span>
+      <span class="item caret">Ana Souza</span>
+    </nav>
+    <div class="app-body">
+      <div class="breadcrumb"><span>Financeiro</span><span>Parcelas</span><span>VV-0187 · Parcela 24</span></div>
+      <div class="page-head">
+        <div><h1>Parcela 24/120 — Marcos Ribeiro</h1><p>Venceu em 30/11/2026 · R$ 850,00 · <span class="badge b-err">Vencida há 15 dias</span></p></div>
+        <div class="actions"><button class="btn btn-danger">Notificar Comprador <span class="pin">1</span></button></div>
+      </div>
+      <div class="card">
+        <div class="card-head"><h3>Notificações desta parcela — hoje, 15/12/2026</h3></div>
+        <div class="card-body">
+          <ul class="timeline">
+            <li><div class="quando">08:00 · rodada automática</div><strong>WhatsApp — Cobrança D+10:</strong> <span class="badge b-warn">Falha — nova tentativa (1 de 3)</span><br><span class="small muted">Provedor fora do ar (tempo esgotado).</span></li>
+            <li><div class="quando">08:00 · rodada automática</div><strong>E-mail — Aviso de atraso:</strong> <span class="badge b-ok">Entregue</span></li>
+            <li><div class="quando">08:00 · rodada automática</div><strong>SMS — SMS de atraso:</strong> <span class="badge">Não enviada — comprador desligou SMS</span></li>
+            <li><div class="quando">14:00 · rodada repetida no mesmo dia <span class="pin">2</span></div><strong>E-mail:</strong> não reenviado — já entregue hoje. <strong>SMS:</strong> continua sem envio.<br><strong>WhatsApp:</strong> <span class="badge b-ok">Entregue na 2ª tentativa</span> <span class="pin">3</span></li>
+          </ul>
+        </div>
+      </div>
+      <div class="modal-stage" style="margin-top:16px">
+        <div class="modal">
+          <div class="modal-head"><h3>Notificar comprador agora?</h3></div>
+          <div class="modal-body">
+            <div class="alert a-warn"><span class="ico">⚠</span><div>Marcos Ribeiro já recebeu aviso de atraso desta parcela hoje (e-mail às 08:00, WhatsApp às 14:00). <span class="pin">4</span></div></div>
+            <p>Enviar mesmo assim pelos canais ativos (E-mail e WhatsApp)?</p>
+          </div>
+          <div class="modal-foot"><button class="btn">Cancelar</button><button class="btn btn-primary">Enviar mesmo assim</button></div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <section class="mk-notes">
+    <h3>Anotações</h3>
+    <ol>
+      <li>Disparo manual de um comprador inadimplente (já existe). <span class="ref">CA-9</span></li>
+      <li>Se a rodada roda de novo no mesmo dia, a mesma parcela + o mesmo gatilho não recebe duplicado. <span class="ref">RN-01 · CT-02</span></li>
+      <li>Só a falha que ainda tem tentativas é repetida; entregue e canal desligado ficam como estão. <span class="ref">Cenário de revisão HU-20</span></li>
+      <li>Aviso de que já houve envio hoje antes do disparo manual. Se o manual deve ser bloqueado ou só avisar: a definir (o modelo mostra só o aviso). <span class="novo">PROPOSTA</span></li>
+    </ol>
+  </section>
+
+</div>
+</body>
+</html>
