@@ -8599,7 +8599,7 @@ def upload_ofx(request):
         raise Http404
     imobiliaria = get_object_or_404(_imobs_para_usuario(request.user), pk=int(imobiliaria_id))
 
-    dry_run = request.POST.get('dry_run', '').lower() in ('1', 'true', 'yes')
+    dry_run = request.POST.get('dry_run', '').lower() in ('1', 'true', 'yes', 'on')
 
     try:
         conteudo = arquivo.read()
@@ -8612,10 +8612,31 @@ def upload_ofx(request):
         logger.exception('OFX upload: erro ao processar arquivo')
         return JsonResponse({'sucesso': False, 'erro': f'Erro ao processar arquivo: {e}'}, status=500)
 
-    if dry_run:
-        return JsonResponse({'sucesso': True, **resultado})
+    return JsonResponse(_ofx_resultado_json(resultado, request.user, imobiliaria))
 
-    # Serializar resultados para JSON
+
+def _ofx_parcela_json(parcela):
+    """Dados de uma parcela para a tela de conciliação OFX (escolha manual)."""
+    contrato = parcela.contrato
+    comprador = getattr(contrato, 'comprador', None)
+    return {
+        'id': parcela.pk,
+        'numero_parcela': parcela.numero_parcela,
+        'total_parcelas': contrato.numero_parcelas,
+        'nosso_numero': parcela.nosso_numero,
+        'contrato_id': parcela.contrato_id,
+        'numero_contrato': contrato.numero_contrato,
+        'comprador': getattr(comprador, 'nome', '') or '',
+        'vencimento': parcela.data_vencimento.isoformat() if parcela.data_vencimento else None,
+        'valor': str(parcela.valor_atual),
+    }
+
+
+def _ofx_resultado_json(resultado, usuario, imobiliaria):
+    """Serializa o resultado da importação OFX, com o token da escolha manual."""
+    from financeiro.services.ofx_service import SITUACOES_ESCOLHA_MANUAL, assinar_escolha
+
+    dry_run = bool(resultado.get('dry_run'))
     resultados_json = []
     for rec in resultado.get('resultados', []):
         tx = rec.transacao
@@ -8625,29 +8646,129 @@ def upload_ofx(request):
             'valor': str(tx.valor),
             'memo': tx.memo,
             'reconciliada': rec.reconciliada,
+            'simulada': rec.simulada,
             'confianca': rec.confianca,
+            'criterio': rec.criterio,
             'motivo': rec.motivo,
             'candidatos': rec.candidatos,
+            'candidatas': [_ofx_parcela_json(p) for p in rec.parcelas_candidatas],
+            'token_escolha': None,
         }
         if rec.parcela:
-            item['parcela'] = {
-                'id': rec.parcela.pk,
-                'numero_parcela': rec.parcela.numero_parcela,
-                'nosso_numero': rec.parcela.nosso_numero,
-                'contrato_id': rec.parcela.contrato_id,
-                'numero_contrato': rec.parcela.contrato.numero_contrato,
-            }
+            item['parcela'] = _ofx_parcela_json(rec.parcela)
+        # Escolha manual (D05): só créditos não baixados, com FITID, fora da simulação
+        if (not dry_run and not rec.reconciliada and tx.valor > 0 and tx.fitid
+                and rec.confianca in SITUACOES_ESCOLHA_MANUAL):
+            item['token_escolha'] = assinar_escolha(rec, usuario, imobiliaria)
         resultados_json.append(item)
 
-    return JsonResponse({
+    return {
         'sucesso': True,
+        'dry_run': dry_run,
+        'imobiliaria_id': imobiliaria.pk,
         'total_transacoes': resultado['total_transacoes'],
         'reconciliadas': resultado['reconciliadas'],
         'nao_reconciliadas': resultado['nao_reconciliadas'],
+        'sugeridas': resultado.get('sugeridas', 0),
         'ambiguas': resultado.get('ambiguas', 0),
+        'pendentes': resultado.get('pendentes', 0),
+        'duplicadas': resultado.get('duplicadas', 0),
+        'ja_pagas': resultado.get('ja_pagas', 0),
         'parcelas_quitadas': [p.pk for p in resultado.get('parcelas_quitadas', [])],
         'resultados': resultados_json,
         'parser': resultado.get('parser', 'python'),
+    }
+
+
+@login_required
+@require_GET
+def ofx_buscar_parcelas(request):
+    """
+    Pesquisa parcelas em aberto para a escolha manual da conciliação OFX (D05),
+    só na imobiliária informada e dentro do escopo do usuário.
+
+    GET ?imobiliaria_id=&q= (número do contrato ou nome do comprador)
+    """
+    from django.http import Http404
+    imobiliaria_id = (request.GET.get('imobiliaria_id') or '').strip()
+    if not imobiliaria_id.isdigit():
+        raise Http404
+    imobiliaria = get_object_or_404(_imobs_para_usuario(request.user), pk=int(imobiliaria_id))
+
+    termo = (request.GET.get('q') or '').strip()
+    if len(termo) < 2:
+        return JsonResponse(
+            {'sucesso': False, 'erro': 'Digite ao menos 2 caracteres para pesquisar.'},
+            status=400)
+
+    qs = (Parcela.objects
+          .filter(contrato__imobiliaria=imobiliaria, pago=False, tipo_parcela=TipoParcela.NORMAL)
+          .filter(Q(contrato__numero_contrato__icontains=termo)
+                  | Q(contrato__comprador__nome__icontains=termo))
+          .select_related('contrato', 'contrato__comprador')
+          .order_by('data_vencimento', 'contrato__numero_contrato', 'numero_parcela'))
+    limite = 30
+    parcelas = list(qs[:limite + 1])
+    return JsonResponse({
+        'sucesso': True,
+        'parcelas': [_ofx_parcela_json(p) for p in parcelas[:limite]],
+        'mais_resultados': len(parcelas) > limite,
+    })
+
+
+@login_required
+@require_POST
+def ofx_conciliar_manual(request):
+    """
+    Confirma a escolha manual da parcela para um crédito do extrato OFX (D05).
+
+    POST token (devolvido pela importação) + parcela_id. A parcela precisa ser
+    da imobiliária da importação e do escopo do usuário (senão 404). A baixa
+    segue o mesmo caminho da conciliação automática, grava o FITID e registra a
+    escolha em LogAuditoria, tudo numa única transação.
+    """
+    from django.http import Http404
+    from financeiro.services.ofx_service import (
+        ConciliacaoManualErro, conciliar_manual, ler_escolha,
+    )
+
+    try:
+        dados = ler_escolha(request.POST.get('token'))
+    except ConciliacaoManualErro as e:
+        return JsonResponse({'sucesso': False, 'erro': str(e)}, status=400)
+
+    # O token é pessoal: outro usuário não confirma a importação de alguém.
+    if dados.get('u') != request.user.pk:
+        raise Http404
+    imobiliaria = get_object_or_404(_imobs_para_usuario(request.user), pk=dados.get('i'))
+
+    parcela_id = (request.POST.get('parcela_id') or '').strip()
+    if not parcela_id.isdigit():
+        return JsonResponse({'sucesso': False, 'erro': 'Selecione uma parcela.'}, status=400)
+    get_object_or_404(Parcela, pk=int(parcela_id), contrato__imobiliaria=imobiliaria)
+
+    ip = request.META.get('HTTP_X_FORWARDED_FOR', request.META.get('REMOTE_ADDR', ''))
+    if ip and ',' in ip:
+        ip = ip.split(',')[0].strip()
+    try:
+        parcela = conciliar_manual(
+            parcela_id=int(parcela_id), imobiliaria=imobiliaria, dados=dados,
+            usuario=request.user, ip=ip,
+        )
+    except ConciliacaoManualErro as e:
+        return JsonResponse({'sucesso': False, 'erro': str(e)}, status=409)
+    except Exception:
+        logger.exception('OFX escolha manual: falha ao baixar parcela pk=%s', parcela_id)
+        return JsonResponse(
+            {'sucesso': False, 'erro': 'Não foi possível baixar a parcela. Nada foi gravado.'},
+            status=500)
+
+    parcela = Parcela.objects.select_related('contrato', 'contrato__comprador').get(pk=parcela.pk)
+    return JsonResponse({
+        'sucesso': True,
+        'mensagem': (f'Parcela {parcela.numero_parcela} do contrato '
+                     f'{parcela.contrato.numero_contrato} baixada com o crédito do extrato.'),
+        'parcela': _ofx_parcela_json(parcela),
     })
 
 
