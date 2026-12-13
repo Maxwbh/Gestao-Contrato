@@ -45,6 +45,15 @@ def _imob_ids_restritos(user):
     return list(get_imobiliarias_usuario(user).values_list('id', flat=True))
 
 
+def _contratos_do_usuario(user):
+    """Contratos das imobiliárias do usuário (todos para superuser/staff)."""
+    qs = Contrato.objects.all()
+    imob_ids = _imob_ids_restritos(user)
+    if imob_ids is not None:
+        qs = qs.filter(imobiliaria_id__in=imob_ids)
+    return qs
+
+
 def _origem_baixa(event):
     """
     Origem da baixa no painel de conciliação Boleto-API, a partir de
@@ -4201,7 +4210,7 @@ def gerar_carne(request, contrato_id):
     from core.models import ProviderBoleto, PROVIDER_OFFLINE_LEGADO
     from financeiro.services.boleto_service import BoletoService
 
-    contrato = get_object_or_404(Contrato, pk=contrato_id)
+    contrato = get_object_or_404(_contratos_do_usuario(request.user), pk=contrato_id)
 
     try:
         data = json.loads(request.body)
@@ -4411,7 +4420,7 @@ def download_carne_pdf(request, contrato_id):
     import json as _json
     from financeiro.services.carne_service import gerar_carne_pdf
 
-    contrato = get_object_or_404(Contrato, pk=contrato_id)
+    contrato = get_object_or_404(_contratos_do_usuario(request.user), pk=contrato_id)
 
     if request.method == 'GET':
         # Lista parcelas elegíveis
