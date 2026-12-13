@@ -56,18 +56,24 @@ class TestSetupView:
 class TestGerarDadosTesteView:
     """Testes para endpoint de geração de dados de teste."""
 
-    def test_get_retorna_estatisticas(self, client):
-        """GET deve retornar estatísticas do sistema."""
+    def test_get_anonimo_bloqueado_fora_do_debug(self, client):
+        """Fora do DEBUG, anônimo não consulta o endpoint (403)."""
+        response = client.get('/api/gerar-dados-teste/')
+        assert response.status_code == 403
+
+    def test_get_retorna_estatisticas_em_debug(self, client, settings):
+        """Em DEBUG (dev/homologação) o GET devolve as estatísticas."""
+        settings.DEBUG = True
         response = client.get('/api/gerar-dados-teste/')
         assert response.status_code in [200, 500]  # 500 se banco não configurado
 
-    def test_post_requer_autenticacao(self, client):
-        """POST está acessível sem autenticação (endpoint de dados de teste liberado)."""
+    def test_post_anonimo_bloqueado_fora_do_debug(self, client):
+        """Fora do DEBUG, anônimo não gera dados de teste (403) e nada é disparado."""
         from unittest.mock import patch
-        with patch('core.views.call_command'):
+        with patch('core.views.call_command') as cmd:
             response = client.post('/api/gerar-dados-teste/')
-        # 202 = geração iniciada em background; 409 = já em andamento
-        assert response.status_code in [202, 409, 500]
+        assert response.status_code == 403
+        cmd.assert_not_called()
 
     def test_post_requer_superuser(self, client_logged_in):
         """POST está acessível por usuários comuns (endpoint de dados de teste liberado)."""
