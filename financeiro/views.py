@@ -1327,7 +1327,11 @@ def gerar_boleto_parcela(request, hid):
     conta_bancaria = None
 
     if conta_id:
-        conta_bancaria = get_object_or_404(ContaBancaria, pk=conta_id, ativo=True)
+        # A conta informada precisa ser da imobiliária do contrato (isolamento)
+        conta_bancaria = get_object_or_404(
+            ContaBancaria, pk=conta_id, ativo=True,
+            imobiliaria=parcela.contrato.imobiliaria,
+        )
     else:
         # Usar conta principal da imobiliária
         imobiliaria = parcela.contrato.imovel.imobiliaria
@@ -1400,7 +1404,10 @@ def gerar_boletos_contrato(request, contrato_id):
     force = request.POST.get('force', 'false').lower() == 'true'
 
     if conta_id:
-        conta_bancaria = get_object_or_404(ContaBancaria, pk=conta_id, ativo=True)
+        # A conta informada precisa ser da imobiliária do contrato (isolamento)
+        conta_bancaria = get_object_or_404(
+            ContaBancaria, pk=conta_id, ativo=True, imobiliaria=contrato.imobiliaria,
+        )
 
     try:
         # =====================================================================
@@ -4116,6 +4123,13 @@ def download_carne_pdf_multiplos(request):
     if len(contratos_data) > 50:
         return JsonResponse({'sucesso': False, 'erro': 'Máximo de 50 contratos por vez'}, status=400)
 
+    # Isolamento: só contratos das imobiliárias do usuário; os demais são
+    # tratados como inexistentes (ignorados).
+    contratos_qs = Contrato.objects.select_related('comprador', 'imovel', 'imobiliaria')
+    imob_ids = _imob_ids_restritos(request.user)
+    if imob_ids is not None:
+        contratos_qs = contratos_qs.filter(imobiliaria_id__in=imob_ids)
+
     contratos_parcelas = []
     for item in contratos_data:
         cid = item.get('contrato_id')
@@ -4123,9 +4137,7 @@ def download_carne_pdf_multiplos(request):
         if not cid or not pids:
             continue
         try:
-            contrato = Contrato.objects.select_related(
-                'comprador', 'imovel', 'imobiliaria'
-            ).get(pk=cid)
+            contrato = contratos_qs.get(pk=cid)
         except Contrato.DoesNotExist:
             continue
         parcelas = Parcela.objects.filter(
@@ -4966,6 +4978,10 @@ def reajustes_pendentes(request):
     ).select_related('comprador', 'imobiliaria', 'imovel').order_by(
         'imobiliaria__nome', 'data_contrato'
     )
+    # Isolamento: só contratos das imobiliárias do usuário
+    imob_ids = _imob_ids_restritos(request.user)
+    if imob_ids is not None:
+        contratos_ativos = contratos_ativos.filter(imobiliaria_id__in=imob_ids)
 
     pendentes = []
     for contrato in contratos_ativos:
@@ -5110,7 +5126,12 @@ def aplicar_reajuste_lote(request):
             _ids_validos.append(int(cid))
         except (ValueError, TypeError):
             pass
-    _contratos_map_lote = {c.id: c for c in Contrato.objects.filter(pk__in=_ids_validos)}
+    # Isolamento: contrato de outra imobiliária é tratado como não encontrado
+    _qs_lote = Contrato.objects.filter(pk__in=_ids_validos)
+    _imob_ids_lote = _imob_ids_restritos(request.user)
+    if _imob_ids_lote is not None:
+        _qs_lote = _qs_lote.filter(imobiliaria_id__in=_imob_ids_lote)
+    _contratos_map_lote = {c.id: c for c in _qs_lote}
 
     resultados = []
     total_ok = 0
@@ -5287,7 +5308,12 @@ def aplicar_reajuste_informado_lote(request):
             _ids_v2.append(int(cid))
         except (ValueError, TypeError):
             pass
-    _contratos_map_v2 = {c.id: c for c in Contrato.objects.filter(pk__in=_ids_v2)}
+    # Isolamento: contrato de outra imobiliária é tratado como não encontrado
+    _qs_v2 = Contrato.objects.filter(pk__in=_ids_v2)
+    _imob_ids_v2 = _imob_ids_restritos(request.user)
+    if _imob_ids_v2 is not None:
+        _qs_v2 = _qs_v2.filter(imobiliaria_id__in=_imob_ids_v2)
+    _contratos_map_v2 = {c.id: c for c in _qs_v2}
 
     resultados = []
     total_ok = 0
@@ -6195,6 +6221,35 @@ def api_dashboard_contabilidade(request):
 # VIEWS DE RELATÓRIOS AVANÇADOS
 # =============================================================================
 
+def _int_ou_none(valor):
+    """Converte um parâmetro de filtro em int; valor inválido vira None (sem filtro)."""
+    try:
+        return int(valor)
+    except (TypeError, ValueError):
+        return None
+
+
+def _dias_previsao_reajustes(valor, padrao=60):
+    """
+    HU-18: horizonte (dias) do relatório de previsão de reajustes.
+    Valor ausente ou inválido usa o padrão; limita a 1..3650 dias.
+    """
+    dias = _int_ou_none(valor)
+    if dias is None:
+        return padrao
+    return max(1, min(dias, 3650))
+
+
+def _filtros_relatorio_escopo(user):
+    """HU-18: listas dos filtros dos relatórios restritas ao escopo do usuário."""
+    imobiliarias = _imobs_para_usuario(user)
+    contratos = Contrato.objects.all()
+    imob_ids = _imob_ids_restritos(user)
+    if imob_ids is not None:
+        contratos = contratos.filter(imobiliaria_id__in=imob_ids)
+    return imobiliarias, contratos
+
+
 def _paginar_itens_relatorio(request, itens, per_page_default=25):
     """
     HU-18: pagina a lista de itens de um relatório (tabela paginada).
@@ -6242,9 +6297,9 @@ class RelatorioPrestacoesAPagarView(LoginRequiredMixin, TemplateView):
         filtro = FiltroRelatorio()
         filtro.imobiliaria_ids = _imob_ids_restritos(self.request.user)
         if contrato_id:
-            filtro.contrato_id = int(contrato_id)
+            filtro.contrato_id = _int_ou_none(contrato_id)
         if imobiliaria_id:
-            filtro.imobiliaria_id = int(imobiliaria_id)
+            filtro.imobiliaria_id = _int_ou_none(imobiliaria_id)
         if data_inicio:
             try:
                 from datetime import datetime
@@ -6273,9 +6328,10 @@ class RelatorioPrestacoesAPagarView(LoginRequiredMixin, TemplateView):
             'apenas_vencidas': apenas_vencidas,
         }
 
-        # Listas para os filtros
-        context['imobiliarias'] = Imobiliaria.objects.filter(ativo=True)
-        context['contratos'] = Contrato.objects.filter(status=StatusContrato.ATIVO)
+        # Listas para os filtros (restritas ao escopo do usuário)
+        imobiliarias, contratos = _filtros_relatorio_escopo(self.request.user)
+        context['imobiliarias'] = imobiliarias
+        context['contratos'] = contratos.filter(status=StatusContrato.ATIVO)
 
         return context
 
@@ -6301,9 +6357,9 @@ class RelatorioPrestacoesPageasView(LoginRequiredMixin, TemplateView):
         filtro = FiltroRelatorio()
         filtro.imobiliaria_ids = _imob_ids_restritos(self.request.user)
         if contrato_id:
-            filtro.contrato_id = int(contrato_id)
+            filtro.contrato_id = _int_ou_none(contrato_id)
         if imobiliaria_id:
-            filtro.imobiliaria_id = int(imobiliaria_id)
+            filtro.imobiliaria_id = _int_ou_none(imobiliaria_id)
         if data_inicio:
             try:
                 from datetime import datetime
@@ -6331,9 +6387,10 @@ class RelatorioPrestacoesPageasView(LoginRequiredMixin, TemplateView):
             'data_fim': data_fim,
         }
 
-        # Listas para os filtros
-        context['imobiliarias'] = Imobiliaria.objects.filter(ativo=True)
-        context['contratos'] = Contrato.objects.all()
+        # Listas para os filtros (restritas ao escopo do usuário)
+        imobiliarias, contratos = _filtros_relatorio_escopo(self.request.user)
+        context['imobiliarias'] = imobiliarias
+        context['contratos'] = contratos
 
         return context
 
@@ -6357,7 +6414,7 @@ class RelatorioPosicaoContratosView(LoginRequiredMixin, TemplateView):
         filtro = FiltroRelatorio()
         filtro.imobiliaria_ids = _imob_ids_restritos(self.request.user)
         if imobiliaria_id:
-            filtro.imobiliaria_id = int(imobiliaria_id)
+            filtro.imobiliaria_id = _int_ou_none(imobiliaria_id)
 
         # Gerar relatório
         service = RelatorioService()
@@ -6378,8 +6435,8 @@ class RelatorioPosicaoContratosView(LoginRequiredMixin, TemplateView):
             'status': status,
         }
 
-        # Listas para os filtros
-        context['imobiliarias'] = Imobiliaria.objects.filter(ativo=True)
+        # Listas para os filtros (restritas ao escopo do usuário)
+        context['imobiliarias'] = _imobs_para_usuario(self.request.user)
         context['status_choices'] = StatusContrato.choices
 
         return context
@@ -6397,7 +6454,7 @@ class RelatorioPrevisaoReajustesView(LoginRequiredMixin, TemplateView):
         from .services import RelatorioService
 
         # Obter parâmetros
-        dias_antecedencia = int(self.request.GET.get('dias', 60))
+        dias_antecedencia = _dias_previsao_reajustes(self.request.GET.get('dias'))
         imobiliaria_id = self.request.GET.get('imobiliaria')
 
         # Gerar relatório
@@ -6420,8 +6477,8 @@ class RelatorioPrevisaoReajustesView(LoginRequiredMixin, TemplateView):
             'imobiliaria_id': imobiliaria_id,
         }
 
-        # Listas para os filtros
-        context['imobiliarias'] = Imobiliaria.objects.filter(ativo=True)
+        # Listas para os filtros (restritas ao escopo do usuário)
+        context['imobiliarias'] = _imobs_para_usuario(self.request.user)
 
         return context
 
@@ -6452,9 +6509,9 @@ def exportar_relatorio(request, tipo):
     data_fim = request.GET.get('data_fim')
 
     if contrato_id:
-        filtro.contrato_id = int(contrato_id)
+        filtro.contrato_id = _int_ou_none(contrato_id)
     if imobiliaria_id:
-        filtro.imobiliaria_id = int(imobiliaria_id)
+        filtro.imobiliaria_id = _int_ou_none(imobiliaria_id)
     if data_inicio:
         try:
             from datetime import datetime
@@ -6478,10 +6535,7 @@ def exportar_relatorio(request, tipo):
     elif tipo == 'posicao_contratos':
         relatorio = service.gerar_relatorio_posicao_contratos(filtro)
     elif tipo == 'previsao_reajustes':
-        try:
-            dias = max(1, int(request.GET.get('dias', 60)))
-        except (ValueError, TypeError):
-            dias = 60
+        dias = _dias_previsao_reajustes(request.GET.get('dias'))
         relatorio = service.gerar_relatorio_previsao_reajustes(
             dias, imobiliaria_ids=_imob_ids_restritos(request.user))
     else:
@@ -7435,7 +7489,15 @@ def api_boleto_gerar(request, parcela_id):
 
         conta_bancaria = None
         if conta_bancaria_id:
-            conta_bancaria = get_object_or_404(ContaBancaria, pk=conta_bancaria_id, ativo=True)
+            # A conta informada precisa ser da imobiliária do contrato (isolamento)
+            conta_bancaria = ContaBancaria.objects.filter(
+                pk=conta_bancaria_id, ativo=True,
+                imobiliaria_id=parcela.contrato.imobiliaria_id,
+            ).first()
+            if conta_bancaria is None:
+                return JsonResponse({
+                    'sucesso': False, 'erro': 'Conta bancária não encontrada.'
+                }, status=404)
 
         resultado = parcela.gerar_boleto(
             conta_bancaria=conta_bancaria,

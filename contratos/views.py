@@ -1591,7 +1591,10 @@ def pagar_intermediaria(request, hid):
     if pk is None:
         from django.http import Http404
         raise Http404
-    intermediaria = get_object_or_404(PrestacaoIntermediaria, pk=pk)
+    intermediaria = get_object_or_404(
+        PrestacaoIntermediaria.objects.select_related('contrato__imobiliaria'), pk=pk
+    )
+    verificar_acesso_tenant(request, intermediaria.contrato.imobiliaria)
 
     if intermediaria.paga:
         return JsonResponse({
@@ -1654,9 +1657,10 @@ def gerar_boleto_intermediaria(request, hid):
     from core.models import ContaBancaria
 
     intermediaria = get_object_or_404(
-        PrestacaoIntermediaria.objects.select_related('contrato'),
+        PrestacaoIntermediaria.objects.select_related('contrato__imobiliaria'),
         pk=pk
     )
+    verificar_acesso_tenant(request, intermediaria.contrato.imobiliaria)
 
     if intermediaria.paga:
         return JsonResponse({
@@ -1682,6 +1686,19 @@ def gerar_boleto_intermediaria(request, hid):
                 'erro': f'Boleto bloqueado: {motivo}',
                 'bloqueado_reajuste': True
             }, status=400)
+
+    # Conta bancária: a informada precisa ser da imobiliária do contrato
+    # (validada antes de criar a parcela, para não deixar parcela órfã);
+    # sem informar, usa a conta principal da imobiliária.
+    conta_id = request.POST.get('conta_bancaria_id')
+    if conta_id:
+        conta_bancaria = get_object_or_404(
+            ContaBancaria, pk=conta_id, ativo=True, imobiliaria=contrato.imobiliaria,
+        )
+    else:
+        conta_bancaria = contrato.imobiliaria.contas_bancarias.filter(
+            principal=True, ativo=True
+        ).first()
 
     try:
         # Calcular data de vencimento baseada no mês da intermediária
@@ -1718,14 +1735,6 @@ def gerar_boleto_intermediaria(request, hid):
         intermediaria.save()
 
         # Gerar boleto
-        conta_id = request.POST.get('conta_bancaria_id')
-        if conta_id:
-            conta_bancaria = get_object_or_404(ContaBancaria, pk=conta_id, ativo=True)
-        else:
-            conta_bancaria = contrato.imobiliaria.contas_bancarias.filter(
-                principal=True, ativo=True
-            ).first()
-
         if conta_bancaria:
             resultado = parcela.gerar_boleto(conta_bancaria)
             if resultado and resultado.get('sucesso'):
@@ -1829,12 +1838,14 @@ def api_intermediarias_contrato(request, contrato_hid):
 @login_required
 def api_wizard_imoveis(request):
     """Retorna imóveis disponíveis pertencentes à imobiliária informada."""
-    from core.models import Imovel as _Imovel
+    from core.models import Imovel as _Imovel, get_imobiliarias_usuario
     imobiliaria_id = request.GET.get('imobiliaria_id')
-    if not imobiliaria_id:
+    if not imobiliaria_id or not str(imobiliaria_id).isdigit():
         return JsonResponse({'imoveis': []})
     qs = _Imovel.objects.filter(
         imobiliaria_id=imobiliaria_id,
+        # HU-01: isolamento — imobiliária fora do escopo não lista imóveis
+        imobiliaria__in=get_imobiliarias_usuario(request.user),
         disponivel=True,
         ativo=True,
     ).values('id', 'identificacao', 'loteamento')
@@ -2036,7 +2047,7 @@ class ContratoWizardView(LoginRequiredMixin, View):
             if not initial.get('numero_contrato'):
                 initial = dict(initial)
                 initial['numero_contrato'] = _gerar_numero_contrato()
-            form = ContratoWizardBasicoForm(initial=initial)
+            form = ContratoWizardBasicoForm(initial=initial, user=request.user)
             return render(request, 'contratos/wizard/step1_basico.html', {
                 'form': form, 'step': step, 'step_num': 1,
             })
@@ -2086,7 +2097,7 @@ class ContratoWizardView(LoginRequiredMixin, View):
         sess = self._session(request)
 
         if step == 'basico':
-            form = ContratoWizardBasicoForm(request.POST)
+            form = ContratoWizardBasicoForm(request.POST, user=request.user)
             if form.is_valid():
                 comprador = form.cleaned_data.get('comprador')
                 if comprador and comprador.bloqueio_credito:

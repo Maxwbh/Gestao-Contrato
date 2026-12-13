@@ -312,9 +312,15 @@ class TestWizardBloqueioStep1:
 
     def test_comprador_sem_bloqueio_avanca_normalmente(self):
         from tests.fixtures.factories import ImovelFactory
+        from tests.fixtures.factories import AcessoUsuarioFactory
         user = UserFactory()
         comprador = CompradorFactory(bloqueio_credito=False)
         imovel = ImovelFactory()
+        # HU-01: o wizard só aceita imobiliárias do escopo do usuário
+        AcessoUsuarioFactory(
+            usuario=user, imobiliaria=imovel.imobiliaria,
+            contabilidade=imovel.imobiliaria.contabilidade,
+        )
         resp = self._client(user).post(
             reverse('contratos:wizard', kwargs={'step': 'basico'}),
             data=self._payload_basico(comprador, imovel),
