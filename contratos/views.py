@@ -1427,15 +1427,26 @@ def _recalcular_se_necessario(contrato):
     contrato.recalcular_amortizacao(base_pv=base_pv)
 
 
+def _erro_validacao(e):
+    """Texto legível de um ValidationError (dict ou lista de mensagens)."""
+    if hasattr(e, 'message_dict'):
+        return '; '.join(m for msgs in e.message_dict.values() for m in msgs)
+    return '; '.join(e.messages)
+
+
 @login_required
 @require_http_methods(["POST"])
 def criar_intermediaria(request, contrato_hid):
     """Cria uma nova prestação intermediária para um contrato"""
+    from django.core.exceptions import ValidationError
+    from django.db import transaction
+    from decimal import InvalidOperation
     contrato_id = _decode_id(contrato_hid)
     if contrato_id is None:
         from django.http import Http404
         raise Http404
     contrato = get_object_or_404(Contrato, pk=contrato_id)
+    verificar_acesso_tenant(request, contrato.imobiliaria)
 
     try:
         data = json.loads(request.body) if request.content_type == 'application/json' else request.POST
@@ -1454,17 +1465,24 @@ def criar_intermediaria(request, contrato_hid):
         )['max_seq'] or 0
         proximo_numero = ultimo_numero + 1
 
-        # Criar a intermediária
-        intermediaria = PrestacaoIntermediaria.objects.create(
-            contrato=contrato,
-            numero_sequencial=proximo_numero,
-            mes_vencimento=int(data.get('mes_vencimento', 12)),
-            valor=Decimal(str(data.get('valor', 0))),
-            observacoes=data.get('observacoes', '')
-        )
+        with transaction.atomic():
+            # Criar a intermediária
+            intermediaria = PrestacaoIntermediaria.objects.create(
+                contrato=contrato,
+                numero_sequencial=proximo_numero,
+                mes_vencimento=int(data.get('mes_vencimento', 12)),
+                valor=Decimal(str(data.get('valor', 0))),
+                observacoes=data.get('observacoes', '')
+            )
 
-        # Recalcular PMT das parcelas se a flag intermediarias_reduzem_pmt estiver ativa
-        _recalcular_se_necessario(contrato)
+            # HU-14 RN-02: soma das intermediárias ≤ 80% do valor financiado
+            validacao = contrato.validar_soma_intermediarias()
+            if not validacao['valido']:
+                transaction.set_rollback(True)
+                return JsonResponse({'sucesso': False, 'erro': validacao['erro']}, status=400)
+
+            # Recalcular PMT das parcelas se a flag intermediarias_reduzem_pmt estiver ativa
+            _recalcular_se_necessario(contrato)
 
         return JsonResponse({
             'sucesso': True,
@@ -1473,7 +1491,9 @@ def criar_intermediaria(request, contrato_hid):
             'numero_sequencial': intermediaria.numero_sequencial
         })
 
-    except ValueError as e:
+    except ValidationError as e:
+        return JsonResponse({'sucesso': False, 'erro': _erro_validacao(e)}, status=400)
+    except (ValueError, InvalidOperation) as e:
         return JsonResponse({
             'sucesso': False,
             'erro': f'Valor inválido: {str(e)}'
@@ -1586,12 +1606,26 @@ def excluir_intermediaria(request, hid):
 @login_required
 @require_http_methods(["POST"])
 def pagar_intermediaria(request, hid):
-    """Registra o pagamento de uma prestação intermediária"""
+    """
+    Registra o pagamento de uma prestação intermediária.
+
+    HU-14 RN-03/CT-05: o pagamento gera HistoricoPagamento (origem MANUAL, forma
+    informada) na parcela vinculada — criada aqui se a intermediária ainda não
+    tem parcela —, que fica paga com status_boleto coerente e quitação do
+    contrato sincronizada. Tudo numa única transação.
+    """
+    from django.core.exceptions import ValidationError
+    from django.db import transaction
+    from django.utils import timezone
+    from decimal import InvalidOperation
+    from financeiro.models import HistoricoPagamento
+
     pk = _decode_id(hid)
     if pk is None:
         from django.http import Http404
         raise Http404
-    intermediaria = get_object_or_404(PrestacaoIntermediaria, pk=pk)
+    intermediaria = get_object_or_404(PrestacaoIntermediaria.objects.select_related('contrato'), pk=pk)
+    verificar_acesso_tenant(request, intermediaria.contrato.imobiliaria)
 
     if intermediaria.paga:
         return JsonResponse({
@@ -1602,38 +1636,67 @@ def pagar_intermediaria(request, hid):
     try:
         data = json.loads(request.body) if request.content_type == 'application/json' else request.POST
 
-        valor_pago = Decimal(str(data.get('valor_pago', intermediaria.valor)))
+        valor_pago = Decimal(str(data.get('valor_pago') or intermediaria.valor))
         data_pagamento_str = data.get('data_pagamento', '')
 
         if data_pagamento_str:
             data_pagamento = datetime.strptime(data_pagamento_str, '%Y-%m-%d').date()
         else:
-            from django.utils import timezone
-            data_pagamento = timezone.now().date()
+            data_pagamento = timezone.localdate()
 
-        intermediaria.paga = True
-        intermediaria.valor_pago = valor_pago
-        intermediaria.data_pagamento = data_pagamento
+        forma_pagamento = data.get('forma_pagamento') or 'DINHEIRO'
+        formas_validas = dict(HistoricoPagamento._meta.get_field('forma_pagamento').choices)
+        if forma_pagamento not in formas_validas:
+            return JsonResponse({
+                'sucesso': False,
+                'erro': f'Forma de pagamento inválida: {forma_pagamento}'
+            }, status=400)
 
-        if 'observacoes' in data:
-            intermediaria.observacoes = data['observacoes']
+        observacoes = data.get('observacoes', '')
 
-        intermediaria.save()
+        with transaction.atomic():
+            intermediaria.paga = True
+            intermediaria.valor_pago = valor_pago
+            intermediaria.data_pagamento = data_pagamento
+            if 'observacoes' in data:
+                intermediaria.observacoes = observacoes
+            intermediaria.save()
 
-        # Sincronizar parcela vinculada (se existir) como paga
-        if intermediaria.parcela_vinculada:
-            parcela_vinc = intermediaria.parcela_vinculada
-            parcela_vinc.pago = True
-            parcela_vinc.valor_pago = valor_pago
-            parcela_vinc.data_pagamento = data_pagamento
-            parcela_vinc.save(update_fields=['pago', 'valor_pago', 'data_pagamento'])
+            # HistoricoPagamento exige parcela: usa a vinculada ou gera agora.
+            parcela_vinc = intermediaria.gerar_parcela()
+            if parcela_vinc.pago:
+                raise ValidationError('A parcela vinculada a esta prestação já está paga.')
+
+            # Mesmo caminho da baixa manual de parcela (HU-04): status_boleto
+            # PAGO quando há boleto e quitação sincronizada.
+            parcela_vinc.registrar_pagamento(
+                valor_pago=valor_pago,
+                data_pagamento=data_pagamento,
+                observacoes=observacoes,
+            )
+            HistoricoPagamento.objects.create(
+                parcela=parcela_vinc,
+                data_pagamento=data_pagamento,
+                valor_pago=valor_pago,
+                valor_parcela=parcela_vinc.valor_atual,
+                valor_juros=parcela_vinc.valor_juros or Decimal('0.00'),
+                valor_multa=parcela_vinc.valor_multa or Decimal('0.00'),
+                forma_pagamento=forma_pagamento,
+                observacoes=observacoes,
+                origem_pagamento='MANUAL',
+            )
 
         return JsonResponse({
             'sucesso': True,
             'mensagem': f'Pagamento de R$ {valor_pago:,.2f} registrado com sucesso',
-            'intermediaria_id': intermediaria.id
+            'intermediaria_id': intermediaria.id,
+            'parcela_id': parcela_vinc.id,
         })
 
+    except ValidationError as e:
+        return JsonResponse({'sucesso': False, 'erro': _erro_validacao(e)}, status=400)
+    except (ValueError, InvalidOperation) as e:
+        return JsonResponse({'sucesso': False, 'erro': f'Valor inválido: {e}'}, status=400)
     except Exception as e:
         logger.exception("Erro ao processar intermediaria pk=%s: %s", pk, e)
         return JsonResponse({
@@ -1645,18 +1708,28 @@ def pagar_intermediaria(request, hid):
 @login_required
 @require_http_methods(["POST"])
 def gerar_boleto_intermediaria(request, hid):
-    """Gera boleto para uma prestação intermediária"""
+    """
+    Gera boleto para uma prestação intermediária.
+
+    A parcela vinculada é criada na mesma transação do boleto: se o boleto
+    falhar (resposta sem sucesso ou exceção), nada fica gravado e a operação
+    pode ser repetida. Uma parcela vinculada ainda sem boleto (ex.: criada
+    antes sem conta bancária) é reaproveitada em vez de bloquear a tentativa.
+    """
+    from django.core.exceptions import ValidationError
+    from django.db import transaction
+    from django.http import Http404
     pk = _decode_id(hid)
     if pk is None:
-        from django.http import Http404
         raise Http404
-    from financeiro.models import Parcela, TipoParcela
+    from financeiro.models import Parcela, TipoParcela, StatusBoleto
     from core.models import ContaBancaria
 
     intermediaria = get_object_or_404(
         PrestacaoIntermediaria.objects.select_related('contrato'),
         pk=pk
     )
+    verificar_acesso_tenant(request, intermediaria.contrato.imobiliaria)
 
     if intermediaria.paga:
         return JsonResponse({
@@ -1664,7 +1737,12 @@ def gerar_boleto_intermediaria(request, hid):
             'erro': 'Prestação já está paga'
         }, status=400)
 
-    if intermediaria.parcela_vinculada:
+    parcela_existente = intermediaria.parcela_vinculada
+    if parcela_existente and (
+        parcela_existente.pago
+        or parcela_existente.nosso_numero
+        or parcela_existente.status_boleto != StatusBoleto.NAO_GERADO
+    ):
         return JsonResponse({
             'sucesso': False,
             'erro': 'Esta prestação já possui um boleto vinculado'
@@ -1683,6 +1761,18 @@ def gerar_boleto_intermediaria(request, hid):
                 'bloqueado_reajuste': True
             }, status=400)
 
+    # Conta bancária: só da imobiliária do contrato (id de outra → 404)
+    conta_id = str(request.POST.get('conta_bancaria_id') or '').strip()
+    if conta_id:
+        if not conta_id.isdigit():
+            raise Http404
+        conta_bancaria = get_object_or_404(
+            ContaBancaria, pk=int(conta_id), ativo=True, imobiliaria=contrato.imobiliaria)
+    else:
+        conta_bancaria = contrato.imobiliaria.contas_bancarias.filter(
+            principal=True, ativo=True
+        ).first()
+
     try:
         # Calcular data de vencimento baseada no mês da intermediária
         from dateutil.relativedelta import relativedelta
@@ -1699,54 +1789,53 @@ def gerar_boleto_intermediaria(request, hid):
             ultimo_dia = calendar.monthrange(data_vencimento.year, data_vencimento.month)[1]
             data_vencimento = data_vencimento.replace(day=min(dia_vencimento, ultimo_dia))
 
-        # Criar parcela vinculada.
-        # numero_parcela usa offset além das NORMAL para não conflitar com
-        # unique_together = [['contrato', 'numero_parcela']] na model Parcela.
-        numero_inter = contrato.numero_parcelas + intermediaria.numero_sequencial
-        parcela = Parcela.objects.create(
-            contrato=contrato,
-            numero_parcela=numero_inter,
-            data_vencimento=data_vencimento,
-            valor_original=intermediaria.valor,
-            valor_atual=intermediaria.valor_reajustado or intermediaria.valor,
-            tipo_parcela=TipoParcela.INTERMEDIARIA if hasattr(Parcela, 'tipo_parcela') else 'INTERMEDIARIA',
-            ciclo_reajuste=contrato.calcular_ciclo_parcela(intermediaria.mes_vencimento) if hasattr(contrato, 'calcular_ciclo_parcela') else 1,
-        )
+        with transaction.atomic():
+            if parcela_existente:
+                parcela = parcela_existente
+            else:
+                # Criar parcela vinculada.
+                # numero_parcela usa offset além das NORMAL para não conflitar com
+                # unique_together = [['contrato', 'numero_parcela']] na model Parcela.
+                numero_inter = contrato.numero_parcelas + intermediaria.numero_sequencial
+                parcela = Parcela.objects.create(
+                    contrato=contrato,
+                    numero_parcela=numero_inter,
+                    data_vencimento=data_vencimento,
+                    valor_original=intermediaria.valor,
+                    valor_atual=intermediaria.valor_reajustado or intermediaria.valor,
+                    tipo_parcela=TipoParcela.INTERMEDIARIA,
+                    ciclo_reajuste=contrato.calcular_ciclo_parcela(intermediaria.mes_vencimento) if hasattr(contrato, 'calcular_ciclo_parcela') else 1,
+                )
 
-        # Vincular parcela à intermediária
-        intermediaria.parcela_vinculada = parcela
-        intermediaria.save()
+                # Vincular parcela à intermediária
+                intermediaria.parcela_vinculada = parcela
+                intermediaria.save()
 
-        # Gerar boleto
-        conta_id = request.POST.get('conta_bancaria_id')
-        if conta_id:
-            conta_bancaria = get_object_or_404(ContaBancaria, pk=conta_id, ativo=True)
-        else:
-            conta_bancaria = contrato.imobiliaria.contas_bancarias.filter(
-                principal=True, ativo=True
-            ).first()
-
-        if conta_bancaria:
-            resultado = parcela.gerar_boleto(conta_bancaria)
-            if resultado and resultado.get('sucesso'):
+            if not conta_bancaria:
                 return JsonResponse({
                     'sucesso': True,
-                    'mensagem': 'Boleto gerado com sucesso',
-                    'parcela_id': parcela.id,
-                    'nosso_numero': resultado.get('nosso_numero', '')
+                    'mensagem': 'Parcela criada. Configure uma conta bancária para gerar o boleto.',
+                    'parcela_id': parcela.id
                 })
-            else:
+
+            resultado = parcela.gerar_boleto(conta_bancaria)
+            if not (resultado and resultado.get('sucesso')):
+                # Boleto recusado: desfaz a parcela criada aqui para permitir nova tentativa
+                transaction.set_rollback(True)
                 return JsonResponse({
                     'sucesso': False,
                     'erro': resultado.get('erro') if resultado else 'Erro ao gerar boleto'
                 }, status=400)
-        else:
-            return JsonResponse({
-                'sucesso': True,
-                'mensagem': 'Parcela criada. Configure uma conta bancária para gerar o boleto.',
-                'parcela_id': parcela.id
-            })
 
+        return JsonResponse({
+            'sucesso': True,
+            'mensagem': 'Boleto gerado com sucesso',
+            'parcela_id': parcela.id,
+            'nosso_numero': resultado.get('nosso_numero', '')
+        })
+
+    except ValidationError as e:
+        return JsonResponse({'sucesso': False, 'erro': _erro_validacao(e)}, status=400)
     except Exception as e:
         logger.exception("Erro ao gerar boleto intermediaria pk=%s: %s", pk, e)
         return JsonResponse({
@@ -2163,7 +2252,10 @@ class ContratoWizardView(LoginRequiredMixin, View):
                         'numero_ocorrencias': form.cleaned_data['numero_ocorrencias'],
                         'mes_inicio': form.cleaned_data['mes_inicio'],
                     }
-                    sess['intermediarias_lista'] = form.gerar_intermediarias_serializable()
+                    lista = form.gerar_intermediarias_serializable()
+                    if not self._lista_dentro_do_limite(request, sess, lista):
+                        return redirect('contratos:wizard', step='intermediarias')
+                    sess['intermediarias_lista'] = lista
                     request.session.modified = True
                     return redirect('contratos:wizard', step='preview')
                 padrao_form = form
@@ -2198,6 +2290,9 @@ class ContratoWizardView(LoginRequiredMixin, View):
                     messages.error(request, f'Erros nas intermediárias: {"; ".join(errors[:3])}')
                     return redirect('contratos:wizard', step='intermediarias')
 
+                if not self._lista_dentro_do_limite(request, sess, lista):
+                    return redirect('contratos:wizard', step='intermediarias')
+
                 sess['intermediarias_lista'] = lista
                 request.session.modified = True
                 return redirect('contratos:wizard', step='preview')
@@ -2227,6 +2322,27 @@ class ContratoWizardView(LoginRequiredMixin, View):
                 return redirect('contratos:wizard', step='preview')
 
         return redirect('contratos:wizard', step='basico')
+
+    def _lista_dentro_do_limite(self, request, sess, lista):
+        """
+        HU-01 RN-03: soma das intermediárias ≤ 80% do valor financiado
+        (valor_total − valor_entrada da etapa básica). Fora do limite, registra
+        a mensagem, descarta a lista anterior da sessão e retorna False.
+        """
+        from django.core.exceptions import ValidationError
+        from .validators import verificar_limite_intermediarias
+        basico = sess.get('basico', {})
+        try:
+            valor_financiado = (Decimal(str(basico.get('valor_total') or 0))
+                                - Decimal(str(basico.get('valor_entrada') or 0)))
+            soma = sum((Decimal(str(r['valor'])) for r in lista), Decimal('0'))
+            verificar_limite_intermediarias(soma, valor_financiado)
+        except ValidationError as e:
+            messages.error(request, _erro_validacao(e))
+            sess.pop('intermediarias_lista', None)
+            request.session.modified = True
+            return False
+        return True
 
     def _calcular_resumo(self, sess):
         """Calcula o resumo financeiro do wizard para o step de preview"""
@@ -2347,6 +2463,12 @@ class ContratoWizardView(LoginRequiredMixin, View):
             )
             for row in sess.get('intermediarias_lista', [])
         ])
+
+        # HU-01 RN-03: revalida o limite de 80% com o contrato gravado (a etapa
+        # básica pode ter mudado depois das intermediárias). Desfaz a transação.
+        validacao = contrato.validar_soma_intermediarias()
+        if not validacao['valido']:
+            raise ValueError(validacao['erro'])
 
         # Recalcula amortização (Price ou SAC) com base na TabelaJuros recém-criada.
         # Também trata intermediarias_reduzem_pmt.

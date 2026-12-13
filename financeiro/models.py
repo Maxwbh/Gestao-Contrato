@@ -679,6 +679,14 @@ class Parcela(TimeStampedModel):
         self.valor_pago = valor_pago
         if observacoes:
             self.observacoes = observacoes
+
+        # HU-04 CA-7: com boleto emitido, a baixa manual também liquida o
+        # boleto (mesmo critério do pagamento via AJAX). Quem já marcou PAGO
+        # antes (registrar_pagamento_boleto, retorno CNAB) não é sobrescrito.
+        if self.tem_boleto and self.status_boleto != StatusBoleto.PAGO:
+            self.status_boleto = StatusBoleto.PAGO
+            self.data_pagamento_boleto = timezone.now()
+            self.valor_pago_boleto = valor_pago
         self.save()
 
         # Cobrança registrada (Boleto-API): a baixa manual também transiciona o
