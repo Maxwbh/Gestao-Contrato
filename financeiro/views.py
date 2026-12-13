@@ -1521,6 +1521,12 @@ def download_boleto(request, hid):
     verificar_acesso_tenant(request, parcela.contrato.imobiliaria)
 
     if not parcela.boleto_pdf:
+        # HU-07: carnê/lote grava o PDF só em boleto_pdf_db (sem arquivo)
+        if parcela.boleto_pdf_db:
+            filename = f'boleto_{parcela.contrato.numero_contrato}_{parcela.numero_parcela}.pdf'
+            response = HttpResponse(bytes(parcela.boleto_pdf_db), content_type='application/pdf')
+            response['Content-Disposition'] = f'attachment; filename="{filename}"'
+            return response
         messages.error(request, 'Boleto não disponível para download.')
         return redirect('financeiro:detalhe_parcela', hid=hid)
 
@@ -1583,19 +1589,14 @@ def download_zip_boletos(request, contrato_id):
     contrato = get_object_or_404(Contrato.objects.select_related('imobiliaria'), pk=contrato_id)
     verificar_acesso_tenant(request, contrato.imobiliaria)
 
+    # HU-07: o carnê grava o PDF só em boleto_pdf_db — também entra no ZIP.
+    parcelas = Parcela.objects.filter(contrato=contrato)
     if request.method == 'POST':
         ids_raw = request.POST.getlist('parcela_ids')
         if ids_raw:
-            parcelas = Parcela.objects.filter(
-                contrato=contrato,
-                id__in=[int(i) for i in ids_raw if i.isdigit()],
-            ).exclude(boleto_pdf='')
-        else:
-            parcelas = Parcela.objects.filter(contrato=contrato).exclude(boleto_pdf='')
-    else:
-        parcelas = Parcela.objects.filter(contrato=contrato).exclude(boleto_pdf='')
+            parcelas = parcelas.filter(id__in=[int(i) for i in ids_raw if i.isdigit()])
 
-    parcelas = [p for p in parcelas if p.boleto_pdf]
+    parcelas = [p for p in parcelas.order_by('numero_parcela') if p.boleto_pdf or p.boleto_pdf_db]
 
     if not parcelas:
         messages.error(request, 'Nenhum boleto disponível para download neste contrato.')
@@ -1606,8 +1607,16 @@ def download_zip_boletos(request, contrato_id):
         for p in parcelas:
             try:
                 fname = f'boleto_{contrato.numero_contrato}_parcela_{p.numero_parcela:03d}.pdf'
-                with p.boleto_pdf.open('rb') as f:
-                    zf.writestr(fname, f.read())
+                conteudo = None
+                if p.boleto_pdf and p.boleto_pdf.storage.exists(p.boleto_pdf.name):
+                    with p.boleto_pdf.open('rb') as f:
+                        conteudo = f.read()
+                elif p.boleto_pdf_db:
+                    conteudo = bytes(p.boleto_pdf_db)
+                if conteudo is None:
+                    logger.warning("Boleto parcela %s sem PDF disponível para o ZIP", p.pk)
+                    continue
+                zf.writestr(fname, conteudo)
             except Exception as e:
                 logger.warning("Erro ao incluir boleto parcela %s no ZIP: %s", p.pk, e)
 
@@ -2141,13 +2150,20 @@ def excluir_arquivo_remessa(request, hid):
         from django.db import transaction
         with transaction.atomic():
             # HU-23 RN-14: boletos da remessa excluída voltam ao pool (REGISTRADO → GERADO),
-            # exceto os que já estão em outra remessa.
+            # exceto os que já estão (item ATIVO) em outra remessa válida.
+            # Itens REJEITADO e remessas com ERRO não seguram o boleto (RN-18).
             parcela_ids = list(arquivo.itens.values_list('parcela_id', flat=True))
             arquivo.delete()
             if parcela_ids:
                 from .models import ItemRemessa
                 em_outra = set(ItemRemessa.objects.filter(
-                    parcela_id__in=parcela_ids
+                    parcela_id__in=parcela_ids,
+                    status=ItemRemessa.Status.ATIVO,
+                    arquivo_remessa__status__in=[
+                        StatusArquivoRemessa.GERADO,
+                        StatusArquivoRemessa.ENVIADO,
+                        StatusArquivoRemessa.PROCESSADO,
+                    ],
                 ).values_list('parcela_id', flat=True))
                 Parcela.objects.filter(
                     pk__in=[i for i in parcela_ids if i not in em_outra],
@@ -2675,6 +2691,7 @@ def boletos_painel(request):
         imobiliaria_id=imobiliaria_id,
         quantidade=quantidade,
         incluir_intermediarias=True,
+        mes=mes, ano=ano,  # RN-08: competência
     )
 
     # Estimativa de tempo para a barra de progresso (front): pacing entre chamadas
@@ -2721,7 +2738,9 @@ def boletos_painel_gerar(request):
     from django.urls import reverse
     from collections import defaultdict
     from .models import Parcela, StatusBoleto
-    from .services.geracao_boletos_service import GeracaoBoletosService, ESCOPOS_VALIDOS
+    from .services.geracao_boletos_service import (
+        GeracaoBoletosService, ESCOPOS_VALIDOS, janela_competencia,
+    )
 
     try:
         data = json.loads(request.body or '{}')
@@ -2740,6 +2759,11 @@ def boletos_painel_gerar(request):
     if tipo not in ('folha', 'carne'):
         tipo = 'folha'
     incluir_intermediarias = bool(data.get('incluir_intermediarias', True))
+    # RN-08: competência (mês/ano) recorta os escopos amplos; sem ela, mantém
+    # as próximas pendentes por contrato.
+    venc_inicio, venc_fim, venc_fim_mes = janela_competencia(
+        data.get('mes'), data.get('ano'), quantidade,
+    )
 
     imobs = _imobs_para_usuario(request.user)
     service = GeracaoBoletosService()
@@ -2756,8 +2780,13 @@ def boletos_painel_gerar(request):
                 contrato_ids=data.get('contrato_ids'),
             )
             for contrato in qs:
-                elegiveis, bloq = service.proximas_elegiveis(contrato, quantidade)
-                inter = service.intermediarias_elegiveis(contrato) if incluir_intermediarias else []
+                elegiveis, bloq = service.proximas_elegiveis(
+                    contrato, quantidade, inicio=venc_inicio, fim=venc_fim,
+                )
+                inter = (
+                    service.intermediarias_elegiveis(contrato, inicio=venc_inicio, fim=venc_fim_mes)
+                    if incluir_intermediarias else []
+                )
                 for p, motivo in bloq:
                     bloqueados.append({'parcela_id': p.pk, 'contrato': contrato.numero_contrato, 'motivo': motivo})
                 if elegiveis or inter:
@@ -3037,6 +3066,19 @@ def _cobranca_estado(request):
         logger.exception('HU-25: falha ao obter elegíveis de remessa (passo 2)')
         a_enviar_boletos, a_enviar_contas = 0, 0
 
+    # Passo 2 só conclui quando as remessas da competência foram enviadas:
+    # remessa GERADO (ainda não enviada ao banco) com boletos vencendo no mês.
+    from .models import ItemRemessa
+    remessas_nao_enviadas = ArquivoRemessa.objects.filter(
+        conta_bancaria__imobiliaria__in=imobs, status=StatusArquivoRemessa.GERADO,
+        itens__status=ItemRemessa.Status.ATIVO,
+        itens__parcela__data_vencimento__month=mes,
+        itens__parcela__data_vencimento__year=ano,
+    )
+    if imobiliaria_id:
+        remessas_nao_enviadas = remessas_nao_enviadas.filter(conta_bancaria__imobiliaria_id=imobiliaria_id)
+    remessas_nao_enviadas = remessas_nao_enviadas.distinct().count()
+
     # Passo 3 — Receber Retorno
     remessas_enviadas = ArquivoRemessa.objects.filter(
         conta_bancaria__imobiliaria__in=imobs, status=StatusArquivoRemessa.ENVIADO,
@@ -3063,6 +3105,8 @@ def _cobranca_estado(request):
     p1 = 'concluido' if a_gerar == 0 else 'pendente'
     if a_enviar_boletos > 0:
         p2 = 'pendente'
+    elif remessas_nao_enviadas > 0:
+        p2 = 'aguardando'  # remessa gerada, falta enviar ao banco
     else:
         p2 = 'concluido' if p1 == 'concluido' else 'aguardando'
     if a_conciliar_arquivos > 0:
@@ -3084,6 +3128,7 @@ def _cobranca_estado(request):
         'a_enviar_boletos': a_enviar_boletos, 'a_enviar_contas': a_enviar_contas,
         'a_conciliar_arquivos': a_conciliar_arquivos, 'a_conciliar_boletos': a_conciliar_boletos,
         'a_conciliar_api': a_conciliar_api,
+        'remessas_nao_enviadas': remessas_nao_enviadas,
     }
 
 
@@ -3231,7 +3276,23 @@ def _conciliacao_saude(request):
     pendente_valor = pend_agg['valor'] or Decimal('0.00')
     pendente_qtd = pend_agg['total'] or 0
 
-    venc = pend.filter(data_vencimento__lt=hoje)
+    # RN-04: aging/vencido consideram parcelas NÃO PAGAS, não só boletos —
+    # parcelas vencidas que nunca tiveram boleto gerado também estão em atraso.
+    # (a vencer continua restrito aos boletos emitidos; parcela sem boleto de
+    # contrato cancelado não é cobrável e fica de fora.)
+    from django.db.models import Q
+    from contratos.models import StatusContrato
+    aging_base = Parcela.objects.filter(
+        Q(pk__in=pend.values('pk')) | (
+            Q(status_boleto=StatusBoleto.NAO_GERADO, data_vencimento__lt=hoje)
+            & ~Q(contrato__status=StatusContrato.CANCELADO)
+        ),
+        pago=False, contrato__imobiliaria__in=imobs,
+    )
+    if imobiliaria_id:
+        aging_base = aging_base.filter(contrato__imobiliaria_id=imobiliaria_id)
+
+    venc = aging_base.filter(data_vencimento__lt=hoje)
     venc_agg = venc.aggregate(total=Count('id'), valor=Sum('valor_atual'))
     vencido_valor = venc_agg['valor'] or Decimal('0.00')
     vencido_qtd = venc_agg['total'] or 0
@@ -3248,16 +3309,31 @@ def _conciliacao_saude(request):
 
     aging = {
         'a_vencer': _bucket(pend.filter(data_vencimento__gte=hoje)),
-        'd1_30':    _bucket(pend.filter(data_vencimento__lt=hoje, data_vencimento__gte=d30)),
-        'd31_60':   _bucket(pend.filter(data_vencimento__lt=d30, data_vencimento__gte=d60)),
-        'd60_mais': _bucket(pend.filter(data_vencimento__lt=d60)),
+        'd1_30':    _bucket(aging_base.filter(data_vencimento__lt=hoje, data_vencimento__gte=d30)),
+        'd31_60':   _bucket(aging_base.filter(data_vencimento__lt=d30, data_vencimento__gte=d60)),
+        'd60_mais': _bucket(aging_base.filter(data_vencimento__lt=d60)),
     }
 
     # ── Rejeitados (ItemRemessa REJEITADO) ────────────────────────────────────
+    # Só os que ainda pedem ação: parcela não paga e sem item mais novo
+    # (reinclusão ATIVA em remessa válida, ou nova rejeição que o substitui).
+    from django.db.models import Exists, OuterRef
+    from .models import StatusArquivoRemessa
+    item_mais_novo = ItemRemessa.objects.filter(
+        parcela_id=OuterRef('parcela_id'), pk__gt=OuterRef('pk'),
+    ).filter(
+        Q(status=ItemRemessa.Status.REJEITADO)
+        | Q(status=ItemRemessa.Status.ATIVO, arquivo_remessa__status__in=[
+            StatusArquivoRemessa.GERADO,
+            StatusArquivoRemessa.ENVIADO,
+            StatusArquivoRemessa.PROCESSADO,
+        ])
+    )
     rejeitados_qs = ItemRemessa.objects.filter(
         status=ItemRemessa.Status.REJEITADO,
+        parcela__pago=False,
         parcela__contrato__imobiliaria__in=imobs,
-    ).select_related('parcela', 'parcela__contrato', 'parcela__contrato__comprador')
+    ).filter(~Exists(item_mais_novo)).select_related('parcela', 'parcela__contrato', 'parcela__contrato__comprador')
     if imobiliaria_id:
         rejeitados_qs = rejeitados_qs.filter(parcela__contrato__imobiliaria_id=imobiliaria_id)
     rejeitados_qtd = rejeitados_qs.count()

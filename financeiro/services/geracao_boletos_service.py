@@ -17,6 +17,29 @@ logger = logging.getLogger(__name__)
 ESCOPOS_VALIDOS = {'todos', 'imobiliaria', 'contratos', 'parcela', 'intermediaria'}
 
 
+def janela_competencia(mes, ano, quantidade=1):
+    """
+    HU-24 RN-08: janela de vencimento da competência (mês/ano).
+
+    Retorna (inicio, fim, fim_mes):
+      - quantidade == 1 → só o mês da competência (inicio..fim_mes);
+      - quantidade > 1 → a competência é o ponto de partida (inicio..sem limite)
+        e a geração avança cronologicamente até `quantidade` por contrato.
+    Sem competência (mes/ano ausentes ou inválidos) → (None, None, None),
+    preservando o comportamento anterior (próximas pendentes, sem filtro).
+    """
+    import calendar
+    from datetime import date
+    try:
+        mes, ano = int(mes), int(ano)
+        inicio = date(ano, mes, 1)
+    except (TypeError, ValueError):
+        return None, None, None
+    fim_mes = date(ano, mes, calendar.monthrange(ano, mes)[1])
+    fim = fim_mes if int(quantidade or 1) <= 1 else None
+    return inicio, fim, fim_mes
+
+
 class GeracaoBoletosService:
     """Resolução por escopo + dados do painel da HU-24."""
 
@@ -40,7 +63,8 @@ class GeracaoBoletosService:
             .order_by('numero_parcela')
         )
 
-    def proximas_elegiveis(self, contrato, quantidade, ciclos_aplicados=None):
+    def proximas_elegiveis(self, contrato, quantidade, ciclos_aplicados=None,
+                           inicio=None, fim=None):
         """
         Próximas `quantidade` parcelas elegíveis do contrato.
         Respeita a cascata da HU-06: para no primeiro bloqueio (as seguintes
@@ -49,11 +73,18 @@ class GeracaoBoletosService:
         `ciclos_aplicados` (opcional) é repassado a `pode_gerar_boleto` para
         evitar consulta a Reajuste por parcela quando o chamador já pré-carregou
         os ciclos reajustados do contrato.
+
+        `inicio`/`fim` (opcionais) restringem o vencimento à competência
+        (RN-08 — ver `janela_competencia`).
         """
         elegiveis, bloqueados = [], []
         for p in self._qs_parcelas_base(contrato):
             if len(elegiveis) >= quantidade:
                 break
+            if inicio and p.data_vencimento < inicio:
+                continue
+            if fim and p.data_vencimento > fim:
+                continue
             pode, motivo = contrato.pode_gerar_boleto(
                 p.numero_parcela, ciclos_aplicados=ciclos_aplicados
             )
@@ -63,8 +94,10 @@ class GeracaoBoletosService:
             elegiveis.append(p)
         return elegiveis, bloqueados
 
-    def intermediarias_elegiveis(self, contrato):
+    def intermediarias_elegiveis(self, contrato, inicio=None, fim=None):
         """Intermediárias não pagas sem boleto gerado.
+
+        `inicio`/`fim` (opcionais) restringem às que vencem na competência (RN-08).
 
         Usa o cache de prefetch (`to_attr='_intermediarias_pend'`) quando
         disponível — evita consulta + N+1 em `parcela_vinculada` por contrato.
@@ -83,6 +116,10 @@ class GeracaoBoletosService:
             pv = it.parcela_vinculada
             if pv and pv.status_boleto != StatusBoleto.NAO_GERADO:
                 continue
+            if inicio or fim:
+                venc = it.data_vencimento
+                if (inicio and venc < inicio) or (fim and venc > fim):
+                    continue
             res.append(it)
         return res
 
@@ -90,11 +127,15 @@ class GeracaoBoletosService:
     # Painel / conferência
     # ------------------------------------------------------------------ #
     def obter_conferencia(self, imobiliarias, imobiliaria_id=None,
-                          quantidade=1, incluir_intermediarias=True):
+                          quantidade=1, incluir_intermediarias=True,
+                          mes=None, ano=None):
         """
         Monta a conferência agrupada por imobiliária → contrato e os KPIs.
+        `mes`/`ano` aplicam o filtro de competência (RN-08); ausentes, mantém
+        as próximas pendentes sem filtro de vencimento.
         Retorna dict: {grupos, kpis}.
         """
+        inicio, fim, fim_mes = janela_competencia(mes, ano, quantidade)
         from django.db.models import Count, Q, Prefetch
         from contratos.models import Contrato, StatusContrato, PrestacaoIntermediaria
         from financeiro.models import StatusBoleto, TipoParcela, Parcela, Reajuste
@@ -146,9 +187,13 @@ class GeracaoBoletosService:
         for contrato in contratos:
             ciclos_aplic = ciclos_por_contrato.get(contrato.pk, set())
             elegiveis, bloqueados = self.proximas_elegiveis(
-                contrato, quantidade, ciclos_aplicados=ciclos_aplic
+                contrato, quantidade, ciclos_aplicados=ciclos_aplic,
+                inicio=inicio, fim=fim,
             )
-            inter = self.intermediarias_elegiveis(contrato) if incluir_intermediarias else []
+            inter = (
+                self.intermediarias_elegiveis(contrato, inicio=inicio, fim=fim_mes)
+                if incluir_intermediarias else []
+            )
             ja_gerados = contrato._ja_gerados
             if not elegiveis and not bloqueados and not inter:
                 continue
