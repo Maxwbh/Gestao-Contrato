@@ -6,7 +6,7 @@ Email: maxwbh@gmail.com
 """
 from django.shortcuts import render, get_object_or_404, redirect
 from django.contrib.auth.decorators import login_required
-from django.contrib.auth.mixins import LoginRequiredMixin
+from django.contrib.auth.mixins import LoginRequiredMixin, UserPassesTestMixin
 from django.views import View
 from django.views.generic import ListView, CreateView, UpdateView, DeleteView, DetailView
 from django.urls import reverse_lazy, reverse
@@ -626,6 +626,7 @@ class IndiceReajusteListView(LoginRequiredMixin, PaginacaoMixin, ListView):
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         context['tipo_filter'] = self.request.GET.get('tipo', '')
+        context['pode_alterar_indices'] = pode_alterar_indices(self.request.user)
         context['ano_filter'] = self.request.GET.get('ano', '')
 
         # Anos disponíveis para filtro
@@ -691,6 +692,22 @@ class IndiceReajusteListView(LoginRequiredMixin, PaginacaoMixin, ListView):
         return context
 
 
+def pode_alterar_indices(user):
+    """HU-15: índices são globais (valem para todas as imobiliárias) — só o
+    administrador do sistema (staff/superuser) cria, edita, exclui ou importa.
+    A consulta continua liberada a qualquer usuário logado."""
+    from core.models import usuario_tem_permissao_total
+    return usuario_tem_permissao_total(user)
+
+
+class AdministradorIndicesMixin(UserPassesTestMixin):
+    """Restringe a view a quem pode alterar índices (403 para os demais)."""
+    raise_exception = True
+
+    def test_func(self):
+        return pode_alterar_indices(self.request.user)
+
+
 def _url_lista_indices_do_tipo(tipo_indice):
     """URL da listagem filtrada pelo tipo — preserva a aba selecionada após
     criar/editar/excluir um índice (a seleção não é mais perdida)."""
@@ -698,7 +715,7 @@ def _url_lista_indices_do_tipo(tipo_indice):
     return f'{base}?tipo={tipo_indice}' if tipo_indice else base
 
 
-class IndiceReajusteCreateView(LoginRequiredMixin, CreateView):
+class IndiceReajusteCreateView(LoginRequiredMixin, AdministradorIndicesMixin, CreateView):
     """Cria um novo índice de reajuste"""
     model = IndiceReajuste
     form_class = IndiceReajusteForm
@@ -713,7 +730,7 @@ class IndiceReajusteCreateView(LoginRequiredMixin, CreateView):
         return _url_lista_indices_do_tipo(self.object.tipo_indice)
 
 
-class IndiceReajusteUpdateView(LoginRequiredMixin, HashidMixin, UpdateView):
+class IndiceReajusteUpdateView(LoginRequiredMixin, AdministradorIndicesMixin, HashidMixin, UpdateView):
     """Atualiza um índice de reajuste"""
     model = IndiceReajuste
     form_class = IndiceReajusteForm
@@ -728,7 +745,7 @@ class IndiceReajusteUpdateView(LoginRequiredMixin, HashidMixin, UpdateView):
         return _url_lista_indices_do_tipo(self.object.tipo_indice)
 
 
-class IndiceReajusteDeleteView(LoginRequiredMixin, HashidMixin, DeleteView):
+class IndiceReajusteDeleteView(LoginRequiredMixin, AdministradorIndicesMixin, HashidMixin, DeleteView):
     """Exclui um índice de reajuste"""
     model = IndiceReajuste
     template_name = 'core/confirmar_exclusao.html'
@@ -978,6 +995,11 @@ def importar_indices_ibge(request):
     retorna `requer_confirmacao=True` para que a UI pergunte antes de substituir
     os dados existentes (inclusive fictícios/teste) por dados reais.
     """
+    if not pode_alterar_indices(request.user):
+        return JsonResponse(
+            {'success': False, 'error': 'Apenas administradores podem importar índices.'},
+            status=403,
+        )
     try:
         data = json.loads(request.body)
         tipo_indice = data.get('tipo_indice', 'IPCA')

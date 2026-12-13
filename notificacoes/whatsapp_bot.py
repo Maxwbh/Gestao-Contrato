@@ -33,6 +33,30 @@ def _somente_digitos(texto):
     return re.sub(r'\D', '', texto or '')
 
 
+def _numero_nacional(telefone):
+    """Dígitos do telefone sem zeros à esquerda e sem o DDI 55 (quando presente)."""
+    digitos = _somente_digitos(telefone).lstrip('0')
+    if len(digitos) >= 12 and digitos.startswith('55'):
+        digitos = digitos[2:]
+    return digitos
+
+
+def _telefones_conferem(numero_whatsapp, telefone_cadastrado):
+    """
+    HU-19: confere se o número do WhatsApp é o telefone cadastrado.
+
+    Compara os 8 últimos dígitos (tolera o 9º dígito do celular, que o WhatsApp
+    às vezes omite) e o DDD quando ambos os números o trazem.
+    """
+    a = _numero_nacional(numero_whatsapp)
+    b = _numero_nacional(telefone_cadastrado)
+    if len(a) < 8 or len(b) < 8 or a[-8:] != b[-8:]:
+        return False
+    if len(a) >= 10 and len(b) >= 10 and a[:2] != b[:2]:
+        return False
+    return True
+
+
 def _fmt_brl(valor):
     try:
         v = float(valor or 0)
@@ -318,7 +342,10 @@ class WhatsAppBotService:
 
     def _fluxo_aguarda_cpf(self, sessao, txt, tipo_msg, config_wa):
         cpf_digits = _somente_digitos(txt)
-        comprador = self._identificar_por_cpf(cpf_digits) if len(cpf_digits) == 11 else None
+        comprador = (
+            self._identificar_por_cpf(cpf_digits, sessao.numero_whatsapp)
+            if len(cpf_digits) == 11 else None
+        )
 
         if comprador:
             sessao.comprador = comprador
@@ -332,7 +359,8 @@ class WhatsAppBotService:
                 sessao.encerrar()
                 self._responder(
                     sessao.numero_whatsapp,
-                    'CPF não encontrado. Entre em contato com a imobiliária para suporte.',
+                    'Não foi possível confirmar seu cadastro por este número de WhatsApp. '
+                    'Procure a imobiliária para atualizar seus dados de contato.',
                     config_wa,
                 )
             else:
@@ -340,7 +368,8 @@ class WhatsAppBotService:
                 sessao.save(update_fields=['dados'])
                 self._responder(
                     sessao.numero_whatsapp,
-                    f'CPF não encontrado ({tentativas}/3). Informe apenas os 11 dígitos do CPF:',
+                    f'Não foi possível confirmar seu cadastro por este número ({tentativas}/3). '
+                    'Confira e informe apenas os 11 dígitos do CPF:',
                     config_wa,
                 )
 
@@ -769,29 +798,40 @@ class WhatsAppBotService:
         digitos = _somente_digitos(telefone)
         # Tenta sufixos de 11 dígitos (celular) e 10 dígitos (fixo)
         sufixos = {digitos[-11:], digitos[-10:]} if len(digitos) >= 11 else {digitos}
+        encontrados = {}
         for campo in ('celular', 'telefone'):
             for sfx in sufixos:
-                comp = Comprador.objects.filter(**{f'{campo}__endswith': sfx}).first()
-                if comp:
-                    return comp
+                for comp in Comprador.objects.filter(**{f'{campo}__endswith': sfx})[:2]:
+                    encontrados[comp.pk] = comp
+        # Número compartilhado por mais de um comprador: não identifica
+        # automaticamente (segue para a confirmação por CPF).
+        if len(encontrados) == 1:
+            return next(iter(encontrados.values()))
         return None
 
-    def _identificar_por_cpf(self, cpf_digits):
+    def _identificar_por_cpf(self, cpf_digits, numero_whatsapp):
         """Busca Comprador pelo CPF (11 dígitos sem formatação).
 
-        Tenta lookup exato (sem formatação), depois com formatação
-        padrão XXX.XXX.XXX-XX (forma como costuma ser armazenado).
+        Aceita o CPF sem formatação ou no padrão XXX.XXX.XXX-XX (forma como
+        costuma ser armazenado). HU-19: só identifica se o número do WhatsApp
+        conferir com o celular/telefone cadastrado do comprador daquele CPF —
+        informar o CPF de outra pessoa não dá acesso aos dados dela.
         """
+        from django.db.models import Q
         from core.models import Comprador
         try:
             cpf_formatado = (
                 f'{cpf_digits[:3]}.{cpf_digits[3:6]}.{cpf_digits[6:9]}-{cpf_digits[9:]}'
                 if len(cpf_digits) == 11 else cpf_digits
             )
-            return (
-                Comprador.objects.filter(cpf=cpf_digits).first()
-                or Comprador.objects.filter(cpf=cpf_formatado).first()
-            )
+            candidatos = Comprador.objects.filter(
+                Q(cpf=cpf_digits) | Q(cpf=cpf_formatado)
+            ).order_by('pk')
+            for comp in candidatos:
+                if (_telefones_conferem(numero_whatsapp, comp.celular)
+                        or _telefones_conferem(numero_whatsapp, comp.telefone)):
+                    return comp
+            return None
         except Exception:
             return None
 
