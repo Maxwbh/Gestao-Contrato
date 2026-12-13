@@ -53,6 +53,11 @@ def _lote_ok(pares, tamanho_lote=15, falhar_no=None):
     return {'gerados': gerados, 'erros': erros}
 
 
+# D06: sem mês/ano vale a competência atual. O contrato `base` vence de
+# fev/2025 a jan/2026, então os cenários partem da competência fev/2025.
+COMPETENCIA_BASE = {'mes': 2, 'ano': 2025}
+
+
 @pytest.fixture
 def base(db):
     """Imobiliária + conta + contrato FIXO (sem bloqueio) com parcelas NAO_GERADO."""
@@ -113,7 +118,7 @@ class TestElegibilidade:
         imob, _, _ = base
         from core.models import Imobiliaria
         conf = GeracaoBoletosService().obter_conferencia(
-            Imobiliaria.objects.filter(pk=imob.pk), quantidade=2,
+            Imobiliaria.objects.filter(pk=imob.pk), quantidade=2, **COMPETENCIA_BASE,
         )
         assert conf['kpis']['a_gerar'] == 2
         assert conf['kpis']['contratos'] == 1
@@ -128,7 +133,7 @@ class TestPainelView:
 
     def test_kpis_no_contexto(self, base, staff_cli):
         _, c = staff_cli
-        resp = c.get(reverse('financeiro:boletos_painel') + '?quantidade=2')
+        resp = c.get(reverse('financeiro:boletos_painel') + '?quantidade=2&mes=2&ano=2025')
         assert resp.status_code == 200
         assert resp.context['kpis']['a_gerar'] == 2
         assert resp.context['contas_boleto_api'] == []  # sem contas Boleto-API
@@ -153,6 +158,7 @@ class TestPainelView:
 @pytest.mark.django_db
 class TestGerarPorEscopo:
     def _post(self, c, body):
+        body = {**COMPETENCIA_BASE, **body}
         return c.post(reverse('financeiro:boletos_painel_gerar'),
                       data=json.dumps(body), content_type='application/json')
 
@@ -211,6 +217,7 @@ class TestGerarPorEscopo:
 @pytest.mark.django_db
 class TestBloqueioEIdempotencia:
     def _post(self, c, body):
+        body = {**COMPETENCIA_BASE, **body}
         return c.post(reverse('financeiro:boletos_painel_gerar'),
                       data=json.dumps(body), content_type='application/json')
 
@@ -297,6 +304,7 @@ class TestNotificacaoConsolidada:
 @pytest.mark.django_db
 class TestPacingAbort:
     def _post(self, c, body):
+        body = {**COMPETENCIA_BASE, **body}
         return c.post(reverse('financeiro:boletos_painel_gerar'),
                       data=json.dumps(body), content_type='application/json')
 
@@ -450,7 +458,8 @@ class TestConferenciaPerformance:
         # annotate + batch). O ceiling separa com folga do comportamento antigo
         # (~3 consultas/contrato → 18+).
         with django_assert_max_num_queries(12):
-            conf = GeracaoBoletosService().obter_conferencia(qs, quantidade=2)
+            conf = GeracaoBoletosService().obter_conferencia(
+                qs, quantidade=2, **COMPETENCIA_BASE)
 
         assert conf['kpis']['contratos'] == 6
         assert conf['kpis']['a_gerar'] == 12  # 2 por contrato × 6

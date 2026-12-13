@@ -1765,6 +1765,18 @@ class PrestacaoIntermediaria(TimeStampedModel):
         return data_base + relativedelta(months=self.mes_vencimento - 1)
 
     @property
+    def data_vencimento_efetiva(self):
+        """
+        D07: vencimento efetivo da intermediária — o da parcela vinculada,
+        quando já existe (pode ter sido ajustado), senão o calculado pelo
+        mês relativo. É ele que define a competência da intermediária.
+        """
+        pv = self.parcela_vinculada
+        if pv is not None and pv.data_vencimento:
+            return pv.data_vencimento
+        return self.data_vencimento
+
+    @property
     def ciclo_reajuste(self):
         """Retorna o ciclo de reajuste desta intermediária"""
         return self.contrato.calcular_ciclo_parcela(self.mes_vencimento)

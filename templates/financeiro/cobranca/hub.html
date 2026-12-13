@@ -41,10 +41,12 @@
       <h2 class="h4 fw-bold mb-0"><i class="fas fa-route me-2"></i>Cobrança do Mês</h2>
       <p class="text-muted small mb-0 mt-1">Gere os boletos, envie a remessa e concilie o retorno — tudo em um fluxo guiado.</p>
     </div>
+    {% if not competencia_erro %}
     <button class="btn btn-primary" id="btnEncadear">
-      <i class="fas fa-bolt me-1"></i> Gerar boletos do mês e preparar remessa
+      <i class="fas fa-bolt me-1"></i> Gerar boletos de {{ filtro_mes|stringformat:'02d' }}/{{ filtro_ano }} e preparar remessa
       <i class="fas fa-arrow-right ms-1"></i>
     </button>
+    {% endif %}
   </div>
 
   <!-- Filtros compartilhados -->
@@ -71,6 +73,12 @@
       <span class="small text-muted ms-auto align-self-center">Filtros aplicados aos 4 passos</span>
     </div>
   </form>
+
+  {% if competencia_erro %}
+  <div class="alert alert-danger d-flex align-items-center" role="alert"><i class="fas fa-triangle-exclamation fa-lg me-2"></i>
+    <div><strong>Competência inválida.</strong> {{ competencia_erro }} Corrija o mês e o ano no filtro acima.</div>
+  </div>
+  {% else %}
 
   {% if estado.ciclo_concluido %}
   <div class="alert alert-success d-flex align-items-center"><i class="fas fa-check-circle fa-lg me-2"></i>
@@ -178,20 +186,26 @@
     </div>
   </div>
   {% endwith %}
+  {% endif %}
 </div>
 
+{% if not competencia_erro %}
 <script>
 (function () {
   const CSRF = '{{ csrf_token }}';
   const URL_GERAR = "{% url 'financeiro:boletos_painel_gerar' %}";
   const URL_REMESSA = "{% url 'financeiro:remessa_painel' %}";
-  const imob = "{{ filtro_imobiliaria }}";
+  const imob = "{{ filtro_imobiliaria|escapejs }}";
+  // D08: a competência do hub vale também para o botão encadeado.
+  const MES = "{{ filtro_mes|escapejs }}";
+  const ANO = "{{ filtro_ano|escapejs }}";
   const btn = document.getElementById('btnEncadear');
 
   function notify(msg, type) { if (window.showToast) window.showToast(msg, type || 'info'); else if (type==='error') alert(msg); }
 
   btn.addEventListener('click', async () => {
-    const body = { escopo: imob ? 'imobiliaria' : 'todos', quantidade: 1, tipo: 'folha', incluir_intermediarias: true };
+    const body = { escopo: imob ? 'imobiliaria' : 'todos', quantidade: 1, tipo: 'folha',
+                   incluir_intermediarias: true, mes: MES, ano: ANO };
     if (imob) body.imobiliaria_id = imob;
     btn.disabled = true;
     const original = btn.innerHTML;
@@ -215,7 +229,8 @@
       if (data.total_erros) msg += ` · ${data.total_erros} erro(s)`;
       notify(msg, data.total_erros ? 'warning' : 'success');
       // Avança ao Passo 2 (remessa) preservando filtros
-      setTimeout(() => { window.location.href = `${URL_REMESSA}?imobiliaria=${imob}&mes={{ filtro_mes }}&ano={{ filtro_ano }}`; }, 1200);
+      const qs = new URLSearchParams({ imobiliaria: imob, mes: MES, ano: ANO });
+      setTimeout(() => { window.location.href = `${URL_REMESSA}?${qs}`; }, 1200);
     } catch (e) {
       btn.disabled = false; btn.innerHTML = original;
       notify((e && e.message) || 'Serviço de boletos indisponível. Tente novamente.', 'error');
@@ -223,4 +238,5 @@
   });
 })();
 </script>
+{% endif %}
 {% endblock %}

@@ -135,10 +135,13 @@ class TestIndicadorCompetencia:
         })
         assert 'Sem títulos' in r.content.decode()
 
-    def test_mes_invalido_nao_quebra(self, cliente, contrato):
+    def test_mes_invalido_responde_erro_claro(self, cliente, contrato):
+        # D06: competência inválida é erro (400), nunca "sem filtro".
         r = cliente.get(reverse('financeiro:api_conciliacao_saude'),
                         {'mes': 13, 'ano': 2026})
-        assert r.status_code == 200
+        assert r.status_code == 400
+        assert r.json()['sucesso'] is False
+        assert 'Mês inválido' in r.json()['erro']
 
 
 @pytest.mark.django_db
