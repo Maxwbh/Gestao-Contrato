@@ -2738,3 +2738,11 @@ body.dark-mode .periodo-card, body.dark-mode .periodo-card .card-body { backgrou
     float: none; height: auto; min-width: 0; margin-left: 0;   /* "span.badge" do Materialize flutua e fixa altura */
     line-height: 1.35; vertical-align: middle; display: inline-block;
 }
+
+/* Faixa permanente do modo de teste das notificações (D01) — base.html */
+.faixa-modo-teste {
+    position: sticky; top: 0; z-index: 1000;
+    background: var(--ms-alerta); color: #fff;
+    padding: .45rem 1rem; font-size: .9rem; line-height: 1.4; text-align: center;
+}
+.faixa-modo-teste i { margin-right: .35rem; }

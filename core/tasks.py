@@ -438,7 +438,7 @@ def _processar_regra(regra, result):
                     f"  ✓ {regra.get_tipo_notificacao_display()} → {destinatario} (parcela {parcela.id})"
                 )
             except Exception as e_send:
-                notif.marcar_erro(str(e_send))
+                notif.registrar_falha(e_send)
                 result.add_error(f"Erro ao enviar regra {regra.id} parcela {parcela.id}: {e_send}")
 
         except Exception as e:
@@ -554,7 +554,7 @@ def enviar_notificacoes_sync():
                         result.items_processed += 1
                         result.add_message(f"Vencimento enviado → {comprador.email} (parcela {parcela.id})")
                     except Exception as e_send:
-                        notif.marcar_erro(str(e_send))
+                        notif.registrar_falha(e_send)
                         result.add_error(f"Erro ao enviar vencimento parcela {parcela.id}: {e_send}")
 
                 except Exception as e:
@@ -687,7 +687,7 @@ def enviar_inadimplentes_sync():
                             f"Inadimplência enviada → {comprador.email} (parcela {parcela.id}, {dias_atraso}d)"
                         )
                     except Exception as e_send:
-                        notif.marcar_erro(str(e_send))
+                        notif.registrar_falha(e_send)
                         result.add_error(f"Erro ao enviar inadimplência parcela {parcela.id}: {e_send}")
 
                 except Exception as e:
@@ -742,7 +742,7 @@ def _enviar_email_da_fila(notif):
     Boleto (notif.parcela set) → EmailMultiAlternatives com HTML + PDF em anexo.
     Demais → ServicoEmail plain-text.
     """
-    from notificacoes.services import ServicoEmail
+    from notificacoes.services import ServicoEmail, _destinatario_email_teste
     from django.core.mail import EmailMultiAlternatives
     from django.conf import settings as _settings
 
@@ -750,11 +750,13 @@ def _enviar_email_da_fila(notif):
     is_html = mensagem.strip().startswith('<')
 
     if notif.parcela and is_html:
+        # Modo de teste (D01): este caminho não passa por ServicoEmail
+        destino = _destinatario_email_teste(notif.destinatario)
         email_obj = EmailMultiAlternatives(
             subject=notif.assunto,
             body='',
             from_email=_settings.DEFAULT_FROM_EMAIL,
-            to=[notif.destinatario],
+            to=[destino],
         )
         email_obj.attach_alternative(mensagem, 'text/html')
 
@@ -794,6 +796,7 @@ def processar_fila_notificacoes():
     Deve ser chamado pelo cron (task_run_all) ou endpoint dedicado.
     """
     from notificacoes.models import Notificacao, TipoNotificacao, StatusNotificacao
+    from notificacoes.modo_teste import EnvioBloqueadoModoTeste
     from notificacoes.services import ServicoSMS, ServicoWhatsApp
 
     MAX_TENTATIVAS = 3
@@ -823,6 +826,11 @@ def processar_fila_notificacoes():
                 result.add_message(
                     f"  ✓ {notif.get_tipo_display()} → {notif.destinatario} (notif {notif.id})"
                 )
+
+            except EnvioBloqueadoModoTeste as e:
+                # Bloqueio do modo de teste é definitivo: não entra no retry
+                notif.marcar_bloqueada(e)
+                result.add_message(f"  ⊘ Notif {notif.id} bloqueada: {e}")
 
             except Exception as e:
                 proximas_tentativas = notif.tentativas + 1
@@ -1699,14 +1707,15 @@ def testar_notificacoes_sync(email_destino=None, sms_destino=None, skip_sms=Fals
     }
 
     # 1. Configurações
-    backend = getattr(settings, 'EMAIL_BACKEND', '')
+    # EMAIL_BACKEND é o backend do modo de teste; o que entrega é o real
+    backend = getattr(settings, 'EMAIL_BACKEND_REAL', '') or getattr(settings, 'EMAIL_BACKEND', '')
     host = getattr(settings, 'EMAIL_HOST', '')
     port = getattr(settings, 'EMAIL_PORT', '')
     use_tls = getattr(settings, 'EMAIL_USE_TLS', False)
     use_ssl = getattr(settings, 'EMAIL_USE_SSL', False)
     user = getattr(settings, 'EMAIL_HOST_USER', '')
     from_email = getattr(settings, 'DEFAULT_FROM_EMAIL', '')
-    test_mode = getattr(settings, 'TEST_MODE', False)
+    test_mode = getattr(settings, 'TEST_MODE', True)
     test_email = getattr(settings, 'TEST_RECIPIENT_EMAIL', '')
     test_phone = getattr(settings, 'TEST_RECIPIENT_PHONE', '')
     account_sid = getattr(settings, 'TWILIO_ACCOUNT_SID', '')

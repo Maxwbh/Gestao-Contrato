@@ -70,7 +70,9 @@ class Command(BaseCommand):
         # 1. CONFIGURAÇÕES DJANGO
         # ------------------------------------------------------------------ #
         self._secao('1. Configurações Django (settings.py)')
-        backend = getattr(settings, 'EMAIL_BACKEND', '(não definido)')
+        # EMAIL_BACKEND é o backend do modo de teste; o que entrega é o real
+        backend = (getattr(settings, 'EMAIL_BACKEND_REAL', '')
+                   or getattr(settings, 'EMAIL_BACKEND', '(não definido)'))
         host = getattr(settings, 'EMAIL_HOST', '(não definido)')
         port = getattr(settings, 'EMAIL_PORT', '(não definido)')
         use_tls = getattr(settings, 'EMAIL_USE_TLS', False)
@@ -78,7 +80,7 @@ class Command(BaseCommand):
         user = getattr(settings, 'EMAIL_HOST_USER', '')
         password = getattr(settings, 'EMAIL_HOST_PASSWORD', '')
         from_email = getattr(settings, 'DEFAULT_FROM_EMAIL', '')
-        test_mode = getattr(settings, 'TEST_MODE', False)
+        test_mode = getattr(settings, 'TEST_MODE', True)
         test_email = getattr(settings, 'TEST_RECIPIENT_EMAIL', '')
         test_phone = getattr(settings, 'TEST_RECIPIENT_PHONE', '')
 

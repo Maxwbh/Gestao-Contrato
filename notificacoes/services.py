@@ -13,44 +13,32 @@ from .models import (
     ConfiguracaoEmail, ConfiguracaoSMS, ConfiguracaoWhatsApp,
     TipoNotificacao
 )
+from .modo_teste import (
+    CANAL_EMAIL, CANAL_SMS, CANAL_WHATSAPP, EnvioBloqueadoModoTeste,
+    resolver_destino,
+)
 
 logger = logging.getLogger(__name__)
 
 
 # =============================================================================
-# SAFEGUARD DE AMBIENTE DE TESTE
+# SAFEGUARD DE AMBIENTE DE TESTE (D01 — ver notificacoes/modo_teste.py)
 # =============================================================================
 
 def _destinatario_email_teste(destinatario_real: str) -> str:
     """
-    Se TEST_MODE=True, substitui o e-mail pelo endereço de teste configurado.
-    Registra um aviso indicando o destinatário original.
+    Destino efetivo de um e-mail. Em modo de teste, o TEST_RECIPIENT_EMAIL;
+    sem ele, levanta EnvioBloqueadoModoTeste (nunca o destinatário real).
     """
-    if getattr(settings, 'TEST_MODE', False):
-        destino_teste = getattr(settings, 'TEST_RECIPIENT_EMAIL', 'receber@msbrasil.inf.br')
-        if destinatario_real != destino_teste:
-            logger.warning(
-                '[TEST_MODE] E-mail redirecionado: %s → %s',
-                destinatario_real, destino_teste
-            )
-        return destino_teste
-    return destinatario_real
+    return resolver_destino(CANAL_EMAIL, destinatario_real)
 
 
-def _destinatario_telefone_teste(destinatario_real: str) -> str:
+def _destinatario_telefone_teste(destinatario_real: str, canal: str = CANAL_SMS) -> str:
     """
-    Se TEST_MODE=True, substitui o número pelo telefone de teste configurado.
-    Registra um aviso indicando o destinatário original.
+    Destino efetivo de SMS/WhatsApp. Em modo de teste, o TEST_RECIPIENT_PHONE;
+    sem ele, levanta EnvioBloqueadoModoTeste (nunca o destinatário real).
     """
-    if getattr(settings, 'TEST_MODE', False):
-        destino_teste = getattr(settings, 'TEST_RECIPIENT_PHONE', '+5531993257479')
-        if destinatario_real != destino_teste:
-            logger.warning(
-                '[TEST_MODE] SMS/WhatsApp redirecionado: %s → %s',
-                destinatario_real, destino_teste
-            )
-        return destino_teste
-    return destinatario_real
+    return resolver_destino(canal, destinatario_real)
 
 
 class ServicoEmail:
@@ -112,6 +100,8 @@ class ServicoEmail:
             logger.info("E-mail enviado com sucesso para %s (id=%s)", destinatario, message_id)
             return True, message_id
 
+        except EnvioBloqueadoModoTeste:
+            raise
         except Exception as e:
             logger.exception("Erro ao enviar e-mail para %s: %s", destinatario, e)
             raise
@@ -166,6 +156,8 @@ class ServicoSMS:
             logger.info("SMS enviado para %s. SID: %s", destinatario, message.sid)
             return True, message.sid
 
+        except EnvioBloqueadoModoTeste:
+            raise
         except Exception as e:
             logger.exception("Erro ao enviar SMS para %s: %s", destinatario, e)
             raise
@@ -189,7 +181,7 @@ class ServicoWhatsApp:
         """
         try:
             # Safeguard: em TEST_MODE redireciona para telefone de teste
-            destinatario = _destinatario_telefone_teste(destinatario)
+            destinatario = _destinatario_telefone_teste(destinatario, CANAL_WHATSAPP)
 
             config = ConfiguracaoWhatsApp.objects.filter(ativo=True).first()
 
@@ -222,6 +214,8 @@ class ServicoWhatsApp:
             else:
                 raise ValueError(f"Provedor WhatsApp desconhecido: {provedor}")
 
+        except EnvioBloqueadoModoTeste:
+            raise
         except Exception as e:
             logger.exception("Erro ao enviar WhatsApp para %s: %s", destinatario, e)
             raise
@@ -242,7 +236,7 @@ class ServicoWhatsApp:
                   — chamador deve fazer fallback para envio de texto plano.
         """
         try:
-            destinatario = _destinatario_telefone_teste(destinatario)
+            destinatario = _destinatario_telefone_teste(destinatario, CANAL_WHATSAPP)
             config = ConfiguracaoWhatsApp.objects.filter(ativo=True).first()
             if not config or config.provedor != 'EVOLUTION':
                 return False
@@ -250,6 +244,8 @@ class ServicoWhatsApp:
             if modo != 'BAILEYS':
                 return False
             return ServicoWhatsApp._enviar_evolution_interativo(destinatario, interativo, config)
+        except EnvioBloqueadoModoTeste:
+            raise
         except Exception as e:
             logger.exception("Erro ao enviar WhatsApp interativo para %s: %s", destinatario, e)
             raise
@@ -588,6 +584,9 @@ def enviar_notificacao(tipo, destinatario, assunto, mensagem):
         tuple[bool, str]: (sucesso, external_id).
             external_id é o Twilio MessageSid (SMS/WhatsApp) ou Message-ID do e-mail.
             Retorna (False, '') em caso de exceção.
+
+    Raises:
+        EnvioBloqueadoModoTeste: modo de teste ativo sem destinatário de teste.
     """
     try:
         if tipo == TipoNotificacao.EMAIL:
@@ -599,6 +598,10 @@ def enviar_notificacao(tipo, destinatario, assunto, mensagem):
         else:
             raise ValueError(f"Tipo de notificação inválido: {tipo}")
 
+    except EnvioBloqueadoModoTeste:
+        # Bloqueio do modo de teste não é falha de envio: o chamador registra
+        # a notificação como BLOQUEADA (Notificacao.registrar_falha).
+        raise
     except Exception as e:
         logger.exception("Erro ao enviar notificação %s para %s: %s", tipo, destinatario, e)
         return False, ''

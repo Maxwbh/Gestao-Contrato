@@ -13,12 +13,26 @@ from django.conf import settings as django_settings
 CACHE_KEY = 'parametros_sistema_all'
 CACHE_TTL = 300  # 5 minutos
 
+# Chaves que vêm só do ambiente (.env): linhas antigas no banco são ignoradas.
+# O modo de teste das notificações (D01) não pode ser desligado pelo Admin.
+CHAVES_SOMENTE_AMBIENTE = frozenset({
+    'TEST_MODE', 'TEST_RECIPIENT_EMAIL', 'TEST_RECIPIENT_PHONE',
+})
+
+# Parâmetros do banco gravados em outro nome de settings. EMAIL_BACKEND é o
+# backend do modo de teste, que repassa ao backend real configurado.
+_DESTINO_EM_SETTINGS = {
+    'EMAIL_BACKEND': 'EMAIL_BACKEND_REAL',
+}
+
 
 def get_param(chave, default=None):
     """
     Lê um parâmetro do sistema.
     Prioridade: banco de dados (cache 5 min) → settings.* → default.
     """
+    if chave in CHAVES_SOMENTE_AMBIENTE:
+        return getattr(django_settings, chave, default)
     try:
         params = _get_all_cached()
         if chave in params:
@@ -53,8 +67,15 @@ def aplicar_em_settings():
     if 'pytest' in sys.modules:
         return
     try:
-        params = _get_all_cached()
-        for chave, param in params.items():
-            setattr(django_settings, chave, param.get_valor_tipado())
+        _aplicar_parametros(_get_all_cached())
     except Exception:
         pass
+
+
+def _aplicar_parametros(params):
+    """Grava em settings os parâmetros ``{chave: ParametroSistema}``."""
+    for chave, param in params.items():
+        if chave in CHAVES_SOMENTE_AMBIENTE:
+            continue
+        destino = _DESTINO_EM_SETTINGS.get(chave, chave)
+        setattr(django_settings, destino, param.get_valor_tipado())

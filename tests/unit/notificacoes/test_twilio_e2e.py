@@ -39,13 +39,14 @@ class TestDestinatarioTelefoneTeste:
         resultado = _destinatario_telefone_teste('+5531993257479')
         assert resultado == '+5531993257479'
 
-    def test_usa_default_quando_sem_configuracao(self, settings):
+    def test_bloqueia_quando_sem_configuracao(self, settings):
+        """D01: sem telefone de teste, bloqueia — nunca usa o número real."""
+        from notificacoes.modo_teste import EnvioBloqueadoModoTeste
         settings.TEST_MODE = True
-        # Remove TEST_RECIPIENT_PHONE para testar o default
         if hasattr(settings, 'TEST_RECIPIENT_PHONE'):
             delattr(settings, 'TEST_RECIPIENT_PHONE')
-        resultado = _destinatario_telefone_teste('+5511999999999')
-        assert resultado == '+5531993257479'  # default hardcoded
+        with pytest.raises(EnvioBloqueadoModoTeste):
+            _destinatario_telefone_teste('+5511999999999')
 
 
 # =============================================================================

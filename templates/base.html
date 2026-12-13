@@ -96,6 +96,17 @@
         {% endif %}
     </ul>
 
+    {% if modo_teste_ativo %}
+    <!-- Faixa permanente do modo de teste das notificações (D01) -->
+    <div id="faixa-modo-teste" class="faixa-modo-teste" role="status">
+        <i class="fas fa-flask" aria-hidden="true"></i>
+        <strong>Ambiente de teste.</strong>
+        Nenhuma notificação vai para compradores ou outros destinatários reais.
+        E-mails vão só para {% if modo_teste_email %}<strong>{{ modo_teste_email }}</strong>{% else %}<strong>ninguém (envio bloqueado: falta o e-mail de teste)</strong>{% endif %};
+        SMS e WhatsApp, só para {% if modo_teste_telefone %}<strong>{{ modo_teste_telefone }}</strong>{% else %}<strong>ninguém (envio bloqueado: falta o telefone de teste)</strong>{% endif %}.
+    </div>
+    {% endif %}
+
     <!-- Navbar -->
     <nav class="app-navbar" role="navigation">
         <div class="nav-wrapper container-fluid" style="padding: 0 1rem;">

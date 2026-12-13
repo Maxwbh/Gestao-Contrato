@@ -265,6 +265,7 @@ function statusRenderer(params) {
         'ENVIADA':   '<span class="badge bg-success">Enviada</span>',
         'ERRO':      `<span class="badge bg-danger" title="${d.erro_mensagem}">Erro</span>`,
         'CANCELADA': '<span class="badge bg-secondary">Cancelada</span>',
+        'BLOQUEADA': '<span class="badge bg-warning text-dark" title="Modo de teste ativo sem destinatário de teste: nada foi enviado">Bloqueada (modo de teste)</span>',
     };
     return m[params.value] || `<span class="badge bg-secondary">${params.value}</span>`;
 }

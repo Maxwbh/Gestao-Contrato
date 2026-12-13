@@ -19,6 +19,7 @@ from .models import (
     TemplateNotificacao, TipoTemplate, TipoNotificacao,
     Notificacao, StatusNotificacao
 )
+from .modo_teste import EnvioBloqueadoModoTeste
 from .services import ServicoSMS, _destinatario_email_teste, _destinatario_telefone_teste
 
 logger = logging.getLogger(__name__)
@@ -203,9 +204,6 @@ class BoletoNotificacaoService:
 
             assunto, corpo_texto, corpo_html, _ = template.renderizar(contexto)
 
-            # Aplicar safeguard TEST_MODE (só afeta o envio, não o registro)
-            destinatario_final = _destinatario_email_teste(comprador.email)
-
             # Criar registro de notificação com o destinatário real
             notificacao = Notificacao.objects.create(
                 parcela=parcela,
@@ -218,6 +216,10 @@ class BoletoNotificacaoService:
 
             # Enviar email
             try:
+                # Safeguard TEST_MODE (só afeta o envio, não o registro).
+                # Sem destinatário de teste, bloqueia (registrado como BLOQUEADA).
+                destinatario_final = _destinatario_email_teste(comprador.email)
+
                 # Cabeçalhos: Message-ID (rastreamento) + Return-Path (bounces)
                 headers = {'Message-ID': message_id}
                 bounce_addr = getattr(settings, 'BOUNCE_EMAIL_ADDRESS', '')
@@ -273,9 +275,11 @@ class BoletoNotificacaoService:
                 }
 
             except Exception as e:
-                notificacao.marcar_erro(str(e))
+                notificacao.registrar_falha(e)
                 raise
 
+        except EnvioBloqueadoModoTeste as e:
+            return {'sucesso': False, 'bloqueado': True, 'erro': str(e)}
         except Exception as e:
             logger.exception(f"Erro ao enviar email de boleto: {e}")
             return {
@@ -341,9 +345,6 @@ class BoletoNotificacaoService:
                     f"{imobiliaria.nome}"
                 )
 
-            # Safeguard TEST_MODE (só afeta o envio, não o registro)
-            numero_final = _destinatario_telefone_teste(numero)
-
             # Criar registro de notificação com o número real
             notificacao = Notificacao.objects.create(
                 parcela=parcela,
@@ -355,6 +356,8 @@ class BoletoNotificacaoService:
             )
 
             try:
+                # Safeguard TEST_MODE (só afeta o envio, não o registro)
+                numero_final = _destinatario_telefone_teste(numero)
                 _, sid = ServicoSMS.enviar(destinatario=numero, mensagem=mensagem)
                 notificacao.marcar_como_enviada(external_id=sid)
                 logger.info("SMS de boleto enviado para %s - Parcela %s (sid=%s)",
@@ -365,9 +368,11 @@ class BoletoNotificacaoService:
                     'destinatario': numero_final,
                 }
             except Exception as e:
-                notificacao.marcar_erro(str(e))
+                notificacao.registrar_falha(e)
                 raise
 
+        except EnvioBloqueadoModoTeste as e:
+            return {'sucesso': False, 'bloqueado': True, 'erro': str(e)}
         except Exception as e:
             logger.exception(f"Erro ao enviar SMS de boleto: {e}")
             return {'sucesso': False, 'erro': str(e)}

@@ -14,6 +14,7 @@ import logging
 from financeiro.models import Parcela
 from .models import Notificacao, TemplateNotificacao, TipoNotificacao, StatusNotificacao
 from .services import enviar_notificacao
+from .modo_teste import EnvioBloqueadoModoTeste
 
 logger = logging.getLogger(__name__)
 
@@ -169,6 +170,7 @@ def processar_notificacoes_pendentes():
 
     enviadas = 0
     erros = 0
+    bloqueadas = 0
 
     for notificacao in notificacoes:
         try:
@@ -186,16 +188,24 @@ def processar_notificacoes_pendentes():
                 notificacao.marcar_erro("Erro ao enviar notificação")
                 erros += 1
 
+        except EnvioBloqueadoModoTeste as e:
+            notificacao.marcar_bloqueada(e)
+            bloqueadas += 1
+
         except Exception as e:
             logger.exception("Erro ao processar notificação %s: %s", notificacao.id, e)
             notificacao.marcar_erro(str(e))
             erros += 1
 
-    logger.info(f"Processamento concluído. {enviadas} enviadas, {erros} erros.")
+    logger.info(
+        "Processamento concluído. %s enviadas, %s erros, %s bloqueadas (modo de teste).",
+        enviadas, erros, bloqueadas,
+    )
 
     return {
         'enviadas': enviadas,
-        'erros': erros
+        'erros': erros,
+        'bloqueadas': bloqueadas,
     }
 
 
@@ -226,6 +236,9 @@ def reenviar_notificacao(notificacao_id):
             logger.error("Erro ao reenviar notificação %s", notificacao_id)
             return False
 
+    except EnvioBloqueadoModoTeste as e:
+        notificacao.marcar_bloqueada(e)
+        return False
     except Notificacao.DoesNotExist:
         logger.exception(f"Notificação {notificacao_id} não encontrada")
         return False

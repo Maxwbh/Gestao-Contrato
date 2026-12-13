@@ -85,7 +85,7 @@ PAGE_ID_MAP: dict[str, str] = {
 
 
 def system_info(request) -> dict:
-    """Injeta versão do sistema e ID da página em todos os templates."""
+    """Injeta versão do sistema, ID da página e o modo de teste em todos os templates."""
     from django.conf import settings as _s
 
     view_name = ''
@@ -103,4 +103,14 @@ def system_info(request) -> dict:
         'page_id': PAGE_ID_MAP.get(view_name, '0000'),
         'page_view_name': view_name,
         'vapid_public_key': getattr(_s, 'VAPID_PUBLIC_KEY', ''),
+        # Faixa "modo de teste" no base.html (D01)
+        **_contexto_modo_teste(),
     }
+
+
+def _contexto_modo_teste() -> dict:
+    try:
+        from notificacoes.modo_teste import contexto_faixa
+        return contexto_faixa()
+    except Exception:
+        return {'modo_teste_ativo': False}

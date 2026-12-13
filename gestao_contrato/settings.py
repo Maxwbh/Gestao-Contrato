@@ -270,7 +270,11 @@ CELERY_BEAT_SCHEDULER = 'django_celery_beat.schedulers:DatabaseScheduler'
 # =============================================================================
 
 # Email Configuration
-EMAIL_BACKEND = 'django.core.mail.backends.console.EmailBackend'
+# Todo e-mail passa pelo backend do modo de teste (notificacoes/email_backend.py),
+# que repassa ao backend real. O parâmetro EMAIL_BACKEND do banco (Admin) é
+# aplicado em EMAIL_BACKEND_REAL por core.parametros.aplicar_em_settings().
+EMAIL_BACKEND = 'notificacoes.email_backend.ModoTesteEmailBackend'
+EMAIL_BACKEND_REAL = 'django.core.mail.backends.console.EmailBackend'
 EMAIL_HOST = 'localhost'
 EMAIL_PORT = 587
 EMAIL_USE_TLS = True
@@ -299,10 +303,16 @@ BOUNCE_IMAP_FOLDER = 'INBOX'
 SUPABASE_URL = config('SUPABASE_URL', default='')
 SUPABASE_KEY = config('SUPABASE_KEY', default='')
 
-# Modo de Teste
-TEST_MODE = False
-TEST_RECIPIENT_EMAIL = 'receber@msbrasil.inf.br'
-TEST_RECIPIENT_PHONE = '+5531993257479'
+# Modo de Teste das notificações (decisão D01) — lido SOMENTE do ambiente.
+# Desenvolvimento e homologação: TEST_MODE=True. Produção: TEST_MODE=False.
+# Sem a variável, vale True (padrão seguro: nada vai ao destinatário real).
+# PRODUÇÃO PRECISA DE TEST_MODE=False EXPLÍCITO no .env, senão não notifica.
+# Em modo de teste, cada envio vai só ao destinatário de teste do canal; sem
+# ele, o envio é bloqueado (nunca cai no destinatário real).
+# Não são sobrescritos pelos Parâmetros do Sistema (ver core/parametros.py).
+TEST_MODE = config('TEST_MODE', default=True, cast=bool)
+TEST_RECIPIENT_EMAIL = config('TEST_RECIPIENT_EMAIL', default='')
+TEST_RECIPIENT_PHONE = config('TEST_RECIPIENT_PHONE', default='')
 
 # =============================================================================
 # REST FRAMEWORK (DRF) + drf-spectacular (Swagger/OpenAPI)
