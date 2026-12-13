@@ -659,7 +659,7 @@ class ContratoWizardBasicoForm(forms.ModelForm):
             'observacoes': forms.Textarea(attrs={'rows': 2}),
         }
 
-    def __init__(self, *args, **kwargs):
+    def __init__(self, *args, user=None, **kwargs):
         super().__init__(*args, **kwargs)
         for field_name, field in self.fields.items():
             if 'class' not in field.widget.attrs:
@@ -669,9 +669,17 @@ class ContratoWizardBasicoForm(forms.ModelForm):
                     field.widget.attrs['class'] = 'form-check-input'
                 else:
                     field.widget.attrs['class'] = 'form-control'
-        self.fields['imovel'].queryset = Imovel.objects.filter(disponivel=True, ativo=True)
+        imobiliarias = Imobiliaria.objects.filter(ativo=True)
+        imoveis = Imovel.objects.filter(disponivel=True, ativo=True)
+        if user is not None:
+            # HU-01: isolamento — só imobiliárias (e seus imóveis) do usuário;
+            # escolha fora do escopo vira erro de validação do campo.
+            from core.models import get_imobiliarias_usuario
+            imobiliarias = get_imobiliarias_usuario(user)
+            imoveis = imoveis.filter(imobiliaria__in=imobiliarias)
+        self.fields['imovel'].queryset = imoveis
         self.fields['comprador'].queryset = Comprador.objects.filter(ativo=True)
-        self.fields['imobiliaria'].queryset = Imobiliaria.objects.filter(ativo=True)
+        self.fields['imobiliaria'].queryset = imobiliarias
 
     def clean(self):
         cleaned_data = super().clean()
