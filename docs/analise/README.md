@@ -15,6 +15,7 @@
 ```
 docs/analise/
 ├── README.md              ← você está aqui (hub central)
+├── conferencia-ux-codigo.md ← Revisão de UX × código (hml 4dab07b): situação por HU e bugs
 ├── historias-usuario/     ← Histórias de Usuário (HU-01 … HU-29) + INDICE
 │   ├── INDICE.md          ← índice mestre: matriz de rastreabilidade + fluxo macro
 │   ├── HU-01.md … HU-29.md
@@ -29,7 +30,7 @@ docs/analise/
 
 ## Histórias de Usuário
 
-[Alterações por HU e critérios de revisão](historias-usuario/INDICE.md#índice-de-histórias)
+[Alterações por HU e critérios de revisão](historias-usuario/INDICE.md#índice-de-histórias) · [Conferência da Revisão de UX com o código](conferencia-ux-codigo.md)
 
 📑 **[Índice Mestre das HUs →](historias-usuario/INDICE.md)** — matriz de rastreabilidade
 (HU → modelos → services → views), personas, fluxo macro e regras de negócio globais.
