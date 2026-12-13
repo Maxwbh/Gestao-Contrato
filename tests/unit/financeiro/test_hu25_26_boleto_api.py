@@ -102,7 +102,8 @@ class TestHu25ContadorApi:
 
         cli = Client()
         cli.force_login(get_user_model().objects.create_superuser('adm25', 'a@x.com', 'x'))
-        r = cli.get(reverse('financeiro:api_cobranca_estado'))
+        # D08: o contador é da competência — a parcela vence em fev/2025.
+        r = cli.get(reverse('financeiro:api_cobranca_estado'), {'mes': 2, 'ano': 2025})
         estado = r.json()['estado']
         assert estado['a_conciliar_api'] == 1
         assert estado['a_conciliar_boletos'] == 0

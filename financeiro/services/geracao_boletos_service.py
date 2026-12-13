@@ -17,26 +17,79 @@ logger = logging.getLogger(__name__)
 ESCOPOS_VALIDOS = {'todos', 'imobiliaria', 'contratos', 'parcela', 'intermediaria'}
 
 
-def janela_competencia(mes, ano, quantidade=1):
+class CompetenciaInvalida(ValueError):
+    """Mês/ano de competência informados de forma inválida (D06)."""
+
+
+ANO_MINIMO, ANO_MAXIMO = 1900, 2199
+
+
+def resolver_competencia(mes, ano, hoje=None):
     """
-    HU-24 RN-08: janela de vencimento da competência (mês/ano).
+    D06 / RN-08: regra única de competência (mês/ano) da cobrança.
+
+      - mês e ano ausentes → competência atual;
+      - mês e ano informados → a competência selecionada;
+      - mês ou ano inválido (ou só um dos dois) → CompetenciaInvalida.
+
+    Nunca devolve "sem filtro": quem chama decide como mostrar o erro
+    (400 na API, mensagem na tela). Retorna (mes, ano) como inteiros.
+    """
+    from django.utils import timezone
+
+    def _vazio(v):
+        return v is None or (isinstance(v, str) and not v.strip())
+
+    if _vazio(mes) and _vazio(ano):
+        hoje = hoje or timezone.localdate()
+        return hoje.month, hoje.year
+    if _vazio(mes) or _vazio(ano):
+        raise CompetenciaInvalida('Informe o mês e o ano da competência.')
+    try:
+        mes_i, ano_i = int(str(mes).strip()), int(str(ano).strip())
+    except (TypeError, ValueError):
+        raise CompetenciaInvalida(
+            f'Competência inválida: mês "{mes}" e ano "{ano}" devem ser números.'
+        )
+    if not 1 <= mes_i <= 12:
+        raise CompetenciaInvalida(f'Mês inválido: {mes}. Informe um mês de 1 a 12.')
+    if not ANO_MINIMO <= ano_i <= ANO_MAXIMO:
+        raise CompetenciaInvalida(
+            f'Ano inválido: {ano}. Informe um ano entre {ANO_MINIMO} e {ANO_MAXIMO}.'
+        )
+    return mes_i, ano_i
+
+
+def limites_competencia(mes, ano):
+    """Primeiro e último dia do mês da competência (mes/ano já validados)."""
+    import calendar
+    from datetime import date
+    return date(ano, mes, 1), date(ano, mes, calendar.monthrange(ano, mes)[1])
+
+
+def fim_do_mes(d):
+    """Último dia do mês de `d`."""
+    return limites_competencia(d.month, d.year)[1]
+
+
+def janela_competencia(mes, ano, quantidade=1, hoje=None):
+    """
+    HU-24 RN-08 / D06: janela de vencimento da competência (mês/ano).
 
     Retorna (inicio, fim, fim_mes):
       - quantidade == 1 → só o mês da competência (inicio..fim_mes);
       - quantidade > 1 → a competência é o ponto de partida (inicio..sem limite)
         e a geração avança cronologicamente até `quantidade` por contrato.
-    Sem competência (mes/ano ausentes ou inválidos) → (None, None, None),
-    preservando o comportamento anterior (próximas pendentes, sem filtro).
+    Mês/ano ausentes → competência atual. Inválidos → CompetenciaInvalida
+    (nunca "sem filtro").
     """
-    import calendar
-    from datetime import date
+    mes, ano = resolver_competencia(mes, ano, hoje=hoje)
+    inicio, fim_mes = limites_competencia(mes, ano)
     try:
-        mes, ano = int(mes), int(ano)
-        inicio = date(ano, mes, 1)
+        qtd = int(quantidade or 1)
     except (TypeError, ValueError):
-        return None, None, None
-    fim_mes = date(ano, mes, calendar.monthrange(ano, mes)[1])
-    fim = fim_mes if int(quantidade or 1) <= 1 else None
+        qtd = 1
+    fim = fim_mes if qtd <= 1 else None
     return inicio, fim, fim_mes
 
 
@@ -97,7 +150,8 @@ class GeracaoBoletosService:
     def intermediarias_elegiveis(self, contrato, inicio=None, fim=None):
         """Intermediárias não pagas sem boleto gerado.
 
-        `inicio`/`fim` (opcionais) restringem às que vencem na competência (RN-08).
+        `inicio`/`fim` (opcionais) restringem pelo vencimento EFETIVO da
+        intermediária (D07 — `data_vencimento_efetiva`).
 
         Usa o cache de prefetch (`to_attr='_intermediarias_pend'`) quando
         disponível — evita consulta + N+1 em `parcela_vinculada` por contrato.
@@ -117,11 +171,44 @@ class GeracaoBoletosService:
             if pv and pv.status_boleto != StatusBoleto.NAO_GERADO:
                 continue
             if inicio or fim:
-                venc = it.data_vencimento
+                venc = it.data_vencimento_efetiva
                 if (inicio and venc < inicio) or (fim and venc > fim):
                     continue
             res.append(it)
+        res.sort(key=lambda it: it.data_vencimento_efetiva)
         return res
+
+    @staticmethod
+    def fim_intervalo_intermediarias(elegiveis, fim_mes):
+        """
+        D07: as intermediárias são adicionais à quantidade de normais e
+        acompanham o intervalo de vencimentos coberto: da competência até o
+        fim do mês da última normal selecionada (nunca antes do fim do mês
+        da competência). Com quantidade 1, é só o mês da competência.
+        """
+        fim = fim_mes
+        if elegiveis:
+            fim = max(fim, fim_do_mes(max(p.data_vencimento for p in elegiveis)))
+        return fim
+
+    def selecionar_alvos(self, contrato, quantidade, inicio, fim, fim_mes,
+                         incluir_intermediarias=True, ciclos_aplicados=None):
+        """
+        D08: regra ÚNICA de seleção por competência, usada pela prévia
+        (conferência), pela geração, pelo "gerar e preparar remessa" e pelos
+        contadores/indicadores. Retorna (elegiveis, bloqueados, intermediarias).
+        """
+        elegiveis, bloqueados = self.proximas_elegiveis(
+            contrato, quantidade, ciclos_aplicados=ciclos_aplicados,
+            inicio=inicio, fim=fim,
+        )
+        inter = []
+        if incluir_intermediarias:
+            inter = self.intermediarias_elegiveis(
+                contrato, inicio=inicio,
+                fim=self.fim_intervalo_intermediarias(elegiveis, fim_mes),
+            )
+        return elegiveis, bloqueados, inter
 
     # ------------------------------------------------------------------ #
     # Painel / conferência
@@ -131,8 +218,8 @@ class GeracaoBoletosService:
                           mes=None, ano=None):
         """
         Monta a conferência agrupada por imobiliária → contrato e os KPIs.
-        `mes`/`ano` aplicam o filtro de competência (RN-08); ausentes, mantém
-        as próximas pendentes sem filtro de vencimento.
+        `mes`/`ano` aplicam o filtro de competência (RN-08/D06): ausentes,
+        vale a competência atual; inválidos levantam CompetenciaInvalida.
         Retorna dict: {grupos, kpis}.
         """
         inicio, fim, fim_mes = janela_competencia(mes, ano, quantidade)
@@ -186,13 +273,10 @@ class GeracaoBoletosService:
 
         for contrato in contratos:
             ciclos_aplic = ciclos_por_contrato.get(contrato.pk, set())
-            elegiveis, bloqueados = self.proximas_elegiveis(
-                contrato, quantidade, ciclos_aplicados=ciclos_aplic,
-                inicio=inicio, fim=fim,
-            )
-            inter = (
-                self.intermediarias_elegiveis(contrato, inicio=inicio, fim=fim_mes)
-                if incluir_intermediarias else []
+            elegiveis, bloqueados, inter = self.selecionar_alvos(
+                contrato, quantidade, inicio, fim, fim_mes,
+                incluir_intermediarias=incluir_intermediarias,
+                ciclos_aplicados=ciclos_aplic,
             )
             ja_gerados = contrato._ja_gerados
             if not elegiveis and not bloqueados and not inter:

@@ -262,11 +262,19 @@ class TestCompetenciaGeracao:
             date(2025, 6, 1), date(2025, 7, 1), date(2025, 8, 1),
         ]
 
-    def test_sem_competencia_mantem_proximas_pendentes(self, contrato_hu24):
+    def test_sem_competencia_usa_a_atual(self, contrato_hu24):
+        # D06: sem mês/ano vale a competência atual (antes: próximas pendentes
+        # de qualquer mês). O contrato vence em 2025, então nada a gerar hoje.
+        from unittest.mock import patch as _patch
         from financeiro.services.geracao_boletos_service import GeracaoBoletosService
         conf = GeracaoBoletosService().obter_conferencia(
             self._imobs(contrato_hu24), quantidade=2, incluir_intermediarias=False,
         )
+        assert conf['kpis']['a_gerar'] == 0
+        with _patch('django.utils.timezone.localdate', return_value=date(2025, 6, 15)):
+            conf = GeracaoBoletosService().obter_conferencia(
+                self._imobs(contrato_hu24), quantidade=2, incluir_intermediarias=False,
+            )
         assert conf['kpis']['a_gerar'] == 2
 
     def test_intermediaria_fora_da_competencia_nao_entra(self, contrato_hu24):

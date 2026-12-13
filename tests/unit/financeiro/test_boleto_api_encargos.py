@@ -122,6 +122,9 @@ class TestRoteamentoPorProvider:
                         data=json.dumps({'escopo': 'contratos',
                                          'contrato_ids': [contrato.pk],
                                          'quantidade': 2,
+                                         # D06: competência explícita (o
+                                         # contrato vence a partir de fev/2025)
+                                         'mes': 2, 'ano': 2025,
                                          'incluir_intermediarias': False}),
                         content_type='application/json')
 

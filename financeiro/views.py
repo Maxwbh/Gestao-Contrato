@@ -2229,10 +2229,24 @@ def remessa_painel(request):
     service = CNABService()
     hoje = date.today()
 
-    # Filtros opcionais (competência + imobiliária)
+    # Filtros opcionais (competência + imobiliária). Sem mês/ano a lista mostra
+    # todos os boletos pendentes de remessa (inclusive os adiantados); mês/ano
+    # inválidos mostram erro e nenhuma lista — nunca "sem filtro" (D06).
+    from .services.geracao_boletos_service import (
+        CompetenciaInvalida, resolver_competencia,
+    )
     imobiliaria_id = request.GET.get('imobiliaria') or None
     mes = request.GET.get('mes') or None
     ano = request.GET.get('ano') or None
+    try:
+        # Competência do aviso de conclusão: a filtrada, ou a atual.
+        mes_comp, ano_comp = resolver_competencia(mes, ano, hoje=hoje)
+        if mes or ano:
+            mes, ano = mes_comp, ano_comp
+    except CompetenciaInvalida as e:
+        ctx = _competencia_erro_ctx(request, imobs, e)
+        ctx.update({'grupos': [], 'arquivos_recentes': [], 'hoje': hoje})
+        return render(request, 'financeiro/cnab/remessa_painel.html', ctx)
 
     elegiveis = service.obter_boletos_elegiveis_painel(
         imobiliarias=imobs,
@@ -2294,20 +2308,42 @@ def remessa_painel(request):
     # CT-21 / RN-15: validação determinística pré-geração (resumo p/ banner)
     validacao = service.validar_boletos_para_remessa(elegiveis, hoje=hoje)
 
-    # KPIs do Resumo Executivo
+    # KPIs do Resumo Executivo (envios no mês corrente, no filtro de imobiliária)
     enviadas_qs = ArquivoRemessa.objects.filter(
         conta_bancaria__imobiliaria__in=imobs,
         status__in=[StatusArquivoRemessa.ENVIADO, StatusArquivoRemessa.PROCESSADO],
         data_envio__year=hoje.year,
         data_envio__month=hoje.month,
     )
+    if imobiliaria_id:
+        enviadas_qs = enviadas_qs.filter(conta_bancaria__imobiliaria_id=imobiliaria_id)
     remessas_enviadas_mes = enviadas_qs.count()
 
-    # CT-07: banner de conclusão — nada pendente + houve envios no mês
-    bancos_enviados = enviadas_qs.values_list(
-        'conta_bancaria__banco', flat=True
-    ).distinct().count()
-    mes_concluido = (len(elegiveis) == 0 and remessas_enviadas_mes > 0)
+    # CT-07: banner de conclusão da competência (filtrada ou atual) no filtro
+    # de imobiliária — nada pendente de remessa, nenhuma remessa gerada e
+    # ainda não enviada, e ao menos uma enviada com boletos da competência.
+    # Mesma regra de competência do Passo 2 do hub (D08).
+    elegiveis_comp = [
+        p for p in elegiveis
+        if p.data_vencimento.month == mes_comp and p.data_vencimento.year == ano_comp
+    ]
+    enviadas_comp = _remessas_da_competencia(
+        imobs, imobiliaria_id, mes_comp, ano_comp,
+        [StatusArquivoRemessa.ENVIADO, StatusArquivoRemessa.PROCESSADO],
+    )
+    nao_enviadas_comp = _remessas_da_competencia(
+        imobs, imobiliaria_id, mes_comp, ano_comp, [StatusArquivoRemessa.GERADO],
+    ).count()
+    remessas_enviadas_comp = enviadas_comp.count()
+    bancos_enviados = (
+        ArquivoRemessa.objects.filter(pk__in=enviadas_comp.values('pk'))
+        .values_list('conta_bancaria__banco', flat=True).distinct().count()
+    )
+    mes_concluido = (
+        not elegiveis_comp and nao_enviadas_comp == 0 and remessas_enviadas_comp > 0
+    )
+    from datetime import date as _date
+    competencia_aviso = _date(ano_comp, mes_comp, 1)
 
     # Histórico recente
     arquivos_recentes = ArquivoRemessa.objects.select_related(
@@ -2357,6 +2393,8 @@ def remessa_painel(request):
         # Banner de conclusão (CT-07)
         'mes_concluido': mes_concluido,
         'bancos_enviados': bancos_enviados,
+        'remessas_enviadas_comp': remessas_enviadas_comp,
+        'competencia_aviso': competencia_aviso,
         # Boleto-API: registrados via gateway, conciliação por webhook (fora do CNAB)
         'boleto_api_count': boleto_api_count,
         # RN-01: gerados com vencimento no passado — fora da remessa (explicar!)
@@ -2676,26 +2714,36 @@ def boletos_painel(request):
     HU-24: tela dedicada de Geração de Boletos do Mês.
     Resumo executivo (KPIs) + conferência agrupada por imobiliária → contrato.
     """
-    from .services.geracao_boletos_service import GeracaoBoletosService
+    from .services.geracao_boletos_service import (
+        GeracaoBoletosService, CompetenciaInvalida, resolver_competencia,
+    )
 
     imobs = _imobs_para_usuario(request.user)
     service = GeracaoBoletosService()
 
     imobiliaria_id = request.GET.get('imobiliaria') or None
-    mes = request.GET.get('mes') or None
-    ano = request.GET.get('ano') or None
     try:
         quantidade = max(1, int(request.GET.get('quantidade') or 1))
     except (ValueError, TypeError):
         quantidade = 1
 
-    conf = service.obter_conferencia(
-        imobiliarias=imobs,
-        imobiliaria_id=imobiliaria_id,
-        quantidade=quantidade,
-        incluir_intermediarias=True,
-        mes=mes, ano=ano,  # RN-08: competência
-    )
+    # RN-08 / D06: ausente → competência atual; inválida → erro na tela
+    # (sem prévia), nunca "sem filtro".
+    competencia_erro = None
+    try:
+        mes, ano = resolver_competencia(request.GET.get('mes'), request.GET.get('ano'))
+    except CompetenciaInvalida as e:
+        competencia_erro = str(e)
+        mes, ano = request.GET.get('mes') or '', request.GET.get('ano') or ''
+        conf = {'grupos': [], 'kpis': {}}
+    else:
+        conf = service.obter_conferencia(
+            imobiliarias=imobs,
+            imobiliaria_id=imobiliaria_id,
+            quantidade=quantidade,
+            incluir_intermediarias=True,
+            mes=mes, ano=ano,
+        )
 
     # Estimativa de tempo para a barra de progresso (front): pacing entre chamadas
     # + tempo médio de resposta da API por boleto. Apenas indicativo.
@@ -2722,6 +2770,7 @@ def boletos_painel(request):
         'filtro_mes': mes,
         'filtro_ano': ano,
         'filtro_quantidade': quantidade,
+        'competencia_erro': competencia_erro,
         'hoje': timezone.localdate(),
         'tempo_por_boleto_s': _tempo_por_boleto,
         'contas_boleto_api': contas_boleto_api,
@@ -2742,7 +2791,7 @@ def boletos_painel_gerar(request):
     from collections import defaultdict
     from .models import Parcela, StatusBoleto
     from .services.geracao_boletos_service import (
-        GeracaoBoletosService, ESCOPOS_VALIDOS, janela_competencia,
+        GeracaoBoletosService, ESCOPOS_VALIDOS, janela_competencia, CompetenciaInvalida,
     )
 
     try:
@@ -2762,11 +2811,14 @@ def boletos_painel_gerar(request):
     if tipo not in ('folha', 'carne'):
         tipo = 'folha'
     incluir_intermediarias = bool(data.get('incluir_intermediarias', True))
-    # RN-08: competência (mês/ano) recorta os escopos amplos; sem ela, mantém
-    # as próximas pendentes por contrato.
-    venc_inicio, venc_fim, venc_fim_mes = janela_competencia(
-        data.get('mes'), data.get('ano'), quantidade,
-    )
+    # RN-08 / D06 / D08: competência (mês/ano) recorta os escopos amplos com a
+    # mesma regra da prévia. Ausente → competência atual; inválida → 400.
+    try:
+        venc_inicio, venc_fim, venc_fim_mes = janela_competencia(
+            data.get('mes'), data.get('ano'), quantidade,
+        )
+    except CompetenciaInvalida as e:
+        return JsonResponse({'sucesso': False, 'erro': str(e)}, status=400)
 
     imobs = _imobs_para_usuario(request.user)
     service = GeracaoBoletosService()
@@ -2783,12 +2835,11 @@ def boletos_painel_gerar(request):
                 contrato_ids=data.get('contrato_ids'),
             )
             for contrato in qs:
-                elegiveis, bloq = service.proximas_elegiveis(
-                    contrato, quantidade, inicio=venc_inicio, fim=venc_fim,
-                )
-                inter = (
-                    service.intermediarias_elegiveis(contrato, inicio=venc_inicio, fim=venc_fim_mes)
-                    if incluir_intermediarias else []
+                # D07/D08: mesma seleção da prévia (normais + intermediárias
+                # pelo vencimento efetivo, no intervalo coberto).
+                elegiveis, bloq, inter = service.selecionar_alvos(
+                    contrato, quantidade, venc_inicio, venc_fim, venc_fim_mes,
+                    incluir_intermediarias=incluir_intermediarias,
                 )
                 for p, motivo in bloq:
                     bloqueados.append({'parcela_id': p.pk, 'contrato': contrato.numero_contrato, 'motivo': motivo})
@@ -3019,15 +3070,54 @@ def boletos_painel_gerar(request):
 # =============================================================================
 
 def _cobranca_filtros(request):
-    """Resolve imobiliária + competência (mês/ano) compartilhados do hub."""
+    """
+    Resolve imobiliária + competência (mês/ano) compartilhados do hub.
+
+    D06/D08: mesma regra de competência da geração — ausente → competência
+    atual; inválida → CompetenciaInvalida (a tela mostra o erro, a API
+    responde 400; nunca cai em "sem filtro").
+    """
+    from .services.geracao_boletos_service import resolver_competencia
     hoje = timezone.localdate()
     imobiliaria_id = request.GET.get('imobiliaria') or None
-    try:
-        mes = int(request.GET.get('mes') or hoje.month)
-        ano = int(request.GET.get('ano') or hoje.year)
-    except (ValueError, TypeError):
-        mes, ano = hoje.month, hoje.year
+    mes, ano = resolver_competencia(request.GET.get('mes'), request.GET.get('ano'), hoje=hoje)
     return imobiliaria_id, mes, ano, hoje
+
+
+def _q_vencimento_competencia(mes, ano, prefixo=''):
+    """D08: vencimento dentro da competência (mês/ano já validados)."""
+    from django.db.models import Q
+    from .services.geracao_boletos_service import limites_competencia
+    inicio, fim = limites_competencia(mes, ano)
+    return Q(**{f'{prefixo}data_vencimento__range': (inicio, fim)})
+
+
+def _remessas_da_competencia(imobs, imobiliaria_id, mes, ano, status):
+    """
+    D08: remessas (nos `status` dados) com item ativo de boleto que vence na
+    competência, no escopo do usuário e da imobiliária filtrada.
+    """
+    from .models import ArquivoRemessa, ItemRemessa
+    qs = ArquivoRemessa.objects.filter(
+        _q_vencimento_competencia(mes, ano, 'itens__parcela__'),
+        conta_bancaria__imobiliaria__in=imobs, status__in=status,
+        itens__status=ItemRemessa.Status.ATIVO,
+    )
+    if imobiliaria_id:
+        qs = qs.filter(conta_bancaria__imobiliaria_id=imobiliaria_id)
+    return qs.distinct()
+
+
+def _competencia_erro_ctx(request, imobs, erro):
+    """Contexto mínimo das telas do ciclo quando a competência é inválida."""
+    return {
+        'competencia_erro': str(erro),
+        'imobiliarias': imobs.order_by('nome'),
+        'filtro_imobiliaria': request.GET.get('imobiliaria') or '',
+        'filtro_mes': request.GET.get('mes') or '',
+        'filtro_ano': request.GET.get('ano') or '',
+        'hoje': timezone.localdate(),
+    }
 
 
 def _cobranca_estado(request):
@@ -3043,11 +3133,13 @@ def _cobranca_estado(request):
     imobs = _imobs_para_usuario(request.user)
     imobiliaria_id, mes, ano, hoje = _cobranca_filtros(request)
 
-    # Passo 1 — Gerar Boletos
+    # Passo 1 — Gerar Boletos (D08: mesma seleção por competência da prévia e
+    # da geração — quantidade 1, só o mês selecionado).
     try:
         conf = GeracaoBoletosService().obter_conferencia(
             imobiliarias=imobs, imobiliaria_id=imobiliaria_id,
             quantidade=1, incluir_intermediarias=True,
+            mes=mes, ano=ano,
         )
         kpi = conf.get('kpis', {})
         a_gerar = (kpi.get('a_gerar') or 0) + (kpi.get('intermediarias') or 0)
@@ -3071,26 +3163,17 @@ def _cobranca_estado(request):
 
     # Passo 2 só conclui quando as remessas da competência foram enviadas:
     # remessa GERADO (ainda não enviada ao banco) com boletos vencendo no mês.
-    from .models import ItemRemessa
-    remessas_nao_enviadas = ArquivoRemessa.objects.filter(
-        conta_bancaria__imobiliaria__in=imobs, status=StatusArquivoRemessa.GERADO,
-        itens__status=ItemRemessa.Status.ATIVO,
-        itens__parcela__data_vencimento__month=mes,
-        itens__parcela__data_vencimento__year=ano,
-    )
-    if imobiliaria_id:
-        remessas_nao_enviadas = remessas_nao_enviadas.filter(conta_bancaria__imobiliaria_id=imobiliaria_id)
-    remessas_nao_enviadas = remessas_nao_enviadas.distinct().count()
+    remessas_nao_enviadas = _remessas_da_competencia(
+        imobs, imobiliaria_id, mes, ano, [StatusArquivoRemessa.GERADO],
+    ).count()
 
-    # Passo 3 — Receber Retorno
-    remessas_enviadas = ArquivoRemessa.objects.filter(
-        conta_bancaria__imobiliaria__in=imobs, status=StatusArquivoRemessa.ENVIADO,
-    )
-    if imobiliaria_id:
-        remessas_enviadas = remessas_enviadas.filter(conta_bancaria__imobiliaria_id=imobiliaria_id)
-    a_conciliar_arquivos = remessas_enviadas.count()
+    # Passo 3 — Receber Retorno (D08: só remessas e boletos da competência)
+    a_conciliar_arquivos = _remessas_da_competencia(
+        imobs, imobiliaria_id, mes, ano, [StatusArquivoRemessa.ENVIADO],
+    ).count()
 
     qs_conc = Parcela.objects.filter(
+        _q_vencimento_competencia(mes, ano),
         status_boleto=StatusBoleto.REGISTRADO, pago=False, contrato__imobiliaria__in=imobs,
     )
     if imobiliaria_id:
@@ -3141,8 +3224,13 @@ def cobranca_hub(request):
     HU-25: Hub "Cobrança do Mês" — assistente de ciclo mensal (passo a passo).
     Orquestra HU-24 → HU-23/1 → HU-23/2 sem regra de negócio própria.
     """
-    estado = _cobranca_estado(request)
+    from .services.geracao_boletos_service import CompetenciaInvalida
     imobs = _imobs_para_usuario(request.user)
+    try:
+        estado = _cobranca_estado(request)
+    except CompetenciaInvalida as e:
+        return render(request, 'financeiro/cobranca/hub.html',
+                      _competencia_erro_ctx(request, imobs, e))
     context = {
         'estado': estado,
         'imobiliarias': imobs.order_by('nome'),
@@ -3157,7 +3245,11 @@ def cobranca_hub(request):
 @login_required
 def api_cobranca_estado(request):
     """HU-25: estado derivado dos 3 passos + KPIs do ciclo (JSON)."""
-    estado = dict(_cobranca_estado(request))
+    from .services.geracao_boletos_service import CompetenciaInvalida
+    try:
+        estado = dict(_cobranca_estado(request))
+    except CompetenciaInvalida as e:
+        return JsonResponse({'sucesso': False, 'erro': str(e)}, status=400)
     estado['valor_gerar'] = float(estado.get('valor_gerar') or 0)
     return JsonResponse({'sucesso': True, 'estado': estado})
 
@@ -3227,6 +3319,125 @@ def _conciliacao_competencia(imobs, imobiliaria_id, mes, ano, hoje):
     }
 
 
+# D09: boleto emitido e ainda válido no banco (BAIXADO = retirado do banco
+# sem pagamento: a obrigação continua na carteira, mas sem boleto a vencer).
+STATUS_BOLETO_EMITIDO = (
+    StatusBoleto.GERADO, StatusBoleto.REGISTRADO,
+    StatusBoleto.VENCIDO, StatusBoleto.PROTESTADO,
+)
+FAIXAS_ATRASO = ('a_vencer', 'd1_30', 'd31_60', 'd60_mais')
+ROTULOS_FAIXA = {
+    'a_vencer': 'A vencer', 'd1_30': '1–30 dias', 'd31_60': '31–60 dias',
+    'd60_mais': '61+ dias', 'vencidas': 'Vencidas',
+}
+
+
+def _faixa_atraso(vencimento, hoje):
+    dias = (hoje - vencimento).days
+    if dias <= 0:
+        return 'a_vencer'
+    if dias <= 30:
+        return 'd1_30'
+    if dias <= 60:
+        return 'd31_60'
+    return 'd60_mais'
+
+
+class _LinhaIntermediaria:
+    """
+    D09: intermediária em aberto que ainda não virou parcela (sem boleto).
+    Expõe os mesmos atributos que a tabela de pendências lê de uma Parcela.
+    """
+    eh_intermediaria_sem_parcela = True
+    provider = ''
+    pk = None
+
+    def __init__(self, it, hoje):
+        self.intermediaria = it
+        self.contrato = it.contrato
+        self.data_vencimento = it.data_vencimento_efetiva
+        self.valor_atual = it.valor_atual
+        self.dias_atraso = max(0, (hoje - self.data_vencimento).days)
+
+    def get_status_boleto_display(self):
+        return 'Intermediária sem boleto'
+
+
+class _CarteiraEmAberto:
+    """D09: carteira em aberto (parcelas + intermediárias ainda sem parcela)."""
+
+    def __init__(self, parcelas, intermediarias, hoje):
+        self.parcelas = parcelas
+        self.intermediarias = sorted(intermediarias, key=lambda r: r.data_vencimento)
+        self.hoje = hoje
+
+    def _intervalo(self, faixa):
+        h = self.hoje
+        d30, d60 = h - timedelta(days=30), h - timedelta(days=60)
+        return {
+            'a_vencer': (h, None),
+            'vencidas': (None, h),
+            'd1_30': (d30, h),
+            'd31_60': (d60, d30),
+            'd60_mais': (None, d60),
+        }.get(faixa, (None, None))
+
+    def filtrar(self, faixa=None):
+        """(queryset de parcelas, lista de intermediárias) na faixa; None = tudo.
+        Intervalo [desde, ate): `desde` incluso, `ate` excluso."""
+        desde, ate = self._intervalo(faixa)
+        qs, inters = self.parcelas, self.intermediarias
+        if desde is not None:
+            qs = qs.filter(data_vencimento__gte=desde)
+            inters = [r for r in inters if r.data_vencimento >= desde]
+        if ate is not None:
+            qs = qs.filter(data_vencimento__lt=ate)
+            inters = [r for r in inters if r.data_vencimento < ate]
+        return qs, inters
+
+    def linhas(self, faixa=None, limite=None):
+        """Linhas ordenadas por vencimento: (lista, total). Sem limite = todas."""
+        import heapq
+        qs, inters = self.filtrar(faixa)
+        qs = qs.select_related('contrato', 'contrato__comprador').order_by('data_vencimento', 'pk')
+        total = qs.count() + len(inters)
+        fonte_qs = qs[:limite] if limite else qs.iterator()
+        linhas = heapq.merge(fonte_qs, inters, key=lambda r: r.data_vencimento)
+        lista = []
+        for r in linhas:
+            if limite and len(lista) >= limite:
+                break
+            r.bucket = _faixa_atraso(r.data_vencimento, self.hoje)
+            lista.append(r)
+        return lista, total
+
+
+def _carteira_em_aberto(imobs, imobiliaria_id, hoje):
+    """
+    D09: obrigações em aberto da carteira, com ou sem boleto.
+
+    Entra toda parcela não paga, exceto boleto cancelado e contrato cancelado
+    (o que ficou em aberto deixou de ser cobrável — mesma regra do % da
+    competência). Entram também as intermediárias não pagas que ainda não
+    viraram parcela, pelo vencimento efetivo.
+    """
+    from contratos.models import PrestacaoIntermediaria
+    parcelas = Parcela.objects.filter(
+        pago=False, contrato__imobiliaria__in=imobs,
+    ).exclude(status_boleto=StatusBoleto.CANCELADO).exclude(
+        contrato__status=StatusContrato.CANCELADO,
+    )
+    inters = PrestacaoIntermediaria.objects.filter(
+        paga=False, parcela_vinculada__isnull=True, contrato__imobiliaria__in=imobs,
+    ).exclude(contrato__status=StatusContrato.CANCELADO).select_related(
+        'contrato', 'contrato__comprador',
+    )
+    if imobiliaria_id:
+        parcelas = parcelas.filter(contrato__imobiliaria_id=imobiliaria_id)
+        inters = inters.filter(contrato__imobiliaria_id=imobiliaria_id)
+    return _CarteiraEmAberto(parcelas, [_LinhaIntermediaria(it, hoje) for it in inters], hoje)
+
+
 def _conciliacao_saude(request):
     """
     HU-26: consolida a saúde da cobrança no período (KPIs, recebido por origem,
@@ -3268,54 +3479,47 @@ def _conciliacao_saude(request):
         else:
             origem['MANUAL'] += v
 
-    # ── Pendentes (snapshot de boletos em aberto) ─────────────────────────────
-    pend = Parcela.objects.filter(
-        status_boleto__in=[StatusBoleto.GERADO, StatusBoleto.REGISTRADO, StatusBoleto.VENCIDO],
-        pago=False, contrato__imobiliaria__in=imobs,
-    )
-    if imobiliaria_id:
-        pend = pend.filter(contrato__imobiliaria_id=imobiliaria_id)
-    pend_agg = pend.aggregate(total=Count('id'), valor=Sum('valor_atual'))
-    pendente_valor = pend_agg['valor'] or Decimal('0.00')
-    pendente_qtd = pend_agg['total'] or 0
-
-    # RN-04: aging/vencido consideram parcelas NÃO PAGAS, não só boletos —
-    # parcelas vencidas que nunca tiveram boleto gerado também estão em atraso.
-    # (a vencer continua restrito aos boletos emitidos; parcela sem boleto de
-    # contrato cancelado não é cobrável e fica de fora.)
+    # ── Carteira em aberto (D09) ──────────────────────────────────────────────
+    # Visão da carteira: toda obrigação com saldo, com ou sem boleto emitido.
+    # A vencer = vencimento hoje ou depois; vencida = antes de hoje. O valor
+    # é o valor em aberto atual (valor_atual — sem pagamento parcial nesta
+    # versão). Pagas e canceladas ficam de fora.
     from django.db.models import Q
-    from contratos.models import StatusContrato
-    aging_base = Parcela.objects.filter(
-        Q(pk__in=pend.values('pk')) | (
-            Q(status_boleto=StatusBoleto.NAO_GERADO, data_vencimento__lt=hoje)
-            & ~Q(contrato__status=StatusContrato.CANCELADO)
-        ),
-        pago=False, contrato__imobiliaria__in=imobs,
-    )
-    if imobiliaria_id:
-        aging_base = aging_base.filter(contrato__imobiliaria_id=imobiliaria_id)
+    carteira = _carteira_em_aberto(imobs, imobiliaria_id, hoje)
+    zero = Decimal('0.00')
 
-    venc = aging_base.filter(data_vencimento__lt=hoje)
-    venc_agg = venc.aggregate(total=Count('id'), valor=Sum('valor_atual'))
-    vencido_valor = venc_agg['valor'] or Decimal('0.00')
-    vencido_qtd = venc_agg['total'] or 0
+    def _soma(faixa=None, so_com_boleto=False):
+        qs, inters = carteira.filtrar(faixa)
+        if so_com_boleto:
+            qs = qs.filter(status_boleto__in=STATUS_BOLETO_EMITIDO)
+            inters = []  # intermediária sem parcela ainda não tem boleto
+        a = qs.aggregate(total=Count('id'), valor=Sum('valor_atual'))
+        return {
+            'qtd': (a['total'] or 0) + len(inters),
+            'valor': (a['valor'] or zero) + sum((r.valor_atual for r in inters), zero),
+        }
+
+    a_vencer = _soma('a_vencer')
+    boletos_a_vencer = _soma('a_vencer', so_com_boleto=True)
+    vencidas = _soma('vencidas')
+    total_aberto = _soma()
+
+    # Aguardando geração (D08/D09): obrigações elegíveis sem boleto da
+    # competência, pela MESMA seleção do Passo 1 e da prévia da geração.
+    from .services.geracao_boletos_service import GeracaoBoletosService
+    kpi_ger = GeracaoBoletosService().obter_conferencia(
+        imobiliarias=imobs, imobiliaria_id=imobiliaria_id,
+        quantidade=1, incluir_intermediarias=True, mes=mes, ano=ano,
+    )['kpis']
+    aguardando = {
+        'qtd': (kpi_ger.get('a_gerar') or 0) + (kpi_ger.get('intermediarias') or 0),
+        'valor': kpi_ger.get('valor_total') or zero,
+    }
 
     competencia = _conciliacao_competencia(imobs, imobiliaria_id, mes, ano, hoje)
 
-    # ── Aging (faixas de atraso) ──────────────────────────────────────────────
-    from datetime import timedelta
-    d30, d60 = hoje - timedelta(days=30), hoje - timedelta(days=60)
-
-    def _bucket(qs):
-        a = qs.aggregate(total=Count('id'), valor=Sum('valor_atual'))
-        return {'qtd': a['total'] or 0, 'valor': a['valor'] or Decimal('0.00')}
-
-    aging = {
-        'a_vencer': _bucket(pend.filter(data_vencimento__gte=hoje)),
-        'd1_30':    _bucket(aging_base.filter(data_vencimento__lt=hoje, data_vencimento__gte=d30)),
-        'd31_60':   _bucket(aging_base.filter(data_vencimento__lt=d30, data_vencimento__gte=d60)),
-        'd60_mais': _bucket(aging_base.filter(data_vencimento__lt=d60)),
-    }
+    # ── Tempo de atraso (faixas) — mesma base da tabela de pendências ────────
+    aging = {faixa: _soma(faixa) for faixa in FAIXAS_ATRASO}
 
     # ── Rejeitados (ItemRemessa REJEITADO) ────────────────────────────────────
     # Só os que ainda pedem ação: parcela não paga e sem item mais novo
@@ -3351,13 +3555,16 @@ def _conciliacao_saude(request):
         'pendente_qtd': competencia['aberto_qtd'],
         # Fluxo de caixa: recebimentos com data de pagamento no mês.
         'recebido_valor': recebido_valor, 'recebido_qtd': recebido_qtd,
-        # Carteira atual: boletos em aberto de todos os vencimentos.
-        'carteira_valor': pendente_valor, 'carteira_qtd': pendente_qtd,
-        'vencido_valor': vencido_valor, 'vencido_qtd': vencido_qtd,
+        # Carteira em aberto (D09), todos os vencimentos, posição de hoje.
+        'carteira_valor': total_aberto['valor'], 'carteira_qtd': total_aberto['qtd'],
+        'carteira_a_vencer': a_vencer,
+        'boletos_a_vencer': boletos_a_vencer,
+        'aguardando_geracao': aguardando,
+        'vencido_valor': vencidas['valor'], 'vencido_qtd': vencidas['qtd'],
         'rejeitados_qtd': rejeitados_qtd,
         'origem': origem,
         'aging': aging,
-        '_pend_qs': pend, '_hist_qs': hist, '_rejeitados_qs': rejeitados_qs,
+        '_carteira': carteira, '_hist_qs': hist, '_rejeitados_qs': rejeitados_qs,
     }
 
 
@@ -3368,26 +3575,24 @@ def painel_conciliacao_saude(request):
     KPIs de saúde, recebido por origem, aging, pendências, rejeitados e
     recém-conciliados — somente leitura, reusando as HUs de baixa.
     """
-    s = _conciliacao_saude(request)
+    from urllib.parse import urlencode
+    from .services.geracao_boletos_service import CompetenciaInvalida
     imobs = _imobs_para_usuario(request.user)
+    try:
+        s = _conciliacao_saude(request)
+    except CompetenciaInvalida as e:
+        return render(request, 'financeiro/cobranca/conciliacao_saude.html',
+                      _competencia_erro_ctx(request, imobs, e))
 
-    pendencias = list(
-        s['_pend_qs'].select_related(
-            'contrato', 'contrato__comprador'
-        ).order_by('data_vencimento')[:100]
-    )
-    for p in pendencias:
-        # dias_atraso é property do model (sem setter) — atribuir quebra com
-        # AttributeError. Usa a property para derivar a faixa de aging.
-        _atraso = p.dias_atraso
-        if _atraso <= 0:
-            p.bucket = 'a_vencer'
-        elif _atraso <= 30:
-            p.bucket = 'd1_30'
-        elif _atraso <= 60:
-            p.bucket = 'd31_60'
-        else:
-            p.bucket = 'd60_mais'
+    # Pendências da carteira: mesma base das faixas de atraso (D09), filtrada
+    # no servidor pela faixa clicada — o contador e as linhas batem.
+    faixa = request.GET.get('faixa') or None
+    if faixa not in ROTULOS_FAIXA:
+        faixa = None
+    carteira = s['_carteira']
+    if request.GET.get('formato') == 'csv':
+        return _csv_pendencias_carteira(carteira, faixa, s['mes'], s['ano'])
+    pendencias, pendencias_total = carteira.linhas(faixa, limite=LIMITE_PENDENCIAS_TELA)
 
     recem = list(
         s['_hist_qs'].select_related(
@@ -3414,19 +3619,63 @@ def painel_conciliacao_saude(request):
         'recebido_valor': s['recebido_valor'], 'recebido_qtd': s['recebido_qtd'],
         'pendente_valor': s['pendente_valor'], 'pendente_qtd': s['pendente_qtd'],
         'carteira_valor': s['carteira_valor'], 'carteira_qtd': s['carteira_qtd'],
+        'carteira_a_vencer': s['carteira_a_vencer'],
+        'boletos_a_vencer': s['boletos_a_vencer'],
+        'aguardando_geracao': s['aguardando_geracao'],
         'vencido_valor': s['vencido_valor'], 'vencido_qtd': s['vencido_qtd'],
         'rejeitados_qtd': s['rejeitados_qtd'],
         'origem': s['origem'], 'origem_rows': origem_rows, 'aging': s['aging'],
-        'pendencias': pendencias, 'recem': recem, 'rejeitados': rejeitados,
+        'pendencias': pendencias, 'pendencias_total': pendencias_total,
+        'filtro_faixa': faixa or '', 'rotulo_faixa': ROTULOS_FAIXA.get(faixa, ''),
+        # D08: querystring da competência/imobiliária para os links da tela.
+        'qs_base': '?' + urlencode({
+            'imobiliaria': request.GET.get('imobiliaria') or '',
+            'mes': s['mes'], 'ano': s['ano'],
+        }),
+        'recem': recem, 'rejeitados': rejeitados,
     }
     return render(request, 'financeiro/cobranca/conciliacao_saude.html', context)
+
+
+LIMITE_PENDENCIAS_TELA = 200
+
+
+def _csv_pendencias_carteira(carteira, faixa, mes, ano):
+    """CSV de TODAS as pendências da faixa (sem o limite da tela)."""
+    import csv
+    linhas, _ = carteira.linhas(faixa)
+    resp = HttpResponse(content_type='text/csv; charset=utf-8')
+    sufixo = f'_{faixa}' if faixa else ''
+    resp['Content-Disposition'] = (
+        f'attachment; filename="pendencias_{mes:02d}-{ano}{sufixo}.csv"'
+    )
+    resp.write('﻿')
+    w = csv.writer(resp, delimiter=';')
+    w.writerow(['Contrato', 'Comprador', 'Vencimento', 'Atraso (dias)', 'Valor', 'Estado'])
+    for r in linhas:
+        w.writerow([
+            r.contrato.numero_contrato,
+            getattr(r.contrato.comprador, 'nome', ''),
+            r.data_vencimento.strftime('%d/%m/%Y'),
+            r.dias_atraso,
+            f'{r.valor_atual:.2f}'.replace('.', ','),
+            r.get_status_boleto_display(),
+        ])
+    return resp
 
 
 @login_required
 def api_conciliacao_saude(request):
     """HU-26: KPIs + recebido por origem + buckets de aging (JSON)."""
-    s = _conciliacao_saude(request)
+    from .services.geracao_boletos_service import CompetenciaInvalida
+    try:
+        s = _conciliacao_saude(request)
+    except CompetenciaInvalida as e:
+        return JsonResponse({'sucesso': False, 'erro': str(e)}, status=400)
     comp = s['competencia']
+
+    def _ind(d):
+        return {'qtd': d['qtd'], 'valor': float(d['valor'])}
     return JsonResponse({
         'sucesso': True,
         'pct_conciliado': s['pct_conciliado'], 'sem_titulos': s['sem_titulos'],
@@ -3441,6 +3690,14 @@ def api_conciliacao_saude(request):
         'pendente': float(s['pendente_valor']), 'pendente_qtd': s['pendente_qtd'],
         'carteira': float(s['carteira_valor']), 'carteira_qtd': s['carteira_qtd'],
         'vencido': float(s['vencido_valor']), 'vencido_qtd': s['vencido_qtd'],
+        # D09: indicadores separados.
+        'indicadores': {
+            'carteira_a_vencer': _ind(s['carteira_a_vencer']),
+            'boletos_a_vencer': _ind(s['boletos_a_vencer']),
+            'aguardando_geracao': _ind(s['aguardando_geracao']),
+            'vencidas': {'qtd': s['vencido_qtd'], 'valor': float(s['vencido_valor'])},
+            'recebido': {'qtd': s['recebido_qtd'], 'valor': float(s['recebido_valor'])},
+        },
         'rejeitados': s['rejeitados_qtd'],
         'origem': {k: float(v) for k, v in s['origem'].items()},
         'aging': {k: {'qtd': b['qtd'], 'valor': float(b['valor'])}

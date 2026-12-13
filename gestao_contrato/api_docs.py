@@ -142,8 +142,13 @@ CURATED_PATHS = {
         'Conciliação', 'Saúde da conciliação',
         'Indicadores de conciliação da cobrança registrada: % conciliado, '
         'distribuição por status e recebido por origem (webhook, polling '
-        'Sicoob, conciliação Pix, baixa manual), com escopo por tenant.',
-        responses={'200': _JSON_OK, '401': _UNAUTH},
+        'Sicoob, conciliação Pix, baixa manual), com escopo por tenant. '
+        'Indicadores separados da carteira: carteira a vencer (com ou sem '
+        'boleto), boletos a vencer, aguardando geração (competência), '
+        'vencidas e recebido. Parâmetros mes/ano: ausentes = competência '
+        'atual; inválidos = 400.',
+        responses={'200': _JSON_OK, '401': _UNAUTH,
+                   '400': {'description': 'Competência (mes/ano) inválida.'}},
     ),
     '/financeiro/api/contas-bancarias/': _op(
         'Conciliação', 'Listar contas bancárias (financeiro)',
