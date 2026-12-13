@@ -1038,71 +1038,269 @@ class Contrato(TimeStampedModel):
 
         return criados
 
-    @transaction.atomic
-    def recalcular_amortizacao(self, base_pv=None):
-        """
-        Recalcula valor_original, valor_atual, amortizacao e juros_embutido
-        de todas as parcelas NORMAL não pagas, de acordo com tipo_amortizacao e
-        a TabelaJurosContrato do ciclo 1.
+    # Situações da parcela no recálculo da amortização (HU-14 / D15)
+    RECALC_PAGA = 'PAGA'
+    RECALC_PARCIAL = 'PARCIALMENTE_PAGA'
+    RECALC_REAJUSTADA = 'REAJUSTADA'
+    RECALC_ABERTA = 'EM_ABERTO'
+    RECALC_SITUACOES = {
+        RECALC_PAGA: 'Paga — preservada',
+        RECALC_PARCIAL: 'Parcialmente paga — preservada',
+        RECALC_REAJUSTADA: 'Reajustada — recalculada mantendo os ciclos aplicados',
+        RECALC_ABERTA: 'Em aberto — recalculada conforme o contrato',
+    }
 
-        Chamado pelo wizard após criar TabelaJurosContrato, ou manualmente via admin.
-
-        Args:
-            base_pv: Valor presente base. Se None, usa valor_financiado.
+    @staticmethod
+    def _parcela_tem_cobranca_ativa(parcela):
         """
-        from financeiro.models import Parcela as ParcelaModel, Reajuste, TipoParcela
+        True quando a parcela tem boleto/cobrança emitido e ainda vivo no banco
+        (registrado, gerado, vencido ou protestado; ou cobrança da Boleto-API
+        pendente/registrada). Boleto cancelado, baixado ou pago não conta.
+        """
+        from financeiro.models import StatusBoleto, StatusCobranca
+        if parcela.nosso_numero and parcela.status_boleto in (
+            StatusBoleto.GERADO, StatusBoleto.REGISTRADO,
+            StatusBoleto.VENCIDO, StatusBoleto.PROTESTADO,
+        ):
+            return True
+        return bool(parcela.cobranca_id) and parcela.status_cobranca in (
+            StatusCobranca.PENDENTE, StatusCobranca.REGISTRADA,
+            StatusCobranca.AGUARDANDO_CIP,
+        )
+
+    def _plano_recalculo_amortizacao(self, base_pv=None):
+        """
+        Calcula, sem gravar, o resultado do recálculo da amortização das
+        parcelas NORMAL (HU-14 / D15). Retorna None quando não há o que
+        recalcular.
+
+        Regras por situação da parcela:
+        - paga: preservada integralmente;
+        - parcialmente paga (pago=False com valor_pago > 0): preservada — o
+          sistema ainda não tem pagamento parcial (HU-29), a regra é defensiva;
+        - em aberto sem reajuste: recebe o valor da nova tabela (Price/SAC/linear
+          com a taxa do ciclo 1), valor_original = valor_atual;
+        - reajustada e em aberto: valor_original recebe o valor da nova tabela
+          (base sem reajuste) e valor_atual = novo valor_original × fator
+          acumulado dos ciclos já aplicados (valor_atual / valor_original
+          antes do recálculo). Nenhum índice é aplicado de novo e nenhum
+          Reajuste é criado — recalcular duas vezes dá o mesmo resultado;
+        - com boleto/cobrança ativo: recalculada, mas marcada como
+          `precisa_atualizacao_bancaria` quando o valor muda. Nada é cancelado
+          nem reemitido no banco.
+        Parcela "cancelada" não existe no modelo (StatusBoleto.CANCELADO é do
+        boleto, não da parcela, e a parcela segue devida).
+        """
+        from financeiro.models import TipoParcela
 
         pv = base_pv if base_pv is not None else self.valor_financiado
         if pv <= 0 or self.numero_parcelas <= 0:
-            return
+            return None
 
         taxa = TabelaJurosContrato.get_juros_para_ciclo(self, 1) or Decimal('0')
+        sac = self.tipo_amortizacao == TipoAmortizacao.SAC
+        tem_reajuste_aplicado = self.reajustes.filter(aplicado=True).exists()
 
-        # HU-14: parcela paga nunca muda de valor. O recálculo distribui só o
-        # saldo ainda não amortizado (base − amortização já paga) pelas
-        # parcelas NORMAL em aberto.
-        pagas = list(self.parcelas.filter(tipo_parcela=TipoParcela.NORMAL, pago=True))
-        if pagas:
-            amortizado = sum(
-                (p.amortizacao if p.amortizacao is not None else p.valor_original)
-                for p in pagas
-            )
+        normais = list(
+            self.parcelas.filter(tipo_parcela=TipoParcela.NORMAL).order_by('numero_parcela')
+        )
+
+        def _fator(p):
+            if (not tem_reajuste_aplicado or not p.valor_original
+                    or p.valor_atual == p.valor_original):
+                return Decimal('1')
+            return p.valor_atual / p.valor_original
+
+        def _amortizacao_base(p):
+            # Amortização do principal em termos do contrato (sem reajuste).
+            # No SAC o reajuste corrige a amortização junto com a prestação;
+            # na Price/linear ela fica na base.
+            amort = p.amortizacao if p.amortizacao is not None else p.valor_original
+            fator = _fator(p)
+            if sac and fator != 1:
+                amort = (amort / fator).quantize(Decimal('0.01'))
+            return amort
+
+        itens = []
+        preservadas = []
+        recalcular = []
+        for p in normais:
+            if p.pago:
+                situacao = self.RECALC_PAGA
+            elif p.valor_pago and p.valor_pago > 0:
+                situacao = self.RECALC_PARCIAL
+            elif _fator(p) != 1:
+                situacao = self.RECALC_REAJUSTADA
+            else:
+                situacao = self.RECALC_ABERTA
+            item = {'parcela': p, 'situacao': situacao}
+            itens.append(item)
+            (preservadas if situacao in (self.RECALC_PAGA, self.RECALC_PARCIAL)
+             else recalcular).append(item)
+
+        if not recalcular:
+            return None
+
+        # O recálculo distribui só o saldo ainda não amortizado
+        # (base − amortização das parcelas preservadas) pelas parcelas em aberto.
+        if preservadas:
+            amortizado = sum(_amortizacao_base(i['parcela']) for i in preservadas)
             pv = max(pv - amortizado, Decimal('0.01'))
 
-        parcelas_qs = self.parcelas.filter(
-            tipo_parcela=TipoParcela.NORMAL, pago=False
-        ).order_by('numero_parcela')
-
-        n = parcelas_qs.count()
-        if n == 0:
-            return
-
-        if self.tipo_amortizacao == TipoAmortizacao.SAC:
+        n = len(recalcular)
+        if sac:
             # SAC: amortização constante = PV / n; juros_k = saldo_k × taxa/100
-            tabela = Reajuste._calcular_sac_tabela(pv, taxa, n)
+            tabela = self._tabela_amortizacao_sac(pv, taxa, n)
         else:
-            # Tabela Price: PMT constante = PV × i / (1-(1+i)^-n)
-            tabela = Reajuste._calcular_price_tabela(pv, taxa, n)
+            # Tabela Price: PMT constante = PV × i / (1-(1+i)^-n); taxa 0 = linear
+            tabela = self._tabela_amortizacao_price(pv, taxa, n)
 
+        for item, (pmt_k, amort_k, juros_k) in zip(recalcular, tabela):
+            p = item['parcela']
+            fator = _fator(p)
+            if fator == 1:
+                novo_atual = pmt_k
+            else:
+                novo_atual = (pmt_k * fator).quantize(Decimal('0.01'))
+                if sac:
+                    amort_k = (amort_k * fator).quantize(Decimal('0.01'))
+                    juros_k = (juros_k * fator).quantize(Decimal('0.01'))
+            item.update({
+                'fator': fator,
+                'novo_valor_original': pmt_k,
+                'novo_valor_atual': novo_atual,
+                'nova_amortizacao': amort_k,
+                'novo_juros_embutido': juros_k,
+            })
+
+        for item in itens:
+            p = item['parcela']
+            item.setdefault('fator', _fator(p))
+            item.setdefault('novo_valor_original', p.valor_original)
+            item.setdefault('novo_valor_atual', p.valor_atual)
+            item['altera'] = (
+                item['novo_valor_atual'] != p.valor_atual
+                or item['novo_valor_original'] != p.valor_original
+            )
+            item['precisa_atualizacao_bancaria'] = (
+                item['situacao'] in (self.RECALC_REAJUSTADA, self.RECALC_ABERTA)
+                and item['novo_valor_atual'] != p.valor_atual
+                and self._parcela_tem_cobranca_ativa(p)
+            )
+
+        return {'itens': itens, 'base_pv': pv, 'taxa': taxa, 'tem_preservadas': bool(preservadas)}
+
+    @staticmethod
+    def _tabela_amortizacao_price(pv, taxa, n):
+        from financeiro.models import Reajuste
+        return Reajuste._calcular_price_tabela(pv, taxa, n)
+
+    @staticmethod
+    def _tabela_amortizacao_sac(pv, taxa, n):
+        from financeiro.models import Reajuste
+        return Reajuste._calcular_sac_tabela(pv, taxa, n)
+
+    @staticmethod
+    def _resumo_recalculo(plano):
+        """Resumo serializável (JSON) de um plano de recálculo."""
+        if not plano:
+            return {
+                'parcelas': [], 'qtd_alteradas': 0,
+                'qtd_atualizacao_bancaria': 0, 'parcelas_atualizacao_bancaria': [],
+            }
+        parcelas = []
+        for item in plano['itens']:
+            p = item['parcela']
+            parcelas.append({
+                'numero_parcela': p.numero_parcela,
+                'data_vencimento': p.data_vencimento.isoformat() if p.data_vencimento else None,
+                'ciclo_reajuste': p.ciclo_reajuste,
+                'situacao': item['situacao'],
+                'situacao_display': Contrato.RECALC_SITUACOES[item['situacao']],
+                'valor_atual': str(p.valor_atual),
+                'valor_novo': str(item['novo_valor_atual']),
+                'valor_original_novo': str(item['novo_valor_original']),
+                'fator_reajuste': str(Decimal(item['fator']).quantize(Decimal('0.000001'))),
+                'altera': item['altera'],
+                'precisa_atualizacao_bancaria': item['precisa_atualizacao_bancaria'],
+                'nosso_numero': p.nosso_numero or '',
+            })
+        bancarias = [x['numero_parcela'] for x in parcelas if x['precisa_atualizacao_bancaria']]
+        return {
+            'parcelas': parcelas,
+            'qtd_alteradas': sum(1 for x in parcelas if x['altera']),
+            'qtd_atualizacao_bancaria': len(bancarias),
+            'parcelas_atualizacao_bancaria': bancarias,
+        }
+
+    def previa_recalculo_amortizacao(self, base_pv=None):
+        """
+        Prévia do recálculo (HU-14 / D15): o que `recalcular_amortizacao`
+        faria, sem gravar nada. Por parcela: valor atual → novo, ciclo,
+        situação e se o boleto já emitido precisa de atualização no banco.
+        """
+        return self._resumo_recalculo(self._plano_recalculo_amortizacao(base_pv))
+
+    @transaction.atomic
+    def recalcular_amortizacao(self, base_pv=None):
+        """
+        Recalcula valor_original, valor_atual, amortizacao e juros_embutido das
+        parcelas NORMAL em aberto, de acordo com tipo_amortizacao e a
+        TabelaJurosContrato do ciclo 1, preservando parcelas pagas e os
+        reajustes já aplicados (ver `_plano_recalculo_amortizacao`).
+
+        Chamado pelo wizard após criar TabelaJurosContrato, ao criar/editar/
+        excluir intermediária com intermediarias_reduzem_pmt, ou pelo admin.
+        Não cria Reajuste, não altera o histórico de reajustes e não mexe em
+        boleto (status, valor_boleto) — as parcelas com boleto ativo cujo valor
+        mudou voltam em `parcelas_atualizacao_bancaria` para atualização manual.
+
+        Args:
+            base_pv: Valor presente base. Se None, usa valor_financiado.
+
+        Returns:
+            dict: resumo no mesmo formato de `previa_recalculo_amortizacao`.
+        """
+        from financeiro.models import Parcela as ParcelaModel
+
+        plano = self._plano_recalculo_amortizacao(base_pv)
+        resumo = self._resumo_recalculo(plano)
+        if not plano:
+            return resumo
+
+        recalculadas = [
+            i for i in plano['itens']
+            if i['situacao'] in (self.RECALC_REAJUSTADA, self.RECALC_ABERTA)
+        ]
         updates = []
-        for parcela, (pmt_k, amort_k, juros_k) in zip(parcelas_qs, tabela):
-            parcela.valor_original = pmt_k
-            parcela.valor_atual = pmt_k
-            parcela.amortizacao = amort_k
-            parcela.juros_embutido = juros_k
-            updates.append(parcela)
+        for item in recalculadas:
+            p = item['parcela']
+            p.valor_original = item['novo_valor_original']
+            p.valor_atual = item['novo_valor_atual']
+            p.amortizacao = item['nova_amortizacao']
+            p.juros_embutido = item['novo_juros_embutido']
+            updates.append(p)
 
         ParcelaModel.objects.bulk_update(
             updates, ['valor_original', 'valor_atual', 'amortizacao', 'juros_embutido']
         )
 
-        # Atualizar valor_parcela_original no contrato (só quando a 1ª parcela
-        # foi recalculada — com parcelas pagas, o PMT original é histórico)
-        if updates and not pagas:
-            self.valor_parcela_original = updates[0].valor_original
+        if resumo['parcelas_atualizacao_bancaria']:
+            logger.info(
+                'Recálculo da amortização do contrato %s alterou parcelas com boleto '
+                'ativo (atualização bancária pendente): %s',
+                self.pk, resumo['parcelas_atualizacao_bancaria'],
+            )
+
+        # Atualizar valor_parcela_original no contrato só quando nenhuma
+        # parcela foi preservada (com parcela paga, o PMT original é histórico).
+        if recalculadas and not plano['tem_preservadas']:
+            self.valor_parcela_original = recalculadas[0]['novo_valor_original']
             type(self).objects.filter(pk=self.pk).update(
                 valor_parcela_original=self.valor_parcela_original
             )
+
+        return resumo
 
     def gerar_boletos_parcelas(self, parcelas=None, conta_bancaria=None):
         """
