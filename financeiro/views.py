@@ -3492,19 +3492,16 @@ def api_cobranca_estado(request):
 # HU-26 — PAINEL DE CONCILIAÇÃO & SAÚDE DA COBRANÇA
 # =============================================================================
 
-def _conciliacao_competencia(imobs, imobiliaria_id, mes, ano, hoje):
+def _titulos_competencia(imobs, imobiliaria_id, mes, ano, hoje):
     """
-    HU-26, RN-02: liquidação da competência (mês de vencimento).
+    HU-26, RN-02: títulos da competência (mês de vencimento) e data de corte.
 
-    Títulos com vencimento no mês, exceto cancelados. Liquidado = pago até a
-    data de corte (último dia do mês ou hoje, o que vier primeiro), o que
-    inclui antecipações; um estorno desfaz a baixa e devolve o título ao
-    aberto. Liquidado e aberto usam a mesma base de valor (valor_atual), então
-    o percentual não mistura fluxo de caixa nem carteira de outros meses.
+    Devolve (queryset dos títulos, data de corte, Q de liquidado). É a base
+    do percentual e da lista de parcelas de origem do "Fechamento mensal".
     """
     import calendar
     from datetime import date
-    from django.db.models import Count, Q, Sum
+    from django.db.models import Q
     from contratos.models import StatusContrato
     from .models import Parcela, StatusBoleto
 
@@ -3525,8 +3522,22 @@ def _conciliacao_competencia(imobs, imobiliaria_id, mes, ano, hoje):
     )
     if imobiliaria_id:
         titulos = titulos.filter(contrato__imobiliaria_id=imobiliaria_id)
+    return titulos, corte, Q(pago=True, data_pagamento__lte=corte)
 
-    liquidado_q = Q(pago=True, data_pagamento__lte=corte)
+
+def _conciliacao_competencia(imobs, imobiliaria_id, mes, ano, hoje):
+    """
+    HU-26, RN-02: liquidação da competência (mês de vencimento).
+
+    Títulos com vencimento no mês, exceto cancelados. Liquidado = pago até a
+    data de corte (último dia do mês ou hoje, o que vier primeiro), o que
+    inclui antecipações; um estorno desfaz a baixa e devolve o título ao
+    aberto. Liquidado e aberto usam a mesma base de valor (valor_atual), então
+    o percentual não mistura fluxo de caixa nem carteira de outros meses.
+    """
+    from django.db.models import Count, Sum
+
+    titulos, corte, liquidado_q = _titulos_competencia(imobs, imobiliaria_id, mes, ano, hoje)
     zero = Decimal('0.00')
     agg = titulos.aggregate(
         total_qtd=Count('id'),
@@ -3550,6 +3561,8 @@ def _conciliacao_competencia(imobs, imobiliaria_id, mes, ano, hoje):
         'liquidado_valor': liquidado_valor, 'liquidado_qtd': liquidado_qtd,
         'aberto_valor': total_valor - liquidado_valor,
         'aberto_qtd': total_qtd - liquidado_qtd,
+        # Base dos números acima, para a lista de parcelas de origem.
+        '_titulos': titulos, '_liquidado_q': liquidado_q,
     }
 
 
@@ -3560,10 +3573,18 @@ STATUS_BOLETO_EMITIDO = (
     StatusBoleto.VENCIDO, StatusBoleto.PROTESTADO,
 )
 FAIXAS_ATRASO = ('a_vencer', 'd1_30', 'd31_60', 'd60_mais')
+# HU-26: rótulos explícitos e sem sobreposição (0 dias = a vencer; 30 fecha a
+# primeira faixa; 31 abre a segunda; 60 fecha a segunda; 61 abre a última).
 ROTULOS_FAIXA = {
-    'a_vencer': 'A vencer', 'd1_30': '1–30 dias', 'd31_60': '31–60 dias',
-    'd60_mais': '61+ dias', 'vencidas': 'Vencidas',
+    'a_vencer': 'A vencer (vence hoje ou depois)',
+    'd1_30': '1 a 30 dias de atraso',
+    'd31_60': '31 a 60 dias de atraso',
+    'd60_mais': '61 dias ou mais de atraso',
+    'vencidas': 'Vencidas (1 dia ou mais de atraso)',
+    'boletos_a_vencer': 'Boletos a vencer (com boleto emitido)',
 }
+# Recortes da carteira que só valem para quem já tem boleto emitido.
+FAIXAS_SO_COM_BOLETO = {'boletos_a_vencer': 'a_vencer'}
 
 
 def _faixa_atraso(vencimento, hoje):
@@ -3616,11 +3637,19 @@ class _CarteiraEmAberto:
             'd60_mais': (None, d60),
         }.get(faixa, (None, None))
 
-    def filtrar(self, faixa=None):
+    def filtrar(self, faixa=None, so_com_boleto=False):
         """(queryset de parcelas, lista de intermediárias) na faixa; None = tudo.
-        Intervalo [desde, ate): `desde` incluso, `ate` excluso."""
+        Intervalo [desde, ate): `desde` incluso, `ate` excluso.
+        `so_com_boleto`: só parcelas com boleto emitido (a intermediária sem
+        parcela ainda não tem boleto). Uma faixa de FAIXAS_SO_COM_BOLETO
+        aplica esse recorte sobre a faixa de base."""
+        if faixa in FAIXAS_SO_COM_BOLETO:
+            faixa, so_com_boleto = FAIXAS_SO_COM_BOLETO[faixa], True
         desde, ate = self._intervalo(faixa)
         qs, inters = self.parcelas, self.intermediarias
+        if so_com_boleto:
+            qs = qs.filter(status_boleto__in=STATUS_BOLETO_EMITIDO)
+            inters = []
         if desde is not None:
             qs = qs.filter(data_vencimento__gte=desde)
             inters = [r for r in inters if r.data_vencimento >= desde]
@@ -3723,10 +3752,7 @@ def _conciliacao_saude(request):
     zero = Decimal('0.00')
 
     def _soma(faixa=None, so_com_boleto=False):
-        qs, inters = carteira.filtrar(faixa)
-        if so_com_boleto:
-            qs = qs.filter(status_boleto__in=STATUS_BOLETO_EMITIDO)
-            inters = []  # intermediária sem parcela ainda não tem boleto
+        qs, inters = carteira.filtrar(faixa, so_com_boleto=so_com_boleto)
         a = qs.aggregate(total=Count('id'), valor=Sum('valor_atual'))
         return {
             'qtd': (a['total'] or 0) + len(inters),
@@ -3802,6 +3828,184 @@ def _conciliacao_saude(request):
     }
 
 
+LISTAS_ORIGEM = {
+    'competencia': 'Títulos da competência',
+    'competencia_liquidados': 'Títulos da competência liquidados até a data de corte',
+    'competencia_em_aberto': 'Títulos da competência em aberto na data de corte',
+    'recebidos': 'Pagamentos recebidos no período (pela data de pagamento)',
+}
+
+
+def _linhas_origem(s, lista):
+    """
+    HU-26: linhas de origem de um indicador do fechamento mensal ou da
+    movimentação, a partir dos MESMOS querysets que geraram os números.
+    Devolve (linhas até LIMITE_PENDENCIAS_TELA, total).
+    """
+    from django.db.models import BooleanField, Case, Value, When
+    if not lista:
+        return [], 0
+    mes, ano = s['mes'], s['ano']
+    if lista == 'recebidos':
+        qs = s['_hist_qs'].select_related(
+            'parcela', 'parcela__contrato', 'parcela__contrato__comprador',
+        ).order_by('data_pagamento', 'id')
+        linhas = list(qs[:LIMITE_PENDENCIAS_TELA])
+        for h in linhas:
+            venc = h.parcela.data_vencimento
+            h.outra_competencia = (venc.year, venc.month) != (ano, mes)
+        return linhas, qs.count()
+
+    comp = s['competencia']
+    titulos, liquidado_q = comp['_titulos'], comp['_liquidado_q']
+    if lista == 'competencia_liquidados':
+        titulos = titulos.filter(liquidado_q)
+    elif lista == 'competencia_em_aberto':
+        titulos = titulos.exclude(liquidado_q)
+    qs = titulos.annotate(
+        liquidado_no_corte=Case(When(liquidado_q, then=Value(True)),
+                                default=Value(False), output_field=BooleanField()),
+    ).select_related('contrato', 'contrato__comprador').order_by('data_vencimento', 'pk')
+    return list(qs[:LIMITE_PENDENCIAS_TELA]), qs.count()
+
+
+def _qtd_txt(n, singular, plural):
+    return f'{n} {singular if n == 1 else plural}'
+
+
+def _indicadores_conciliacao(s, qs_base):
+    """
+    HU-26: indicadores da tela, em três blocos (fechamento mensal,
+    movimentação financeira e carteira em aberto), cada um com a data de
+    corte, a fórmula em texto e o link para as parcelas de origem.
+
+    Só apresenta os números calculados em `_conciliacao_saude` — não refaz
+    nenhuma conta.
+    """
+    from django.urls import reverse
+    from core.templatetags.format_filters import moeda
+    from .services.geracao_boletos_service import limites_competencia
+
+    mes, ano, hoje = s['mes'], s['ano'], s['hoje']
+    comp = s['competencia']
+    ini, fim = limites_competencia(mes, ano)
+    competencia_txt = f'{mes:02d}/{ano}'
+    corte_txt = comp['corte'].strftime('%d/%m/%Y')
+    hoje_txt = hoje.strftime('%d/%m/%Y')
+    periodo_txt = f'{ini:%d/%m/%Y} a {fim:%d/%m/%Y}'
+    url = reverse('financeiro:painel_conciliacao_saude') + qs_base
+
+    def _lista(nome):
+        return f'{url}&lista={nome}#pendencias'
+
+    def _faixa(nome):
+        return f'{url}&faixa={nome}#pendencias'
+
+    total, liq, aberto = comp['total_valor'], comp['liquidado_valor'], comp['aberto_valor']
+    if s['sem_titulos']:
+        pct_ind = {
+            'titulo': '% liquidado', 'valor': '—', 'tom': 'muted',
+            'detalhe': 'Não há títulos nesta competência',
+            'formula': f'Nenhum título vence em {competencia_txt}; o percentual não se aplica '
+                       '(não é o mesmo que 0% liquidado).',
+        }
+    else:
+        pct_ind = {
+            'titulo': '% liquidado', 'valor': f"{s['pct_conciliado']}%", 'tom': 'primary',
+            'detalhe': f"{_qtd_txt(comp['liquidado_qtd'], 'título liquidado', 'títulos liquidados')} "
+                       f"de {comp['total_qtd']}",
+            'formula': f'Liquidado ÷ total da competência = {moeda(liq)} ÷ {moeda(total)} '
+                       f"= {s['pct_conciliado']}%",
+            'progresso': s['pct_conciliado'],
+        }
+    pct_ind.update(corte=f'Pagamentos até {corte_txt}', link=_lista('competencia'))
+
+    fechamento = [
+        pct_ind,
+        {
+            'titulo': 'Títulos da competência', 'valor': moeda(total), 'tom': '',
+            'detalhe': _qtd_txt(comp['total_qtd'], 'título', 'títulos'),
+            'corte': f'Vencimento de {periodo_txt}',
+            'formula': f'Soma dos títulos com vencimento de {periodo_txt}, exceto cancelados '
+                       f'= {moeda(total)}',
+            'link': _lista('competencia'),
+        },
+        {
+            'titulo': 'Liquidados', 'valor': moeda(liq), 'tom': 'success',
+            'detalhe': _qtd_txt(comp['liquidado_qtd'], 'título', 'títulos'),
+            'corte': f'Pagamentos até {corte_txt}',
+            'formula': f'Títulos da competência pagos até {corte_txt}, inclusive antecipados '
+                       f'= {moeda(liq)}',
+            'link': _lista('competencia_liquidados'),
+        },
+        {
+            'titulo': 'Em aberto', 'valor': moeda(aberto), 'tom': '',
+            'detalhe': _qtd_txt(comp['aberto_qtd'], 'título', 'títulos'),
+            'corte': f'Posição em {corte_txt}',
+            'formula': f'Total da competência − liquidado = {moeda(total)} − {moeda(liq)} '
+                       f'= {moeda(aberto)}',
+            'link': _lista('competencia_em_aberto'),
+        },
+    ]
+
+    recebido = {
+        'titulo': 'Recebido no mês', 'valor': moeda(s['recebido_valor']), 'tom': 'success',
+        'detalhe': _qtd_txt(s['recebido_qtd'], 'pagamento registrado', 'pagamentos registrados'),
+        'corte': f'Data de pagamento de {periodo_txt}',
+        'formula': f'Soma dos pagamentos com data de {periodo_txt}, de qualquer competência '
+                   f"= {moeda(s['recebido_valor'])}",
+        'link': _lista('recebidos'),
+    }
+
+    av, bav = s['carteira_a_vencer'], s['boletos_a_vencer']
+    ag = s['aguardando_geracao']
+    corte_carteira = f'Posição de hoje, {hoje_txt}'
+    carteira = [
+        {
+            'titulo': 'Carteira a vencer', 'valor': moeda(av['valor']), 'tom': '',
+            'detalhe': _qtd_txt(av['qtd'], 'obrigação', 'obrigações') + ', com ou sem boleto',
+            'corte': corte_carteira,
+            'formula': f'Soma das obrigações em aberto com vencimento em {hoje_txt} ou depois '
+                       f"= {moeda(av['valor'])}",
+            'link': _faixa('a_vencer'),
+        },
+        {
+            'titulo': 'Boletos a vencer', 'valor': moeda(bav['valor']), 'tom': '',
+            'detalhe': _qtd_txt(bav['qtd'], 'obrigação', 'obrigações') + ' com boleto emitido',
+            'corte': corte_carteira,
+            'formula': f"Carteira a vencer com boleto emitido = {moeda(bav['valor'])} "
+                       f"de {moeda(av['valor'])}",
+            'link': _faixa('boletos_a_vencer'),
+        },
+        {
+            'titulo': 'Aguardando geração', 'valor': moeda(ag['valor']), 'tom': '',
+            'detalhe': _qtd_txt(ag['qtd'], 'obrigação elegível', 'obrigações elegíveis')
+                       + ' sem boleto',
+            'corte': f'Competência {competencia_txt}',
+            'formula': f'Obrigações da competência {competencia_txt} elegíveis para boleto e '
+                       f"ainda sem boleto = {moeda(ag['valor'])}",
+            'link': reverse('financeiro:boletos_painel') + qs_base,
+            'link_rotulo': 'Ver na Geração de boletos',
+        },
+        {
+            'titulo': 'Vencidas', 'valor': moeda(s['vencido_valor']), 'tom': 'danger',
+            'detalhe': _qtd_txt(s['vencido_qtd'], 'obrigação', 'obrigações') + ' com saldo',
+            'corte': corte_carteira,
+            'formula': f'Soma das obrigações em aberto com vencimento antes de {hoje_txt} '
+                       f"= {moeda(s['vencido_valor'])}",
+            'link': _faixa('vencidas'),
+        },
+        dict(recebido, formula='O mesmo valor de "Recebido no mês" em Movimentação '
+                               f"financeira = {moeda(s['recebido_valor'])}"),
+    ]
+    return {
+        'indicadores_fechamento': fechamento,
+        'indicador_recebido': recebido,
+        'indicadores_carteira': carteira,
+        'periodo_txt': periodo_txt, 'competencia_txt': competencia_txt,
+    }
+
+
 @login_required
 def painel_conciliacao_saude(request):
     """
@@ -3826,7 +4030,22 @@ def painel_conciliacao_saude(request):
     carteira = s['_carteira']
     if request.GET.get('formato') == 'csv':
         return _csv_pendencias_carteira(carteira, faixa, s['mes'], s['ano'])
-    pendencias, pendencias_total = carteira.linhas(faixa, limite=LIMITE_PENDENCIAS_TELA)
+
+    # Parcelas de origem de um indicador do fechamento ou da movimentação:
+    # mesmos querysets que produziram os números (contador = linhas).
+    lista = request.GET.get('lista') or None
+    if lista not in LISTAS_ORIGEM:
+        lista = None
+    origem_linhas, origem_total = _linhas_origem(s, lista)
+    if lista:
+        faixa = None
+        pendencias, pendencias_total = [], 0
+    else:
+        pendencias, pendencias_total = carteira.linhas(faixa, limite=LIMITE_PENDENCIAS_TELA)
+    qs_base = '?' + urlencode({
+        'imobiliaria': request.GET.get('imobiliaria') or '',
+        'mes': s['mes'], 'ano': s['ano'],
+    })
 
     recem = list(
         s['_hist_qs'].select_related(
@@ -3836,7 +4055,7 @@ def painel_conciliacao_saude(request):
     rejeitados = list(s['_rejeitados_qs'].order_by('-id')[:20])
 
     origem_rows = [
-        ('CNAB (retorno)', s['origem']['CNAB'], '#1D4ED8'),
+        ('Resposta do banco (CNAB)', s['origem']['CNAB'], '#1D4ED8'),
         ('PIX (webhook)', s['origem']['PIX'], '#22c55e'),
         ('Boleto-API (C6/Sicoob)', s['origem']['BOLETO_API'], '#06B6D4'),
         ('OFX (extrato)', s['origem']['OFX'], '#f59e0b'),
@@ -3861,11 +4080,14 @@ def painel_conciliacao_saude(request):
         'origem': s['origem'], 'origem_rows': origem_rows, 'aging': s['aging'],
         'pendencias': pendencias, 'pendencias_total': pendencias_total,
         'filtro_faixa': faixa or '', 'rotulo_faixa': ROTULOS_FAIXA.get(faixa, ''),
+        'rotulos_faixa': ROTULOS_FAIXA,
+        # HU-26: parcelas de origem de um indicador (fechamento/movimentação).
+        'lista': lista or '', 'rotulo_lista': LISTAS_ORIGEM.get(lista, ''),
+        'origem_linhas': origem_linhas, 'origem_total': origem_total,
+        # HU-26: indicadores por bloco, com data de corte, fórmula e link.
+        **_indicadores_conciliacao(s, qs_base),
         # D08: querystring da competência/imobiliária para os links da tela.
-        'qs_base': '?' + urlencode({
-            'imobiliaria': request.GET.get('imobiliaria') or '',
-            'mes': s['mes'], 'ano': s['ano'],
-        }),
+        'qs_base': qs_base,
         'recem': recem, 'rejeitados': rejeitados,
     }
     return render(request, 'financeiro/cobranca/conciliacao_saude.html', context)
