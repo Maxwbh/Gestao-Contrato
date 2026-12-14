@@ -3620,6 +3620,14 @@ class _LinhaIntermediaria:
         self.data_vencimento = it.data_vencimento_efetiva
         self.valor_atual = it.valor_atual
         self.dias_atraso = max(0, (hoje - self.data_vencimento).days)
+        # Decisão 7: mesmo cálculo de juros e multa da parcela (RN-04), sobre
+        # uma parcela transitória com o valor e o vencimento da intermediária.
+        juros, multa = Parcela(
+            contrato=it.contrato, valor_atual=it.valor_atual,
+            data_vencimento=self.data_vencimento, pago=False,
+        ).calcular_juros_multa(hoje)
+        self.valor_encargos = juros + multa
+        self.total_devido = self.valor_atual + self.valor_encargos
 
     def get_status_boleto_display(self):
         return 'Intermediária sem boleto'
@@ -3632,6 +3640,7 @@ class _CarteiraEmAberto:
         self.parcelas = parcelas
         self.intermediarias = sorted(intermediarias, key=lambda r: r.data_vencimento)
         self.hoje = hoje
+        self._vencidas = None
 
     def _intervalo(self, faixa):
         h = self.hoje
@@ -3665,6 +3674,43 @@ class _CarteiraEmAberto:
             inters = [r for r in inters if r.data_vencimento < ate]
         return qs, inters
 
+    def vencidas_com_encargos(self):
+        """
+        Decisão 7 (RN-04): vencidas e faixas de atraso pelo valor total devido,
+        com juros e multa até a data de corte (`hoje`), pelo MESMO cálculo do
+        registro de pagamento (`Parcela.calcular_juros_multa`).
+
+        Uma única consulta (parcela + percentuais do contrato) e a soma em
+        Python; o resultado fica em cache. Devolve {faixa: {qtd, valor_atual,
+        encargos, valor}} para 'vencidas' e cada faixa de atraso.
+        """
+        if self._vencidas is not None:
+            return self._vencidas
+        zero = Decimal('0.00')
+        res = {f: {'qtd': 0, 'valor_atual': zero, 'encargos': zero, 'valor': zero}
+               for f in ('vencidas', 'd1_30', 'd31_60', 'd60_mais')}
+
+        def _somar(faixa, valor_atual, encargos):
+            for chave in ('vencidas', faixa):
+                d = res[chave]
+                d['qtd'] += 1
+                d['valor_atual'] += valor_atual
+                d['encargos'] += encargos
+                d['valor'] += valor_atual + encargos
+
+        qs, inters = self.filtrar('vencidas')
+        qs = qs.select_related('contrato').only(
+            'pk', 'valor_atual', 'data_vencimento', 'pago', 'contrato_id',
+            'contrato__percentual_multa', 'contrato__percentual_juros_mora',
+        )
+        for p in qs.iterator(chunk_size=2000):
+            juros, multa = p.calcular_juros_multa(self.hoje)
+            _somar(_faixa_atraso(p.data_vencimento, self.hoje), p.valor_atual, juros + multa)
+        for r in inters:
+            _somar(_faixa_atraso(r.data_vencimento, self.hoje), r.valor_atual, r.valor_encargos)
+        self._vencidas = res
+        return res
+
     def linhas(self, faixa=None, limite=None):
         """Linhas ordenadas por vencimento: (lista, total). Sem limite = todas."""
         import heapq
@@ -3678,6 +3724,11 @@ class _CarteiraEmAberto:
             if limite and len(lista) >= limite:
                 break
             r.bucket = _faixa_atraso(r.data_vencimento, self.hoje)
+            if not getattr(r, 'eh_intermediaria_sem_parcela', False):
+                # Decisão 7: a linha mostra o mesmo valor que soma na faixa.
+                juros, multa = r.calcular_juros_multa(self.hoje)
+                r.valor_encargos = juros + multa
+                r.total_devido = r.valor_atual + r.valor_encargos
             lista.append(r)
         return lista, total
 
@@ -3751,9 +3802,11 @@ def _conciliacao_saude(request):
 
     # ── Carteira em aberto (D09) ──────────────────────────────────────────────
     # Visão da carteira: toda obrigação com saldo, com ou sem boleto emitido.
-    # A vencer = vencimento hoje ou depois; vencida = antes de hoje. O valor
-    # é o valor em aberto atual (valor_atual — sem pagamento parcial nesta
-    # versão). Pagas e canceladas ficam de fora.
+    # A vencer = vencimento hoje ou depois; vencida = antes de hoje. A vencer
+    # usa o valor em aberto atual (valor_atual — sem pagamento parcial nesta
+    # versão); vencidas e faixas de atraso usam o valor total devido, com
+    # juros e multa até hoje (decisão 7, RN-04). Pagas e canceladas ficam de
+    # fora.
     from django.db.models import Q
     carteira = _carteira_em_aberto(imobs, imobiliaria_id, hoje)
     zero = Decimal('0.00')
@@ -3768,7 +3821,7 @@ def _conciliacao_saude(request):
 
     a_vencer = _soma('a_vencer')
     boletos_a_vencer = _soma('a_vencer', so_com_boleto=True)
-    vencidas = _soma('vencidas')
+    vencidas = carteira.vencidas_com_encargos()['vencidas']
     total_aberto = _soma()
 
     # Aguardando geração (D08/D09): obrigações elegíveis sem boleto da
@@ -3786,7 +3839,11 @@ def _conciliacao_saude(request):
     competencia = _conciliacao_competencia(imobs, imobiliaria_id, mes, ano, hoje)
 
     # ── Tempo de atraso (faixas) — mesma base da tabela de pendências ────────
-    aging = {faixa: _soma(faixa) for faixa in FAIXAS_ATRASO}
+    # A vencer pelo valor da parcela (ainda sem encargos); as faixas vencidas
+    # pelo valor com juros e multa (decisão 7) — somam o total de "Vencidas".
+    por_faixa = carteira.vencidas_com_encargos()
+    aging = {faixa: (_soma(faixa) if faixa == 'a_vencer' else por_faixa[faixa])
+             for faixa in FAIXAS_ATRASO}
 
     # ── Rejeitados (ItemRemessa REJEITADO) ────────────────────────────────────
     # Só os que ainda pedem ação: parcela não paga e sem item mais novo
@@ -3828,6 +3885,8 @@ def _conciliacao_saude(request):
         'boletos_a_vencer': boletos_a_vencer,
         'aguardando_geracao': aguardando,
         'vencido_valor': vencidas['valor'], 'vencido_qtd': vencidas['qtd'],
+        'vencido_valor_atual': vencidas['valor_atual'],
+        'vencido_encargos': vencidas['encargos'],
         'rejeitados_qtd': rejeitados_qtd,
         'origem': origem,
         'aging': aging,
@@ -3998,8 +4057,10 @@ def _indicadores_conciliacao(s, qs_base):
             'titulo': 'Vencidas', 'valor': moeda(s['vencido_valor']), 'tom': 'danger',
             'detalhe': _qtd_txt(s['vencido_qtd'], 'obrigação', 'obrigações') + ' com saldo',
             'corte': corte_carteira,
-            'formula': f'Soma das obrigações em aberto com vencimento antes de {hoje_txt} '
-                       f"= {moeda(s['vencido_valor'])}",
+            'formula': f'Soma do valor com juros e multa até {hoje_txt} das obrigações em '
+                       f'aberto com vencimento antes de {hoje_txt} = valor atual '
+                       f"{moeda(s['vencido_valor_atual'])} + juros e multa "
+                       f"{moeda(s['vencido_encargos'])} = {moeda(s['vencido_valor'])}",
             'link': _faixa('vencidas'),
         },
         dict(recebido, formula='O mesmo valor de "Recebido no mês" em Movimentação '
@@ -4114,14 +4175,19 @@ def _csv_pendencias_carteira(carteira, faixa, mes, ano):
     )
     resp.write('﻿')
     w = csv.writer(resp, delimiter=';')
-    w.writerow(['Contrato', 'Comprador', 'Vencimento', 'Atraso (dias)', 'Valor', 'Estado'])
+    # Decisão 7: valor atual, encargos (juros e multa até hoje) e total.
+    w.writerow(['Contrato', 'Comprador', 'Vencimento', 'Atraso (dias)', 'Valor atual',
+                'Encargos (juros e multa)', 'Valor total', 'Estado'])
+
+    def _br(v):
+        return f'{v:.2f}'.replace('.', ',')
     for r in linhas:
         w.writerow([
             r.contrato.numero_contrato,
             getattr(r.contrato.comprador, 'nome', ''),
             r.data_vencimento.strftime('%d/%m/%Y'),
             r.dias_atraso,
-            f'{r.valor_atual:.2f}'.replace('.', ','),
+            _br(r.valor_atual), _br(r.valor_encargos), _br(r.total_devido),
             r.get_status_boleto_display(),
         ])
     return resp

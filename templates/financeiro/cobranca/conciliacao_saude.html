@@ -136,7 +136,7 @@
 
     <div class="card"><div class="card-body">
       <h4 class="h6 fw-bold mb-1">Tempo de atraso</h4>
-      <p class="small text-muted mb-3">Dias desde o vencimento, na posição de {{ hoje|date:"d/m/Y" }}. Cada obrigação entra em uma única faixa. Clique numa faixa para ver as parcelas de origem.</p>
+      <p class="small text-muted mb-3">Dias desde o vencimento, na posição de {{ hoje|date:"d/m/Y" }}. Cada obrigação entra em uma única faixa. As faixas de atraso somam o valor com juros e multa até {{ hoje|date:"d/m/Y" }}; a faixa a vencer, o valor da parcela. Clique numa faixa para ver as parcelas de origem.</p>
       <div class="row g-2">
         <div class="col-6 col-md-3"><a href="{{ qs_base }}{% if filtro_faixa != 'a_vencer' %}&faixa=a_vencer{% endif %}#pendencias" class="aging-cell aging-clic{% if filtro_faixa == 'a_vencer' %} active{% endif %}" data-bucket="a_vencer"{% if filtro_faixa == 'a_vencer' %} aria-current="true"{% endif %}><div class="fw-bold">R$ {{ aging.a_vencer.valor|floatformat:2 }}</div><div class="small text-muted">{{ rotulos_faixa.a_vencer }} · {{ aging.a_vencer.qtd }}</div></a></div>
         <div class="col-6 col-md-3"><a href="{{ qs_base }}{% if filtro_faixa != 'd1_30' %}&faixa=d1_30{% endif %}#pendencias" class="aging-cell aging-clic{% if filtro_faixa == 'd1_30' %} active{% endif %}" data-bucket="d1_30"{% if filtro_faixa == 'd1_30' %} aria-current="true"{% endif %} style="border-color:rgba(245,158,11,.4);background:rgba(245,158,11,.05)"><div class="fw-bold" style="color:#93370D">R$ {{ aging.d1_30.valor|floatformat:2 }}</div><div class="small text-muted">{{ rotulos_faixa.d1_30 }} · {{ aging.d1_30.qtd }}</div></a></div>
@@ -204,14 +204,14 @@
       <table class="table table-hover align-middle mb-0" id="tblPendencias">
         <thead class="table-light"><tr>
           <th scope="col">Contrato / Comprador</th><th scope="col">Vencimento</th><th scope="col" class="text-center">Atraso</th>
-          <th scope="col" class="text-end">Valor</th><th scope="col">Estado</th><th scope="col" class="text-end no-print">Ações</th></tr></thead>
+          <th scope="col" class="text-end">Valor devido</th><th scope="col">Estado</th><th scope="col" class="text-end no-print">Ações</th></tr></thead>
         <tbody>
           {% for p in pendencias %}
           <tr data-bucket="{{ p.bucket }}">
             <td><span class="mono">{{ p.contrato.numero_contrato }}</span> · {{ p.contrato.comprador.nome }}</td>
             <td>{{ p.data_vencimento|date:"d/m/Y" }}</td>
             <td class="text-center">{% if p.dias_atraso %}<span class="fw-bold" style="color:#93370D">{{ p.dias_atraso }} dia{{ p.dias_atraso|pluralize }}</span>{% else %}<span class="text-muted">sem atraso</span>{% endif %}</td>
-            <td class="text-end fw-semibold">R$ {{ p.valor_atual|floatformat:2 }}</td>
+            <td class="text-end fw-semibold">R$ {{ p.total_devido|floatformat:2 }}{% if p.valor_encargos %}<div class="small text-muted fw-normal">R$ {{ p.valor_atual|floatformat:2 }} + juros e multa R$ {{ p.valor_encargos|floatformat:2 }}</div>{% endif %}</td>
             <td><span class="badge bg-secondary">{{ p.get_status_boleto_display }}</span>{% if p.provider == 'c6' or p.provider == 'sicoob' %} <span class="badge" style="background:#06B6D4;color:#0B1533" title="Cobrança registrada — concilia automaticamente, sem resposta do banco em arquivo">{{ p.provider|upper }}</span>{% endif %}</td>
             <td class="text-end text-nowrap no-print">
               {% if p.eh_intermediaria_sem_parcela %}
