@@ -5338,7 +5338,7 @@ def aplicar_reajuste_pagina(request, contrato_id):
     POST → aplica o reajuste e redireciona para o detalhe do contrato.
            Se modal=1 ou X-Requested-With=XMLHttpRequest → retorna JSON.
     """
-    contrato = get_object_or_404(Contrato, pk=contrato_id)
+    contrato = get_object_or_404(_contratos_do_usuario(request.user), pk=contrato_id)
     is_modal = (
         request.GET.get('modal') == '1'
         or request.POST.get('modal') == '1'
