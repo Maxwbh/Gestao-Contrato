@@ -1238,15 +1238,14 @@ class CompradorUpdateView(LoginRequiredMixin, UpdateView):
             bc('Compradores', 'core:listar_compradores'),
             bc(self.object.nome),
         ]
-        # D17 (comprador compartilhado): o cadastro é visível, mas o histórico
-        # ligado a contratos/parcelas só das imobiliárias do usuário.
-        notificacoes = Notificacao.objects.filter(parcela__contrato__comprador=self.object)
-        if not usuario_tem_permissao_total(self.request.user):
-            notificacoes = notificacoes.filter(
-                parcela__contrato__imobiliaria__in=get_imobiliarias_usuario(self.request.user)
-            )
+        # D17 (comprador compartilhado) + D18: o cadastro é visível, mas o
+        # histórico só traz as notificações da organização do usuário.
         context['notificacoes_recentes'] = (
-            notificacoes.select_related('parcela').order_by('-data_agendamento')[:10]
+            Notificacao.objects
+            .visiveis_para(self.request.user)
+            .filter(parcela__contrato__comprador=self.object)
+            .select_related('parcela')
+            .order_by('-data_agendamento')[:10]
         )
         return context
 

@@ -9205,7 +9205,7 @@ def _registrar_notificacao_direta(parcela, tipo, destinatario, assunto, mensagem
     Bloqueio do modo de teste (``erro`` EnvioBloqueadoModoTeste) vira BLOQUEADA.
     """
     try:
-        from notificacoes.models import Notificacao, StatusNotificacao
+        from notificacoes.models import Notificacao, OrigemNotificacao, StatusNotificacao
         from notificacoes.modo_teste import EnvioBloqueadoModoTeste, destino_para_registro
         from django.utils import timezone as _tz
         if isinstance(erro, EnvioBloqueadoModoTeste):
@@ -9218,6 +9218,7 @@ def _registrar_notificacao_direta(parcela, tipo, destinatario, assunto, mensagem
                 destino_efetivo = ''
         Notificacao.objects.create(
             parcela=parcela,
+            origem=OrigemNotificacao.PARCELA,
             tipo=tipo,
             destinatario=destinatario,
             assunto=assunto,

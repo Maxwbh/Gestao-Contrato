@@ -12,7 +12,9 @@ from datetime import timedelta
 import logging
 
 from financeiro.models import Parcela
-from .models import Notificacao, TemplateNotificacao, TipoNotificacao, StatusNotificacao
+from .models import (
+    Notificacao, OrigemNotificacao, TemplateNotificacao, TipoNotificacao, StatusNotificacao,
+)
 from .services import enviar_notificacao
 from .modo_teste import EnvioBloqueadoModoTeste
 
@@ -35,7 +37,7 @@ def enviar_notificacoes_vencimento():
         pago=False,
         data_vencimento__lte=data_limite,
         data_vencimento__gte=timezone.now().date()
-    ).select_related('contrato', 'contrato__comprador')
+    ).select_related('contrato', 'contrato__comprador', 'contrato__imobiliaria')
 
     # Pre-fetch parcela IDs que já têm notificação pendente/enviada — 1 query
     parcelas_a_vencer = list(parcelas_a_vencer)
@@ -139,14 +141,18 @@ def _preparar_notificacao_vencimento(parcela, tipo_notificacao, template=None):
     if not destinatario:
         return None
 
-    return Notificacao(
+    notif = Notificacao(
         parcela=parcela,
         tipo=tipo_notificacao,
         destinatario=destinatario,
         assunto=assunto,
         mensagem=mensagem,
         status=StatusNotificacao.PENDENTE,
+        origem=OrigemNotificacao.PARCELA,
     )
+    # D18: bulk_create não passa pelo save() — grava a organização aqui.
+    notif.preencher_organizacao()
+    return notif
 
 
 def criar_notificacao_vencimento(parcela, tipo_notificacao):

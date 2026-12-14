@@ -207,9 +207,10 @@ def _notificacao_ja_enviada(parcela, motivo_prefixo):
 
 def _registrar_notificacao(parcela, tipo, destinatario, assunto, mensagem):
     """Cria registro Notificacao e retorna o objeto criado."""
-    from notificacoes.models import Notificacao, StatusNotificacao
+    from notificacoes.models import Notificacao, OrigemNotificacao, StatusNotificacao
     return Notificacao.objects.create(
         parcela=parcela,
+        origem=OrigemNotificacao.PARCELA,
         tipo=tipo,
         destinatario=destinatario,
         assunto=assunto,

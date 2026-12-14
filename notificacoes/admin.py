@@ -83,6 +83,7 @@ class NotificacaoAdmin(admin.ModelAdmin):
         'tipo',
         'status',
         'modo_teste',
+        'origem',
         'data_agendamento',
         'data_envio'
     ]
@@ -93,14 +94,19 @@ class NotificacaoAdmin(admin.ModelAdmin):
         'parcela__contrato__numero_contrato',
         'parcela__contrato__comprador__nome'
     ]
+    # D18: organização responsável é histórico gravado na criação.
     readonly_fields = ['criado_em', 'atualizado_em', 'data_envio', 'tentativas',
-                       'modo_teste', 'destino_efetivo']
+                       'modo_teste', 'destino_efetivo',
+                       'origem', 'imobiliaria', 'contabilidade']
     date_hierarchy = 'data_agendamento'
 
     fieldsets = (
         ('Informações da Notificação', {
             'fields': (
                 'parcela',
+                'origem',
+                'imobiliaria',
+                'contabilidade',
                 'tipo',
                 'destinatario',
                 'modo_teste',

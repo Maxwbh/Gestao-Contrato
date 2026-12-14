@@ -10,12 +10,12 @@ from django.contrib.auth.mixins import LoginRequiredMixin
 from django.views.generic import ListView, CreateView, UpdateView, DeleteView
 from django.urls import reverse_lazy
 from django.contrib import messages
-from django.http import Http404, JsonResponse, HttpResponse, HttpResponseNotAllowed
+from django.http import JsonResponse, HttpResponse, HttpResponseNotAllowed
 from django.db.models import Q, Count
 from django.core.paginator import Paginator
 from django.views.decorators.csrf import csrf_exempt
 from django.utils import timezone
-from core.mixins import PaginacaoMixin, verificar_acesso_tenant
+from core.mixins import PaginacaoMixin
 import logging
 
 from .models import (
@@ -30,16 +30,12 @@ logger = logging.getLogger(__name__)
 
 def _notificacoes_do_usuario(user):
     """
-    HU-20: histórico de notificações isolado por imobiliária — staff/superuser
-    veem todas; os demais só as de parcelas de contratos das suas imobiliárias.
-    Notificação sem parcela não tem imobiliária identificável e fica só para
-    staff/superuser.
+    HU-20 / D18: histórico de notificações pelo escopo da organização gravada
+    na criação (``Notificacao.objects.visiveis_para``). Staff/superuser veem
+    todas; os demais, as da sua imobiliária ou contabilidade. Sem organização
+    (sistema ou sem vínculo identificável), só staff/superuser.
     """
-    from core.models import usuario_tem_permissao_total, get_imobiliarias_usuario
-    qs = Notificacao.objects.select_related('parcela')
-    if usuario_tem_permissao_total(user):
-        return qs.all()
-    return qs.filter(parcela__contrato__imobiliaria__in=get_imobiliarias_usuario(user))
+    return Notificacao.objects.select_related('parcela').visiveis_para(user)
 
 
 _PERMS_REGUA = {
@@ -1175,14 +1171,8 @@ def reenviar_notificacao_ajax(request, pk):
     if request.method != 'POST':
         return JsonResponse({'sucesso': False, 'erro': 'Método não permitido'}, status=405)
 
-    notificacao = get_object_or_404(
-        Notificacao.objects.select_related('parcela__contrato__imobiliaria'), pk=pk
-    )
-    if notificacao.parcela_id:
-        verificar_acesso_tenant(request, notificacao.parcela.contrato.imobiliaria)
-    elif not _notificacoes_do_usuario(request.user).filter(pk=pk).exists():
-        # HU-20: sem parcela não há imobiliária — só staff/superuser reenviam.
-        raise Http404
+    # D18: só reenvia quem vê a notificação; fora do escopo, 404.
+    notificacao = get_object_or_404(_notificacoes_do_usuario(request.user), pk=pk)
 
     notificacao.status = StatusNotificacao.PENDENTE
     notificacao.erro_mensagem = ''

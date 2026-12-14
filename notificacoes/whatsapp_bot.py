@@ -613,7 +613,9 @@ class WhatsAppBotService:
     def _registrar_comprovante(self, sessao, parcela_id, config_wa):
         from django.core.mail import send_mail
         from financeiro.models import Parcela
-        from notificacoes.models import Notificacao, TipoNotificacao, StatusNotificacao
+        from notificacoes.models import (
+            Notificacao, OrigemNotificacao, TipoNotificacao, StatusNotificacao,
+        )
 
         try:
             parcela = Parcela.objects.select_related('contrato__imobiliaria').get(pk=parcela_id)
@@ -621,8 +623,11 @@ class WhatsAppBotService:
             self._responder(sessao.numero_whatsapp, 'Parcela não encontrada.', config_wa)
             return
 
+        # D18: parte do comprador; responsável é a imobiliária do contrato.
         Notificacao.objects.create(
             parcela=parcela,
+            origem=OrigemNotificacao.COMPRADOR,
+            imobiliaria=parcela.contrato.imobiliaria,
             tipo=TipoNotificacao.WHATSAPP,
             destinatario=sessao.numero_whatsapp,
             assunto=f'Comprovante recebido — Parcela {parcela.numero_parcela}',
