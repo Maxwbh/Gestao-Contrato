@@ -752,8 +752,13 @@ def detalhe_parcela(request, hid):
 
     from django.urls import reverse
     from core.breadcrumbs import bc, bc_dashboard
+    # HU-04: link para o recibo do último pagamento registrado
+    ultimo_pagamento = (parcela.historico_pagamentos.order_by('-data_pagamento', '-pk').first()
+                        if parcela.pago else None)
+
     context = {
         'parcela': parcela,
+        'ultimo_pagamento': ultimo_pagamento,
         'bloqueado_reajuste': bloqueado_reajuste,
         'motivo_bloqueio': motivo_bloqueio,
         'voltar_url': _voltar_url(request, reverse('financeiro:listar_parcelas')),
@@ -886,94 +891,232 @@ def notificar_inadimplente(request, hid):
         return JsonResponse({'sucesso': False, 'erro': str(e)}, status=500)
 
 
+def _diferenca_pagamento(valor_pago, total_devido):
+    """
+    HU-04: diferença entre o valor informado e o total devido, com o texto que
+    a tela mostra antes da gravação ("R$ 25,00 abaixo do devido").
+
+    Só informa: o tratamento de pagamento parcial ou de crédito é da HU-29.
+    """
+    from core.templatetags.format_filters import moeda
+    if valor_pago is None:
+        return None, ''
+    diferenca = valor_pago - total_devido
+    if diferenca < 0:
+        return diferenca, f'{moeda(-diferenca)} abaixo do devido'
+    if diferenca > 0:
+        return diferenca, f'{moeda(diferenca)} acima do devido'
+    return diferenca, 'Igual ao total devido'
+
+
+def _parse_decimal_br(valor_str):
+    """'1.025,50' / '1025,50' / '1025.50' → Decimal; levanta ValueError se inválido."""
+    from decimal import InvalidOperation
+    s = (valor_str or '').strip().replace('R$', '').replace(' ', '')
+    if ',' in s:
+        s = s.replace('.', '').replace(',', '.')
+    try:
+        return Decimal(s)
+    except InvalidOperation:
+        raise ValueError('Valor pago inválido.')
+
+
+FORMAS_PAGAMENTO = [
+    ('DINHEIRO', 'Dinheiro'),
+    ('PIX', 'PIX'),
+    ('TRANSFERENCIA', 'Transferência Bancária'),
+    ('BOLETO', 'Boleto'),
+    ('CARTAO_CREDITO', 'Cartão de Crédito'),
+    ('CARTAO_DEBITO', 'Cartão de Débito'),
+    ('CHEQUE', 'Cheque'),
+]
+
+
 @login_required
 def registrar_pagamento(request, hid):
-    """Registra o pagamento de uma parcela"""
+    """
+    Registra o pagamento de uma parcela.
+
+    HU-04: a composição (valor original, juros, multa, desconto e total devido)
+    vem de `Parcela.composicao_pagamento`, a mesma conta usada na gravação; a
+    tela a atualiza pelo endpoint `api_calcular_encargos` ao mudar a data. O
+    formulário envia o total que o operador viu (`total_previsto`): se o total
+    recalculado na gravação for outro, nada é gravado e a tela pede nova
+    confirmação com a composição atualizada. Depois de gravar, abre o recibo.
+    """
     pk = _hid_to_pk(hid)
     from datetime import datetime
 
     parcela = get_object_or_404(Parcela.objects.select_related('contrato__imobiliaria'), pk=pk)
     verificar_acesso_tenant(request, parcela.contrato.imobiliaria)
 
-    FORMAS_PAGAMENTO = [
-        ('DINHEIRO', 'Dinheiro'),
-        ('PIX', 'PIX'),
-        ('TRANSFERENCIA', 'Transferência Bancária'),
-        ('BOLETO', 'Boleto'),
-        ('CARTAO_CREDITO', 'Cartão de Crédito'),
-        ('CARTAO_DEBITO', 'Cartão de Débito'),
-        ('CHEQUE', 'Cheque'),
-    ]
-
     if request.method == 'POST' and parcela.pago:
         # HU-04: parcela paga não recebe segundo pagamento (evita histórico duplicado)
         messages.warning(request, f'Parcela {parcela.numero_parcela} já está paga.')
         return redirect('financeiro:detalhe_parcela', hid=_encode_id(pk))
+
+    hoje = timezone.localdate()
+    # Bug 15 (parte): a data padrão nunca é futura. Para parcela a vencer, o
+    # padrão é hoje (pagamento antecipado); antes, o vencimento futuro fazia o
+    # envio padrão ser recusado como "data futura".
+    data_padrao = min(parcela.data_vencimento, hoje)
+    composicao = parcela.composicao_pagamento(data_padrao)
+    form_dados = {
+        'data_pagamento': data_padrao.isoformat(),
+        'valor_pago': f"{composicao['total_devido']:.2f}",
+        'forma_pagamento': 'DINHEIRO',
+        'observacoes': '',
+        'total_previsto': f"{composicao['total_devido']:.2f}",
+    }
+    total_mudou = None
 
     if request.method == 'POST':
         valor_pago_str = request.POST.get('valor_pago', '0')
         data_pagamento_str = request.POST.get('data_pagamento', '')
         observacoes = request.POST.get('observacoes', '')
         forma_pagamento = request.POST.get('forma_pagamento', 'DINHEIRO')
+        total_previsto_str = request.POST.get('total_previsto', '').strip()
         comprovante = request.FILES.get('comprovante')
+        # Preserva o que foi preenchido se a tela for reexibida
+        form_dados.update({
+            'data_pagamento': data_pagamento_str or form_dados['data_pagamento'],
+            'valor_pago': valor_pago_str,
+            'forma_pagamento': forma_pagamento,
+            'observacoes': observacoes,
+        })
 
         try:
-            valor_pago = Decimal(valor_pago_str.replace(',', '.'))
+            valor_pago = _parse_decimal_br(valor_pago_str)
 
             if data_pagamento_str:
                 data_pagamento = datetime.strptime(data_pagamento_str, '%Y-%m-%d').date()
             else:
-                data_pagamento = timezone.localdate()
-            if data_pagamento > timezone.localdate():
+                data_pagamento = hoje
+            if data_pagamento > hoje:
                 # HU-04 RN-01: data de pagamento não pode ser futura
                 raise ValueError('A data de pagamento não pode ser futura.')
 
-            # Calcular juros/multa para o HistoricoPagamento
-            valor_juros = Decimal('0.00')
-            valor_multa = Decimal('0.00')
-            if data_pagamento > parcela.data_vencimento:
-                valor_juros, valor_multa = parcela.calcular_juros_multa(data_pagamento)
+            composicao = parcela.composicao_pagamento(data_pagamento)
+            form_dados['total_previsto'] = f"{composicao['total_devido']:.2f}"
 
-            # Parcela + histórico na mesma transação: sem parcela paga sem histórico.
-            with transaction.atomic():
-                parcela.registrar_pagamento(
-                    valor_pago=valor_pago,
-                    data_pagamento=data_pagamento,
-                    observacoes=observacoes
+            # HU-04: o total mudou entre a prévia e a gravação → não grava um
+            # valor diferente do que o operador viu; pede nova confirmação.
+            if total_previsto_str:
+                try:
+                    total_previsto = _parse_decimal_br(total_previsto_str)
+                except ValueError:
+                    total_previsto = None
+                if total_previsto != composicao['total_devido']:
+                    total_mudou = {'antes': total_previsto, 'depois': composicao['total_devido']}
+
+            if total_mudou is None:
+                # Parcela + histórico na mesma transação: sem parcela paga sem histórico.
+                with transaction.atomic():
+                    parcela.registrar_pagamento(
+                        valor_pago=valor_pago,
+                        data_pagamento=data_pagamento,
+                        observacoes=observacoes
+                    )
+
+                    # Histórico com a mesma composição mostrada na prévia
+                    historico = HistoricoPagamento.objects.create(
+                        parcela=parcela,
+                        data_pagamento=data_pagamento,
+                        valor_pago=valor_pago,
+                        valor_parcela=composicao['valor_atual'],
+                        valor_juros=composicao['juros'],
+                        valor_multa=composicao['multa'],
+                        valor_desconto=composicao['desconto'],
+                        forma_pagamento=forma_pagamento,
+                        observacoes=observacoes,
+                        origem_pagamento='MANUAL',
+                    )
+                    if comprovante:
+                        historico.comprovante = comprovante
+                        historico.save(update_fields=['comprovante'])
+
+                registrar_auditoria(
+                    request, 'PAGAMENTO', 'Parcela', parcela.pk,
+                    f'Valor: R${valor_pago}'
                 )
-
-                # Criar registro no histórico com comprovante e forma de pagamento
-                historico = HistoricoPagamento.objects.create(
-                    parcela=parcela,
-                    data_pagamento=data_pagamento,
-                    valor_pago=valor_pago,
-                    valor_parcela=parcela.valor_atual,
-                    valor_juros=valor_juros,
-                    valor_multa=valor_multa,
-                    forma_pagamento=forma_pagamento,
-                    observacoes=observacoes,
-                    origem_pagamento='MANUAL',
+                from core.templatetags.format_filters import moeda
+                messages.success(
+                    request,
+                    f'Pagamento de {moeda(valor_pago)} registrado na parcela '
+                    f'{parcela.numero_parcela}/{parcela.contrato.numero_parcelas}.'
                 )
-                if comprovante:
-                    historico.comprovante = comprovante
-                    historico.save(update_fields=['comprovante'])
-
-            registrar_auditoria(
-                request, 'PAGAMENTO', 'Parcela', parcela.pk,
-                f'Valor: R${valor_pago}'
-            )
-            messages.success(request, 'Pagamento registrado com sucesso!')
-            return redirect('financeiro:detalhe_parcela', hid=_encode_id(pk))
+                return redirect('financeiro:recibo_pagamento',
+                                hid=_encode_id(pk), pagamento_hid=_encode_id(historico.pk))
         except Exception as e:
             logger.exception("Erro ao registrar pagamento parcela pk=%s: %s", pk, e)
-            messages.error(request, f'Erro ao registrar pagamento: {str(e)}')
+            messages.error(request, f'Pagamento não registrado: {str(e)}')
             parcela.refresh_from_db()  # descarta o estado em memória da transação desfeita
+
+    try:
+        valor_informado = _parse_decimal_br(form_dados['valor_pago'])
+    except ValueError:
+        valor_informado = None
+    diferenca, diferenca_texto = _diferenca_pagamento(valor_informado, composicao['total_devido'])
 
     context = {
         'parcela': parcela,
         'formas_pagamento': FORMAS_PAGAMENTO,
+        'composicao': composicao,
+        'form_dados': form_dados,
+        'diferenca': diferenca,
+        'diferenca_texto': diferenca_texto,
+        'valor_informado': valor_informado,
+        # valor para o <input type="number"> (ponto decimal, sem localização)
+        'valor_input': f'{valor_informado:.2f}' if valor_informado is not None else '',
+        'total_mudou': total_mudou,
+        'hoje': hoje,
     }
     return render(request, 'financeiro/registrar_pagamento.html', context)
+
+
+@login_required
+def recibo_pagamento(request, hid, pagamento_hid):
+    """
+    HU-04: recibo de um pagamento registrado, com a composição gravada e o
+    saldo do contrato. Página para imprimir ou salvar em PDF pelo navegador.
+    """
+    from django.http import Http404
+    from core.hashids_utils import decode_id
+    parcela = get_object_or_404(
+        Parcela.objects.select_related('contrato__imobiliaria', 'contrato__comprador', 'contrato__imovel'),
+        pk=_hid_to_pk(hid),
+    )
+    verificar_acesso_tenant(request, parcela.contrato.imobiliaria)
+    pagamento_pk = decode_id(pagamento_hid)
+    if pagamento_pk is None:
+        raise Http404
+    pagamento = get_object_or_404(HistoricoPagamento, pk=pagamento_pk, parcela=parcela)
+
+    total_devido = (pagamento.valor_parcela + pagamento.valor_juros
+                    + pagamento.valor_multa - pagamento.valor_desconto)
+    diferenca, diferenca_texto = _diferenca_pagamento(pagamento.valor_pago, total_devido)
+    contrato = parcela.contrato
+    em_aberto = contrato.parcelas.filter(pago=False)
+
+    from core.breadcrumbs import bc, bc_dashboard
+    context = {
+        'parcela': parcela,
+        'contrato': contrato,
+        'pagamento': pagamento,
+        'total_devido': total_devido,
+        'diferenca': diferenca,
+        'diferenca_texto': diferenca_texto,
+        'saldo_devedor': contrato.calcular_saldo_devedor(),
+        'parcelas_em_aberto': em_aberto.count(),
+        'valor_em_aberto': em_aberto.aggregate(t=Sum('valor_atual'))['t'] or Decimal('0.00'),
+        'breadcrumb': [
+            bc_dashboard(),
+            bc('Financeiro'),
+            bc('Parcelas', 'financeiro:listar_parcelas'),
+            bc(f'Recibo — parcela {parcela.numero_parcela}/{contrato.numero_parcelas}'),
+        ],
+    }
+    return render(request, 'financeiro/recibo_pagamento.html', context)
 
 
 @login_required
@@ -4213,9 +4356,15 @@ def pagar_parcela_ajax(request, hid):
 def api_calcular_encargos(request, hid):
     """
     Retorna juros, multa e valor total calculados para uma parcela em uma data de pagamento.
-    GET /financeiro/parcelas/<hid>/calcular-encargos/?data=YYYY-MM-DD
+    GET /financeiro/parcelas/<hid>/calcular-encargos/?data=YYYY-MM-DD[&valor=1025.00]
+
+    HU-04: é a prévia do registro de pagamento. A composição vem de
+    `Parcela.composicao_pagamento`, a mesma conta usada na gravação. Com
+    `valor`, devolve também a diferença para o total devido.
     """
-    parcela = get_object_or_404(Parcela, pk=_hid_to_pk(hid))
+    from core.templatetags.format_filters import moeda
+    parcela = get_object_or_404(Parcela.objects.select_related('contrato__imobiliaria'), pk=_hid_to_pk(hid))
+    verificar_acesso_tenant(request, parcela.contrato.imobiliaria)
     data_str = request.GET.get('data', '')
     try:
         from datetime import date as _date
@@ -4226,16 +4375,40 @@ def api_calcular_encargos(request, hid):
     except ValueError:
         return JsonResponse({'erro': 'Data inválida. Use YYYY-MM-DD.'}, status=400)
 
-    juros, multa = parcela.calcular_juros_multa(data_ref)
-    valor_total = parcela.valor_atual + juros + multa
-    return JsonResponse({
+    comp = parcela.composicao_pagamento(data_ref)
+    resposta = {
         'valor_original': float(parcela.valor_original),
-        'valor_atual': float(parcela.valor_atual),
+        'valor_atual': float(comp['valor_atual']),
         'data_vencimento': parcela.data_vencimento.isoformat(),
-        'juros': float(juros),
-        'multa': float(multa),
-        'valor_total': float(valor_total),
-    })
+        'juros': float(comp['juros']),
+        'multa': float(comp['multa']),
+        # Mantido sem o desconto, como o modal da lista de parcelas espera
+        'valor_total': float(comp['valor_atual'] + comp['juros'] + comp['multa']),
+        'desconto': float(comp['desconto']),
+        'total_devido': f"{comp['total_devido']:.2f}",
+        'data_futura': data_ref > timezone.localdate(),
+        'formatado': {
+            'valor_original': moeda(comp['valor_original']),
+            'valor_atual': moeda(comp['valor_atual']),
+            'juros': moeda(comp['juros']),
+            'multa': moeda(comp['multa']),
+            'desconto': moeda(comp['desconto']),
+            'total_devido': moeda(comp['total_devido']),
+        },
+    }
+    valor_str = request.GET.get('valor', '').strip()
+    if valor_str:
+        try:
+            valor = _parse_decimal_br(valor_str)
+        except ValueError:
+            valor = None
+        diferenca, texto = _diferenca_pagamento(valor, comp['total_devido'])
+        resposta.update({
+            'valor_informado': moeda(valor) if valor is not None else '',
+            'diferenca': f'{diferenca:.2f}' if diferenca is not None else None,
+            'diferenca_texto': texto,
+        })
+    return JsonResponse(resposta)
 
 
 @login_required
@@ -9583,107 +9756,225 @@ def download_recibo_antecipacao(request, contrato_id):
 # R-04: Renegociação de Parcelas em Atraso
 # =============================================================================
 
+_STATUS_BOLETO_ATIVO = (
+    StatusBoleto.GERADO, StatusBoleto.REGISTRADO, StatusBoleto.VENCIDO, StatusBoleto.PROTESTADO,
+)
+
+
+def _linhas_renegociacao(parcelas, post, hoje):
+    """
+    HU-17: monta, para cada parcela em atraso, a linha da tela e o efeito da
+    renegociação, a partir do que foi preenchido (vazio no GET).
+
+    É a mesma conta usada na prévia e na gravação: encargos dispensados são os
+    juros e a multa calculados para hoje (`Parcela.composicao_pagamento`), não
+    os campos gravados na parcela, que podem estar desatualizados.
+
+    Retorna (linhas, erros). Cada linha tem `alterada=True` quando a parcela
+    está selecionada e tem nova data e/ou novo valor válidos.
+    """
+    from datetime import datetime
+    selecionadas = set(post.getlist('parcela_ids')) if post is not None else set()
+    linhas, erros = [], []
+    for p in parcelas:
+        pk = str(p.pk)
+        comp = p.composicao_pagamento(hoje)
+        boleto_ativo = p.tem_boleto and p.status_boleto in _STATUS_BOLETO_ATIVO
+        linha = {
+            'parcela': p,
+            'selecionada': pk in selecionadas,
+            'nova_data_str': (post.get(f'nova_data_{pk}', '') if post is not None else '').strip(),
+            'novo_valor_str': (post.get(f'novo_valor_{pk}', '') if post is not None else '').strip(),
+            'juros': comp['juros'],
+            'multa': comp['multa'],
+            'dispensado': comp['juros'] + comp['multa'],
+            'total_antes': comp['total_devido'],
+            'valor_antes': comp['valor_atual'],
+            'venc_antes': p.data_vencimento,
+            'boleto_ativo': boleto_ativo,
+            'erro': '',
+            'alterada': False,
+        }
+        linhas.append(linha)
+        if not linha['selecionada']:
+            continue
+
+        nova_data, novo_valor = None, None
+        if linha['nova_data_str']:
+            try:
+                nova_data = datetime.strptime(linha['nova_data_str'], '%Y-%m-%d').date()
+            except ValueError:
+                linha['erro'] = 'Data inválida.'
+            else:
+                if nova_data <= hoje:
+                    # Bug 41: a regra é data posterior a hoje (o formulário
+                    # agora usa o mesmo limite: amanhã).
+                    linha['erro'] = (f'A nova data deve ser posterior a hoje '
+                                     f'({hoje.strftime("%d/%m/%Y")}).')
+        if not linha['erro'] and linha['novo_valor_str']:
+            try:
+                novo_valor = _parse_decimal_br(linha['novo_valor_str']).quantize(Decimal('0.01'))
+            except ValueError:
+                linha['erro'] = 'Valor inválido.'
+            else:
+                if novo_valor <= 0:
+                    linha['erro'] = 'O novo valor deve ser maior que zero.'
+        if linha['erro']:
+            erros.append(f'Parcela {p.numero_parcela}: {linha["erro"]}')
+            continue
+        if nova_data is None and novo_valor is None:
+            continue
+
+        valor_depois = novo_valor if novo_valor is not None else comp['valor_atual']
+        linha.update({
+            'alterada': True,
+            'nova_data': nova_data,
+            'novo_valor': novo_valor,
+            'venc_depois': nova_data or p.data_vencimento,
+            'valor_depois': valor_depois,
+            # Depois da renegociação juros e multa ficam zerados na parcela
+            'total_depois': valor_depois - comp['desconto'],
+            'mantem_vencimento': nova_data is None,
+        })
+    return linhas, erros
+
+
+def _resumo_renegociacao(contrato, linhas):
+    """HU-17: comparação antes × depois para a prévia."""
+    alteradas = [ln for ln in linhas if ln['alterada']]
+    total_antes = sum((ln['total_antes'] for ln in alteradas), Decimal('0.00'))
+    total_depois = sum((ln['total_depois'] for ln in alteradas), Decimal('0.00'))
+    dispensado = sum((ln['dispensado'] for ln in alteradas), Decimal('0.00'))
+    em_atraso_antes = len(linhas)
+    em_atraso_depois = em_atraso_antes - sum(1 for ln in alteradas if not ln['mantem_vencimento'])
+    return {
+        'alteradas': alteradas,
+        'qtd': len(alteradas),
+        'juros': sum((ln['juros'] for ln in alteradas), Decimal('0.00')),
+        'multa': sum((ln['multa'] for ln in alteradas), Decimal('0.00')),
+        'dispensado': dispensado,
+        # Assinatura da prévia: total dispensado e total depois, para detectar
+        # mudança entre a prévia e a confirmação
+        'assinatura': f'{dispensado:.2f}|{total_depois:.2f}',
+        'total_antes': total_antes,
+        'total_depois': total_depois,
+        'diferenca_total': total_depois - total_antes,
+        'parcelas_contrato': contrato.parcelas.count(),
+        'em_atraso_antes': em_atraso_antes,
+        'em_atraso_depois': em_atraso_depois,
+        'boletos_afetados': [ln for ln in alteradas if ln['boleto_ativo']],
+        'mantem_vencimento': [ln for ln in alteradas if ln['mantem_vencimento']],
+    }
+
+
 @login_required
 def renegociar_parcelas(request, contrato_id):
     """
-    R-04: Tela de renegociação — permite alterar data de vencimento e/ou valor
-    de parcelas em atraso (não pagas e vencidas). Zera juros/multa acumulados
-    ao confirmar a renegociação.
+    R-04 / HU-17: renegociação de parcelas em atraso (não pagas e vencidas):
+    nova data de vencimento e/ou novo valor, com juros e multa zerados.
 
-    GET  → exibe lista de parcelas elegíveis com campos editáveis
-    POST → aplica as alterações às parcelas selecionadas
+    GET                       → formulário com as parcelas elegíveis
+    POST acao=previa (padrão) → valida e mostra a prévia (antes × depois,
+                                encargos dispensados, boletos afetados);
+                                nada é gravado
+    POST acao=editar          → volta ao formulário com o que foi preenchido
+    POST acao=confirmar       → recalcula e grava
+
+    Com erro, nada é gravado e o formulário volta com o que foi preenchido.
     """
-    from contratos.models import Contrato
-    from datetime import date
+    from core.templatetags.format_filters import moeda
 
-    contrato = get_object_or_404(Contrato, pk=contrato_id)
-    hoje = date.today()
+    contrato = get_object_or_404(_contratos_do_usuario(request.user), pk=contrato_id)
+    hoje = timezone.localdate()
 
     # Parcelas elegíveis: não pagas e vencidas
-    parcelas_em_atraso = Parcela.objects.filter(
+    parcelas_em_atraso = list(Parcela.objects.filter(
         contrato=contrato,
         pago=False,
         data_vencimento__lt=hoje,
-    ).order_by('numero_parcela')
+    ).select_related('contrato').order_by('numero_parcela'))
 
-    if request.method == 'POST':
-        parcelas_ids = request.POST.getlist('parcela_ids')
-        if not parcelas_ids:
-            messages.warning(request, 'Selecione ao menos uma parcela para renegociar.')
-            return redirect('financeiro:renegociar_parcelas', contrato_id=contrato_id)
-
-        alteradas = 0
-        erros = []
-
-        with transaction.atomic():
-            for pk in parcelas_ids:
-                try:
-                    parcela = Parcela.objects.select_for_update().get(
-                        pk=pk, contrato=contrato, pago=False
-                    )
-                except Parcela.DoesNotExist:
-                    continue
-
-                nova_data_str = request.POST.get(f'nova_data_{pk}', '').strip()
-                novo_valor_str = request.POST.get(f'novo_valor_{pk}', '').strip()
-
-                mudou = False
-
-                if nova_data_str:
-                    try:
-                        from datetime import datetime
-                        nova_data = datetime.strptime(nova_data_str, '%Y-%m-%d').date()
-                        if nova_data <= hoje:
-                            erros.append(
-                                f'Parcela {parcela.numero_parcela}: nova data deve ser futura.'
-                            )
-                            continue
-                        parcela.data_vencimento = nova_data
-                        mudou = True
-                    except ValueError:
-                        erros.append(f'Parcela {parcela.numero_parcela}: data inválida.')
-                        continue
-
-                if novo_valor_str:
-                    try:
-                        novo_valor = Decimal(novo_valor_str.replace(',', '.'))
-                        if novo_valor <= 0:
-                            erros.append(
-                                f'Parcela {parcela.numero_parcela}: valor deve ser positivo.'
-                            )
-                            continue
-                        parcela.valor_atual = novo_valor
-                        mudou = True
-                    except Exception:
-                        erros.append(f'Parcela {parcela.numero_parcela}: valor inválido.')
-                        continue
-
-                if mudou:
-                    # Zera juros/multa acumulados — novo prazo começa limpo
-                    parcela.valor_juros = Decimal('0.00')
-                    parcela.valor_multa = Decimal('0.00')
-                    parcela.save(update_fields=[
-                        'data_vencimento', 'valor_atual', 'valor_juros', 'valor_multa'
-                    ])
-                    alteradas += 1
-
-        for erro in erros:
-            messages.warning(request, erro)
-
-        if alteradas:
-            messages.success(
-                request,
-                f'{alteradas} parcela(s) renegociada(s) com sucesso. '
-                f'Juros e multa foram zerados.'
-            )
-        return redirect('contratos:detalhe', hid=_encode_id(contrato_id))
-
-    # GET — renderiza formulário
-    return render(request, 'financeiro/renegociar_parcelas.html', {
+    contexto = {
         'contrato': contrato,
         'parcelas': parcelas_em_atraso,
         'hoje': hoje,
-    })
+        'amanha': hoje + timedelta(days=1),
+    }
+
+    if request.method != 'POST':
+        linhas, _ = _linhas_renegociacao(parcelas_em_atraso, None, hoje)
+        contexto['linhas'] = linhas
+        return render(request, 'financeiro/renegociar_parcelas.html', contexto)
+
+    acao = request.POST.get('acao', 'previa')
+    linhas, erros = _linhas_renegociacao(parcelas_em_atraso, request.POST, hoje)
+    contexto['linhas'] = linhas
+    resumo = _resumo_renegociacao(contrato, linhas)
+
+    if acao == 'editar':
+        return render(request, 'financeiro/renegociar_parcelas.html', contexto)
+
+    if not any(ln['selecionada'] for ln in linhas):
+        erros.append('Selecione ao menos uma parcela para renegociar.')
+    elif not erros and not resumo['qtd']:
+        erros.append('Informe nova data ou novo valor para ao menos uma parcela selecionada.')
+    if erros:
+        # Nada é gravado; o formulário volta com o que foi preenchido (bug 41)
+        contexto['erros'] = erros
+        return render(request, 'financeiro/renegociar_parcelas.html', contexto)
+
+    contexto['resumo'] = resumo
+    if acao != 'confirmar':
+        contexto['previa'] = True
+        return render(request, 'financeiro/renegociar_parcelas.html', contexto)
+
+    # Confirmar só grava o que o operador viu na prévia: sem prévia, ou se os
+    # valores mudaram desde ela, mostra a prévia (de novo) em vez de gravar.
+    previsto = request.POST.get('assinatura_previa', '').strip()
+    if previsto != resumo['assinatura']:
+        contexto['previa'] = True
+        contexto['previa_mudou'] = bool(previsto)
+        return render(request, 'financeiro/renegociar_parcelas.html', contexto)
+
+    with transaction.atomic():
+        alteradas = 0
+        for linha in resumo['alteradas']:
+            parcela = Parcela.objects.select_for_update().filter(
+                pk=linha['parcela'].pk, contrato=contrato, pago=False
+            ).first()
+            if parcela is None:
+                continue
+            if linha['nova_data']:
+                parcela.data_vencimento = linha['nova_data']
+            if linha['novo_valor'] is not None:
+                parcela.valor_atual = linha['novo_valor']
+            # Zera juros/multa acumulados — novo prazo começa limpo
+            parcela.valor_juros = Decimal('0.00')
+            parcela.valor_multa = Decimal('0.00')
+            parcela.save(update_fields=[
+                'data_vencimento', 'valor_atual', 'valor_juros', 'valor_multa'
+            ])
+            alteradas += 1
+
+    messages.success(
+        request,
+        f'{alteradas} parcela(s) renegociada(s). '
+        f'{moeda(resumo["dispensado"])} em juros e multa dispensados.'
+    )
+    if resumo['mantem_vencimento']:
+        nums = ', '.join(str(ln['parcela'].numero_parcela) for ln in resumo['mantem_vencimento'])
+        messages.warning(
+            request,
+            f'Parcela(s) {nums} mantiveram o vencimento antigo: juros e multa voltam a ser '
+            f'calculados a partir dele.'
+        )
+    if resumo['boletos_afetados']:
+        messages.warning(
+            request,
+            f'{len(resumo["boletos_afetados"])} boleto(s) já emitido(s) continuam com o valor e o '
+            f'vencimento anteriores.'
+        )
+    return redirect('contratos:detalhe', hid=_encode_id(contrato_id))
 
 
 # =============================================================================

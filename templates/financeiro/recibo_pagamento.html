@@ -1,0 +1,96 @@
+{% extends 'base.html' %}
+{% load hashid_tags %}
+{% load format_filters %}
+
+{% block title %}Recibo de pagamento — Parcela {{ parcela.numero_parcela }}{% endblock %}
+
+{% block extra_css %}
+<style>
+  @media print {
+    nav, header, footer, .navbar, .breadcrumb, .alert, .d-print-none { display: none !important; }
+    .recibo { border: 0 !important; box-shadow: none !important; }
+  }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container py-3" style="max-width: 760px">
+  <div class="card shadow-sm recibo">
+    <div class="card-body">
+      <div class="d-flex flex-wrap justify-content-between gap-2 mb-3">
+        <div>
+          <h2 class="h4 mb-0">Recibo de pagamento</h2>
+          <small class="text-muted">{{ contrato.imobiliaria.nome }}{% if contrato.imobiliaria.cnpj %} — CNPJ {{ contrato.imobiliaria.cnpj }}{% endif %}</small>
+        </div>
+        <div class="text-sm-end small">
+          <div>Recibo nº <strong>{{ pagamento.pk }}</strong></div>
+          <div>Registrado em {{ pagamento.criado_em|default:pagamento.data_pagamento|date:"d/m/Y" }}</div>
+        </div>
+      </div>
+
+      <dl class="row small mb-3">
+        <dt class="col-5 col-sm-4">Comprador</dt>
+        <dd class="col-7 col-sm-8">{{ contrato.comprador.nome }}</dd>
+        <dt class="col-5 col-sm-4">Contrato</dt>
+        <dd class="col-7 col-sm-8">{{ contrato.numero_contrato }}{% if contrato.imovel %} — {{ contrato.imovel }}{% endif %}</dd>
+        <dt class="col-5 col-sm-4">Parcela</dt>
+        <dd class="col-7 col-sm-8">{{ parcela.numero_parcela }}/{{ contrato.numero_parcelas }} — vencimento {{ parcela.data_vencimento|date:"d/m/Y" }}</dd>
+        <dt class="col-5 col-sm-4">Data do pagamento</dt>
+        <dd class="col-7 col-sm-8">{{ pagamento.data_pagamento|date:"d/m/Y" }}</dd>
+        <dt class="col-5 col-sm-4">Forma</dt>
+        <dd class="col-7 col-sm-8">{{ pagamento.get_forma_pagamento_display }}</dd>
+      </dl>
+
+      <h3 class="h6">Composição</h3>
+      <dl class="row small mb-3">
+        <dt class="col-7 col-sm-8 fw-normal">Valor da parcela</dt>
+        <dd class="col-5 col-sm-4 text-end mb-1">{{ pagamento.valor_parcela|moeda }}</dd>
+        <dt class="col-7 col-sm-8 fw-normal">+ Juros</dt>
+        <dd class="col-5 col-sm-4 text-end mb-1">{{ pagamento.valor_juros|moeda }}</dd>
+        <dt class="col-7 col-sm-8 fw-normal">+ Multa</dt>
+        <dd class="col-5 col-sm-4 text-end mb-1">{{ pagamento.valor_multa|moeda }}</dd>
+        <dt class="col-7 col-sm-8 fw-normal">− Desconto</dt>
+        <dd class="col-5 col-sm-4 text-end mb-1">{{ pagamento.valor_desconto|moeda }}</dd>
+        <dt class="col-7 col-sm-8 border-top pt-1">Total devido</dt>
+        <dd class="col-5 col-sm-4 text-end border-top pt-1 mb-1">{{ total_devido|moeda }}</dd>
+        <dt class="col-7 col-sm-8">Valor pago</dt>
+        <dd class="col-5 col-sm-4 text-end mb-1 fw-bold fs-6" id="reciboValorPago">{{ pagamento.valor_pago|moeda }}</dd>
+        {% if diferenca %}
+        <dt class="col-7 col-sm-8 fw-normal">Diferença</dt>
+        <dd class="col-5 col-sm-4 text-end mb-1">{{ diferenca_texto }}</dd>
+        {% endif %}
+      </dl>
+
+      <p class="small mb-3">
+        Recebemos de <strong>{{ contrato.comprador.nome }}</strong> a importância de
+        <strong>{{ pagamento.valor_pago|moeda }}</strong>, referente à parcela
+        {{ parcela.numero_parcela }}/{{ contrato.numero_parcelas }} do contrato {{ contrato.numero_contrato }}.
+      </p>
+
+      <section class="border rounded p-3 bg-light" aria-labelledby="tituloSaldo">
+        <h3 class="h6" id="tituloSaldo">Situação do contrato após o pagamento</h3>
+        <dl class="row small mb-0">
+          <dt class="col-7 col-sm-8 fw-normal">Saldo devedor</dt>
+          <dd class="col-5 col-sm-4 text-end mb-1 fw-bold" id="reciboSaldo">{{ saldo_devedor|moeda }}</dd>
+          <dt class="col-7 col-sm-8 fw-normal">Parcelas em aberto</dt>
+          <dd class="col-5 col-sm-4 text-end mb-1">{{ parcelas_em_aberto }}</dd>
+          <dt class="col-7 col-sm-8 fw-normal">Soma das parcelas em aberto</dt>
+          <dd class="col-5 col-sm-4 text-end mb-0">{{ valor_em_aberto|moeda }}</dd>
+        </dl>
+      </section>
+
+      <div class="d-flex flex-wrap gap-2 mt-3 d-print-none">
+        <button type="button" class="btn btn-primary" onclick="window.print()">
+          <i class="fas fa-print me-1" aria-hidden="true"></i>Imprimir recibo
+        </button>
+        <a href="{% url 'financeiro:detalhe_parcela' parcela.pk|hashid %}" class="btn btn-outline-secondary">
+          <i class="fas fa-receipt me-1" aria-hidden="true"></i>Ver parcela
+        </a>
+        <a href="{% url 'contratos:detalhe' contrato.pk|hashid %}" class="btn btn-outline-secondary">
+          <i class="fas fa-file-contract me-1" aria-hidden="true"></i>Ver contrato
+        </a>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
