@@ -68,6 +68,7 @@
                         <option value="">Todas</option>
                         <option value="recusas" {% if filtro_pendencia == 'recusas' %}selected{% endif %}>Com recusas</option>
                         <option value="divergencias" {% if filtro_pendencia == 'divergencias' %}selected{% endif %}>Com divergências</option>
+                        <option value="valor_divergente" {% if filtro_pendencia == 'valor_divergente' %}selected{% endif %}>Com valor divergente</option>
                     </select>
                 </div>
                 <div class="col-6 col-md-2 d-flex align-items-end">
@@ -121,6 +122,7 @@ const retornosRowData = [
     pagamentos: {{ arquivo.n_pagamentos|default:0 }},
     recusados: {{ arquivo.n_recusados|default:0 }},
     divergencias: {{ arquivo.n_divergencias|default:0 }},
+    valor_divergente: {{ arquivo.n_valor_divergente|default:0 }},
     imobiliaria: "{{ arquivo.conta_bancaria.imobiliaria.nome|escapejs }}",
     layout: "{{ arquivo.layout|escapejs }}",
     registros_processados: {{ arquivo.registros_processados|default:0 }},
@@ -194,6 +196,9 @@ document.addEventListener('DOMContentLoaded', function() {
                   cellRenderer: contadorRenderer('text-danger', 'RECUSADO') },
                 { headerName: 'Divergências', field: 'divergencias', filter: 'agNumberColumnFilter', minWidth: 110,
                   cellRenderer: contadorRenderer('text-warning-emphasis', 'AGUARDANDO_ESCOLHA') },
+                { headerName: 'Valor divergente', field: 'valor_divergente', filter: 'agNumberColumnFilter', minWidth: 120,
+                  headerTooltip: 'Pagamentos com valor pago diferente do valor do título',
+                  cellRenderer: contadorRenderer('text-warning-emphasis', 'VALOR_DIVERGENTE') },
                 { headerName: 'Valor recebido', field: 'valor_total_pago', filter: 'agNumberColumnFilter', minWidth: 120, type: 'numericColumn',
                   cellRenderer: p => 'R$ ' + parseFloat(p.value).toLocaleString('pt-BR', {minimumFractionDigits:2}) },
                 { headerName: 'Importado em', field: 'data_upload', filter: 'agDateColumnFilter', minWidth: 140,

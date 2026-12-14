@@ -68,6 +68,12 @@
                             <th scope="row">Pagamentos recebidos</th>
                             <td>{{ contagem.PAGAMENTO_RECEBIDO }} · <strong class="text-success">{{ arquivo.valor_total_pago|moeda }}</strong></td>
                         </tr>
+                        {% if contagem.VALOR_DIVERGENTE %}
+                        <tr>
+                            <th scope="row">Valor pago diferente do título</th>
+                            <td><a href="?situacao=VALOR_DIVERGENTE" class="text-warning-emphasis fw-semibold">{{ contagem.VALOR_DIVERGENTE }} registro{{ contagem.VALOR_DIVERGENTE|pluralize }} para conferir</a></td>
+                        </tr>
+                        {% endif %}
                         <tr>
                             <th scope="row">Importado em</th>
                             <td>{{ arquivo.data_upload|date:"d/m/Y H:i" }}</td>
@@ -277,6 +283,16 @@
                                         {% endif %}
                                     </td>
                                     <td class="registro-orientacao">
+                                        {% if o.alerta_valor %}
+                                        <div class="alert alert-warning py-1 px-2 mb-2 small registro-alerta-valor" role="note">
+                                            <i class="fas fa-scale-unbalanced" aria-hidden="true"></i>
+                                            <strong>{{ o.alerta_valor.mensagem }}</strong><br>
+                                            Valor do título: {{ o.alerta_valor.valor_titulo|moeda }} ·
+                                            Valor pago: {{ o.alerta_valor.valor_pago|moeda }} ·
+                                            Diferença: {{ o.alerta_valor.diferenca_absoluta|moeda }} {{ o.alerta_valor.sentido }}
+                                            <div class="acao">Confira o valor com o extrato do banco.{% if o.situacao == 'PAGAMENTO_RECEBIDO' %} A baixa foi registrada pelo valor pago.{% endif %}</div>
+                                        </div>
+                                        {% endif %}
                                         {% for motivo, acao in o.motivos %}
                                         <div class="{% if not forloop.last %}mb-2{% endif %}">
                                             <div>{{ motivo }}</div>
@@ -287,7 +303,7 @@
                                             {% endif %}
                                         </div>
                                         {% empty %}
-                                        <span class="text-muted">—</span>
+                                        {% if not o.alerta_valor %}<span class="text-muted">—</span>{% endif %}
                                         {% endfor %}
                                         <details class="small text-muted mt-1">
                                             <summary>Detalhes técnicos</summary>
@@ -369,7 +385,9 @@ function processarRetorno(repetir) {
             alert(data.mensagem + '\n\n' +
                   'Pagamentos recebidos: ' + data.pagamentos_recebidos + ' (R$ ' + data.valor_total_pago + ')\n' +
                   'Recusados pelo banco: ' + data.rejeicoes + '\n' +
-                  'Aguardando escolha do boleto: ' + data.divergencias);
+                  'Aguardando escolha do boleto: ' + data.divergencias +
+                  (data.valor_divergente ? '\nValor pago diferente do valor do título: ' + data.valor_divergente : '') +
+                  (data.aviso ? '\n\nAtenção: ' + data.aviso : ''));
             location.reload();
         } else {
             alert('Não foi possível processar: ' + data.erro);

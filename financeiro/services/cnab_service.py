@@ -67,6 +67,48 @@ OCORRENCIAS_CNAB = {
 }
 
 
+# Decisão 5 (UX 2): banco informado no cabeçalho do arquivo de retorno.
+# Posições (1-based) do código do banco no registro header, as mesmas que o
+# BRCobrança usa para escolher a classe do banco (Retorno::Cnab400::Base e
+# Retorno::Cnab240::Base, `codigo_banco_do_arquivo`; Brcobranca.detectar_banco):
+#   CNAB 400 → posições 77 a 79; CNAB 240 → posições 1 a 3.
+# Códigos que o BRCobrança trata como o mesmo banco (Santander: 033 e 353).
+BANCOS_EQUIVALENTES_RETORNO = {'353': '033'}
+
+
+def codigo_banco_do_cabecalho(primeira_linha: str, layout: str) -> str | None:
+    """Código do banco no header do retorno, ou None se não for identificável."""
+    linha = primeira_linha or ''
+    codigo = linha[0:3] if layout == 'CNAB_240' else linha[76:79]
+    # '000' não é código de banco (campo zerado): trata como não identificado.
+    if not re.fullmatch(r'\d{3}', codigo or '') or codigo == '000':
+        return None
+    return codigo
+
+
+def _mesmo_banco(cod_a: str, cod_b: str) -> bool:
+    def norm(c):
+        c = (c or '').strip()
+        return BANCOS_EQUIVALENTES_RETORNO.get(c, c)
+    return norm(cod_a) == norm(cod_b)
+
+
+def mensagem_banco_divergente(codigo_arquivo: str, codigo_conta: str) -> str:
+    from . import bancos as _bancos
+
+    def rotulo(c):
+        nome = _bancos.nome(c)
+        return f'{c} — {nome}' if nome and nome != c else (c or '(vazio)')
+    return (f'Este arquivo é do banco {rotulo(codigo_arquivo)}, mas a conta selecionada é do banco '
+            f'{rotulo(codigo_conta)}. Nenhum registro foi processado.')
+
+
+MSG_BANCO_NAO_IDENTIFICADO = (
+    'Não foi possível identificar o banco no cabeçalho do arquivo. '
+    'Confira se o arquivo é mesmo da conta selecionada.'
+)
+
+
 class CNABService:
     """
     Servico para geracao de arquivos de remessa e processamento de retorno.
@@ -998,13 +1040,17 @@ class CNABService:
             arquivo_retorno.arquivo.seek(0)
             conteudo = arquivo_retorno.arquivo.read()
 
-            # Detectar layout pelo comprimento da primeira linha
+            # Detectar layout pelo comprimento da primeira linha. Só o fim de
+            # linha é removido: o header CNAB 240 termina em brancos (posições
+            # 232 a 240) e as posições do código do banco não podem se deslocar.
             try:
-                primeira_linha = conteudo.decode('latin-1').split('\n')[0].strip()
+                primeira_linha = conteudo.decode('latin-1').split('\n')[0].rstrip('\r')
             except Exception:
-                primeira_linha = conteudo.split(b'\n')[0].decode('latin-1', errors='replace').strip()
+                primeira_linha = conteudo.split(b'\n')[0].decode('latin-1', errors='replace').rstrip('\r')
 
-            layout_detectado = 'CNAB_240' if len(primeira_linha) == 240 else 'CNAB_400'
+            layout_detectado = (
+                'CNAB_240' if 240 in (len(primeira_linha), len(primeira_linha.strip())) else 'CNAB_400'
+            )
             formato_api = 'cnab240' if layout_detectado == 'CNAB_240' else 'cnab400'
 
             conta = arquivo_retorno.conta_bancaria
@@ -1013,6 +1059,23 @@ class CNABService:
 
             from . import bancos as _bancos
             _cod = getattr(conta, 'banco', '') or ''
+
+            # Decisão 5: arquivo de outro banco é recusado antes de qualquer registro.
+            aviso = ''
+            banco_arquivo = codigo_banco_do_cabecalho(primeira_linha, layout_detectado)
+            if banco_arquivo is None:
+                aviso = MSG_BANCO_NAO_IDENTIFICADO
+                logger.warning(
+                    "[Retorno] banco não identificado no cabeçalho — arquivo pk=%s conta=%s",
+                    arquivo_retorno.pk, descricao_conta,
+                )
+            elif not _mesmo_banco(banco_arquivo, _cod):
+                msg = mensagem_banco_divergente(banco_arquivo, _cod)
+                arquivo_retorno.status = StatusArquivoRetorno.ERRO
+                arquivo_retorno.erro_mensagem = msg
+                arquivo_retorno.save()
+                return {'sucesso': False, 'erro': msg}
+
             _lidos = _bancos.layouts_retorno(_cod)
             if not banco or layout_detectado not in _lidos:
                 if not banco:
@@ -1132,10 +1195,9 @@ class CNABService:
                         descricao = ''
                         if codigo_ocorrencia in OCORRENCIAS_CNAB:
                             tipo_ocorrencia, descricao = OCORRENCIAS_CNAB[codigo_ocorrencia]
-                        motivo_ocorrencia = normalizar_motivos(
-                            reg.get('motivo_ocorrencia') or reg.get('motivos_ocorrencia')
-                            or reg.get('motivo_rejeicao')
-                        )
+                        # Decisão 8: o BRCobrança entrega o motivo só em `motivo_ocorrencia`
+                        # (lista de códigos; ver docs/integracao/brcobranca-retorno.md).
+                        motivo_ocorrencia = normalizar_motivos(reg.get('motivo_ocorrencia'))
 
                         parcela, candidatas = self._identificar_parcela(
                             nosso_numero, conta, indice=indice_nn, registro=reg,
@@ -1216,6 +1278,7 @@ class CNABService:
                 'registros_processados': registros_processados,
                 'registros_erro': registros_erro,
                 'valor_total_pago': valor_total_pago,
+                'aviso': aviso,
             }
 
         except Exception as e:
