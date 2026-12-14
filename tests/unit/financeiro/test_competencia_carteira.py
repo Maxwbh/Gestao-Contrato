@@ -568,7 +568,8 @@ class TestD09Carteira:
         assert ind['carteira_a_vencer'] == {'qtd': 3, 'valor': 6000.0}
         assert ind['boletos_a_vencer'] == {'qtd': 1, 'valor': 3000.0}
         assert ind['aguardando_geracao'] == {'qtd': 1, 'valor': 1000.0}
-        assert ind['vencidas'] == {'qtd': 1, 'valor': 500.0}
+        # Decisão 7: vencidas com juros e multa até hoje (500 + 2% + 1% a.m. × 3/30).
+        assert ind['vencidas'] == {'qtd': 1, 'valor': 510.5}
         assert ind['recebido'] == {'qtd': 1, 'valor': 700.0}
 
     def test_intermediaria_sem_parcela_entra_a_vencer(self, contrato_fixo, staff):
