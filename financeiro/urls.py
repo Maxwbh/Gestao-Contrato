@@ -136,6 +136,8 @@ urlpatterns = [
     path('cnab/retorno/upload/', views.upload_arquivo_retorno, name='upload_retorno'),
     # U-05: compat redirect
     path('cnab/retorno/<int:pk>/compat/', views.retorno_pk_compat, name='retorno_pk_compat'),
+    path('cnab/retorno/item/<int:item_id>/conciliar/', views.conciliar_item_retorno,
+         name='conciliar_item_retorno'),
     # U-03: hashid routes
     path('cnab/retorno/<str:hid>/', views.detalhe_arquivo_retorno, name='detalhe_retorno'),
     path('cnab/retorno/<str:hid>/processar/', views.processar_arquivo_retorno, name='processar_retorno'),

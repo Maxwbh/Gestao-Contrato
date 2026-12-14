@@ -156,6 +156,73 @@
             </div>
             {% endif %}
 
+            {% if itens_aguardando_conciliacao %}
+            <div class="card border-warning mb-4" id="conciliacaoManual">
+                <div class="card-header bg-warning">
+                    <h5 class="mb-0">
+                        <i class="fas fa-exclamation-triangle"></i>
+                        Conciliação manual ({{ itens_aguardando_conciliacao|length }})
+                    </h5>
+                </div>
+                <div class="card-body">
+                    {% for item in itens_aguardando_conciliacao %}
+                    <div class="mb-4" id="conciliar-item-{{ item.pk }}">
+                        <p class="mb-1">
+                            <strong>Nosso número {{ item.nosso_numero }}</strong>
+                            &middot; {{ item.get_tipo_ocorrencia_display }}
+                            ({{ item.codigo_ocorrencia }})
+                            {% if item.valor_pago %}&middot; {{ item.valor_pago|moeda }}{% elif item.valor_titulo %}&middot; {{ item.valor_titulo|moeda }}{% endif %}
+                            {% if item.data_ocorrencia %}&middot; {{ item.data_ocorrencia|date:"d/m/Y" }}{% endif %}
+                            {% if item.numero_documento %}&middot; Doc: {{ item.numero_documento }}{% endif %}
+                        </p>
+                        <div class="alert alert-warning py-2 mb-2">{{ item.erro_processamento }}</div>
+                        <div class="table-responsive">
+                            <table class="table table-sm table-hover mb-0">
+                                <thead>
+                                    <tr>
+                                        <th>Contrato</th>
+                                        <th>Parcela</th>
+                                        <th>Comprador</th>
+                                        <th>Vencimento</th>
+                                        <th>Valor</th>
+                                        <th>Situação</th>
+                                        <th></th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {% for p in item.parcelas_candidatas.all %}
+                                    <tr>
+                                        <td>{{ p.contrato.numero_contrato }}</td>
+                                        <td>
+                                            <a href="{% url 'financeiro:detalhe_parcela' p.pk|hashid %}" target="_blank">
+                                                {{ p.numero_parcela }}/{{ p.contrato.numero_parcelas }}
+                                            </a>
+                                            {% if p.numero_documento %}<br><small class="text-muted">Doc: {{ p.numero_documento }}</small>{% endif %}
+                                        </td>
+                                        <td>{{ p.contrato.comprador.nome|truncatechars:25 }}</td>
+                                        <td>{{ p.data_vencimento|date:"d/m/Y" }}</td>
+                                        <td>{{ p.valor_atual|moeda }}</td>
+                                        <td>
+                                            {% if p.pago %}<span class="badge bg-success">Paga</span>
+                                            {% else %}<span class="badge bg-secondary">{{ p.get_status_boleto_display }}</span>{% endif %}
+                                        </td>
+                                        <td class="text-end">
+                                            <button type="button" class="btn btn-sm btn-primary"
+                                                    onclick="conciliarItem({{ item.pk }}, {{ p.pk }}, this)">
+                                                <i class="fas fa-check"></i> Este é o boleto
+                                            </button>
+                                        </td>
+                                    </tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+            {% endif %}
+
             <div class="card">
                 <div class="card-header">
                     <h5 class="mb-0"><i class="fas fa-list"></i> Registros ({{ itens|length }})</h5>
@@ -226,6 +293,8 @@
                                     <td>
                                         {% if item.processado %}
                                         <span class="badge bg-success">OK</span>
+                                        {% elif item.aguardando_conciliacao %}
+                                        <a href="#conciliar-item-{{ item.pk }}" class="badge bg-warning text-dark">Divergência</a>
                                         {% else %}
                                         <span class="badge bg-secondary">Pendente</span>
                                         {% endif %}
@@ -252,6 +321,33 @@
 
 {% block extra_js %}
 <script>
+function conciliarItem(itemId, parcelaId, btn) {
+    if (!confirm('Confirmar este boleto?\n\nA ocorrência do retorno será aplicada somente nele.')) return;
+    var botoes = document.querySelectorAll('#conciliar-item-' + itemId + ' button');
+    botoes.forEach(function (b) { b.disabled = true; });
+    var corpo = new FormData();
+    corpo.append('parcela_id', parcelaId);
+    fetch('{% url "financeiro:conciliar_item_retorno" 0 %}'.replace('/0/', '/' + itemId + '/'), {
+        method: 'POST',
+        headers: {'X-CSRFToken': '{{ csrf_token }}'},
+        body: corpo
+    })
+    .then(function (r) { return r.json(); })
+    .then(function (data) {
+        if (data.sucesso) {
+            alert(data.mensagem);
+            location.reload();
+        } else {
+            alert(data.erro || 'Não foi possível concluir a conciliação.');
+            botoes.forEach(function (b) { b.disabled = false; });
+        }
+    })
+    .catch(function (error) {
+        alert('Erro de conexão: ' + error);
+        botoes.forEach(function (b) { b.disabled = false; });
+    });
+}
+
 function processarRetorno() {
     if (!confirm('Deseja processar este arquivo de retorno?\n\nIsso ira realizar as baixas automaticamente para os boletos pagos.')) return;
 

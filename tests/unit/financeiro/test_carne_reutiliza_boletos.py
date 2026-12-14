@@ -19,6 +19,7 @@ from tests.fixtures.factories import (
     ContaBancariaApiFactory, ContaBancariaFactory, ContratoFactory, ImobiliariaFactory,
     ImovelFactory,
 )
+from tests.fixtures.pdf import pdf_minimo
 
 pytestmark = pytest.mark.django_db
 
@@ -43,7 +44,7 @@ def _com_boleto(parcela, conta, nosso_numero, status=StatusBoleto.GERADO, **kw):
 def _resp_pdf():
     resp = MagicMock()
     resp.status_code = 200
-    resp.content = b'%PDF-1.4 CARNE'
+    resp.content = pdf_minimo('CARNE')
     return resp
 
 
@@ -98,7 +99,12 @@ class TestCarneOffline:
             gerar_carne_pdf([p1, p2], self.contrato)
 
         assert emitidas == [p2.pk]
-        assert len(_nossos_numeros_enviados(mock_post)) == 2
+        # D19: o título existente é reimpresso e validado ANTES da emissão; o
+        # novo, depois dela — duas reimpressões, cada título uma vez.
+        enviados = [
+            len(json.loads(c.kwargs['files']['data'][1])) for c in mock_post.call_args_list
+        ]
+        assert enviados == [1, 1]
 
     def test_paga_e_cancelada_nao_entram(self):
         p1, p2, p3 = self.parcelas
@@ -136,17 +142,19 @@ class TestCarneRegistrado:
                         status_cobranca=StatusCobranca.REGISTRADA, provider='sicoob')
 
     def test_parcela_registrada_reimprime_pdf_gravado(self):
-        self._registrar(pdf_db=b'%PDF-K1')
+        pdf_k1 = pdf_minimo('K1')
+        self._registrar(pdf_db=pdf_k1)
         with patch(f'{CLIENT}.gerar_carne') as mock_carne, \
                 patch(f'{CLIENT}.registrar_cobranca') as mock_reg:
             resultado = gerar_carne_pdf(self.parcelas[:1], self.contrato)
 
-        assert resultado == b'%PDF-K1'
+        assert resultado == pdf_k1
         assert not mock_carne.called
         assert not mock_reg.called
 
     def test_parcelas_registradas_nao_registram_de_novo(self):
-        self._registrar(pdf_db=b'%PDF-gravado')
+        gravado = pdf_minimo('gravado')
+        self._registrar(pdf_db=gravado)
         with patch(f'{CLIENT}.gerar_carne') as mock_carne, \
                 patch(f'{CLIENT}.registrar_cobranca') as mock_reg, \
                 patch('financeiro.services.carne_service._concatenar_pdfs',
@@ -154,7 +162,7 @@ class TestCarneRegistrado:
             resultado = gerar_carne_pdf(self.parcelas, self.contrato)
 
         assert resultado == b'%PDF-junto'
-        assert mock_junta.call_args.args[0] == [b'%PDF-gravado', b'%PDF-gravado']
+        assert mock_junta.call_args.args[0] == [gravado, gravado]
         assert not mock_carne.called
         assert not mock_reg.called
         for i, p in enumerate(self.parcelas, start=1):
@@ -163,10 +171,10 @@ class TestCarneRegistrado:
 
     def test_sem_pypdf_recusa_sem_registrar_de_novo(self):
         import sys
-        self._registrar(pdf_db=b'%PDF-gravado')
+        self._registrar(pdf_db=pdf_minimo('gravado'))
         with patch.dict(sys.modules, {'pypdf': None}), \
                 patch(f'{CLIENT}.gerar_carne') as mock_carne:
-            with pytest.raises(RuntimeError, match='detalhe da parcela'):
+            with pytest.raises(RuntimeError, match='consolidação'):
                 gerar_carne_pdf(self.parcelas, self.contrato)
         assert not mock_carne.called
 
@@ -177,10 +185,11 @@ class TestCarneRegistrado:
             {'cobranca_id': 'K2', 'linha_digitavel': 'L2', 'codigo_barras': 'B2',
              'nosso_numero': 'N2', 'ext_ref': 'E2', 'valor': Decimal('100.00')},
         ]
+        carne = pdf_minimo('carne')
         with patch(f'{CLIENT}.gerar_carne', return_value={
-                'sucesso': True, 'carne_pdf_content': b'%PDF-carne',
+                'sucesso': True, 'carne_pdf_content': carne,
                 'cobrancas': cobrancas}) as mock_carne:
-            assert gerar_carne_pdf(self.parcelas, self.contrato) == b'%PDF-carne'
+            assert gerar_carne_pdf(self.parcelas, self.contrato) == carne
 
         p1 = Parcela.objects.get(pk=self.parcelas[0].pk)
         assert p1.status_boleto == StatusBoleto.REGISTRADO
@@ -190,7 +199,7 @@ class TestCarneRegistrado:
             pk__in=[p.pk for p in self.parcelas]).order_by('numero_parcela'))
         with patch(f'{CLIENT}.gerar_carne') as mock_carne2, \
                 patch(f'{CLIENT}.consultar_cobranca',
-                      return_value={'sucesso': True, 'pdf_content': b'%PDF-banco'}) as mock_consulta, \
+                      return_value={'sucesso': True, 'pdf_content': pdf_minimo('banco')}) as mock_consulta, \
                 patch('financeiro.services.carne_service._concatenar_pdfs',
                       return_value=b'%PDF-junto'):
             resultado = gerar_carne_pdf(recarregadas, self.contrato)

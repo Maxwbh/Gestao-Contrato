@@ -229,34 +229,125 @@ class CNABService:
                     nivel.setdefault(chave, set()).add(p.pk)
         return niveis
 
-    def _buscar_parcela_por_nosso_numero(self, nosso_numero: str, conta_bancaria=None, indice=None):
+    def _buscar_parcela_por_nosso_numero(self, nosso_numero: str, conta_bancaria=None, indice=None,
+                                         registro=None):
         """
         Busca a Parcela da conta do retorno pelo nosso número, com correspondência
         exata após normalização (zeros à esquerda, separadores e DV).
-        A parcela é lida do banco a cada chamada: registros anteriores do mesmo
-        arquivo podem tê-la alterado.
-
-        Sem conta, ou sem correspondência única na conta, devolve None: o item
-        fica como "Parcela não encontrada" e nenhum outro boleto é tocado.
+        Sem correspondência única, devolve None (ver `_identificar_parcela`).
         """
+        parcela, _ = self._identificar_parcela(nosso_numero, conta_bancaria, indice, registro)
+        return parcela
+
+    # Campos do registro de retorno que trazem o número do documento (seu número).
+    _CAMPOS_DOCUMENTO_RETORNO = ('documento_numero', 'numero_documento', 'seu_numero')
+
+    @classmethod
+    def _documento_do_registro(cls, registro) -> str:
+        for campo in cls._CAMPOS_DOCUMENTO_RETORNO:
+            valor = str((registro or {}).get(campo) or '').strip()
+            if cls._chave_nosso_numero(valor):
+                return valor
+        return ''
+
+    def _desempatar(self, parcelas, registro, conta_bancaria) -> list:
+        """
+        D16: reduz os candidatos com o mesmo nosso número usando os demais
+        dados do registro de retorno, nesta ordem:
+          1. carteira (quando o nosso número gravado traz "carteira/…");
+          2. convênio (quando o nosso número gravado traz um prefixo antes
+             do sequencial, como no BB: convênio + sequencial);
+          3. número do documento (seu número).
+        Um critério só elimina candidatos que têm o dado e ele é diferente do
+        registro; quem não tem o dado continua. Se um critério eliminaria
+        todos, ele é ignorado (os dados se contradizem: fica para o operador).
+        """
+        registro = registro or {}
+        chave = self._chave_nosso_numero
+
+        def _carteira(p):
+            bruto = str(p.nosso_numero_formatado or p.nosso_numero or '')
+            return chave(bruto.split('/', 1)[0]) if '/' in bruto else None
+
+        def _convenio(p):
+            digitos = chave(re.sub(r'\D', '', str(p.nosso_numero_formatado or p.nosso_numero or '')))
+            seq = p.get_nosso_numero_sequencial(conta_bancaria) or ''
+            # Só há convênio identificável quando sobra prefixo além de sequencial + DV
+            if '/' in str(p.nosso_numero_formatado or p.nosso_numero or '') or len(digitos) <= len(seq) + 2:
+                return None
+            return digitos
+
+        def _documento(p):
+            return chave(p.numero_documento) or None
+
+        criterios = [
+            (chave(registro.get('carteira')), _carteira, lambda valor, ref: valor == ref),
+            (chave(registro.get('convenio')), _convenio, lambda valor, ref: valor.startswith(ref)),
+            (chave(self._documento_do_registro(registro)), _documento, lambda valor, ref: valor == ref),
+        ]
+        restantes = list(parcelas)
+        for referencia, extrair, confere in criterios:
+            if not referencia or len(restantes) <= 1:
+                continue
+            filtrados = []
+            for p in restantes:
+                valor = extrair(p)
+                if valor is None or confere(valor, referencia):
+                    filtrados.append(p)
+            if filtrados:
+                restantes = filtrados
+        return restantes
+
+    def _identificar_parcela(self, nosso_numero: str, conta_bancaria=None, indice=None, registro=None):
+        """
+        Identifica a parcela de um registro de retorno: (parcela, candidatas).
+
+        Só considera boletos da conta do retorno. A parcela é lida do banco a
+        cada chamada: registros anteriores do mesmo arquivo podem tê-la alterado.
+          - Correspondência única → (parcela, []).
+          - Vários boletos com o mesmo nosso número: desempata pelos dados do
+            registro (D16). Sobrando um, processa normalmente; senão devolve
+            (None, [candidatas]) e nada é baixado.
+          - Sem correspondência → (None, []): "Parcela não encontrada".
+        """
+        from financeiro.models import Parcela
+
         chave = self._chave_nosso_numero(nosso_numero)
         if not chave or not conta_bancaria:
-            return None
+            return None, []
         if indice is None:
             indice = self._indice_nosso_numero(conta_bancaria)
         for nivel in indice:
-            candidatas = nivel.get(chave)
-            if not candidatas:
+            pks = nivel.get(chave)
+            if not pks:
                 continue
-            if len(candidatas) == 1:
-                from financeiro.models import Parcela
-                return Parcela.objects.filter(pk=next(iter(candidatas))).first()
-            logger.warning(
-                "[Retorno] Nosso número %s ambíguo na conta %s (%d boletos) — item não baixado",
-                nosso_numero, conta_bancaria, len(candidatas),
+            candidatas = list(
+                Parcela.objects.filter(pk__in=pks, conta_bancaria=conta_bancaria).order_by('pk')
             )
-            return None
-        return None
+            if len(candidatas) > 1:
+                candidatas = self._desempatar(candidatas, registro, conta_bancaria)
+            if len(candidatas) == 1:
+                return candidatas[0], []
+            if candidatas:
+                logger.warning(
+                    "[Retorno] Nosso número %s ambíguo na conta %s (%d boletos) — item não baixado",
+                    nosso_numero, conta_bancaria, len(candidatas),
+                )
+            return None, candidatas
+        return None, []
+
+    @staticmethod
+    def mensagem_nosso_numero_ambiguo(quantidade: int, tipo_ocorrencia: str = 'LIQUIDACAO') -> str:
+        """Mensagem da D16 para o registro com nosso número ambíguo."""
+        extenso = {2: 'dois', 3: 'três', 4: 'quatro', 5: 'cinco', 6: 'seis',
+                   7: 'sete', 8: 'oito', 9: 'nove', 10: 'dez'}
+        return (
+            f'Foram encontrados {extenso.get(quantidade, quantidade)} boletos com o mesmo '
+            'nosso número nesta conta bancária. '
+            + ('Nenhum pagamento foi registrado. ' if tipo_ocorrencia == 'LIQUIDACAO'
+               else 'Nenhum boleto foi alterado. ')
+            + 'Selecione o boleto correspondente para concluir a conciliação.'
+        )
 
     @staticmethod
     def _mensagem_erro_remessa(response, layout) -> str:
@@ -1044,8 +1135,8 @@ class CNABService:
                         if codigo_ocorrencia in OCORRENCIAS_CNAB:
                             tipo_ocorrencia, descricao = OCORRENCIAS_CNAB[codigo_ocorrencia]
 
-                        parcela = self._buscar_parcela_por_nosso_numero(
-                            nosso_numero, conta, indice=indice_nn,
+                        parcela, candidatas = self._identificar_parcela(
+                            nosso_numero, conta, indice=indice_nn, registro=reg,
                         )
 
                         chave_item = (nosso_numero, codigo_ocorrencia)
@@ -1064,6 +1155,7 @@ class CNABService:
                             item = ItemRetorno.objects.create(
                                 arquivo_retorno=arquivo_retorno,
                                 nosso_numero=nosso_numero,
+                                numero_documento=self._documento_do_registro(reg)[:25],
                                 parcela=parcela,
                                 codigo_ocorrencia=codigo_ocorrencia,
                                 descricao_ocorrencia=descricao,
@@ -1075,6 +1167,21 @@ class CNABService:
                             )
                         if ordem < len(existentes):
                             registros_processados += (1 if item.processado else 0)
+                            registros_erro += (1 if item.aguardando_conciliacao else 0)
+                            continue
+
+                        if candidatas:
+                            # D16: nosso número ambíguo — nada é baixado; o item
+                            # aguarda o operador escolher o boleto.
+                            item.aguardando_conciliacao = True
+                            item.erro_processamento = self.mensagem_nosso_numero_ambiguo(
+                                len(candidatas), tipo_ocorrencia,
+                            )
+                            item.save(update_fields=[
+                                'aguardando_conciliacao', 'erro_processamento', 'atualizado_em',
+                            ])
+                            item.parcelas_candidatas.set(candidatas)
+                            registros_erro += 1
                             continue
 
                         if item.processar_baixa():
@@ -1575,3 +1682,96 @@ class CNABService:
 
         por_tipo = dict(Counter(a['tipo'] for a in alertas))
         return {'alertas': alertas, 'total_alertas': len(alertas), 'por_tipo': por_tipo}
+
+
+# ---------------------------------------------------------------------------
+# D16 — conciliação manual de registro de retorno com nosso número ambíguo
+# ---------------------------------------------------------------------------
+
+class ConciliacaoRetornoErro(Exception):
+    """A escolha manual do boleto não pôde ser aplicada (nada foi gravado)."""
+
+
+def conciliar_item_retorno_manual(*, item_id: int, parcela_id: int, usuario, ip=None):
+    """
+    Aplica a ocorrência de um registro de retorno ambíguo (D16) só no boleto
+    escolhido pelo operador, pelo mesmo caminho do processamento automático,
+    e grava a escolha em LogAuditoria — tudo numa única transação.
+
+    O chamador já garantiu o escopo do usuário (item e parcela da imobiliária
+    dele). O item é travado: uma segunda confirmação (clique duplo, outra aba)
+    encontra o item já conciliado e não altera nada.
+    Levanta ConciliacaoRetornoErro quando a escolha não pode ser aplicada.
+    """
+    from core.models import LogAuditoria
+    from financeiro.models import (
+        ArquivoRetorno, ItemRetorno, Parcela, StatusArquivoRetorno,
+    )
+
+    with transaction.atomic():
+        item = (ItemRetorno.objects.select_for_update()
+                .select_related('arquivo_retorno__conta_bancaria')
+                .get(pk=item_id))
+        if item.processado or not item.aguardando_conciliacao:
+            raise ConciliacaoRetornoErro('Este registro já foi conciliado. Nada foi alterado.')
+
+        arquivo = ArquivoRetorno.objects.select_for_update().get(pk=item.arquivo_retorno_id)
+        candidatos = list(item.parcelas_candidatas.order_by('pk').values_list('pk', flat=True))
+        if parcela_id not in candidatos:
+            raise ConciliacaoRetornoErro('Escolha um dos boletos candidatos deste registro.')
+        parcela = (Parcela.objects.select_for_update()
+                   .get(pk=parcela_id, conta_bancaria_id=arquivo.conta_bancaria_id))
+        if item.tipo_ocorrencia == 'LIQUIDACAO' and parcela.pago:
+            raise ConciliacaoRetornoErro(
+                'O boleto escolhido já está pago. Escolha outro boleto ou registre o caso '
+                'pela tela da parcela. Nada foi alterado.')
+
+        mensagem_anterior = item.erro_processamento
+        item.parcela = parcela
+        item.aguardando_conciliacao = False
+        item.erro_processamento = ''
+        item.save(update_fields=['parcela', 'aguardando_conciliacao', 'erro_processamento', 'atualizado_em'])
+        if not item.processar_baixa():
+            raise ConciliacaoRetornoErro(
+                f'Não foi possível aplicar a ocorrência ao boleto escolhido: '
+                f'{item.erro_processamento or "erro desconhecido"}. Nada foi alterado.')
+
+        arquivo.registros_processados += 1
+        arquivo.registros_erro = max(0, arquivo.registros_erro - 1)
+        if item.tipo_ocorrencia == 'LIQUIDACAO':
+            arquivo.valor_total_pago += item.valor_pago or item.valor_titulo or Decimal('0.00')
+        if arquivo.registros_erro == 0:
+            arquivo.status = StatusArquivoRetorno.PROCESSADO
+        elif arquivo.status == StatusArquivoRetorno.ERRO:
+            arquivo.status = StatusArquivoRetorno.PROCESSADO_PARCIAL
+        arquivo.save(update_fields=[
+            'registros_processados', 'registros_erro', 'valor_total_pago', 'status', 'atualizado_em',
+        ])
+
+        contrato = parcela.contrato
+        LogAuditoria.objects.create(
+            usuario=usuario if getattr(usuario, 'is_authenticated', False) else None,
+            acao='CNAB_RETORNO',
+            entidade='Parcela',
+            entidade_pk=parcela.pk,
+            ip_address=ip or None,
+            descricao=(
+                f'Conciliação manual de retorno CNAB: ocorrência '
+                f'{item.codigo_ocorrencia} ({item.get_tipo_ocorrencia_display()}) do nosso número '
+                f'{item.nosso_numero}, arquivo {arquivo.nome_arquivo}, aplicada na parcela '
+                f'{parcela.numero_parcela} do contrato {contrato.numero_contrato}, escolhida entre '
+                f'{len(candidatos)} boletos com o mesmo nosso número. '
+                f'Candidatos (ids): {candidatos}.'
+            ),
+            dados={
+                'item_retorno': item.pk,
+                'arquivo_retorno': arquivo.pk,
+                'nosso_numero': item.nosso_numero,
+                'codigo_ocorrencia': item.codigo_ocorrencia,
+                'tipo_ocorrencia': item.tipo_ocorrencia,
+                'parcela_escolhida': parcela.pk,
+                'candidatos': candidatos,
+                'mensagem_divergencia': mensagem_anterior,
+            },
+        )
+    return item

@@ -938,10 +938,47 @@ class Parcela(TimeStampedModel):
         """
         Obtém o próximo nosso número disponível para a conta bancária.
         Incrementa o contador na conta bancária.
+
+        D16: o contador é editável no cadastro da conta e o nosso número gravado
+        varia de formato (carteira, convênio, DV), então a constraint do banco
+        não basta para impedir repetição. Pula todo sequencial que outro boleto
+        desta conta já usa (mesma regra de extração do retorno:
+        `get_nosso_numero_sequencial`). Pular números é sempre aceito pelos
+        bancos; a formatação por banco continua em `_montar_dados_boleto`.
         """
-        conta_bancaria.nosso_numero_atual += 1
-        conta_bancaria.save(update_fields=['nosso_numero_atual'])
+        from django.db import transaction
+        from core.models import ContaBancaria
+
+        with transaction.atomic():
+            if conta_bancaria.pk:
+                # Lê o contador travado: duas emissões simultâneas não pegam o mesmo número
+                conta_bancaria.nosso_numero_atual = (
+                    ContaBancaria.objects.select_for_update()
+                    .values_list('nosso_numero_atual', flat=True)
+                    .get(pk=conta_bancaria.pk)
+                )
+            proximo = (conta_bancaria.nosso_numero_atual or 0) + 1
+            while self._nosso_numero_em_uso(conta_bancaria, proximo):
+                proximo += 1
+            conta_bancaria.nosso_numero_atual = proximo
+            conta_bancaria.save(update_fields=['nosso_numero_atual'])
         return conta_bancaria.nosso_numero_atual
+
+    def _nosso_numero_em_uso(self, conta_bancaria, sequencial) -> bool:
+        """True se outro boleto desta conta já usa o sequencial informado."""
+        if not conta_bancaria.pk:
+            return False
+        seq = str(sequencial)
+        # Pré-filtro no banco (o sequencial aparece no valor gravado); a
+        # comparação exata é feita pelo sequencial extraído de cada boleto.
+        suspeitos = (
+            Parcela.objects
+            .filter(conta_bancaria=conta_bancaria)
+            .filter(Q(nosso_numero__contains=seq) | Q(nosso_numero_formatado__contains=seq))
+            .exclude(pk=self.pk)
+            .only('pk', 'nosso_numero', 'nosso_numero_formatado', 'nosso_numero_dv', 'conta_bancaria')
+        )
+        return any(p.get_nosso_numero_sequencial(conta_bancaria) == seq for p in suspeitos)
 
     def pode_transicionar_cobranca(self, novo) -> bool:
         """True se a transição do status_cobranca atual para `novo` é permitida."""
@@ -3028,6 +3065,20 @@ class ItemRetorno(TimeStampedModel):
     erro_processamento = models.TextField(
         blank=True,
         verbose_name='Erro de Processamento'
+    )
+
+    # D16 — nosso número ambíguo: nada é baixado; o operador escolhe o boleto
+    aguardando_conciliacao = models.BooleanField(
+        default=False,
+        verbose_name='Aguardando conciliação manual',
+        help_text='Mais de um boleto da conta tem este nosso número: o operador escolhe qual.'
+    )
+    parcelas_candidatas = models.ManyToManyField(
+        'Parcela',
+        blank=True,
+        related_name='itens_retorno_candidatos',
+        verbose_name='Boletos candidatos',
+        help_text='Boletos da conta com o mesmo nosso número do registro (D16).'
     )
 
     class Meta:

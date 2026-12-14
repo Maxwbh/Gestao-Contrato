@@ -360,7 +360,7 @@ class ProcessadorImportacao:
 
         comp_match = None
         if dados.get('comprador'):
-            comp_match = _match_comprador(dados['comprador'])
+            comp_match = _match_comprador(dados['comprador'], user)
 
         imov_match = None
         if dados.get('imovel'):
@@ -385,16 +385,19 @@ def _match_imobiliaria(dados, qs):
     return None
 
 
-def _match_comprador(dados):
-    from core.models import Comprador
+def _match_comprador(dados, user):
+    """D17: só casa com comprador visível ao usuário (vínculo ou contrato);
+    nunca devolve cadastro exclusivo de outra imobiliária."""
+    from core.models import compradores_visiveis
+    qs = compradores_visiveis(user)
     cpf = (dados.get('cpf') or '').strip()
     if cpf:
-        m = Comprador.objects.filter(cpf=cpf).first()
+        m = qs.filter(cpf=cpf).first()
         if m:
             return m
     cnpj = (dados.get('cnpj') or '').strip()
     if cnpj:
-        return Comprador.objects.filter(cnpj=cnpj).first()
+        return qs.filter(cnpj=cnpj).first()
     return None
 
 
@@ -428,7 +431,7 @@ def confirmar_importacao(importacao, post, user):
     """
     from core.models import (
         Imobiliaria, Comprador, Imovel, TipoImovel,
-        get_contabilidades_usuario, get_imobiliarias_usuario,
+        get_contabilidades_usuario, get_imobiliarias_usuario, compradores_visiveis,
     )
     from contratos.models import Contrato, PrestacaoIntermediaria, TipoCorrecao
 
@@ -468,9 +471,9 @@ def confirmar_importacao(importacao, post, user):
         comp_id = post.get('comprador_match_id')
         if comp_id:
             try:
-                comprador = Comprador.objects.get(pk=_int(comp_id))
+                comprador = compradores_visiveis(user).get(pk=_int(comp_id))
             except Comprador.DoesNotExist:
-                raise ValueError(f'Comprador #{comp_id} não encontrado.')
+                raise ValueError(f'Comprador #{comp_id} não encontrado ou sem permissão de acesso.')
         else:
             comprador = Comprador.objects.create(
                 tipo_pessoa=post.get('comp_tipo_pessoa', 'PF'),

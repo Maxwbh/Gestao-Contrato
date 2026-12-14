@@ -33,6 +33,13 @@ from django.test import Client
 from django.urls import reverse
 from core.hashids_utils import encode_id
 from financeiro.services.boleto_service import BoletoService
+from tests.fixtures.pdf import pdf_minimo
+
+# PDFs reais: o carnê valida e consolida com pypdf (D19).
+PDF_CARNE_6_MESES_MOCK = pdf_minimo('CARNE_6_MESES_MOCK')
+PDF_MOCK_BOLETO = pdf_minimo('MOCK_BOLETO')
+PDF_TEST = pdf_minimo('TEST')
+
 
 # ── Constantes do cenário ──────────────────────────────────────────────────────
 PV = Decimal('120000.00')       # Valor financiado (130k total − 10k entrada)
@@ -64,7 +71,7 @@ def _mock_gerar_boleto(self, conta_bancaria=None, force=False, enviar_email=True
         'nosso_numero': nosso_numero,
         'linha_digitavel': linha,
         'codigo_barras': '75691' + nosso_numero + '000000000000001',
-        'pdf_content': b'%PDF-1.4 MOCK_BOLETO',
+        'pdf_content': PDF_MOCK_BOLETO,
     }
 
 
@@ -448,7 +455,7 @@ class TestHUFluxoCompleto:
         url_carne_pdf = reverse(
             'financeiro:download_carne_pdf', kwargs={'contrato_id': contrato.pk}
         )
-        pdf_mock = b'%PDF-1.4 CARNE_6_MESES_MOCK'
+        pdf_mock = PDF_CARNE_6_MESES_MOCK
 
         with patch.object(
             BoletoService, 'gerar_carne',
@@ -999,7 +1006,7 @@ class TestCarnePDF6Meses:
         url = reverse('financeiro:download_carne_pdf', kwargs={'contrato_id': contrato_36m.pk})
 
         with patch.object(BoletoService, 'gerar_carne',
-                          return_value={'sucesso': True, 'pdf_content': b'%PDF-1.4 TEST', 'total': 6}):
+                          return_value={'sucesso': True, 'pdf_content': PDF_TEST, 'total': 6}):
             resp = cli.post(url, data=json.dumps({'parcela_ids': ids}),
                             content_type='application/json')
 

@@ -42,6 +42,7 @@ Pillow==11.3.0
 
 # PDF Generation
 reportlab==5.0.0
+pypdf==7.3.1  # D19: consolida no carnê os PDFs dos boletos já registrados (C6/Sicoob)
 
 # Excel Export
 openpyxl==3.1.2

@@ -20,3 +20,16 @@ def conceder_consulta_indices(sender, instance, created, **kwargs):
     ).first()
     if perm and instance.usuario_id:
         instance.usuario.user_permissions.add(perm)
+
+
+@receiver(post_save, sender='contratos.Contrato')
+def vincular_comprador_a_imobiliaria_do_contrato(sender, instance, **kwargs):
+    """D17: todo contrato garante o vínculo cadastral do comprador com a
+    imobiliária do contrato (cadastro simples, wizard, importação, comandos)."""
+    if kwargs.get('raw') or not instance.comprador_id or not instance.imobiliaria_id:
+        return
+    from core.models import CompradorImobiliaria, vincular_comprador_imobiliaria
+    vincular_comprador_imobiliaria(
+        instance.comprador_id, instance.imobiliaria_id,
+        origem=CompradorImobiliaria.ORIGEM_CONTRATO,
+    )

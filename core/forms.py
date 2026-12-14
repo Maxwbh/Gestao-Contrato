@@ -164,8 +164,14 @@ class CompradorForm(forms.ModelForm):
             'notificar_whatsapp': 'WhatsApp',
         }
 
-    def __init__(self, *args, **kwargs):
+    MSG_SEM_IMOBILIARIA = (
+        'Seu usuário não tem acesso a nenhuma imobiliária. Peça ao administrador '
+        'o acesso a uma imobiliária antes de cadastrar compradores.'
+    )
+
+    def __init__(self, *args, user=None, **kwargs):
         super().__init__(*args, **kwargs)
+        self.user = user
 
         # Adicionar classes e placeholders
         for field_name, field in self.fields.items():
@@ -178,6 +184,8 @@ class CompradorForm(forms.ModelForm):
                     pass  # RadioSelect handled differently
                 else:
                     field.widget.attrs['class'] = 'form-control'
+
+        self._configurar_vinculo_imobiliaria()
 
         self.helper = FormHelper()
         self.helper.form_method = 'post'
@@ -367,6 +375,20 @@ class CompradorForm(forms.ModelForm):
             ''')
         )
 
+        if 'imobiliarias_vinculo' in self.fields:
+            # D17: escolha das imobiliárias do cadastro (logo após a legenda).
+            self.helper.layout.insert(1, Div(
+                HTML('''
+                    <div class="card mb-3 card-obrigatorio">
+                        <div class="card-header py-2">
+                            <i class="fas fa-building me-2"></i><strong>Imobiliária</strong>
+                        </div>
+                        <div class="card-body py-3">
+                '''),
+                Field('imobiliarias_vinculo', wrapper_class='mb-0'),
+                HTML('</div></div>'),
+            ))
+
     def clean(self):
         cleaned_data = super().clean()
         tipo_pessoa = cleaned_data.get('tipo_pessoa')
@@ -380,7 +402,71 @@ class CompradorForm(forms.ModelForm):
             if not cnpj:
                 raise ValidationError({'cnpj': 'CNPJ é obrigatório para Pessoa Jurídica'})
 
+        if self._sem_imobiliaria:
+            raise ValidationError(self.MSG_SEM_IMOBILIARIA)
+
         return cleaned_data
+
+    # ------------------------------------------------------------------
+    # D17: vínculo cadastral com a(s) imobiliária(s) do operador
+    # ------------------------------------------------------------------
+    def _configurar_vinculo_imobiliaria(self):
+        """No cadastro: uma imobiliária no escopo → vínculo automático; várias
+        → campo de escolha limitado ao escopo; nenhuma (usuário comum) → o
+        cadastro é recusado. Staff/superuser escolhem livremente (opcional).
+        Na edição o vínculo não muda por aqui."""
+        from .models import get_imobiliarias_usuario, usuario_tem_permissao_total
+
+        self._imobs_auto = []
+        self._sem_imobiliaria = False
+        criando = not (self.instance and self.instance.pk)
+        if not criando or self.user is None:
+            return
+
+        imobs = get_imobiliarias_usuario(self.user).order_by('nome')
+        total = usuario_tem_permissao_total(self.user)
+        lista = list(imobs)
+        if not total and len(lista) == 1:
+            self._imobs_auto = lista
+            return
+        if not total and not lista:
+            self._sem_imobiliaria = True
+            return
+        if not lista:
+            return
+        self.fields['imobiliarias_vinculo'] = forms.ModelMultipleChoiceField(
+            queryset=imobs,
+            required=not total,
+            widget=forms.CheckboxSelectMultiple,
+            label='Imobiliárias do cadastro',
+            help_text=('Imobiliárias que poderão consultar este comprador.'
+                       if not total else
+                       'Opcional. Sem imobiliária, o comprador só aparece para a administração.'),
+            error_messages={'required': 'Escolha ao menos uma imobiliária para o comprador.'},
+        )
+
+    def imobiliarias_para_vincular(self):
+        if 'imobiliarias_vinculo' in self.fields:
+            return list(self.cleaned_data.get('imobiliarias_vinculo') or [])
+        return list(self._imobs_auto)
+
+    def _vincular_imobiliarias(self, comprador):
+        from .models import CompradorImobiliaria, vincular_comprador_imobiliaria
+        for imob in self.imobiliarias_para_vincular():
+            vincular_comprador_imobiliaria(comprador, imob, origem=CompradorImobiliaria.ORIGEM_CADASTRO)
+
+    def save(self, commit=True):
+        obj = super().save(commit=commit)
+        if commit:
+            self._vincular_imobiliarias(obj)
+        else:
+            save_m2m_original = self.save_m2m
+
+            def save_m2m():
+                save_m2m_original()
+                self._vincular_imobiliarias(self.instance)
+            self.save_m2m = save_m2m
+        return obj
 
 
 class ImovelForm(forms.ModelForm):

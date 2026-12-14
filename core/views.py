@@ -11,7 +11,7 @@ from django.http import JsonResponse, Http404
 from django.views.decorators.http import require_http_methods
 # csrf_exempt removido por questões de segurança - endpoints agora verificam permissões
 from django.core.management import call_command
-from django.db import connection
+from django.db import connection, transaction
 from django.contrib.auth import get_user_model
 from django.db.models import Count, Sum, Q
 from django.views.generic import ListView, CreateView, UpdateView, DeleteView, View
@@ -28,6 +28,7 @@ from .models import (
     usuario_tem_permissao_total, registrar_auditoria, LogAuditoria,
     PerfilUsuario, pode_gerenciar_usuarios, ProviderBoleto, normalizar_provider,
     ConviteUsuario, usuarios_elegiveis_para_acesso,
+    compradores_visiveis, CompradorImobiliaria, vincular_comprador_imobiliaria,
 )
 from .forms import (ContabilidadeForm, CompradorForm, ImovelForm, ImobiliariaForm,
                     AcessoUsuarioForm, NovoUsuarioForm)
@@ -220,7 +221,7 @@ def dashboard(request):
         parcelas_escopo = Parcela.objects.filter(contrato__imobiliaria__in=imobs)
         contratos_escopo = Contrato.objects.filter(imobiliaria__in=imobs)
         imoveis_escopo = Imovel.objects.filter(imobiliaria__in=imobs)
-        compradores_escopo = Comprador.objects.filter(contratos__imobiliaria__in=imobs).distinct()
+        compradores_escopo = compradores_visiveis(request.user)
 
     # -------------------------------------------------------------------------
     # Agregados com cache de 5 minutos (contagens e somas que não mudam por segundo)
@@ -1150,7 +1151,10 @@ class CompradorListView(LoginRequiredMixin, PaginacaoMixin, ListView):
     paginate_by = 20
 
     def get_queryset(self):
-        queryset = Comprador.objects.filter(ativo=True).order_by('-criado_em')
+        # D17: só compradores no escopo do usuário (vínculo ou contrato).
+        queryset = compradores_visiveis(
+            self.request.user, Comprador.objects.filter(ativo=True)
+        ).order_by('-criado_em')
 
         # Filtro de busca
         search = self.request.GET.get('search')
@@ -1166,7 +1170,9 @@ class CompradorListView(LoginRequiredMixin, PaginacaoMixin, ListView):
     def get_context_data(self, **kwargs):
         from core.breadcrumbs import bc, bc_dashboard
         context = super().get_context_data(**kwargs)
-        context['total_compradores'] = Comprador.objects.filter(ativo=True).count()
+        context['total_compradores'] = compradores_visiveis(
+            self.request.user, Comprador.objects.filter(ativo=True)
+        ).count()
         context['search'] = self.request.GET.get('search', '')
         context['breadcrumb'] = [
             bc_dashboard(),
@@ -1182,6 +1188,11 @@ class CompradorCreateView(LoginRequiredMixin, CreateView):
     form_class = CompradorForm
     template_name = 'core/comprador_form.html'
     success_url = reverse_lazy('core:listar_compradores')
+
+    def get_form_kwargs(self):
+        kwargs = super().get_form_kwargs()
+        kwargs['user'] = self.request.user
+        return kwargs
 
     def get_context_data(self, **kwargs):
         from core.breadcrumbs import bc, bc_dashboard
@@ -1210,7 +1221,13 @@ class CompradorUpdateView(LoginRequiredMixin, UpdateView):
     success_url = reverse_lazy('core:listar_compradores')
 
     def get_queryset(self):
-        return Comprador.objects.filter(ativo=True)
+        # D17: fora do escopo do usuário → 404.
+        return compradores_visiveis(self.request.user, Comprador.objects.filter(ativo=True))
+
+    def get_form_kwargs(self):
+        kwargs = super().get_form_kwargs()
+        kwargs['user'] = self.request.user
+        return kwargs
 
     def get_context_data(self, **kwargs):
         from core.breadcrumbs import bc, bc_dashboard
@@ -1221,7 +1238,8 @@ class CompradorUpdateView(LoginRequiredMixin, UpdateView):
             bc('Compradores', 'core:listar_compradores'),
             bc(self.object.nome),
         ]
-        # D18: só as notificações que o usuário pode ver (escopo da organização).
+        # D17 (comprador compartilhado) + D18: o cadastro é visível, mas o
+        # histórico só traz as notificações da organização do usuário.
         context['notificacoes_recentes'] = (
             Notificacao.objects
             .visiveis_para(self.request.user)
@@ -1244,6 +1262,10 @@ class CompradorDeleteView(LoginRequiredMixin, DeleteView):
     """Desativa um comprador (soft delete)"""
     model = Comprador
     success_url = reverse_lazy('core:listar_compradores')
+
+    def get_queryset(self):
+        # D17: fora do escopo do usuário → 404.
+        return compradores_visiveis(self.request.user, Comprador.objects.all())
 
     def form_valid(self, form):
         self.object = self.get_object()
@@ -2689,8 +2711,8 @@ def api_busca_global(request):
 
     resultados = []
 
-    # HU-27: só o escopo do usuário (staff/superuser veem tudo). Comprador não
-    # tem imobiliária própria — pertence a ela pelos contratos.
+    # HU-27: só o escopo do usuário (staff/superuser veem tudo). D17: comprador
+    # entra pelo vínculo cadastral com a imobiliária ou por contrato nela.
     restrito = not usuario_tem_permissao_total(request.user)
     imobs = get_imobiliarias_usuario(request.user)
     contratos_qs = _Contrato.objects.all()
@@ -2698,7 +2720,7 @@ def api_busca_global(request):
     imoveis_qs = _Imovel.objects.all()
     if restrito:
         contratos_qs = contratos_qs.filter(imobiliaria__in=imobs)
-        compradores_qs = compradores_qs.filter(contratos__imobiliaria__in=imobs).distinct()
+        compradores_qs = compradores_visiveis(request.user, compradores_qs)
         imoveis_qs = imoveis_qs.filter(imobiliaria__in=imobs)
 
     # Contratos
@@ -3500,7 +3522,7 @@ def comprador_desbloquear(request, pk):
 @login_required
 def api_comprador_status(request, pk):
     """GET /core/api/compradores/<pk>/status/ — retorna bloqueio_credito para o wizard."""
-    comprador = get_object_or_404(Comprador, pk=pk)
+    comprador = get_object_or_404(compradores_visiveis(request.user), pk=pk)
     return JsonResponse({
         'bloqueio_credito': comprador.bloqueio_credito,
         'motivo': comprador.bloqueio_credito_motivo or '',
@@ -3760,7 +3782,9 @@ def api_compradores(request):
     """Lista ou cria compradores. GET aceita ?q= para busca por nome/CPF/CNPJ/email."""
     if request.method == 'GET':
         try:
-            qs = Comprador.objects.filter(ativo=True).order_by('nome')
+            qs = compradores_visiveis(
+                request.user, Comprador.objects.filter(ativo=True)
+            ).order_by('nome')
             q = request.GET.get('q', '').strip()
             if q:
                 from django.db.models import Q as _Q
@@ -3790,49 +3814,93 @@ def api_compradores(request):
     # POST — criar
     try:
         data = json.loads(request.body)
-        comprador = Comprador.objects.create(
-            tipo_pessoa=data.get('tipo_pessoa', 'PF'),
-            nome=data.get('nome', ''),
-            cpf=data.get('cpf') or None,
-            rg=data.get('rg', ''),
-            data_nascimento=data.get('data_nascimento') or None,
-            estado_civil=data.get('estado_civil', ''),
-            profissao=data.get('profissao', ''),
-            cnpj=data.get('cnpj') or None,
-            nome_fantasia=data.get('nome_fantasia', ''),
-            inscricao_estadual=data.get('inscricao_estadual', ''),
-            inscricao_municipal=data.get('inscricao_municipal', ''),
-            responsavel_legal=data.get('responsavel_legal', ''),
-            responsavel_cpf=data.get('responsavel_cpf', ''),
-            cep=data.get('cep', ''),
-            logradouro=data.get('logradouro', ''),
-            numero=data.get('numero', ''),
-            complemento=data.get('complemento', ''),
-            bairro=data.get('bairro', ''),
-            cidade=data.get('cidade', ''),
-            estado=data.get('estado', ''),
-            telefone=data.get('telefone', ''),
-            celular=data.get('celular', ''),
-            email=data.get('email', ''),
-            notificar_email=data.get('notificar_email', True),
-            notificar_sms=data.get('notificar_sms', False),
-            notificar_whatsapp=data.get('notificar_whatsapp', False),
-            conjuge_nome=data.get('conjuge_nome', ''),
-            conjuge_cpf=data.get('conjuge_cpf', ''),
-            conjuge_rg=data.get('conjuge_rg', ''),
-            observacoes=data.get('observacoes', ''),
-        )
+        imobs_vinculo, erro = _imobiliarias_vinculo_api(request.user, data)
+        if erro:
+            return JsonResponse({'status': 'error', 'message': erro}, status=400)
+        with transaction.atomic():
+            comprador = _criar_comprador_api(data)
+            for imob in imobs_vinculo:
+                vincular_comprador_imobiliaria(comprador, imob, origem=CompradorImobiliaria.ORIGEM_CADASTRO)
         return JsonResponse({'status': 'success', 'comprador': _serializar_comprador(comprador)}, status=201)
     except Exception as e:
         logger.exception('api_compradores POST: %s', e)
         return JsonResponse({'status': 'error', 'message': str(e)}, status=400)
 
 
+def _imobiliarias_vinculo_api(user, data):
+    """D17: imobiliárias a vincular no cadastro via API → (lista, erro).
+
+    `imobiliarias` (lista de ids) ou `imobiliaria_id`, sempre dentro do escopo
+    do usuário. Sem informar: automático se o usuário tem uma só; obrigatório
+    se tem várias. Staff/superuser podem cadastrar sem vínculo.
+    """
+    escopo = get_imobiliarias_usuario(user)
+    ids = data.get('imobiliarias')
+    if ids is None and data.get('imobiliaria_id') not in (None, ''):
+        ids = [data.get('imobiliaria_id')]
+    if ids:
+        if not isinstance(ids, (list, tuple)):
+            ids = [ids]
+        try:
+            ids = {int(i) for i in ids}
+        except (TypeError, ValueError):
+            return [], 'Imobiliária inválida.'
+        imobs = list(escopo.filter(pk__in=ids))
+        if len(imobs) != len(ids):
+            return [], 'Imobiliária não encontrada ou fora do seu acesso.'
+        return imobs, None
+    if usuario_tem_permissao_total(user):
+        return [], None
+    imobs = list(escopo[:2])
+    if len(imobs) == 1:
+        return imobs, None
+    if not imobs:
+        return [], ('Seu usuário não tem acesso a nenhuma imobiliária. Peça ao '
+                    'administrador o acesso antes de cadastrar compradores.')
+    return [], 'Informe a imobiliária do comprador (campo "imobiliarias").'
+
+
+def _criar_comprador_api(data):
+    comprador = Comprador.objects.create(
+        tipo_pessoa=data.get('tipo_pessoa', 'PF'),
+        nome=data.get('nome', ''),
+        cpf=data.get('cpf') or None,
+        rg=data.get('rg', ''),
+        data_nascimento=data.get('data_nascimento') or None,
+        estado_civil=data.get('estado_civil', ''),
+        profissao=data.get('profissao', ''),
+        cnpj=data.get('cnpj') or None,
+        nome_fantasia=data.get('nome_fantasia', ''),
+        inscricao_estadual=data.get('inscricao_estadual', ''),
+        inscricao_municipal=data.get('inscricao_municipal', ''),
+        responsavel_legal=data.get('responsavel_legal', ''),
+        responsavel_cpf=data.get('responsavel_cpf', ''),
+        cep=data.get('cep', ''),
+        logradouro=data.get('logradouro', ''),
+        numero=data.get('numero', ''),
+        complemento=data.get('complemento', ''),
+        bairro=data.get('bairro', ''),
+        cidade=data.get('cidade', ''),
+        estado=data.get('estado', ''),
+        telefone=data.get('telefone', ''),
+        celular=data.get('celular', ''),
+        email=data.get('email', ''),
+        notificar_email=data.get('notificar_email', True),
+        notificar_sms=data.get('notificar_sms', False),
+        notificar_whatsapp=data.get('notificar_whatsapp', False),
+        conjuge_nome=data.get('conjuge_nome', ''),
+        conjuge_cpf=data.get('conjuge_cpf', ''),
+        conjuge_rg=data.get('conjuge_rg', ''),
+        observacoes=data.get('observacoes', ''),
+    )
+    return comprador
+
+
 @login_required
 @require_http_methods(['GET'])
 def api_comprador_detalhe(request, pk):
     """Retorna os dados completos de um comprador."""
-    comprador = get_object_or_404(Comprador, pk=pk)
+    comprador = get_object_or_404(compradores_visiveis(request.user), pk=pk)
     try:
         return JsonResponse({'status': 'success', 'comprador': _serializar_comprador(comprador)})
     except Exception as e:
@@ -3844,7 +3912,7 @@ def api_comprador_detalhe(request, pk):
 @require_http_methods(['PUT', 'PATCH'])
 def api_comprador_atualizar(request, pk):
     """Atualiza os dados de um comprador (PUT ou PATCH)."""
-    comprador = get_object_or_404(Comprador, pk=pk)
+    comprador = get_object_or_404(compradores_visiveis(request.user), pk=pk)
     try:
         data = json.loads(request.body)
         campos = [
@@ -3876,7 +3944,7 @@ def api_comprador_atualizar(request, pk):
 @require_http_methods(['DELETE'])
 def api_comprador_excluir(request, pk):
     """Desativa (soft delete) um comprador."""
-    comprador = get_object_or_404(Comprador, pk=pk)
+    comprador = get_object_or_404(compradores_visiveis(request.user), pk=pk)
     try:
         comprador.ativo = False
         comprador.save(update_fields=['ativo'])
