@@ -32,6 +32,8 @@ docs/analise/
 
 [Alterações por HU e critérios de revisão](historias-usuario/INDICE.md#índice-de-histórias) · [Conferência da Revisão de UX com o código](conferencia-ux-codigo.md)
 
+Decisões funcionais **D01–D19** (12/2026): a tabela de decisões × HUs está no [índice](historias-usuario/INDICE.md#índice-de-histórias). As D15–D19 foram registradas nas HUs 01, 07, 14, 16, 20 e 23.
+
 📑 **[Índice Mestre das HUs →](historias-usuario/INDICE.md)** — matriz de rastreabilidade
 (HU → modelos → services → views), personas, fluxo macro e regras de negócio globais.
 

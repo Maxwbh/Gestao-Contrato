@@ -20,33 +20,33 @@
   - 10 HUs pedem G;
   - 17 pedem M;
   - 1 pede P (HU-08).
-- **Bugs funcionais encontrados:** 50, listados abaixo por gravidade. Alguns já estão sendo corrigidos junto com as decisões D01–D14 (coluna "Em andamento").
+- **Bugs funcionais encontrados:** 50, listados abaixo por gravidade. Alguns já estão sendo corrigidos junto com as decisões D01–D19 (coluna "Em andamento").
 
 | HU | Atendido | Parcial | Ausente | Aceite hoje | Esforço | Em andamento |
 |---|---:|---:|---:|---|---|---|
-| HU-01 | 0 | 1 | 4 | Parcial | M | — |
+| HU-01 | 0 | 1 | 4 | Parcial | M | D17 |
 | HU-02 | 1 | 2 | 3 | Não | M | — |
 | HU-03 | 0 | 2 | 1 | Não | G | — |
 | HU-04 | 0 | 1 | 4 | Não | G | D02/D03 → HU-29 (futura) |
 | HU-05 | 1 | 3 | 0 | Sim | M | — |
 | HU-06 | 1 | 3 | 0 | Parcial | M | — |
-| HU-07 | 1 | 4 | 3 | Não | M | — |
+| HU-07 | 1 | 4 | 3 | Não | M | D19 |
 | HU-08 | 2 | 0 | 3 | Não | P | — |
 | HU-09 | 3 | 1 | 2 | Parcial | M | — |
 | HU-10 | 0 | 2 | 2 | Parcial | G | D04/D05 |
 | HU-11 | 2 | 1 | 2 | Não | G | — |
 | HU-12 | 1 | 2 | 2 | Parcial | G | — |
 | HU-13 | 2 | 2 | 0 | Parcial | M | — |
-| HU-14 | 0 | 0 | 3 | Não | M | — |
+| HU-14 | 0 | 0 | 3 | Não | M | D15 |
 | HU-15 | 1 | 1 | 2 | Parcial | M | D14 |
-| HU-16 | 0 | 5 | 3 | Parcial | G | — |
+| HU-16 | 0 | 5 | 3 | Parcial | G | D16 |
 | HU-17 | 2 | 3 | 3 | Parcial | G | — |
 | HU-18 | 0 | 3 | 3 | Não | M | — |
 | HU-19 | 0 | 2 | 3 | Não | G | — |
-| HU-20 | 2 | 3 | 3 | Não | M | D01 |
+| HU-20 | 2 | 3 | 3 | Não | M | D01/D18 |
 | HU-21 | 1 | 5 | 0 | Parcial | M | — |
 | HU-22 | 2 | 2 | 3 | Parcial | M | — |
-| HU-23 | 0 | 1 | 3 | Não | G | — |
+| HU-23 | 0 | 1 | 3 | Não | G | D16 |
 | HU-24 | 0 | 2 | 2 | Parcial | M | D06/D07/D08 |
 | HU-25 | 0 | 3 | 1 | Não | M | D08 |
 | HU-26 | 1 | 2 | 2 | Parcial | M | D09 |
@@ -56,8 +56,9 @@
 ## Bugs encontrados, por gravidade
 
 A coluna **Correção** indica:
-- **Em andamento (Dxx):** o bug está no caminho de uma decisão D01–D14 e entra no mesmo PR;
+- **Em andamento (Dxx):** o bug está no caminho de uma decisão D01–D19 e entra no mesmo PR;
 - **Pendente:** nenhuma correção prevista ainda;
+- **Parcialmente corrigido:** parte da correção já está em `hml`; o bug continua aberto até o restante ser entregue;
 - **Corrigido:** correção já entregue em `hml`.
 
 O detalhe e a evidência (`arquivo:linha`) de cada bug estão na seção da respectiva HU, mais abaixo.
@@ -66,7 +67,7 @@ O detalhe e a evidência (`arquivo:linha`) de cada bug estão na seção da resp
 
 | # | HU | Bug | Correção |
 |---|---|---|---|
-| 1 | 16, 23 | O retorno CNAB pode quitar ou rejeitar boleto de outra conta ou imobiliária pela busca global do nosso número (`endswith`) | Corrigido |
+| 1 | 16, 23 | O retorno CNAB pode quitar ou rejeitar boleto de outra conta ou imobiliária pela busca global do nosso número (`endswith`) | Corrigido. A baixa ambígua (mais de um candidato na conta) não é feita e segue para conciliação manual (D16) |
 | 2 | 18 | O painel geral, o painel financeiro e a lista de parcelas mostram e totalizam dados de todas as imobiliárias | Corrigido |
 | 3 | 27 | A busca global (Ctrl+K) lista contratos, compradores (com CPF e e-mail) e imóveis de todas as imobiliárias. O painel "Conciliação Bancária" também | Corrigido |
 | 4 | 22 | Usuário de uma imobiliária edita e desativa imóveis de outra e lê os polígonos dela | Corrigido |
@@ -74,10 +75,10 @@ O detalhe e a evidência (`arquivo:linha`) de cada bug estão na seção da resp
 | 6 | 20 | A régua global pode ser editada por qualquer usuário logado. O histórico de notificações não tem isolamento | Corrigido |
 | 7 | 10 | Reimportar o OFX depois de resolver uma AMBIGUA dá baixa em dobro com o mesmo crédito | Corrigido (D04/D05) |
 | 8 | 10 | A deduplicação por FITID colide entre imobiliárias e revela dado da outra | Corrigido (D04/D05) |
-| 9 | 07, 08 | "Baixar Carnê PDF" gera títulos novos a cada download; em C6/Sicoob, registra cobrança duplicada no banco | Corrigido |
+| 9 | 07, 08 | "Baixar Carnê PDF" gera títulos novos a cada download; em C6/Sicoob, registra cobrança duplicada no banco | Corrigido. A D19 confirma a regra: o carnê reutiliza os PDFs registrados e nunca gera nova cobrança |
 | 10 | 13 | O link público serve o PDF de boleto CANCELADO ou PAGO | Corrigido |
-| 11 | 16 | Retorno com dois registros do mesmo nosso número descarta o segundo, inclusive uma liquidação | Corrigido |
-| 12 | 14 | `recalcular_amortizacao` altera parcelas NORMAL já pagas ou reajustadas ao mexer em intermediária com `reduzem_pmt` | Corrigido para as pagas; reajustadas em aberto aguardam decisão |
+| 11 | 16 | Retorno com dois registros do mesmo nosso número descarta o segundo, inclusive uma liquidação | Corrigido. A baixa ambígua (mais de um candidato na conta) não é feita e segue para conciliação manual (D16) |
+| 12 | 14 | `recalcular_amortizacao` altera parcelas NORMAL já pagas ou reajustadas ao mexer em intermediária com `reduzem_pmt` | Parcialmente corrigido (pagas protegidas); reajustadas em aberto em andamento (D15) |
 
 ### 2. Estado errado ou regra contornada
 
@@ -119,7 +120,7 @@ O detalhe e a evidência (`arquivo:linha`) de cada bug estão na seção da resp
 |---|---|---|---|
 | 42 | 18 | Totais de "A pagar" e "Pagas" vazios (`totalizadores` × `totalizador`) | Pendente |
 | 43 | 16, 18 | "Boletos Liquidados" e a taxa de sucesso contam rejeições. Painel, relatório e exportação divergem | Pendente |
-| 44 | 07 | O modal do carnê esconde os erros, a resposta não diz por que cada parcela falhou e o ZIP repete o carnê inteiro | Pendente |
+| 44 | 07 | O modal do carnê esconde os erros, a resposta não diz por que cada parcela falhou e o ZIP repete o carnê inteiro | Em andamento (D19) |
 | 45 | 26 | O contador da faixa de atraso é maior que as linhas mostradas | Em andamento (D09) |
 | 46 | 09 | Os totais do simulador perdem os centavos; desconto acima de 100% é aceito sem aviso | Pendente |
 | 47 | 05 | A grade de pendentes diverge da prévia no PRICE e com piso 0; aparece "+" em diferença negativa | Pendente |
