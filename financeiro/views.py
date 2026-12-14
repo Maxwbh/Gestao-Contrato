@@ -3607,6 +3607,17 @@ def _faixa_atraso(vencimento, hoje):
     return 'd60_mais'
 
 
+def _encargos_em_centavos(parcela, data_ref):
+    """Juros + multa até `data_ref`, cada um arredondado a centavos (meio para
+    cima), como no registro do pagamento. Assim a soma da carteira bate,
+    centavo a centavo, com o total que a tela de pagamento mostra."""
+    from decimal import ROUND_HALF_UP
+    centavo = Decimal('0.01')
+    juros, multa = parcela.calcular_juros_multa(data_ref)
+    return (Decimal(juros).quantize(centavo, rounding=ROUND_HALF_UP)
+            + Decimal(multa).quantize(centavo, rounding=ROUND_HALF_UP))
+
+
 class _LinhaIntermediaria:
     """
     D09: intermediária em aberto que ainda não virou parcela (sem boleto).
@@ -3624,11 +3635,10 @@ class _LinhaIntermediaria:
         self.dias_atraso = max(0, (hoje - self.data_vencimento).days)
         # Decisão 7: mesmo cálculo de juros e multa da parcela (RN-04), sobre
         # uma parcela transitória com o valor e o vencimento da intermediária.
-        juros, multa = Parcela(
+        self.valor_encargos = _encargos_em_centavos(Parcela(
             contrato=it.contrato, valor_atual=it.valor_atual,
             data_vencimento=self.data_vencimento, pago=False,
-        ).calcular_juros_multa(hoje)
-        self.valor_encargos = juros + multa
+        ), hoje)
         self.total_devido = self.valor_atual + self.valor_encargos
 
     def get_status_boleto_display(self):
@@ -3706,8 +3716,8 @@ class _CarteiraEmAberto:
             'contrato__percentual_multa', 'contrato__percentual_juros_mora',
         )
         for p in qs.iterator(chunk_size=2000):
-            juros, multa = p.calcular_juros_multa(self.hoje)
-            _somar(_faixa_atraso(p.data_vencimento, self.hoje), p.valor_atual, juros + multa)
+            _somar(_faixa_atraso(p.data_vencimento, self.hoje), p.valor_atual,
+                   _encargos_em_centavos(p, self.hoje))
         for r in inters:
             _somar(_faixa_atraso(r.data_vencimento, self.hoje), r.valor_atual, r.valor_encargos)
         self._vencidas = res
@@ -3728,8 +3738,7 @@ class _CarteiraEmAberto:
             r.bucket = _faixa_atraso(r.data_vencimento, self.hoje)
             if not getattr(r, 'eh_intermediaria_sem_parcela', False):
                 # Decisão 7: a linha mostra o mesmo valor que soma na faixa.
-                juros, multa = r.calcular_juros_multa(self.hoje)
-                r.valor_encargos = juros + multa
+                r.valor_encargos = _encargos_em_centavos(r, self.hoje)
                 r.total_devido = r.valor_atual + r.valor_encargos
             lista.append(r)
         return lista, total

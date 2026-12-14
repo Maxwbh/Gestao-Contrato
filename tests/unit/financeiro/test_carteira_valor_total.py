@@ -62,8 +62,12 @@ class TestCarteiraValorTotal:
                                   kwargs={'hid': encode_id(p.pk)})).json()
         juros, multa = p.calcular_juros_multa(hoje)
         assert multa == Decimal('20.00')
-        esperado = Decimal('1000.00') + juros + multa
-        assert float(esperado) == pytest.approx(enc['valor_total'])
+        # Juros e multa arredondados a centavos, como no pagamento.
+        from decimal import ROUND_HALF_UP
+        cent = Decimal('0.01')
+        esperado = (Decimal('1000.00') + juros.quantize(cent, rounding=ROUND_HALF_UP)
+                    + multa.quantize(cent, rounding=ROUND_HALF_UP))
+        assert float(esperado) == pytest.approx(enc['valor_total'], abs=0.005)
         assert esperado > Decimal('1000.00')
 
         ctx = _painel(cliente, contrato).context
