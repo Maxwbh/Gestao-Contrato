@@ -633,6 +633,32 @@ class Parcela(TimeStampedModel):
 
         return juros, multa
 
+    def composicao_pagamento(self, data_pagamento):
+        """
+        HU-04: composição do valor devido para um pagamento na data informada.
+
+        É a mesma conta usada na gravação do pagamento manual (juros e multa de
+        `calcular_juros_multa`, desconto já concedido na parcela), arredondada a
+        centavos como o banco grava. A prévia da tela e a gravação usam este
+        método, para que o operador veja exatamente o que será registrado.
+        """
+        from decimal import ROUND_HALF_UP
+        centavo = Decimal('0.01')
+        juros, multa = self.calcular_juros_multa(data_pagamento)
+        juros = Decimal(juros).quantize(centavo, rounding=ROUND_HALF_UP)
+        multa = Decimal(multa).quantize(centavo, rounding=ROUND_HALF_UP)
+        desconto = Decimal(self.valor_desconto or 0).quantize(centavo, rounding=ROUND_HALF_UP)
+        valor_atual = Decimal(self.valor_atual).quantize(centavo, rounding=ROUND_HALF_UP)
+        return {
+            'data_pagamento': data_pagamento,
+            'valor_original': self.valor_original,
+            'valor_atual': valor_atual,
+            'juros': juros,
+            'multa': multa,
+            'desconto': desconto,
+            'total_devido': valor_atual + juros + multa - desconto,
+        }
+
     def atualizar_juros_multa(self):
         """Atualiza os valores de juros e multa da parcela"""
         if not self.pago:
