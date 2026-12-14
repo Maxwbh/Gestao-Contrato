@@ -276,6 +276,36 @@
         el.classList.remove('d-none');
     }
 
+    // HU-14 / D15: prévia do recálculo das parcelas antes de gravar.
+    // Pede a prévia ao servidor (nada é gravado) e, se alguma parcela mudar,
+    // mostra o resumo e só segue com a confirmação do usuário.
+    function brl(v) {
+        return 'R$ ' + Number(v).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+    function confirmarRecalculo(url, body) {
+        return postJSON(url, Object.assign({}, body || {}, { previa: true })).then(d => {
+            if (!d.sucesso) return d;  // erro de validação: devolve para quem chamou
+            const r = d.recalculo;
+            if (!d.recalcula || !r || !r.qtd_alteradas) return null;
+            const alteradas = r.parcelas.filter(p => p.altera);
+            const linhas = alteradas.slice(0, 15).map(p =>
+                `Parcela ${p.numero_parcela} (ciclo ${p.ciclo_reajuste}, ${p.situacao_display.split(' — ')[0].toLowerCase()}): `
+                + `${brl(p.valor_atual)} → ${brl(p.valor_novo)}`
+                + (p.precisa_atualizacao_bancaria ? ' [boleto emitido]' : ''));
+            if (alteradas.length > 15) linhas.push(`... e mais ${alteradas.length - 15} parcela(s).`);
+            let msg = `As parcelas do contrato serão recalculadas. ${r.qtd_alteradas} parcela(s) mudam de valor `
+                + '(parcelas pagas ficam como estão e os reajustes já aplicados são mantidos):\n\n'
+                + linhas.join('\n');
+            if (r.qtd_atualizacao_bancaria) {
+                msg += `\n\nAtenção: ${r.qtd_atualizacao_bancaria} parcela(s) com boleto emitido mudam de valor `
+                    + `(${r.parcelas_atualizacao_bancaria.join(', ')}). O boleto não é alterado no banco automaticamente: `
+                    + 'atualize ou reemita depois.';
+            }
+            msg += '\n\nConfirmar?';
+            return confirm(msg) ? null : { cancelado: true };
+        });
+    }
+
     const modalInter = new bootstrap.Modal(document.getElementById('modalIntermediaria'));
     const modalPagar = new bootstrap.Modal(document.getElementById('modalPagarInter'));
 
@@ -313,10 +343,17 @@
 
         lock(this, 'Salvando...');
         const url = id ? `/contratos/intermediarias/${id}/atualizar/` : URL_CRIAR;
-        postJSON(url, { mes_vencimento: mes, valor: valor, observacoes: document.getElementById('interObs').value })
+        const corpo = { mes_vencimento: mes, valor: valor, observacoes: document.getElementById('interObs').value };
+        confirmarRecalculo(url, corpo)
+            .then(previa => {
+                if (previa) return previa;  // erro da prévia ou cancelado pelo usuário
+                return postJSON(url, corpo);
+            })
             .then(data => {
+                if (data.cancelado) { unlock(this); return; }
                 if (data.sucesso) {
-                    notify(data.mensagem || 'Intermediária salva.', 'success');
+                    if (data.recalculo && data.recalculo.qtd_atualizacao_bancaria) alert(data.mensagem);
+                    else notify(data.mensagem || 'Intermediária salva.', 'success');
                     setTimeout(() => location.reload(), 900);
                 } else {
                     unlock(this);
@@ -368,10 +405,14 @@
         btn.addEventListener('click', () => {
             if (!confirm('Excluir a intermediária #' + btn.dataset.seq + '? As parcelas do contrato serão recalculadas se necessário.')) return;
             lock(btn, '');
-            postJSON(`/contratos/intermediarias/${btn.dataset.interId}/excluir/`)
+            const urlExcluir = `/contratos/intermediarias/${btn.dataset.interId}/excluir/`;
+            confirmarRecalculo(urlExcluir)
+                .then(previa => previa || postJSON(urlExcluir))
                 .then(d => {
+                    if (d.cancelado) { unlock(btn); return; }
                     if (d.sucesso) {
-                        notify(d.mensagem || 'Intermediária excluída.', 'success');
+                        if (d.recalculo && d.recalculo.qtd_atualizacao_bancaria) alert(d.mensagem);
+                    else notify(d.mensagem || 'Intermediária excluída.', 'success');
                         setTimeout(() => location.reload(), 900);
                     } else {
                         unlock(btn);

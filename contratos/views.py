@@ -1699,21 +1699,56 @@ class IntermediariasDetailView(LoginRequiredMixin, HashidMixin, TenantMixin, Det
         return context
 
 
-def _recalcular_se_necessario(contrato):
+def _recalcular_se_necessario(contrato, previa=False):
     """
     Recalcula amortização das parcelas NORMAL quando intermediarias_reduzem_pmt=True.
 
     Replica a lógica do wizard: base_pv = valor_financiado − Σ(valor de todas as
     intermediárias, pagas ou não), garantindo que mudanças posteriores nas
     intermediárias se reflitam nas parcelas mensais.
+
+    Com `previa=True` devolve a prévia do recálculo sem gravar nas parcelas.
+    Retorna o resumo do recálculo (ver Contrato.previa_recalculo_amortizacao)
+    ou None quando o contrato não reduz o PMT pelas intermediárias.
     """
     if not contrato.intermediarias_reduzem_pmt:
-        return
+        return None
     soma = contrato.intermediarias.aggregate(
         total=Sum('valor')
     )['total'] or Decimal('0')
     base_pv = max(contrato.valor_financiado - soma, Decimal('0.01'))
-    contrato.recalcular_amortizacao(base_pv=base_pv)
+    if previa:
+        return contrato.previa_recalculo_amortizacao(base_pv=base_pv)
+    return contrato.recalcular_amortizacao(base_pv=base_pv)
+
+
+def _quer_previa(data):
+    """HU-14 / D15: `previa=true` no corpo pede só a prévia do recálculo."""
+    return str(data.get('previa', '')).lower() in ('true', '1', 'on')
+
+
+def _resposta_previa(recalculo):
+    """
+    Resposta JSON da prévia do recálculo das parcelas (nada foi gravado).
+    `recalcula` é False quando o contrato não reduz o PMT pelas intermediárias.
+    """
+    return JsonResponse({
+        'sucesso': True,
+        'previa': True,
+        'recalcula': recalculo is not None,
+        'recalculo': recalculo,
+    })
+
+
+def _mensagem_recalculo(mensagem, recalculo):
+    """Acrescenta à mensagem o aviso de boletos que precisam de atualização bancária."""
+    if recalculo and recalculo.get('parcelas_atualizacao_bancaria'):
+        nums = ', '.join(str(n) for n in recalculo['parcelas_atualizacao_bancaria'])
+        mensagem += (
+            f'. Atenção: as parcelas {nums} têm boleto emitido e mudaram de valor — '
+            'atualize ou reemita esses boletos no banco.'
+        )
+    return mensagem
 
 
 def _erro_validacao(e):
@@ -1770,14 +1805,22 @@ def criar_intermediaria(request, contrato_hid):
                 transaction.set_rollback(True)
                 return JsonResponse({'sucesso': False, 'erro': validacao['erro']}, status=400)
 
+            # HU-14 / D15: prévia — calcula o recálculo e desfaz tudo
+            if _quer_previa(data):
+                recalculo = _recalcular_se_necessario(contrato, previa=True)
+                transaction.set_rollback(True)
+                return _resposta_previa(recalculo)
+
             # Recalcular PMT das parcelas se a flag intermediarias_reduzem_pmt estiver ativa
-            _recalcular_se_necessario(contrato)
+            recalculo = _recalcular_se_necessario(contrato)
 
         return JsonResponse({
             'sucesso': True,
-            'mensagem': f'Prestação intermediária #{proximo_numero} criada com sucesso',
+            'mensagem': _mensagem_recalculo(
+                f'Prestação intermediária #{proximo_numero} criada com sucesso', recalculo),
             'intermediaria_id': intermediaria.id,
-            'numero_sequencial': intermediaria.numero_sequencial
+            'numero_sequencial': intermediaria.numero_sequencial,
+            'recalculo': recalculo,
         })
 
     except ValidationError as e:
@@ -1825,19 +1868,28 @@ def atualizar_intermediaria(request, hid):
         if 'observacoes' in data:
             intermediaria.observacoes = data['observacoes']
 
-        intermediaria.save()
+        with transaction.atomic():
+            intermediaria.save()
 
-        # Sincronizar parcela vinculada se o valor foi alterado e existe parcela
-        if valor_alterado and intermediaria.parcela_vinculada:
-            intermediaria.parcela_vinculada.valor_atual = intermediaria.valor_atual
-            intermediaria.parcela_vinculada.save(update_fields=['valor_atual'])
+            # Sincronizar parcela vinculada se o valor foi alterado e existe parcela
+            if valor_alterado and intermediaria.parcela_vinculada:
+                intermediaria.parcela_vinculada.valor_atual = intermediaria.valor_atual
+                intermediaria.parcela_vinculada.save(update_fields=['valor_atual'])
 
-        # Recalcular PMT das parcelas se a flag intermediarias_reduzem_pmt estiver ativa
-        _recalcular_se_necessario(intermediaria.contrato)
+            # HU-14 / D15: prévia — calcula o recálculo e desfaz tudo
+            if _quer_previa(data):
+                recalculo = _recalcular_se_necessario(intermediaria.contrato, previa=True)
+                transaction.set_rollback(True)
+                return _resposta_previa(recalculo)
+
+            # Recalcular PMT das parcelas se a flag intermediarias_reduzem_pmt estiver ativa
+            recalculo = _recalcular_se_necessario(intermediaria.contrato)
 
         return JsonResponse({
             'sucesso': True,
-            'mensagem': 'Prestação intermediária atualizada com sucesso'
+            'mensagem': _mensagem_recalculo(
+                'Prestação intermediária atualizada com sucesso', recalculo),
+            'recalculo': recalculo,
         })
 
     except Exception as e:
@@ -1871,17 +1923,30 @@ def excluir_intermediaria(request, hid):
         }, status=400)
 
     try:
+        try:
+            data = json.loads(request.body) if request.content_type == 'application/json' else request.POST
+        except ValueError:
+            data = {}
         contrato = intermediaria.contrato
         numero = intermediaria.numero_sequencial
-        intermediaria.delete()
+        with transaction.atomic():
+            intermediaria.delete()
 
-        # Recalcular PMT das parcelas se a flag intermediarias_reduzem_pmt estiver ativa
-        _recalcular_se_necessario(contrato)
+            # HU-14 / D15: prévia — calcula o recálculo e desfaz tudo
+            if _quer_previa(data):
+                recalculo = _recalcular_se_necessario(contrato, previa=True)
+                transaction.set_rollback(True)
+                return _resposta_previa(recalculo)
+
+            # Recalcular PMT das parcelas se a flag intermediarias_reduzem_pmt estiver ativa
+            recalculo = _recalcular_se_necessario(contrato)
 
         return JsonResponse({
             'sucesso': True,
-            'mensagem': f'Prestação intermediária #{numero} excluída com sucesso',
-            'redirect': f'/contratos/{contrato.pk}/intermediarias/'
+            'mensagem': _mensagem_recalculo(
+                f'Prestação intermediária #{numero} excluída com sucesso', recalculo),
+            'redirect': f'/contratos/{contrato.pk}/intermediarias/',
+            'recalculo': recalculo,
         })
 
     except Exception as e:
