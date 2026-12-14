@@ -3824,7 +3824,12 @@ def _conciliacao_saude(request):
     a_vencer = _soma('a_vencer')
     boletos_a_vencer = _soma('a_vencer', so_com_boleto=True)
     vencidas = carteira.vencidas_com_encargos()['vencidas']
-    total_aberto = _soma()
+    # Total da carteira = a vencer + vencidas (estas com juros e multa,
+    # decisão 7), para o total bater com a soma dos dois indicadores.
+    total_aberto = {
+        'qtd': a_vencer['qtd'] + vencidas['qtd'],
+        'valor': a_vencer['valor'] + vencidas['valor'],
+    }
 
     # Aguardando geração (D08/D09): obrigações elegíveis sem boleto da
     # competência, pela MESMA seleção do Passo 1 e da prévia da geração.

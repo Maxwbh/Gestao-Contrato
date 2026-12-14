@@ -100,6 +100,9 @@ class TestCarteiraValorTotal:
         # A vencer continua pelo valor da parcela, sem encargos.
         assert aging['a_vencer']['valor'] == ctx['carteira_a_vencer']['valor']
         assert Decimal('999.00') <= aging['a_vencer']['valor']
+        # Total da carteira = a vencer + vencidas com juros e multa.
+        assert ctx['carteira_valor'] == ctx['carteira_a_vencer']['valor'] + ctx['vencido_valor']
+        assert ctx['carteira_qtd'] == ctx['carteira_a_vencer']['qtd'] + ctx['vencido_qtd']
 
     def test_csv_tem_valor_atual_encargos_e_total(self, cliente, contrato):
         hoje = timezone.localdate()
