@@ -1,7 +1,7 @@
 {% extends 'base.html' %}
 {% load static hashid_tags %}
 
-{% block title %}Arquivos de Retorno - CNAB{% endblock %}
+{% block title %}Respostas do banco{% endblock %}
 
 {% block extra_css %}
 <style>
@@ -20,11 +20,11 @@
 <div class="container-fluid py-4">
     <div class="d-flex justify-content-between align-items-center mb-4">
         <div>
-            <h2><i class="fas fa-file-import me-2"></i>Arquivos de Retorno</h2>
-            <p class="text-muted mb-0">CNAB — arquivos de retorno recebidos do banco</p>
+            <h1 class="h2"><i class="fas fa-file-import me-2" aria-hidden="true"></i>Respostas do banco</h1>
+            <p class="text-muted mb-0">Arquivos de retorno (CNAB) recebidos do banco, com os pagamentos recebidos, as recusas e as divergências de cada um.</p>
         </div>
         <a href="{% url 'financeiro:upload_retorno' %}" class="btn btn-primary">
-            <i class="fas fa-upload me-1"></i> Upload de Retorno
+            <i class="fas fa-upload me-1" aria-hidden="true"></i> Importar resposta do banco
         </a>
     </div>
 
@@ -32,10 +32,10 @@
     <div class="card mb-4">
         <div class="card-body">
             <form method="get" class="row g-3">
-                <div class="col-md-4">
-                    <label class="form-label">Conta Bancária</label>
-                    <select name="conta" class="form-select" onchange="this.form.submit()">
-                        <option value="">Todas as Contas</option>
+                <div class="col-12 col-md-4">
+                    <label class="form-label" for="filtroConta">Conta bancária</label>
+                    <select name="conta" id="filtroConta" class="form-select" onchange="this.form.submit()">
+                        <option value="">Todas as contas</option>
                         {% for conta in contas_bancarias %}
                         <option value="{{ conta.pk }}" {% if filtro_conta == conta.pk|stringformat:"s" %}selected{% endif %}>
                             {{ conta.descricao }} — {{ conta.imobiliaria.nome }}
@@ -43,21 +43,39 @@
                         {% endfor %}
                     </select>
                 </div>
-                <div class="col-md-3">
-                    <label class="form-label">Status</label>
-                    <select name="status" class="form-select" onchange="this.form.submit()">
+                <div class="col-6 col-md-2">
+                    <label class="form-label" for="filtroBanco">Banco</label>
+                    <select name="banco" id="filtroBanco" class="form-select" onchange="this.form.submit()">
                         <option value="">Todos</option>
-                        <option value="PENDENTE"            {% if filtro_status == 'PENDENTE' %}selected{% endif %}>Pendente</option>
+                        {% for cod, rotulo in bancos_opcoes %}
+                        <option value="{{ cod }}" {% if filtro_banco == cod %}selected{% endif %}>{{ rotulo }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col-6 col-md-2">
+                    <label class="form-label" for="filtroStatus">Status</label>
+                    <select name="status" id="filtroStatus" class="form-select" onchange="this.form.submit()">
+                        <option value="">Todos</option>
+                        <option value="PENDENTE"            {% if filtro_status == 'PENDENTE' %}selected{% endif %}>Não processado</option>
                         <option value="PROCESSADO"          {% if filtro_status == 'PROCESSADO' %}selected{% endif %}>Processado</option>
-                        <option value="PROCESSADO_PARCIAL"  {% if filtro_status == 'PROCESSADO_PARCIAL' %}selected{% endif %}>Processado Parcialmente</option>
+                        <option value="PROCESSADO_PARCIAL"  {% if filtro_status == 'PROCESSADO_PARCIAL' %}selected{% endif %}>Com pendências</option>
                         <option value="ERRO"                {% if filtro_status == 'ERRO' %}selected{% endif %}>Erro</option>
                     </select>
                 </div>
-                <div class="col-md-2 d-flex align-items-end">
+                <div class="col-6 col-md-2">
+                    <label class="form-label" for="filtroPendencia">Pendência</label>
+                    <select name="pendencia" id="filtroPendencia" class="form-select" onchange="this.form.submit()">
+                        <option value="">Todas</option>
+                        <option value="recusas" {% if filtro_pendencia == 'recusas' %}selected{% endif %}>Com recusas</option>
+                        <option value="divergencias" {% if filtro_pendencia == 'divergencias' %}selected{% endif %}>Com divergências</option>
+                    </select>
+                </div>
+                <div class="col-6 col-md-2 d-flex align-items-end">
                     <a href="{% url 'financeiro:listar_retornos' %}" class="btn btn-secondary w-100">
-                        <i class="fas fa-times me-1"></i> Limpar
+                        <i class="fas fa-times me-1" aria-hidden="true"></i> Limpar filtros
                     </a>
                 </div>
+                <noscript><div class="col-12"><button type="submit" class="btn btn-primary">Filtrar</button></div></noscript>
             </form>
         </div>
     </div>
@@ -66,16 +84,16 @@
     <div class="card">
         <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
             <div>
-                <strong>Retornos CNAB</strong>
-                <span class="badge bg-secondary ms-2">{{ arquivos|length }} registro(s)</span>
+                <strong>Respostas do banco</strong>
+                <span class="badge bg-secondary ms-2">{{ paginator.count }} arquivo(s){% if filtros_ativos %} com os filtros{% endif %}</span>
             </div>
             <div class="d-flex align-items-center gap-2">
-                <i class="fas fa-search text-muted"></i>
-                <input type="text" id="gridQuickFilter" class="form-control form-control-sm"
+                <i class="fas fa-search text-muted" aria-hidden="true"></i>
+                <input type="text" id="gridQuickFilter" class="form-control form-control-sm" aria-label="Busca rápida nesta página"
                        placeholder="Busca rápida..." style="width: 200px;"
                        oninput="if(window.retornosGridApi) window.retornosGridApi.setGridOption('quickFilterText', this.value)">
                 <button type="button" class="btn btn-sm btn-outline-success" title="Exportar CSV"
-                        onclick="window.retornosGridApi && window.retornosGridApi.exportDataAsCsv({fileName:'retornos.csv'})">
+                        onclick="window.retornosGridApi && window.retornosGridApi.exportDataAsCsv({fileName:'respostas_do_banco.csv', processCellCallback: p => (p.column.getColId() === 'pk' ? '' : (p.column.getColId() === 'status' ? statusRotulo(p.value) : p.value))})">
                     <i class="fas fa-file-csv me-1"></i>CSV
                 </button>
             </div>
@@ -99,6 +117,10 @@ const retornosRowData = [
     hid: "{{ arquivo.pk|hashid }}",
     nome_arquivo: "{{ arquivo.nome_arquivo|escapejs }}",
     conta: "{{ arquivo.conta_bancaria.descricao|escapejs }}",
+    banco: "{{ arquivo.conta_bancaria.banco_nome|escapejs }}",
+    pagamentos: {{ arquivo.n_pagamentos|default:0 }},
+    recusados: {{ arquivo.n_recusados|default:0 }},
+    divergencias: {{ arquivo.n_divergencias|default:0 }},
     imobiliaria: "{{ arquivo.conta_bancaria.imobiliaria.nome|escapejs }}",
     layout: "{{ arquivo.layout|escapejs }}",
     registros_processados: {{ arquivo.registros_processados|default:0 }},
@@ -112,21 +134,36 @@ const retornosRowData = [
 {% endfor %}
 ];
 
+const STATUS_ROTULO = {
+    'PENDENTE': 'Não processado',
+    'PROCESSADO': 'Processado',
+    'PROCESSADO_PARCIAL': 'Com pendências',
+    'ERRO': 'Erro',
+};
+function statusRotulo(v) { return STATUS_ROTULO[v] || v; }
 function statusRetornoRenderer(params) {
-    const m = {
-        'PENDENTE':           '<span class="badge bg-warning text-dark">Pendente</span>',
-        'PROCESSADO':         '<span class="badge bg-success">Processado</span>',
-        'PROCESSADO_PARCIAL': '<span class="badge bg-info">Parcial</span>',
-        'ERRO':               '<span class="badge bg-danger">Erro</span>',
+    const cor = {
+        'PENDENTE': 'bg-warning text-dark',
+        'PROCESSADO': 'bg-success',
+        'PROCESSADO_PARCIAL': 'bg-info text-dark',
+        'ERRO': 'bg-danger',
+    }[params.value] || 'bg-secondary';
+    return `<span class="badge ${cor}">${statusRotulo(params.value)}</span>`;
+}
+
+function contadorRenderer(cor, situacao) {
+    return function (params) {
+        if (!params.value) return '<span class="text-muted">0</span>';
+        return `<a href="/financeiro/cnab/retorno/${params.data.hid}/?situacao=${situacao}" class="fw-bold ${cor}"
+                   title="Abrir só estes registros">${params.value}</a>`;
     };
-    return m[params.value] || '<span class="badge bg-secondary">—</span>';
 }
 
 function registrosRenderer(params) {
     const d = params.data;
-    let html = `${d.registros_processados}/${d.total_registros}`;
+    let html = `${d.registros_processados} de ${d.total_registros} aplicados`;
     if (d.registros_erro > 0) {
-        html += `<br><small class="text-danger">${d.registros_erro} erros</small>`;
+        html += `<br><small class="text-danger">${d.registros_erro} não aplicado(s)</small>`;
     }
     return html;
 }
@@ -134,8 +171,8 @@ function registrosRenderer(params) {
 function acoesRetornoRenderer(params) {
     const d = params.data;
     return `<div class="ag-grid-actions">
-        <a href="/financeiro/cnab/retorno/${d.hid}/" class="btn btn-sm btn-outline-primary" title="Detalhes"><i class="fas fa-eye"></i></a>
-        <a href="/financeiro/cnab/retorno/${d.hid}/download/" class="btn btn-sm btn-outline-success" title="Download"><i class="fas fa-download"></i></a>
+        <a href="/financeiro/cnab/retorno/${d.hid}/" class="btn btn-sm btn-outline-primary" title="Ver registros" aria-label="Ver registros de ${d.nome_arquivo}"><i class="fas fa-eye" aria-hidden="true"></i></a>
+        <a href="/financeiro/cnab/retorno/${d.hid}/download/" class="btn btn-sm btn-outline-success" title="Baixar arquivo" aria-label="Baixar ${d.nome_arquivo}"><i class="fas fa-download" aria-hidden="true"></i></a>
     </div>`;
 }
 
@@ -147,13 +184,19 @@ document.addEventListener('DOMContentLoaded', function() {
                 { headerName: 'Arquivo', field: 'nome_arquivo', filter: 'agTextColumnFilter', minWidth: 200,
                   cellRenderer: p => `<a href="/financeiro/cnab/retorno/${p.data.hid}/"><strong>${p.value}</strong></a>` },
                 { headerName: 'Conta / Imobiliária', field: 'conta', filter: 'agTextColumnFilter', minWidth: 180,
-                  cellRenderer: p => `${p.value}<br><small class="text-muted">${p.data.imobiliaria}</small>` },
+                  cellRenderer: p => `${p.value}<br><small class="text-muted">${p.data.banco} · ${p.data.imobiliaria}</small>` },
                 { headerName: 'Layout', field: 'layout', filter: 'agTextColumnFilter', minWidth: 90 },
                 { headerName: 'Registros', field: 'total_registros', filter: 'agNumberColumnFilter', minWidth: 110,
                   cellRenderer: registrosRenderer },
-                { headerName: 'Valor Pago', field: 'valor_total_pago', filter: 'agNumberColumnFilter', minWidth: 120, type: 'numericColumn',
+                { headerName: 'Pagamentos recebidos', field: 'pagamentos', filter: 'agNumberColumnFilter', minWidth: 120,
+                  cellRenderer: contadorRenderer('text-success', 'PAGAMENTO_RECEBIDO') },
+                { headerName: 'Recusas', field: 'recusados', filter: 'agNumberColumnFilter', minWidth: 100,
+                  cellRenderer: contadorRenderer('text-danger', 'RECUSADO') },
+                { headerName: 'Divergências', field: 'divergencias', filter: 'agNumberColumnFilter', minWidth: 110,
+                  cellRenderer: contadorRenderer('text-warning-emphasis', 'AGUARDANDO_ESCOLHA') },
+                { headerName: 'Valor recebido', field: 'valor_total_pago', filter: 'agNumberColumnFilter', minWidth: 120, type: 'numericColumn',
                   cellRenderer: p => 'R$ ' + parseFloat(p.value).toLocaleString('pt-BR', {minimumFractionDigits:2}) },
-                { headerName: 'Data Upload', field: 'data_upload', filter: 'agDateColumnFilter', minWidth: 140,
+                { headerName: 'Importado em', field: 'data_upload', filter: 'agDateColumnFilter', minWidth: 140,
                   cellRenderer: p => p.data.data_upload_fmt, sort: 'desc' },
                 { headerName: 'Status', field: 'status', filter: 'agTextColumnFilter', minWidth: 130,
                   cellRenderer: statusRetornoRenderer },

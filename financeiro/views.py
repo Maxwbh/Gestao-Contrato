@@ -2620,25 +2620,16 @@ def retorno_painel(request):
     if imobiliaria_id:
         retornos_qs = retornos_qs.filter(conta_bancaria__imobiliaria_id=imobiliaria_id)
 
-    # KPIs
-    from django.db.models import Sum as _Sum
-    agg = retornos_qs.aggregate(
-        liq=_Sum('registros_processados'),
-        tot=_Sum('total_registros'),
-        vlr=_Sum('valor_total_pago'),
-    )
+    # KPIs — mesma contagem da lista, da exportação e dos totais do arquivo
+    from .services.retorno_situacao import anotar_contadores, contar_situacoes
+    contagem = contar_situacoes(ItemRetorno.objects.filter(arquivo_retorno__in=retornos_qs))
     kpi_total_processados = retornos_qs.count()
-    kpi_boletos_liquidados = agg['liq'] or 0
-    kpi_total_registros = agg['tot'] or 0
-    kpi_taxa_sucesso = (
-        round(kpi_boletos_liquidados / kpi_total_registros * 100)
-        if kpi_total_registros > 0 else 0
-    )
-    kpi_valor_total_pago = agg['vlr'] or Decimal('0.00')
-    kpi_rejeicoes = ItemRetorno.objects.filter(
-        arquivo_retorno__in=retornos_qs,
-        tipo_ocorrencia='REJEICAO',
-    ).count()
+    kpi_boletos_liquidados = contagem['PAGAMENTO_RECEBIDO']
+    kpi_taxa_sucesso = contagem['percentual_sem_pendencia']
+    kpi_valor_total_pago = contagem['valor_recebido']
+    kpi_rejeicoes = contagem['RECUSADO']
+    kpi_divergencias = contagem['AGUARDANDO_ESCOLHA']
+    kpi_pendencias = contagem['pendencias']
 
     # Contas com remessas ENVIADO (elegíveis para receber retorno)
     contas_enviadas_ids = ArquivoRemessa.objects.filter(
@@ -2654,9 +2645,9 @@ def retorno_painel(request):
     ).select_related('imobiliaria').order_by('imobiliaria__nome', 'banco')
 
     # Histórico de retornos
-    historico = retornos_qs.select_related(
+    historico = anotar_contadores(retornos_qs.select_related(
         'conta_bancaria', 'conta_bancaria__imobiliaria', 'processado_por'
-    ).order_by('-data_upload')[:30]
+    )).order_by('-data_upload')[:30]
 
     context = {
         'kpi_total_processados': kpi_total_processados,
@@ -2664,6 +2655,9 @@ def retorno_painel(request):
         'kpi_taxa_sucesso': kpi_taxa_sucesso,
         'kpi_valor_total_pago': kpi_valor_total_pago,
         'kpi_rejeicoes': kpi_rejeicoes,
+        'kpi_divergencias': kpi_divergencias,
+        'kpi_pendencias': kpi_pendencias,
+        'kpi_total_registros': contagem['total'],
         'contas_com_enviado': contas_com_enviado,
         'historico': historico,
         'imobiliarias': imobs.order_by('nome'),
@@ -2709,7 +2703,8 @@ def remessa_painel_retorno_upload(request):
         if not resultado.get('sucesso'):
             return JsonResponse({'erro': resultado.get('erro', 'Erro ao processar retorno.')}, status=400)
 
-        rejeicoes = arquivo_retorno.itens.filter(tipo_ocorrencia='REJEICAO').count()
+        from .services.retorno_situacao import contar_situacoes
+        contagem = contar_situacoes(arquivo_retorno.itens.all())
 
         return JsonResponse({
             'sucesso': True,
@@ -2717,7 +2712,9 @@ def remessa_painel_retorno_upload(request):
             'total_registros': resultado['total_registros'],
             'registros_processados': resultado['registros_processados'],
             'registros_erro': resultado['registros_erro'],
-            'rejeicoes': rejeicoes,
+            'pagamentos_recebidos': contagem['PAGAMENTO_RECEBIDO'],
+            'rejeicoes': contagem['RECUSADO'],
+            'divergencias': contagem['AGUARDANDO_ESCOLHA'],
             'valor_total_pago': str(resultado['valor_total_pago']),
             'detalhe_url': reverse('financeiro:detalhe_retorno', kwargs={'hid': _encode_id(arquivo_retorno.pk)}),
         })
@@ -3846,26 +3843,45 @@ def dashboard_conciliacao(request):
 
 @login_required
 def listar_arquivos_retorno(request):
-    """Lista todos os arquivos de retorno"""
+    """
+    Lista os arquivos de resposta do banco (retorno CNAB), com filtro por conta,
+    banco, status e pendência, e o contador de recusas e divergências de cada um.
+    """
     from .models import ArquivoRetorno
+    from .services import bancos as _bancos
+    from .services.retorno_situacao import anotar_contadores
 
     imobs = _imobs_para_usuario(request.user)
-    arquivos = ArquivoRetorno.objects.select_related(
+    arquivos = anotar_contadores(ArquivoRetorno.objects.select_related(
         'conta_bancaria', 'conta_bancaria__imobiliaria', 'processado_por'
     ).filter(
         conta_bancaria__imobiliaria__in=imobs
-    ).order_by('-data_upload')
+    )).order_by('-data_upload')
 
     # Filtros
-    conta_id = request.GET.get('conta')
-    status = request.GET.get('status')
+    conta_id = (request.GET.get('conta') or '').strip()
+    banco = (request.GET.get('banco') or '').strip()
+    status = (request.GET.get('status') or '').strip()
+    pendencia = (request.GET.get('pendencia') or '').strip()
 
-    if conta_id:
-        arquivos = arquivos.filter(conta_bancaria_id=conta_id)
+    if conta_id.isdigit():
+        arquivos = arquivos.filter(conta_bancaria_id=int(conta_id))
+    if banco:
+        arquivos = arquivos.filter(conta_bancaria__banco=banco)
     if status:
         arquivos = arquivos.filter(status=status)
+    if pendencia == 'recusas':
+        arquivos = arquivos.filter(n_recusados__gt=0)
+    elif pendencia == 'divergencias':
+        arquivos = arquivos.filter(n_divergencias__gt=0)
 
-    contas = ContaBancaria.objects.filter(ativo=True, imobiliaria__in=imobs).select_related('imobiliaria')
+    contas = ContaBancaria.objects.filter(
+        imobiliaria__in=imobs, arquivos_retorno__isnull=False,
+    ).select_related('imobiliaria').distinct().order_by('imobiliaria__nome', 'banco', 'descricao')
+    bancos_disponiveis = sorted(
+        {c.banco for c in contas if c.banco},
+    )
+    bancos_opcoes = [(cod, f'{cod} — {_bancos.nome(cod)}') for cod in bancos_disponiveis]
 
     per_page = request.GET.get('per_page', '25')
     try:
@@ -3882,8 +3898,12 @@ def listar_arquivos_retorno(request):
         'paginator': paginator,
         'is_paginated': paginator.num_pages > 1,
         'contas_bancarias': contas,
+        'bancos_opcoes': bancos_opcoes,
         'filtro_conta': conta_id,
+        'filtro_banco': banco,
         'filtro_status': status,
+        'filtro_pendencia': pendencia,
+        'filtros_ativos': bool(conta_id or banco or status or pendencia),
     }
     return render(request, 'financeiro/cnab/listar_retornos.html', context)
 
@@ -3907,19 +3927,31 @@ def detalhe_arquivo_retorno(request, hid):
     )
     verificar_acesso_tenant(request, arquivo.conta_bancaria.imobiliaria)
 
-    # Agrupar itens por tipo de ocorrencia
-    itens_por_tipo = {}
-    for item in arquivo.itens.all():
-        tipo = item.tipo_ocorrencia
-        if tipo not in itens_por_tipo:
-            itens_por_tipo[tipo] = []
-        itens_por_tipo[tipo].append(item)
+    from .services.retorno_situacao import SITUACOES, contar_situacoes, orientar_item
+
+    # Situação de cada registro, com o motivo e a ação indicada
+    todos = list(arquivo.itens.all())
+    registros = [(item, orientar_item(item)) for item in todos]
+    contagem = contar_situacoes(arquivo.itens.all())
+    situacao = (request.GET.get('situacao') or '').strip().upper()
+    if situacao not in SITUACOES:
+        situacao = ''
+    if situacao:
+        registros = [(i, o) for i, o in registros if o['situacao'] == situacao]
+    filtros_situacao = [
+        {'chave': k, 'rotulo': v['rotulo'], 'cor': v['cor'], 'icone': v['icone'], 'quantidade': contagem[k]}
+        for k, v in SITUACOES.items() if contagem[k]
+    ]
 
     context = {
         'arquivo': arquivo,
-        'itens': arquivo.itens.all(),
-        'itens_por_tipo': itens_por_tipo,
-        'itens_aguardando_conciliacao': [i for i in arquivo.itens.all() if i.aguardando_conciliacao],
+        'itens': todos,
+        'registros': registros,
+        'contagem': contagem,
+        'filtros_situacao': filtros_situacao,
+        'filtro_situacao': situacao,
+        'filtro_situacao_rotulo': SITUACOES[situacao]['rotulo'] if situacao else '',
+        'itens_aguardando_conciliacao': [i for i in todos if i.aguardando_conciliacao],
     }
     return render(request, 'financeiro/cnab/detalhe_retorno.html', context)
 
@@ -4042,7 +4074,7 @@ def processar_arquivo_retorno(request, hid):
     if not arquivo.pode_reprocessar:
         return JsonResponse({
             'sucesso': False,
-            'erro': 'Este arquivo ja foi processado e nao pode ser reprocessado'
+            'erro': 'Todos os registros deste arquivo já foram processados. Nada foi alterado.'
         }, status=400)
 
     try:
@@ -4050,9 +4082,20 @@ def processar_arquivo_retorno(request, hid):
         resultado = service.processar_retorno(arquivo, request.user)
 
         if resultado.get('sucesso'):
+            from .services.retorno_situacao import contar_situacoes
+            contagem = contar_situacoes(arquivo.itens.all())
+            if resultado.get('registros_erro'):
+                mensagem = (f'{resultado.get("registros_processados")} registro(s) aplicados. '
+                            f'{resultado.get("registros_erro")} continuam pendentes: veja o que fazer '
+                            f'em cada um.')
+            else:
+                mensagem = 'Todos os registros foram aplicados.'
             return JsonResponse({
                 'sucesso': True,
-                'mensagem': 'Arquivo processado com sucesso',
+                'mensagem': mensagem,
+                'pagamentos_recebidos': contagem['PAGAMENTO_RECEBIDO'],
+                'rejeicoes': contagem['RECUSADO'],
+                'divergencias': contagem['AGUARDANDO_ESCOLHA'],
                 'total_registros': resultado.get('total_registros'),
                 'registros_processados': resultado.get('registros_processados'),
                 'registros_erro': resultado.get('registros_erro'),
@@ -8455,8 +8498,11 @@ def api_cnab_boletos_disponiveis(request):
 def api_cnab_retorno_listar(request):
     """API para listar retornos CNAB. GET /api/cnab/retornos/"""
     from .models import ArquivoRetorno
+    from .services.retorno_situacao import anotar_contadores
 
-    qs = ArquivoRetorno.objects.select_related('conta_bancaria').order_by('-data_upload')
+    qs = anotar_contadores(ArquivoRetorno.objects.select_related('conta_bancaria').filter(
+        conta_bancaria__imobiliaria__in=_imobs_para_usuario(request.user),
+    )).order_by('-data_upload')
 
     if request.GET.get('conta_bancaria_id'):
         qs = qs.filter(conta_bancaria_id=request.GET['conta_bancaria_id'])
@@ -8475,6 +8521,9 @@ def api_cnab_retorno_listar(request):
         'id': a.id, 'nome_arquivo': a.nome_arquivo, 'layout': a.layout, 'status': a.status,
         'data_upload': a.data_upload.isoformat() if a.data_upload else None,
         'total_registros': a.total_registros, 'registros_processados': a.registros_processados,
+        'registros_erro': a.registros_erro,
+        'pagamentos_recebidos': a.n_pagamentos, 'recusados': a.n_recusados,
+        'divergencias': a.n_divergencias,
         'valor_total_pago': float(a.valor_total_pago),
     } for a in arquivos]
 
@@ -8485,12 +8534,16 @@ def api_cnab_retorno_listar(request):
 def api_cnab_retorno_detalhe(request, retorno_id):
     """API para detalhes de retorno. GET /api/cnab/retornos/{id}/"""
     from .models import ArquivoRetorno
+    from .services.retorno_situacao import contar_situacoes, situacao_item
 
     arq = get_object_or_404(ArquivoRetorno.objects.select_related('conta_bancaria').prefetch_related('itens'), pk=retorno_id)
 
     itens = [{'id': i.id, 'nosso_numero': i.nosso_numero, 'codigo_ocorrencia': i.codigo_ocorrencia,
-              'tipo_ocorrencia': i.tipo_ocorrencia, 'valor_pago': float(i.valor_pago) if i.valor_pago else None,
+              'tipo_ocorrencia': i.tipo_ocorrencia, 'situacao': situacao_item(i),
+              'motivo_ocorrencia': i.motivo_ocorrencia,
+              'valor_pago': float(i.valor_pago) if i.valor_pago else None,
               'data_credito': i.data_credito.strftime('%Y-%m-%d') if i.data_credito else None, 'processado': i.processado} for i in arq.itens.all()]
+    contagem = contar_situacoes(arq.itens.all())
 
     return JsonResponse({
         'sucesso': True,
@@ -8498,6 +8551,8 @@ def api_cnab_retorno_detalhe(request, retorno_id):
             'id': arq.id, 'nome_arquivo': arq.nome_arquivo, 'layout': arq.layout, 'status': arq.status,
             'total_registros': arq.total_registros, 'registros_processados': arq.registros_processados,
             'registros_erro': arq.registros_erro, 'valor_total_pago': float(arq.valor_total_pago),
+            'pagamentos_recebidos': contagem['PAGAMENTO_RECEBIDO'], 'recusados': contagem['RECUSADO'],
+            'divergencias': contagem['AGUARDANDO_ESCOLHA'],
         },
         'itens': itens
     })

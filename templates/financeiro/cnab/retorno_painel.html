@@ -1,7 +1,7 @@
 {% extends 'base.html' %}
 {% load static hashid_tags %}
 
-{% block title %}Processamento de Retorno Bancário{% endblock %}
+{% block title %}Resposta do banco{% endblock %}
 
 {% block extra_css %}
 <style>
@@ -29,20 +29,20 @@
     <!-- Cabeçalho -->
     <div class="d-flex flex-wrap justify-content-between align-items-end mb-4 gap-2">
         <div>
-            <div class="small text-muted mb-1">Financeiro / <a href="{% url 'financeiro:cobranca_hub' %}">Cobrança do Mês</a> / <a href="{% url 'financeiro:remessa_painel' %}">Remessa</a> / Retorno Bancário</div>
-            <h2 class="h4 fw-bold mb-0">Processamento de Retorno Bancário</h2>
-            <p class="text-muted small mb-0 mt-1">Gerencie a liquidação de boletos e conciliação financeira automatizada.</p>
+            <div class="small text-muted mb-1">Financeiro / <a href="{% url 'financeiro:cobranca_hub' %}">Cobrança do Mês</a> / <a href="{% url 'financeiro:remessa_painel' %}">Remessa</a> / Resposta do banco</div>
+            <h1 class="h4 fw-bold mb-0">Resposta do banco</h1>
+            <p class="text-muted small mb-0 mt-1">Importe o arquivo de retorno (CNAB) que o banco devolve e confira os pagamentos recebidos, as recusas e as divergências.</p>
         </div>
         <div class="d-flex gap-2 align-items-center">
             <!-- Filtro imobiliária + mês (consistente com Remessa/Boletos) -->
             <form method="get" class="d-flex gap-2 align-items-center">
-                <select name="imobiliaria" class="form-select form-select-sm" style="width:auto" onchange="this.form.submit()">
+                <select name="imobiliaria" class="form-select form-select-sm" style="width:auto" onchange="this.form.submit()" aria-label="Imobiliária">
                     <option value="">Todas as Imobiliárias</option>
                     {% for imob in imobiliarias %}
                     <option value="{{ imob.id }}" {% if filtro_imobiliaria == imob.id|stringformat:'s' %}selected{% endif %}>{{ imob.nome }}</option>
                     {% endfor %}
                 </select>
-                <select name="mes" class="form-select form-select-sm" style="width:auto" onchange="this.form.submit()">
+                <select name="mes" class="form-select form-select-sm" style="width:auto" onchange="this.form.submit()" aria-label="Mês">
                     <option value="1" {% if filtro_mes == 1 %}selected{% endif %}>Janeiro</option>
                     <option value="2" {% if filtro_mes == 2 %}selected{% endif %}>Fevereiro</option>
                     <option value="3" {% if filtro_mes == 3 %}selected{% endif %}>Março</option>
@@ -56,7 +56,7 @@
                     <option value="11" {% if filtro_mes == 11 %}selected{% endif %}>Novembro</option>
                     <option value="12" {% if filtro_mes == 12 %}selected{% endif %}>Dezembro</option>
                 </select>
-                <input type="number" name="ano" value="{{ filtro_ano }}" class="form-control form-control-sm" style="width:80px">
+                <input type="number" name="ano" value="{{ filtro_ano }}" class="form-control form-control-sm" style="width:80px" aria-label="Ano">
                 <button type="submit" class="btn btn-sm btn-outline-secondary"><i class="fas fa-filter me-1"></i>Filtrar</button>
             </form>
             <a href="{% url 'financeiro:listar_retornos' %}" class="btn btn-outline-secondary btn-sm">
@@ -70,7 +70,7 @@
         <div class="kpi-col">
             <div class="kpi-card p-3 h-100">
                 <div class="d-flex justify-content-between align-items-start mb-2">
-                    <span class="kpi-label">Total Processado</span>
+                    <span class="kpi-label">Arquivos importados</span>
                     <div class="kpi-ic kpi-ic-primary"><i class="fas fa-folder-open"></i></div>
                 </div>
                 <div class="kpi-value">{{ kpi_total_processados }}</div>
@@ -80,17 +80,20 @@
         <div class="kpi-col">
             <div class="kpi-card p-3 h-100">
                 <div class="d-flex justify-content-between align-items-start mb-2">
-                    <span class="kpi-label">Boletos Liquidados</span>
-                    <div class="kpi-ic kpi-ic-success"><i class="fas fa-check-circle"></i></div>
+                    <span class="kpi-label">Pagamentos recebidos</span>
+                    <div class="kpi-ic kpi-ic-success"><i class="fas fa-check-circle" aria-hidden="true"></i></div>
                 </div>
                 <div class="kpi-value text-success">{{ kpi_boletos_liquidados }}</div>
-                <div class="small text-muted mt-1">{{ kpi_taxa_sucesso }}% taxa de sucesso</div>
+                <div class="small text-muted mt-1"
+                     title="Registros sem recusa, divergência ou falha, sobre o total de registros dos arquivos do mês.">
+                    {{ kpi_taxa_sucesso }}% dos {{ kpi_total_registros }} registro{{ kpi_total_registros|pluralize }} sem pendência
+                </div>
             </div>
         </div>
         <div class="kpi-col">
             <div class="kpi-card p-3 h-100">
                 <div class="d-flex justify-content-between align-items-start mb-2">
-                    <span class="kpi-label">Valor Total Pago</span>
+                    <span class="kpi-label">Valor recebido</span>
                     <div class="kpi-ic kpi-ic-info"><i class="fas fa-wallet"></i></div>
                 </div>
                 <div class="kpi-value">R$ {{ kpi_valor_total_pago|floatformat:2 }}</div>
@@ -100,16 +103,23 @@
         <div class="kpi-col">
             <div class="kpi-card kpi-card-danger p-3 h-100">
                 <div class="d-flex justify-content-between align-items-start mb-2">
-                    <span class="kpi-label text-danger fw-bold">Boletos Rejeitados</span>
+                    <span class="kpi-label text-danger fw-bold">Recusados pelo banco</span>
                     <div class="kpi-ic kpi-ic-danger"><i class="fas fa-triangle-exclamation"></i></div>
                 </div>
                 <div class="kpi-value text-danger">{{ kpi_rejeicoes }}</div>
                 {% if kpi_rejeicoes > 0 %}
                 <div class="small text-danger fw-semibold mt-1">
-                    <a href="{% url 'financeiro:remessa_painel' %}" class="text-danger">Requer revisão — voltar elegíveis</a>
+                    <a href="{% url 'financeiro:listar_retornos' %}?pendencia=recusas" class="text-danger">Ver os arquivos com recusas</a>
                 </div>
                 {% else %}
-                <div class="small text-muted mt-1">sem rejeições no mês</div>
+                <div class="small text-muted mt-1">nenhuma recusa no mês</div>
+                {% endif %}
+                {% if kpi_divergencias > 0 %}
+                <div class="small mt-1">
+                    <a href="{% url 'financeiro:listar_retornos' %}?pendencia=divergencias" class="text-warning-emphasis fw-semibold">
+                        {{ kpi_divergencias }} aguardando escolha do boleto
+                    </a>
+                </div>
                 {% endif %}
             </div>
         </div>
@@ -118,8 +128,8 @@
     <!-- Cards de upload por banco -->
     <div class="card mb-4">
         <div class="card-header">
-            <strong><i class="fas fa-cloud-arrow-up me-2 text-success"></i>Upload de Arquivos de Retorno</strong>
-            <span class="text-muted small ms-2">(selecione o banco de origem)</span>
+            <strong><i class="fas fa-cloud-arrow-up me-2 text-success" aria-hidden="true"></i>Importar resposta do banco</strong>
+            <span class="text-muted small ms-2">(escolha a conta que recebeu o arquivo)</span>
         </div>
         <div class="card-body">
             {% if contas_com_enviado %}
@@ -140,7 +150,7 @@
                         <button class="btn btn-outline-primary w-100 btn-upload-retorno"
                                 data-conta="{{ conta.pk }}"
                                 data-banco="{{ conta.banco_nome }}">
-                            <i class="fas fa-cloud-arrow-up me-2"></i>Upload Retorno (.ret)
+                            <i class="fas fa-cloud-arrow-up me-2" aria-hidden="true"></i>Importar resposta (.ret)
                         </button>
                     </div>
                 </div>
@@ -149,8 +159,8 @@
             {% else %}
             <div class="alert alert-info mb-0">
                 <i class="fas fa-info-circle me-1"></i>
-                Nenhuma conta bancária com remessa <strong>ENVIADA</strong> aguardando retorno.
-                <a href="{% url 'financeiro:remessa_painel' %}" class="alert-link ms-1">Ir para Remessa →</a>
+                Nenhuma conta com arquivo <strong>enviado ao banco</strong> aguardando resposta.
+                <a href="{% url 'financeiro:remessa_painel' %}" class="alert-link ms-1">Ir para arquivos para enviar ao banco →</a>
             </div>
             {% endif %}
         </div>
@@ -159,18 +169,20 @@
     <!-- Histórico de Retornos -->
     <div class="card">
         <div class="card-header d-flex justify-content-between align-items-center">
-            <strong>Histórico de Retornos Processados</strong>
+            <strong>Respostas importadas no mês</strong>
             <a href="{% url 'financeiro:listar_retornos' %}" class="small text-decoration-none">Ver todos &rsaquo;</a>
         </div>
         <div class="table-responsive">
             <table class="table table-hover align-middle mb-0">
                 <thead class="table-dark">
                     <tr>
-                        <th>Data Processamento</th>
-                        <th>Banco</th>
+                        <th>Importado em</th>
+                        <th>Conta</th>
                         <th>Nome do Arquivo</th>
-                        <th class="text-end">Registros (S/E)</th>
-                        <th class="text-end">Valor Liquidado</th>
+                        <th class="text-end">Pagamentos</th>
+                        <th class="text-end">Recusas</th>
+                        <th class="text-end">Divergências</th>
+                        <th class="text-end">Valor recebido</th>
                         <th>Status</th>
                         <th class="text-end">Ação</th>
                     </tr>
@@ -179,21 +191,23 @@
                     {% for ret in historico %}
                     <tr>
                         <td><span class="mono">{{ ret.data_upload|date:'d/m/Y H:i' }}</span></td>
-                        <td>{{ ret.conta_bancaria.banco_nome }}</td>
+                        <td>{{ ret.conta_bancaria.banco_nome }}<br><small class="text-muted">{{ ret.conta_bancaria.descricao }}</small></td>
                         <td><span class="mono">{{ ret.nome_arquivo }}</span></td>
+                        <td class="text-end"><span class="text-success fw-bold">{{ ret.n_pagamentos }}</span></td>
                         <td class="text-end">
-                            <span class="text-success fw-bold">{{ ret.registros_processados }}</span>
-                            /
-                            <span class="text-danger fw-bold">{{ ret.registros_erro }}</span>
+                            {% if ret.n_recusados %}<a href="{% url 'financeiro:detalhe_retorno' hid=ret.id|hashid %}?situacao=RECUSADO" class="text-danger fw-bold">{{ ret.n_recusados }}</a>{% else %}<span class="text-muted">0</span>{% endif %}
+                        </td>
+                        <td class="text-end">
+                            {% if ret.n_divergencias %}<a href="{% url 'financeiro:detalhe_retorno' hid=ret.id|hashid %}?situacao=AGUARDANDO_ESCOLHA" class="text-warning-emphasis fw-bold">{{ ret.n_divergencias }}</a>{% else %}<span class="text-muted">0</span>{% endif %}
                         </td>
                         <td class="text-end fw-semibold">R$ {{ ret.valor_total_pago|floatformat:2 }}</td>
                         <td>
                             {% if ret.status == 'PROCESSADO' %}
-                                <span class="badge bg-success text-white">Concluído</span>
+                                <span class="badge bg-success text-white">Processado</span>
                             {% elif ret.status == 'PROCESSADO_PARCIAL' %}
-                                <span class="badge bg-warning text-dark">Parcial</span>
+                                <span class="badge bg-warning text-dark">Com pendências</span>
                             {% elif ret.status == 'ERRO' %}
-                                <span class="badge bg-danger text-white">Erro Layout</span>
+                                <span class="badge bg-danger text-white">Erro</span>
                             {% else %}
                                 <span class="badge bg-secondary text-white">Pendente</span>
                             {% endif %}
@@ -204,14 +218,14 @@
                         </td>
                     </tr>
                     {% empty %}
-                    <tr><td colspan="7" class="text-center text-muted py-4">Nenhum retorno processado no período.</td></tr>
+                    <tr><td colspan="9" class="text-center text-muted py-4">Nenhuma resposta do banco importada no período.</td></tr>
                     {% endfor %}
                 </tbody>
             </table>
         </div>
         {% if historico %}
         <div class="card-footer d-flex justify-content-between align-items-center small text-muted">
-            <span>Exibindo {{ historico|length }} retorno(s) do período</span>
+            <span>Exibindo {{ historico|length }} resposta(s) do período</span>
             <a href="{% url 'financeiro:listar_retornos' %}" class="text-decoration-none">Ver todos &rsaquo;</a>
         </div>
         {% endif %}
@@ -225,7 +239,7 @@
             <div class="modal-header">
                 <h5 class="modal-title fs-6">
                     <i class="fas fa-cloud-arrow-up me-2 text-success"></i>
-                    Upload Retorno — <span id="modalBancoNome"></span>
+                    Importar resposta do banco — <span id="modalBancoNome"></span>
                 </h5>
                 <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
             </div>
@@ -233,7 +247,7 @@
                 <div id="alertUpload" class="alert d-none mb-3"></div>
                 <div id="resultadoUpload" class="d-none">
                     <div class="alert alert-success">
-                        <strong>Retorno processado com sucesso!</strong>
+                        <strong>Resposta do banco importada.</strong>
                         <ul class="mb-0 mt-2 small" id="listaResultado"></ul>
                     </div>
                 </div>
@@ -243,14 +257,14 @@
                         <label class="form-label fw-semibold">Arquivo <code>.ret</code> do banco</label>
                         <input type="file" class="form-control" id="uploadArquivoRet"
                                accept=".ret,.RET,.txt,.TXT,.dat,.DAT">
-                        <div class="form-text">Arquivo de retorno CNAB 240 ou CNAB 400 gerado pelo banco.</div>
+                        <div class="form-text">Arquivo de retorno (CNAB 240 ou CNAB 400) baixado do site do banco.</div>
                     </div>
                 </div>
             </div>
             <div class="modal-footer">
                 <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Fechar</button>
                 <button type="button" class="btn btn-success btn-sm" id="btnConfirmarUpload">
-                    <i class="fas fa-upload me-1"></i> Processar Retorno
+                    <i class="fas fa-upload me-1" aria-hidden="true"></i> Importar e aplicar aos boletos
                 </button>
             </div>
         </div>
@@ -345,15 +359,15 @@
                         .toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
                     const URL_CONCILIACAO = "{% url 'financeiro:painel_conciliacao_saude' %}";
                     document.getElementById('listaResultado').innerHTML = [
-                        `<li>${data.registros_processados} de ${data.total_registros} registros processados</li>`,
+                        `<li>${data.registros_processados} de ${data.total_registros} registros aplicados aos boletos</li>`,
+                        `<li>${data.pagamentos_recebidos || 0} pagamento(s) recebido(s): <strong>${pago}</strong></li>`,
                         data.rejeicoes
-                            ? `<li><strong>${data.rejeicoes} rejeitado(s)</strong> — boletos devolvidos para GERADO (RN-18)</li>`
+                            ? `<li><strong>${data.rejeicoes} recusado(s) pelo banco</strong> — <a href="${data.detalhe_url}?situacao=RECUSADO">ver o motivo e o que fazer</a></li>`
                             : '',
-                        data.registros_erro
-                            ? `<li>${data.registros_erro} com erro — <a href="${data.detalhe_url}">ver detalhes</a></li>`
+                        data.divergencias
+                            ? `<li><strong>${data.divergencias} aguardando escolha do boleto</strong> — <a href="${data.detalhe_url}?situacao=AGUARDANDO_ESCOLHA">escolher o boleto</a></li>`
                             : '',
-                        `<li>Valor total pago confirmado: <strong>${pago}</strong></li>`,
-                        `<li><a href="${data.detalhe_url}">Ver relatório completo</a></li>`,
+                        `<li><a href="${data.detalhe_url}">Ver todos os registros</a></li>`,
                         `<li>Próximo passo: <a href="${URL_CONCILIACAO}${window.location.search}">Conferir Conciliação &amp; Saúde da Cobrança →</a></li>`,
                     ].join('');
                     document.getElementById('resultadoUpload').classList.remove('d-none');

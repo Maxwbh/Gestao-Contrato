@@ -2938,8 +2938,14 @@ class ArquivoRetorno(TimeStampedModel):
 
     @property
     def pode_reprocessar(self):
-        """Verifica se o arquivo pode ser reprocessado"""
-        return self.status in [StatusArquivoRetorno.PENDENTE, StatusArquivoRetorno.ERRO]
+        """
+        Verifica se o arquivo pode ser (re)processado. O reprocessamento só refaz
+        os registros que falharam; os já aplicados não geram baixa nova.
+        """
+        return self.status in [
+            StatusArquivoRetorno.PENDENTE, StatusArquivoRetorno.ERRO,
+            StatusArquivoRetorno.PROCESSADO_PARCIAL,
+        ]
 
 
 class ItemRetorno(TimeStampedModel):
@@ -2984,6 +2990,13 @@ class ItemRetorno(TimeStampedModel):
         max_length=255,
         blank=True,
         verbose_name='Descrição da Ocorrência'
+    )
+    motivo_ocorrencia = models.CharField(
+        max_length=60,
+        blank=True,
+        default='',
+        verbose_name='Motivo da Ocorrência',
+        help_text='Códigos de motivo enviados pelo banco (ex.: "46,48"), separados por vírgula.'
     )
     tipo_ocorrencia = models.CharField(
         max_length=20,
@@ -3094,6 +3107,47 @@ class ItemRetorno(TimeStampedModel):
     def __str__(self):
         return f"Retorno {self.nosso_numero} - {self.get_tipo_ocorrencia_display()}"
 
+    def _ocorrencia_superada(self):
+        """
+        Diz se a ocorrência não deve ser aplicada ao boleto por já estar superada.
+        Só decide com datas inequívocas; sem data de ocorrência, aplica como sempre.
+
+        - a mesma ocorrência (código e data) já foi aplicada ao boleto por outro arquivo;
+        - o boleto já recebeu, por retorno, uma ocorrência com data posterior;
+        - recusa com data anterior à geração do arquivo de remessa em que o boleto
+          está hoje (a recusa é de um envio anterior).
+        Liquidação segue a guarda própria (parcela já paga).
+        """
+        from financeiro.services.retorno_situacao import (
+            MSG_OCORRENCIA_ANTERIOR, MSG_OCORRENCIA_REPETIDA,
+        )
+        if self.tipo_ocorrencia == 'LIQUIDACAO' or not self.data_ocorrencia or not self.parcela_id:
+            return ''
+        aplicadas = (
+            ItemRetorno.objects
+            .filter(parcela_id=self.parcela_id, processado=True, erro_processamento='')
+            .exclude(pk=self.pk)
+            .exclude(arquivo_retorno_id=self.arquivo_retorno_id)
+        )
+        if aplicadas.filter(codigo_ocorrencia=self.codigo_ocorrencia,
+                            data_ocorrencia=self.data_ocorrencia).exists():
+            return MSG_OCORRENCIA_REPETIDA
+        if aplicadas.filter(data_ocorrencia__gt=self.data_ocorrencia).exists():
+            return MSG_OCORRENCIA_ANTERIOR
+        if self.tipo_ocorrencia == 'REJEICAO':
+            remessa_atual = (
+                self.parcela.itens_remessa
+                .filter(status=ItemRemessa.Status.ATIVO)
+                .order_by('-arquivo_remessa__data_geracao')
+                .values_list('arquivo_remessa__data_geracao', flat=True)
+                .first()
+            )
+            if remessa_atual and timezone.is_aware(remessa_atual):
+                remessa_atual = timezone.localtime(remessa_atual)
+            if remessa_atual and remessa_atual.date() > self.data_ocorrencia:
+                return MSG_OCORRENCIA_ANTERIOR
+        return ''
+
     def processar_baixa(self):
         """
         Processa a baixa do item no sistema.
@@ -3104,6 +3158,15 @@ class ItemRetorno(TimeStampedModel):
 
         if not self.parcela:
             self.erro_processamento = "Parcela não encontrada"
+            self.save()
+            return False
+
+        motivo_nao_aplicar = self._ocorrencia_superada()
+        if motivo_nao_aplicar:
+            # Não reaplica ocorrência repetida ou mais antiga que a situação atual
+            # do boleto (ex.: .ret antigo reimportado depois da reinclusão).
+            self.erro_processamento = motivo_nao_aplicar
+            self.processado = True
             self.save()
             return False
 

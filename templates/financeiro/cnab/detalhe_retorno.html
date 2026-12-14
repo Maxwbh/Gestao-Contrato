@@ -3,157 +3,154 @@
 {% load hashid_tags %}
 {% load format_filters %}
 
-{% block title %}Retorno {{ arquivo.nome_arquivo }} - CNAB{% endblock %}
+{% block title %}Resposta do banco {{ arquivo.nome_arquivo }}{% endblock %}
+
+{% block extra_css %}
+<style>
+    .filtro-situacao .btn { min-height: 44px; }
+    .filtro-situacao .btn:focus-visible, .registro-acao a:focus-visible { outline: 3px solid #1D4ED8; outline-offset: 2px; }
+    .registro-orientacao { min-width: 16rem; }
+    .registro-orientacao .acao { font-weight: 600; }
+</style>
+{% endblock %}
 
 {% block content %}
 <div class="container-fluid">
-    <div class="d-flex justify-content-between align-items-center mb-4">
-        <h2>
-            <i class="fas fa-file-import"></i> {{ arquivo.nome_arquivo }}
-            {% if arquivo.status == 'PENDENTE' %}
-            <span class="badge bg-warning">Pendente</span>
-            {% elif arquivo.status == 'PROCESSADO' %}
-            <span class="badge bg-success">Processado</span>
-            {% elif arquivo.status == 'PROCESSADO_PARCIAL' %}
-            <span class="badge bg-info">Processado Parcialmente</span>
-            {% elif arquivo.status == 'ERRO' %}
-            <span class="badge bg-danger">Erro</span>
-            {% endif %}
-        </h2>
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+        <div>
+            <div class="small text-muted mb-1">
+                <a href="{% url 'financeiro:retorno_painel' %}">Resposta do banco</a> /
+                <a href="{% url 'financeiro:listar_retornos' %}">Arquivos importados</a>
+            </div>
+            <h1 class="h3 mb-0 text-break">
+                <i class="fas fa-file-import" aria-hidden="true"></i> {{ arquivo.nome_arquivo }}
+                {% if arquivo.status == 'PENDENTE' %}
+                <span class="badge bg-warning text-dark">Não processado</span>
+                {% elif arquivo.status == 'PROCESSADO' %}
+                <span class="badge bg-success">Processado</span>
+                {% elif arquivo.status == 'PROCESSADO_PARCIAL' %}
+                <span class="badge bg-info text-dark">Com pendências</span>
+                {% elif arquivo.status == 'ERRO' %}
+                <span class="badge bg-danger">Erro</span>
+                {% endif %}
+            </h1>
+            <p class="text-muted small mb-0">
+                Resposta do banco para a conta {{ arquivo.conta_bancaria.descricao }}
+                ({{ arquivo.conta_bancaria.banco_nome }}) · {{ arquivo.conta_bancaria.imobiliaria.nome }}
+            </p>
+        </div>
         <a href="{% url 'financeiro:listar_retornos' %}" class="btn btn-secondary">
-            <i class="fas fa-arrow-left"></i> Voltar
+            <i class="fas fa-arrow-left" aria-hidden="true"></i> Voltar
         </a>
     </div>
 
     <div class="row">
-        <!-- Informacoes do Arquivo -->
-        <div class="col-md-4">
+        <div class="col-lg-4">
             <div class="card mb-4">
                 <div class="card-header">
-                    <h5 class="mb-0"><i class="fas fa-info-circle"></i> Informacoes</h5>
+                    <h2 class="h5 mb-0"><i class="fas fa-chart-bar" aria-hidden="true"></i> Resumo</h2>
                 </div>
                 <div class="card-body">
-                    <table class="table table-sm">
+                    <table class="table table-sm mb-0">
                         <tr>
-                            <th>Arquivo:</th>
-                            <td>{{ arquivo.nome_arquivo }}</td>
-                        </tr>
-                        <tr>
-                            <th>Layout:</th>
-                            <td>{{ arquivo.layout }}</td>
-                        </tr>
-                        <tr>
-                            <th>Conta:</th>
-                            <td>{{ arquivo.conta_bancaria.descricao }}</td>
-                        </tr>
-                        <tr>
-                            <th>Banco:</th>
-                            <td>{{ arquivo.conta_bancaria.get_codigo_banco_display }}</td>
-                        </tr>
-                        <tr>
-                            <th>Imobiliaria:</th>
-                            <td>{{ arquivo.conta_bancaria.imobiliaria.nome }}</td>
-                        </tr>
-                    </table>
-                </div>
-            </div>
-
-            <div class="card mb-4">
-                <div class="card-header">
-                    <h5 class="mb-0"><i class="fas fa-chart-bar"></i> Estatisticas</h5>
-                </div>
-                <div class="card-body">
-                    <table class="table table-sm">
-                        <tr>
-                            <th>Total Registros:</th>
+                            <th scope="row">Registros no arquivo</th>
                             <td>{{ arquivo.total_registros }}</td>
                         </tr>
                         <tr>
-                            <th>Processados:</th>
+                            <th scope="row">Aplicados aos boletos</th>
                             <td><span class="text-success">{{ arquivo.registros_processados }}</span></td>
                         </tr>
                         <tr>
-                            <th>Com Erro:</th>
-                            <td><span class="text-danger">{{ arquivo.registros_erro }}</span></td>
+                            <th scope="row">Não aplicados</th>
+                            <td><span class="{% if arquivo.registros_erro %}text-danger fw-semibold{% endif %}">{{ arquivo.registros_erro }}</span></td>
                         </tr>
                         <tr>
-                            <th>Valor Total Pago:</th>
-                            <td><strong class="text-success">{{ arquivo.valor_total_pago|moeda }}</strong></td>
+                            <th scope="row">Pagamentos recebidos</th>
+                            <td>{{ contagem.PAGAMENTO_RECEBIDO }} · <strong class="text-success">{{ arquivo.valor_total_pago|moeda }}</strong></td>
                         </tr>
                         <tr>
-                            <th>Data Upload:</th>
+                            <th scope="row">Importado em</th>
                             <td>{{ arquivo.data_upload|date:"d/m/Y H:i" }}</td>
                         </tr>
                         {% if arquivo.data_processamento %}
                         <tr>
-                            <th>Data Processamento:</th>
-                            <td>{{ arquivo.data_processamento|date:"d/m/Y H:i" }}</td>
-                        </tr>
-                        {% endif %}
-                        {% if arquivo.processado_por %}
-                        <tr>
-                            <th>Processado por:</th>
-                            <td>{{ arquivo.processado_por.username }}</td>
+                            <th scope="row">Processado em</th>
+                            <td>{{ arquivo.data_processamento|date:"d/m/Y H:i" }}{% if arquivo.processado_por %} por {{ arquivo.processado_por.username }}{% endif %}</td>
                         </tr>
                         {% endif %}
                     </table>
                 </div>
             </div>
 
-            <!-- Acoes -->
             <div class="card mb-4">
                 <div class="card-header">
-                    <h5 class="mb-0"><i class="fas fa-cog"></i> Acoes</h5>
+                    <h2 class="h5 mb-0"><i class="fas fa-cog" aria-hidden="true"></i> Ações</h2>
                 </div>
                 <div class="card-body d-grid gap-2">
-                    <a href="{% url 'financeiro:download_retorno' arquivo.pk|hashid %}" class="btn btn-success">
-                        <i class="fas fa-download"></i> Download do Arquivo
-                    </a>
                     {% if arquivo.pode_reprocessar %}
-                    <button type="button" class="btn btn-primary" onclick="processarRetorno()" id="btnProcessar">
-                        <i class="fas fa-play"></i> Processar Arquivo
-                    </button>
+                        {% if arquivo.status == 'PENDENTE' %}
+                        <button type="button" class="btn btn-primary" onclick="processarRetorno(false)" id="btnProcessar">
+                            <i class="fas fa-play" aria-hidden="true"></i> Aplicar os registros aos boletos
+                        </button>
+                        {% elif contagem.para_repetir or not itens %}
+                        <button type="button" class="btn btn-primary" onclick="processarRetorno(true)" id="btnProcessar">
+                            <i class="fas fa-rotate-right" aria-hidden="true"></i>
+                            {% if itens %}Repetir {{ contagem.para_repetir }} registro{{ contagem.para_repetir|pluralize }} não aplicado{{ contagem.para_repetir|pluralize }}{% else %}Processar o arquivo de novo{% endif %}
+                        </button>
+                        <p class="small text-muted mb-0">
+                            Os registros já aplicados não são refeitos e não geram pagamento novo.
+                            {% if contagem.AGUARDANDO_ESCOLHA %}Os que aguardam a escolha do boleto são resolvidos na lista de conciliação.{% endif %}
+                        </p>
+                        {% endif %}
                     {% endif %}
+                    <a href="{% url 'financeiro:download_retorno' arquivo.pk|hashid %}" class="btn btn-outline-success">
+                        <i class="fas fa-download" aria-hidden="true"></i> Baixar o arquivo original
+                    </a>
                 </div>
             </div>
 
             {% if arquivo.erro_mensagem %}
-            <div class="alert alert-danger">
-                <h6><i class="fas fa-exclamation-triangle"></i> Erro</h6>
+            <div class="alert alert-danger" role="alert">
+                <h2 class="h6"><i class="fas fa-exclamation-triangle" aria-hidden="true"></i> Erro</h2>
                 {{ arquivo.erro_mensagem }}
             </div>
             {% endif %}
 
             {% if arquivo.observacoes %}
             <div class="alert alert-info">
-                <h6><i class="fas fa-sticky-note"></i> Observacoes</h6>
+                <h2 class="h6"><i class="fas fa-sticky-note" aria-hidden="true"></i> Observações</h2>
                 {{ arquivo.observacoes }}
             </div>
             {% endif %}
+
+            <details class="card mb-4">
+                <summary class="card-header">Detalhes técnicos (CNAB)</summary>
+                <div class="card-body">
+                    <table class="table table-sm mb-0">
+                        <tr><th scope="row">Layout</th><td>{{ arquivo.layout }}</td></tr>
+                        <tr><th scope="row">Banco</th><td>{{ arquivo.conta_bancaria.banco }} — {{ arquivo.conta_bancaria.banco_nome }}</td></tr>
+                        <tr><th scope="row">Status interno</th><td><code>{{ arquivo.status }}</code></td></tr>
+                    </table>
+                </div>
+            </details>
         </div>
 
-        <!-- Lista de Registros -->
-        <div class="col-md-8">
-            <!-- Resumo por Tipo -->
-            {% if itens_por_tipo %}
-            <div class="row mb-4">
-                {% for tipo, items in itens_por_tipo.items %}
-                <div class="col-md-4 mb-3">
-                    <div class="card
-                        {% if tipo == 'LIQUIDACAO' %}bg-success text-white
-                        {% elif tipo == 'ENTRADA' %}bg-info text-white
-                        {% elif tipo == 'REJEICAO' %}bg-danger text-white
-                        {% elif tipo == 'BAIXA' %}bg-secondary text-white
-                        {% elif tipo == 'PROTESTO' %}bg-warning
-                        {% else %}bg-light{% endif %}">
-                        <div class="card-body text-center">
-                            <h3>{{ items|length }}</h3>
-                            <p class="mb-0">{{ tipo }}</p>
-                        </div>
-                    </div>
-                </div>
+        <div class="col-lg-8">
+            {% if filtros_situacao %}
+            <nav class="filtro-situacao d-flex flex-wrap gap-2 mb-4" aria-label="Filtrar registros por situação">
+                <a href="?" class="btn {% if not filtro_situacao %}btn-dark{% else %}btn-outline-dark{% endif %}"
+                   {% if not filtro_situacao %}aria-current="true"{% endif %}>
+                    Todos <span class="badge bg-light text-dark ms-1">{{ contagem.total }}</span>
+                </a>
+                {% for f in filtros_situacao %}
+                <a href="?situacao={{ f.chave }}"
+                   class="btn {% if filtro_situacao == f.chave %}btn-{{ f.cor }}{% if f.cor == 'light' or f.cor == 'warning' or f.cor == 'info' %} text-dark{% endif %}{% else %}btn-outline-{% if f.cor == 'light' %}secondary{% else %}{{ f.cor }}{% endif %}{% endif %}"
+                   {% if filtro_situacao == f.chave %}aria-current="true"{% endif %}>
+                    <i class="fas {{ f.icone }}" aria-hidden="true"></i> {{ f.rotulo }}
+                    <span class="badge bg-light text-dark ms-1">{{ f.quantidade }}</span>
+                </a>
                 {% endfor %}
-            </div>
+            </nav>
             {% endif %}
 
             {% if itens_aguardando_conciliacao %}
@@ -224,26 +221,31 @@
             {% endif %}
 
             <div class="card">
-                <div class="card-header">
-                    <h5 class="mb-0"><i class="fas fa-list"></i> Registros ({{ itens|length }})</h5>
+                <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+                    <h2 class="h5 mb-0">
+                        <i class="fas fa-list" aria-hidden="true"></i>
+                        {% if filtro_situacao %}{{ filtro_situacao_rotulo }}{% else %}Registros{% endif %}
+                        ({{ registros|length }})
+                    </h2>
+                    {% if filtro_situacao %}<a href="?" class="small">Mostrar todos os registros</a>{% endif %}
                 </div>
                 <div class="card-body">
-                    {% if itens %}
+                    {% if registros %}
                     <div class="table-responsive">
-                        <table class="table table-hover table-sm">
+                        <table class="table table-hover table-sm align-middle">
                             <thead>
                                 <tr>
-                                    <th>Nosso Numero</th>
-                                    <th>Tipo</th>
-                                    <th>Comprador</th>
-                                    <th>Valor Pago</th>
-                                    <th>Data</th>
-                                    <th>Status</th>
+                                    <th scope="col">Nosso número</th>
+                                    <th scope="col">Situação</th>
+                                    <th scope="col">Comprador</th>
+                                    <th scope="col">Valor</th>
+                                    <th scope="col">Data</th>
+                                    <th scope="col">Motivo e o que fazer</th>
                                 </tr>
                             </thead>
                             <tbody>
-                                {% for item in itens %}
-                                <tr class="{% if item.tipo_ocorrencia == 'LIQUIDACAO' %}table-success{% elif item.tipo_ocorrencia == 'REJEICAO' %}table-danger{% endif %}">
+                                {% for item, o in registros %}
+                                <tr id="registro-{{ item.pk }}">
                                     <td>
                                         {{ item.nosso_numero }}
                                         {% if item.numero_documento %}
@@ -251,65 +253,58 @@
                                         {% endif %}
                                     </td>
                                     <td>
-                                        <span class="badge
-                                            {% if item.tipo_ocorrencia == 'LIQUIDACAO' %}bg-success
-                                            {% elif item.tipo_ocorrencia == 'ENTRADA' %}bg-info
-                                            {% elif item.tipo_ocorrencia == 'REJEICAO' %}bg-danger
-                                            {% elif item.tipo_ocorrencia == 'BAIXA' %}bg-secondary
-                                            {% elif item.tipo_ocorrencia == 'PROTESTO' %}bg-warning
-                                            {% else %}bg-light text-dark{% endif %}">
-                                            {{ item.get_tipo_ocorrencia_display }}
+                                        <span class="badge bg-{{ o.cor }}{% if o.cor == 'light' or o.cor == 'warning' or o.cor == 'info' %} text-dark border{% endif %}">
+                                            <i class="fas {{ o.icone }}" aria-hidden="true"></i> {{ o.rotulo }}
                                         </span>
-                                        <br><small>{{ item.codigo_ocorrencia }} - {{ item.descricao_ocorrencia|truncatechars:30 }}</small>
                                     </td>
                                     <td>
                                         {% if item.parcela %}
                                         <a href="{% url 'financeiro:detalhe_parcela' item.parcela.pk|hashid %}">
-                                            {{ item.parcela.contrato.comprador.nome_completo|truncatechars:25 }}
+                                            {{ item.parcela.contrato.comprador.nome|truncatechars:25 }}
                                         </a>
+                                        <br><small class="text-muted">Parcela {{ item.parcela.numero_parcela }} · {{ item.parcela.contrato.numero_contrato }}</small>
                                         {% else %}
-                                        <span class="text-muted">Nao identificado</span>
+                                        <span class="text-muted">Não identificado</span>
                                         {% endif %}
                                     </td>
                                     <td>
-                                        {% if item.valor_pago %}
-                                        {{ item.valor_pago|moeda }}
-                                        {% elif item.valor_titulo %}
-                                        {{ item.valor_titulo|moeda }}
-                                        {% else %}
-                                        -
-                                        {% endif %}
+                                        {% if item.valor_pago %}{{ item.valor_pago|moeda }}{% elif item.valor_titulo %}{{ item.valor_titulo|moeda }}{% else %}-{% endif %}
                                     </td>
                                     <td>
-                                        {% if item.data_ocorrencia %}
-                                        {{ item.data_ocorrencia|date:"d/m/Y" }}
-                                        {% else %}
-                                        -
-                                        {% endif %}
+                                        {% if item.data_ocorrencia %}{{ item.data_ocorrencia|date:"d/m/Y" }}{% else %}-{% endif %}
                                         {% if item.data_credito %}
-                                        <br><small class="text-muted">Credito: {{ item.data_credito|date:"d/m/Y" }}</small>
+                                        <br><small class="text-muted">Crédito: {{ item.data_credito|date:"d/m/Y" }}</small>
                                         {% endif %}
                                     </td>
-                                    <td>
-                                        {% if item.processado %}
-                                        <span class="badge bg-success">OK</span>
-                                        {% elif item.aguardando_conciliacao %}
-                                        <a href="#conciliar-item-{{ item.pk }}" class="badge bg-warning text-dark">Divergência</a>
-                                        {% else %}
-                                        <span class="badge bg-secondary">Pendente</span>
-                                        {% endif %}
-                                        {% if item.erro_processamento %}
-                                        <br><small class="text-danger">{{ item.erro_processamento|truncatechars:30 }}</small>
-                                        {% endif %}
+                                    <td class="registro-orientacao">
+                                        {% for motivo, acao in o.motivos %}
+                                        <div class="{% if not forloop.last %}mb-2{% endif %}">
+                                            <div>{{ motivo }}</div>
+                                            {% if o.situacao == 'AGUARDANDO_ESCOLHA' %}
+                                            <div class="acao registro-acao"><a href="#conciliar-item-{{ item.pk }}">{{ acao }}</a></div>
+                                            {% else %}
+                                            <div class="acao">{{ acao }}</div>
+                                            {% endif %}
+                                        </div>
+                                        {% empty %}
+                                        <span class="text-muted">—</span>
+                                        {% endfor %}
+                                        <details class="small text-muted mt-1">
+                                            <summary>Detalhes técnicos</summary>
+                                            {{ o.tecnico }}
+                                            {% if item.erro_processamento and o.situacao != 'AGUARDANDO_ESCOLHA' %}<br>{{ item.erro_processamento }}{% endif %}
+                                        </details>
                                     </td>
                                 </tr>
                                 {% endfor %}
                             </tbody>
                         </table>
                     </div>
+                    {% elif itens %}
+                    <div class="alert alert-info mb-0">Nenhum registro nesta situação. <a href="?">Mostrar todos</a>.</div>
                     {% else %}
-                    <div class="alert alert-info">
-                        <i class="fas fa-info-circle"></i> Nenhum registro encontrado. Clique em "Processar Arquivo" para analisar o conteudo.
+                    <div class="alert alert-info mb-0">
+                        <i class="fas fa-info-circle" aria-hidden="true"></i> Este arquivo ainda não foi aplicado aos boletos. Use o botão "Aplicar" ao lado.
                     </div>
                     {% endif %}
                 </div>
@@ -348,12 +343,18 @@ function conciliarItem(itemId, parcelaId, btn) {
     });
 }
 
-function processarRetorno() {
-    if (!confirm('Deseja processar este arquivo de retorno?\n\nIsso ira realizar as baixas automaticamente para os boletos pagos.')) return;
+function processarRetorno(repetir) {
+    var aviso = repetir
+        ? 'Repetir os registros não aplicados deste arquivo?\n\nSó os registros que falharam são tentados de novo. ' +
+          'Os já aplicados não geram pagamento novo.'
+        : 'Aplicar os registros deste arquivo aos boletos?\n\nOs pagamentos recebidos serão registrados nas parcelas ' +
+          'e as recusas devolvem o boleto para um novo arquivo para enviar ao banco.';
+    if (!confirm(aviso)) return;
 
     var btn = document.getElementById('btnProcessar');
+    var htmlOriginal = btn.innerHTML;
     btn.disabled = true;
-    btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Processando...';
+    btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span> Processando...';
 
     fetch('{% url "financeiro:processar_retorno" arquivo.pk|hashid %}', {
         method: 'POST',
@@ -365,22 +366,21 @@ function processarRetorno() {
     .then(response => response.json())
     .then(data => {
         if (data.sucesso) {
-            alert('Arquivo processado com sucesso!\n\n' +
-                  'Total de registros: ' + data.total_registros + '\n' +
-                  'Processados: ' + data.registros_processados + '\n' +
-                  'Com erro: ' + data.registros_erro + '\n' +
-                  'Valor total pago: R$ ' + data.valor_total_pago);
+            alert(data.mensagem + '\n\n' +
+                  'Pagamentos recebidos: ' + data.pagamentos_recebidos + ' (R$ ' + data.valor_total_pago + ')\n' +
+                  'Recusados pelo banco: ' + data.rejeicoes + '\n' +
+                  'Aguardando escolha do boleto: ' + data.divergencias);
             location.reload();
         } else {
-            alert('Erro ao processar: ' + data.erro);
+            alert('Não foi possível processar: ' + data.erro);
             btn.disabled = false;
-            btn.innerHTML = '<i class="fas fa-play"></i> Processar Arquivo';
+            btn.innerHTML = htmlOriginal;
         }
     })
     .catch(error => {
-        alert('Erro de conexao: ' + error);
+        alert('Erro de conexão. Nada foi confirmado; confira a lista antes de tentar de novo. (' + error + ')');
         btn.disabled = false;
-        btn.innerHTML = '<i class="fas fa-play"></i> Processar Arquivo';
+        btn.innerHTML = htmlOriginal;
     });
 }
 </script>
