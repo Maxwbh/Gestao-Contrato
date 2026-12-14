@@ -5084,11 +5084,75 @@ def preview_reajuste_contrato(request, contrato_id):
             'valor_novo_total': float(resultado['valor_novo_total']),
             'diferenca_total': float(resultado['diferenca_total']),
             'boletos_emitidos': resultado['boletos_emitidos'],
+            'boletos_a_cancelar': [b['numero_parcela'] for b in resultado['boletos_a_cancelar']],
+            'ajuste_manual': resultado['ajuste_manual'],
         })
 
     except Exception as e:
         logger.exception(f"Erro no preview de reajuste: {e}")
         return JsonResponse({'sucesso': False, 'erro': str(e)}, status=500)
+
+
+def _resumo_impacto_reajuste(preview):
+    """
+    Impacto consolidado da prévia (HU-05), com o rótulo conforme o sinal.
+
+    Os valores vêm do próprio `preview_reajuste` — a mesma conta que a
+    aplicação grava; aqui só se escolhe o texto ("Acréscimo"/"Redução").
+    """
+    if not preview or 'erro' in preview:
+        return None
+
+    def _variacao(valor):
+        if valor > 0:
+            return {'rotulo': 'Acréscimo', 'valor': valor, 'sinal': '+'}
+        if valor < 0:
+            return {'rotulo': 'Redução', 'valor': -valor, 'sinal': '−'}
+        return {'rotulo': 'Variação', 'valor': Decimal('0'), 'sinal': ''}
+
+    parcelas = _variacao(preview['diferenca_total'])
+    inter = _variacao(preview.get('diferenca_inter_total') or Decimal('0'))
+    total = _variacao(
+        preview['diferenca_total'] + (preview.get('diferenca_inter_total') or Decimal('0')))
+    valores_novos = {p['valor_novo'] for p in preview['parcelas']}
+    return {
+        'parcelas': parcelas,
+        'intermediarias': inter,
+        'total': total,
+        'soma_antes': preview['valor_anterior_total'] + (preview.get('valor_inter_anterior_total') or 0),
+        'soma_depois': preview['valor_novo_total'] + (preview.get('valor_inter_novo_total') or 0),
+        # Valor por parcela quando todas ficam iguais (ex.: 36 × R$ 1.045,00)
+        'valor_unico': valores_novos.pop() if len(valores_novos) == 1 else None,
+    }
+
+
+def _composicao_reajuste(contrato, ciclo, preview):
+    """
+    Explica como o percentual da prévia foi formado (HU-05): ajuste manual
+    em relação ao índice e o percentual que valeria sem ele.
+    """
+    if not preview or 'erro' in preview:
+        return None
+
+    def _ajuste(valor):
+        if not valor:
+            return None
+        # `desconto_*` positivo reduz; negativo acrescenta (regra do modelo)
+        return {'tipo': 'desconto' if valor > 0 else 'acréscimo', 'valor': abs(valor)}
+
+    percentual_sem_ajuste = None
+    if preview.get('ajuste_manual'):
+        percentual_sem_ajuste = Reajuste.calcular_percentual_ciclo(
+            contrato, ciclo)['percentual_final']
+    return {
+        'ajuste_pp': _ajuste(preview['desconto_percentual']),
+        'ajuste_rs': _ajuste(preview['desconto_valor']),
+        'percentual_sem_ajuste': percentual_sem_ajuste,
+        'percentual_mudou': (
+            percentual_sem_ajuste is not None
+            and percentual_sem_ajuste != preview['percentual_final']
+        ),
+    }
 
 
 @login_required
@@ -5255,6 +5319,8 @@ def aplicar_reajuste_pagina(request, contrato_id):
         'contrato': contrato,
         'ciclo': ciclo,
         'preview': preview,
+        'impacto': _resumo_impacto_reajuste(preview),
+        'composicao': _composicao_reajuste(contrato, ciclo, preview),
         'desconto_percentual': desconto_percentual or '',
         'desconto_valor': desconto_valor or '',
         'reajustes_anteriores': reajustes_anteriores,
@@ -5446,7 +5512,7 @@ def reajustes_pendentes(request):
     Para cada contrato calcula: percentual do índice, prestação atual do
     ciclo e estimativa da prestação nova.
     """
-    from contratos.models import Contrato as ContratoModel, IndiceReajuste, TabelaJurosContrato
+    from contratos.models import Contrato as ContratoModel
 
     contratos_ativos = ContratoModel.objects.filter(
         status=StatusContrato.ATIVO
@@ -5464,41 +5530,24 @@ def reajustes_pendentes(request):
         if ciclo is None:
             continue
 
-        inicio_ref, fim_ref = Reajuste.calcular_periodo_referencia(contrato, ciclo)
         prazo = contrato.prazo_reajuste_meses
         parcela_inicial = (ciclo - 1) * prazo + 1
         parcela_final = min(ciclo * prazo, contrato.numero_parcelas)
 
-        # Busca o índice acumulado do período de referência
-        indice_tipo = contrato.tipo_correcao
-        percentual = IndiceReajuste.get_acumulado_periodo(
-            indice_tipo,
-            inicio_ref.year, inicio_ref.month,
-            fim_ref.year, fim_ref.month,
-        )
-        # Tenta fallback se configurado e índice principal sem dados
-        if percentual is None and contrato.tipo_correcao_fallback:
-            percentual = IndiceReajuste.get_acumulado_periodo(
-                contrato.tipo_correcao_fallback,
-                inicio_ref.year, inicio_ref.month,
-                fim_ref.year, fim_ref.month,
-            )
-            if percentual is not None:
-                indice_tipo = contrato.tipo_correcao_fallback
+        # Mesma regra da prévia (índice, spread, piso e teto) — bug 47: a grade
+        # somava a taxa da Tabela Price ao índice e tratava piso/teto 0 como
+        # "sem limite", divergindo do percentual que a prévia aplica.
+        perc = Reajuste.calcular_percentual_ciclo(contrato, ciclo)
+        inicio_ref = perc['periodo_referencia_inicio']
+        fim_ref = perc['periodo_referencia_fim']
+        indice_tipo = perc['indice_tipo']
+        percentual = perc['percentual_bruto']
+        percentual_final = perc['percentual_final']
+        usa_price = perc['usa_tabela_price']
+        spread = perc['spread']
 
-        # Spread
-        taxa_tabela = TabelaJurosContrato.get_juros_para_ciclo(contrato, ciclo)
-        usa_price = taxa_tabela is not None
-        spread = taxa_tabela if usa_price else (contrato.spread_reajuste or Decimal('0'))
-
-        percentual_final = None
-        if percentual is not None:
-            perc_com_spread = percentual + spread
-            piso = contrato.reajuste_piso or Decimal('-100')
-            teto = contrato.reajuste_teto or Decimal('999')
-            percentual_final = max(piso, min(teto, perc_com_spread))
-
-        # Prestação atual: primeiro valor_atual do ciclo (parcela NORMAL não paga preferencial)
+        # Prestação atual: valor_atual da 1ª parcela NORMAL do ciclo; a nova
+        # vem da prévia, calculada só para a página exibida (abaixo).
         from financeiro.models import Parcela as ParcelaModel  # evita circular
         parcela_ref = ParcelaModel.objects.filter(
             contrato=contrato,
@@ -5506,11 +5555,7 @@ def reajustes_pendentes(request):
             tipo_parcela=TipoParcela.NORMAL,
         ).values('valor_atual').first()
         prestacao_atual = parcela_ref['valor_atual'] if parcela_ref else None
-
-        # Estimativa da prestação nova (somente modo SIMPLES — Price recalcula PMT)
         prestacao_nova = None
-        if prestacao_atual and percentual_final is not None and not usa_price:
-            prestacao_nova = prestacao_atual * (1 + percentual_final / 100)
 
         pendentes.append({
             'contrato': contrato,
@@ -5540,6 +5585,22 @@ def reajustes_pendentes(request):
 
     paginator = Paginator(pendentes, per_page)
     page_obj = paginator.get_page(request.GET.get('page', 1))
+
+    # Prestação nova pelo mesmo cálculo da prévia/aplicação (inclui Price e
+    # SAC); só para os contratos da página, porque percorre as parcelas.
+    for item in page_obj:
+        if not item['dados_disponiveis']:
+            continue
+        prev = Reajuste.preview_reajuste(item['contrato'], item['ciclo'])
+        detalhes = prev.get('parcelas') or []
+        if not detalhes:
+            continue
+        ref = next(
+            (d for d in detalhes if d['numero_parcela'] == item['parcela_inicial']),
+            detalhes[0],
+        )
+        item['prestacao_atual'] = ref['valor_atual']
+        item['prestacao_nova'] = ref['valor_novo']
 
     from itertools import groupby
     pendentes_agrupados = []
@@ -9009,11 +9070,19 @@ def upload_ofx(request):
     return JsonResponse(_ofx_resultado_json(resultado, request.user, imobiliaria))
 
 
-def _ofx_parcela_json(parcela):
-    """Dados de uma parcela para a tela de conciliação OFX (escolha manual)."""
+def _ofx_parcela_json(parcela, data_credito=None, valor_credito=None):
+    """
+    Dados de uma parcela para a tela de conciliação OFX (escolha manual).
+
+    Com a data e o valor do crédito, inclui as diferenças usadas na comparação
+    lado a lado dos candidatos (HU-10):
+      - dif_dias: dias corridos do vencimento até o crédito (positivo = crédito
+        depois do vencimento; negativo = antes);
+      - dif_valor: valor do crédito menos o valor atual da parcela.
+    """
     contrato = parcela.contrato
     comprador = getattr(contrato, 'comprador', None)
-    return {
+    dados = {
         'id': parcela.pk,
         'numero_parcela': parcela.numero_parcela,
         'total_parcelas': contrato.numero_parcelas,
@@ -9023,7 +9092,51 @@ def _ofx_parcela_json(parcela):
         'comprador': getattr(comprador, 'nome', '') or '',
         'vencimento': parcela.data_vencimento.isoformat() if parcela.data_vencimento else None,
         'valor': str(parcela.valor_atual),
+        'dif_dias': None,
+        'dif_valor': None,
     }
+    if data_credito and parcela.data_vencimento:
+        dados['dif_dias'] = (data_credito - parcela.data_vencimento).days
+    if valor_credito is not None:
+        dados['dif_valor'] = str(Decimal(valor_credito) - parcela.valor_atual)
+    return dados
+
+
+# HU-10: grupos do resultado da importação, na ordem em que aparecem na tela.
+OFX_GRUPOS = (
+    ('IDENTIFICADO', 'Identificado'),
+    ('CONFERENCIA', 'Conferência necessária'),
+    ('DIVERGENTE', 'Divergente'),
+    ('SEM_CORRESPONDENCIA', 'Sem correspondência'),
+    ('JA_REGISTRADO', 'Já registrado'),
+    ('DEBITO', 'Débitos ignorados'),
+)
+
+
+def _ofx_grupo(rec):
+    """
+    Grupo do resultado (HU-10), derivado da situação devolvida pelo serviço:
+      - Identificado: baixa automática (critérios 1 e 2), feita ou simulada;
+      - Conferência necessária: mais de uma parcela candidata (AMBIGUA) ou
+        falha ao baixar a parcela identificada (ERRO);
+      - Divergente: uma parcela encontrada, mas valor, vencimento ou histórico
+        não batem o suficiente para baixar sozinho (SUGERIDA);
+      - Sem correspondência: crédito sem parcela compatível;
+      - Já registrado: FITID já importado ou nosso número de parcela já paga;
+      - Débitos ignorados: lançamentos de saída do extrato.
+    """
+    if rec.reconciliada:
+        return 'IDENTIFICADO'
+    situacao = rec.confianca
+    if situacao in ('AMBIGUA', 'ERRO'):
+        return 'CONFERENCIA'
+    if situacao == 'SUGERIDA':
+        return 'DIVERGENTE'
+    if situacao in ('DUPLICADA', 'JA_PAGA'):
+        return 'JA_REGISTRADO'
+    if rec.transacao.valor <= 0:
+        return 'DEBITO'
+    return 'SEM_CORRESPONDENCIA'
 
 
 def _ofx_resultado_json(resultado, usuario, imobiliaria):
@@ -9032,8 +9145,11 @@ def _ofx_resultado_json(resultado, usuario, imobiliaria):
 
     dry_run = bool(resultado.get('dry_run'))
     resultados_json = []
+    grupos = {chave: 0 for chave, _ in OFX_GRUPOS}
     for rec in resultado.get('resultados', []):
         tx = rec.transacao
+        grupo = _ofx_grupo(rec)
+        grupos[grupo] += 1
         item = {
             'fitid': tx.fitid,
             'data': str(tx.data) if tx.data else None,
@@ -9045,11 +9161,12 @@ def _ofx_resultado_json(resultado, usuario, imobiliaria):
             'criterio': rec.criterio,
             'motivo': rec.motivo,
             'candidatos': rec.candidatos,
-            'candidatas': [_ofx_parcela_json(p) for p in rec.parcelas_candidatas],
+            'candidatas': [_ofx_parcela_json(p, tx.data, tx.valor) for p in rec.parcelas_candidatas],
             'token_escolha': None,
+            'grupo': grupo,
         }
         if rec.parcela:
-            item['parcela'] = _ofx_parcela_json(rec.parcela)
+            item['parcela'] = _ofx_parcela_json(rec.parcela, tx.data, tx.valor)
         # Escolha manual (D05): só créditos não baixados, com FITID, fora da simulação
         if (not dry_run and not rec.reconciliada and tx.valor > 0 and tx.fitid
                 and rec.confianca in SITUACOES_ESCOLHA_MANUAL):
@@ -9069,6 +9186,8 @@ def _ofx_resultado_json(resultado, usuario, imobiliaria):
         'duplicadas': resultado.get('duplicadas', 0),
         'ja_pagas': resultado.get('ja_pagas', 0),
         'parcelas_quitadas': [p.pk for p in resultado.get('parcelas_quitadas', [])],
+        'grupos': grupos,
+        'grupos_rotulos': dict(OFX_GRUPOS),
         'resultados': resultados_json,
         'parser': resultado.get('parser', 'python'),
     }
@@ -9103,9 +9222,24 @@ def ofx_buscar_parcelas(request):
           .order_by('data_vencimento', 'contrato__numero_contrato', 'numero_parcela'))
     limite = 30
     parcelas = list(qs[:limite + 1])
+
+    # Com o token da escolha, as parcelas pesquisadas trazem as diferenças de
+    # dias e de valor em relação ao crédito, como as candidatas (HU-10).
+    data_credito = valor_credito = None
+    token = request.GET.get('token')
+    if token:
+        from financeiro.services.ofx_service import ConciliacaoManualErro, ler_escolha
+        try:
+            dados = ler_escolha(token)
+        except ConciliacaoManualErro:
+            dados = {}
+        if dados.get('u') == request.user.pk and dados.get('i') == imobiliaria.pk:
+            from datetime import date as _date
+            data_credito = _date.fromisoformat(dados['d']) if dados.get('d') else None
+            valor_credito = dados.get('v')
     return JsonResponse({
         'sucesso': True,
-        'parcelas': [_ofx_parcela_json(p) for p in parcelas[:limite]],
+        'parcelas': [_ofx_parcela_json(p, data_credito, valor_credito) for p in parcelas[:limite]],
         'mais_resultados': len(parcelas) > limite,
     })
 
@@ -9162,7 +9296,7 @@ def ofx_conciliar_manual(request):
         'sucesso': True,
         'mensagem': (f'Parcela {parcela.numero_parcela} do contrato '
                      f'{parcela.contrato.numero_contrato} baixada com o crédito do extrato.'),
-        'parcela': _ofx_parcela_json(parcela),
+        'parcela': _ofx_parcela_json(parcela, parcela.data_pagamento, dados.get('v')),
     })
 
 

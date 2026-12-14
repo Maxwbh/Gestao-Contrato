@@ -1852,6 +1852,105 @@ class Reajuste(TimeStampedModel):
         return tabela
 
     @classmethod
+    def calcular_percentual_ciclo(cls, contrato, ciclo, desconto_percentual=None):
+        """
+        Percentual que o reajuste do ciclo aplica, sem tocar nas parcelas.
+
+        Regra única da prévia (e, por ela, da aplicação) e da grade de
+        pendentes — antes a grade fazia uma conta própria que divergia:
+          - índice acumulado do período de referência (com fallback);
+          - SIMPLES: soma o spread do contrato ao índice (em p.p.);
+          - TABELA PRICE/SAC: a taxa da TabelaJurosContrato é a taxa de
+            financiamento, aplicada à parte — não entra no percentual;
+          - subtrai o ajuste manual (`desconto_percentual`, em p.p.);
+          - limita por piso e teto do contrato (piso ou teto 0 também limitam).
+
+        `percentual_bruto` vem None quando o índice não está disponível; nesse
+        caso os demais percentuais também vêm None.
+        """
+        from contratos.models import IndiceReajuste, TabelaJurosContrato
+
+        indice_tipo = contrato.tipo_correcao
+        inicio_ref, fim_ref = cls.calcular_periodo_referencia(contrato, ciclo)
+        percentual_bruto = IndiceReajuste.get_acumulado_periodo(
+            indice_tipo,
+            inicio_ref.year, inicio_ref.month,
+            fim_ref.year, fim_ref.month,
+        )
+        if percentual_bruto is None and contrato.tipo_correcao_fallback:
+            percentual_bruto = IndiceReajuste.get_acumulado_periodo(
+                contrato.tipo_correcao_fallback,
+                inicio_ref.year, inicio_ref.month,
+                fim_ref.year, fim_ref.month,
+            )
+            if percentual_bruto is not None:
+                indice_tipo = contrato.tipo_correcao_fallback
+
+        # TabelaJurosContrato tem precedência: taxa de financiamento por ciclo
+        taxa_tabela = TabelaJurosContrato.get_juros_para_ciclo(contrato, ciclo)
+        usa_tabela_price = taxa_tabela is not None
+        spread = taxa_tabela if usa_tabela_price else (contrato.spread_reajuste or Decimal('0'))
+        desc_perc = Decimal(str(desconto_percentual)) if desconto_percentual else Decimal('0')
+        piso = contrato.reajuste_piso
+        teto = contrato.reajuste_teto
+
+        resultado = {
+            'indice_tipo': indice_tipo,
+            'periodo_referencia_inicio': inicio_ref,
+            'periodo_referencia_fim': fim_ref,
+            'taxa_tabela': taxa_tabela,
+            'usa_tabela_price': usa_tabela_price,
+            'spread': spread,
+            'desconto_percentual': desc_perc,
+            'piso': piso,
+            'teto': teto,
+            'percentual_bruto': percentual_bruto,
+            'percentual_bruto_com_spread': None,
+            'percentual_liquido': None,
+            'percentual_final': None,
+            'piso_ativado': False,
+            'teto_ativado': False,
+        }
+        if percentual_bruto is None:
+            return resultado
+
+        # TABELA PRICE/SAC: índice puro (taxa separada); SIMPLES: índice + spread
+        if usa_tabela_price:
+            percentual_bruto_com_spread = percentual_bruto
+        else:
+            percentual_bruto_com_spread = percentual_bruto + spread
+        percentual_liquido = percentual_bruto_com_spread - desc_perc
+
+        percentual_final = percentual_liquido
+        if piso is not None:
+            percentual_final = max(piso, percentual_final)
+        if teto is not None:
+            percentual_final = min(teto, percentual_final)
+
+        resultado.update({
+            'percentual_bruto_com_spread': percentual_bruto_com_spread,
+            'percentual_liquido': percentual_liquido,
+            'percentual_final': percentual_final,
+            'piso_ativado': piso is not None and percentual_liquido < piso,
+            'teto_ativado': teto is not None and percentual_liquido > teto,
+        })
+        return resultado
+
+    @classmethod
+    def parcelas_com_boleto_a_cancelar(cls, contrato, parcela_inicial):
+        """
+        Parcelas cujo boleto a aplicação do reajuste cancela.
+
+        A prévia usa o mesmo filtro para listar, antes de confirmar, os
+        boletos que deixarão de valer.
+        """
+        return contrato.parcelas.filter(
+            numero_parcela__gte=parcela_inicial,
+            pago=False,
+            status_boleto__in=[StatusBoleto.GERADO, StatusBoleto.REGISTRADO],
+        )
+
+    @classmethod
     def preview_reajuste(cls, contrato, ciclo,
                          desconto_percentual=None, desconto_valor=None):
         """
@@ -1878,72 +1977,44 @@ class Reajuste(TimeStampedModel):
           - total_parcelas, valor_anterior_total, valor_novo_total, diferenca_total
           - boletos_emitidos, erro
         """
-        from contratos.models import IndiceReajuste, TabelaJurosContrato
         from django.db.models import Sum
 
         prazo = contrato.prazo_reajuste_meses
-        indice_tipo = contrato.tipo_correcao
 
         parcela_inicial = (ciclo - 1) * prazo + 1
         parcela_final = min(ciclo * prazo, contrato.numero_parcelas)
 
-        inicio_ref, fim_ref = cls.calcular_periodo_referencia(contrato, ciclo)
+        # Percentual pela regra única (a mesma da grade de pendentes)
+        perc = cls.calcular_percentual_ciclo(
+            contrato, ciclo, desconto_percentual=desconto_percentual)
+        indice_tipo = perc['indice_tipo']
+        inicio_ref = perc['periodo_referencia_inicio']
+        fim_ref = perc['periodo_referencia_fim']
+        taxa_tabela = perc['taxa_tabela']
+        usa_tabela_price = perc['usa_tabela_price']
+        spread = perc['spread']
 
-        # Buscar acumulado do índice no período de referência
-        percentual_bruto = IndiceReajuste.get_acumulado_periodo(
-            indice_tipo,
-            inicio_ref.year, inicio_ref.month,
-            fim_ref.year, fim_ref.month,
-        )
+        if perc['percentual_bruto'] is None:
+            return {
+                'erro': f'Índice {indice_tipo} não disponível para {inicio_ref.strftime("%b/%Y")} '
+                        f'a {fim_ref.strftime("%b/%Y")}. Importe os dados do índice primeiro.',
+                'periodo_referencia_inicio': inicio_ref,
+                'periodo_referencia_fim': fim_ref,
+                'indice_tipo': indice_tipo,
+                'ciclo': ciclo,
+                'parcela_inicial': parcela_inicial,
+                'parcela_final': parcela_final,
+                'spread': spread,
+            }
 
-        # TabelaJurosContrato tem precedência: taxa de financiamento por ciclo
-        # Quando presente → MODO TABELA PRICE; senão → spread fixo / MODO SIMPLES
-        taxa_tabela = TabelaJurosContrato.get_juros_para_ciclo(contrato, ciclo)
-        usa_tabela_price = taxa_tabela is not None
-        spread = taxa_tabela if usa_tabela_price else (contrato.spread_reajuste or Decimal('0'))
-
-        if percentual_bruto is None:
-            fallback = contrato.tipo_correcao_fallback
-            if fallback:
-                percentual_bruto = IndiceReajuste.get_acumulado_periodo(
-                    fallback,
-                    inicio_ref.year, inicio_ref.month,
-                    fim_ref.year, fim_ref.month,
-                )
-                if percentual_bruto is not None:
-                    indice_tipo = fallback
-            if percentual_bruto is None:
-                return {
-                    'erro': f'Índice {indice_tipo} não disponível para {inicio_ref.strftime("%b/%Y")} '
-                            f'a {fim_ref.strftime("%b/%Y")}. Importe os dados do índice primeiro.',
-                    'periodo_referencia_inicio': inicio_ref,
-                    'periodo_referencia_fim': fim_ref,
-                    'indice_tipo': indice_tipo,
-                    'ciclo': ciclo,
-                    'parcela_inicial': parcela_inicial,
-                    'parcela_final': parcela_final,
-                    'spread': spread,
-                }
-
-        desc_perc = Decimal(str(desconto_percentual)) if desconto_percentual else Decimal('0')
+        percentual_bruto = perc['percentual_bruto']
+        percentual_bruto_com_spread = perc['percentual_bruto_com_spread']
+        desc_perc = perc['desconto_percentual']
         desc_val = Decimal(str(desconto_valor)) if desconto_valor else Decimal('0')
-
-        # Para TABELA PRICE: spread é a taxa de financiamento — NÃO é adicionado ao índice
-        # Para MODO SIMPLES: spread é adicionado ao índice como pontos percentuais
-        if usa_tabela_price:
-            percentual_bruto_com_spread = percentual_bruto  # índice puro; taxa separada
-        else:
-            percentual_bruto_com_spread = percentual_bruto + spread
-
-        percentual_liquido = percentual_bruto_com_spread - desc_perc
-
-        piso = contrato.reajuste_piso
-        teto = contrato.reajuste_teto
-        percentual_com_caps = percentual_liquido
-        if piso is not None:
-            percentual_com_caps = max(piso, percentual_com_caps)
-        if teto is not None:
-            percentual_com_caps = min(teto, percentual_com_caps)
+        percentual_liquido = perc['percentual_liquido']
+        piso = perc['piso']
+        teto = perc['teto']
+        percentual_com_caps = perc['percentual_final']
 
         detalhes = []
         valor_anterior_total = Decimal('0')
@@ -2092,6 +2163,21 @@ class Reajuste(TimeStampedModel):
                 valor_inter_anterior_total += inter.valor_atual
                 valor_inter_novo_total += novo_valor_inter
 
+        # Boletos que a aplicação cancelará (mesmo filtro de aplicar_reajuste)
+        novos_por_numero = {d['numero_parcela']: d['valor_novo'] for d in detalhes}
+        boletos_a_cancelar = [
+            {
+                'numero_parcela': p.numero_parcela,
+                'data_vencimento': p.data_vencimento,
+                'nosso_numero': p.nosso_numero,
+                'status_boleto': p.get_status_boleto_display(),
+                'valor_boleto': p.valor_boleto if p.valor_boleto is not None else p.valor_atual,
+                'valor_novo': novos_por_numero.get(p.numero_parcela),
+            }
+            for p in cls.parcelas_com_boleto_a_cancelar(
+                contrato, parcela_inicial).order_by('numero_parcela')
+        ]
+
         return {
             'ciclo': ciclo,
             'indice_tipo': indice_tipo,
@@ -2117,6 +2203,10 @@ class Reajuste(TimeStampedModel):
             'valor_novo_total': valor_novo_total,
             'diferenca_total': valor_novo_total - valor_anterior_total,
             'boletos_emitidos': boletos_emitidos,
+            'boletos_a_cancelar': boletos_a_cancelar,
+            'taxa_tabela': taxa_tabela,
+            # Percentual ou valor alterado pelo operador em relação ao índice
+            'ajuste_manual': bool(desc_perc) or bool(desc_val),
             # Intermediárias afetadas pelo reajuste deste ciclo
             'intermediarias': detalhes_intermediarias,
             'total_intermediarias': len(detalhes_intermediarias),
@@ -2304,10 +2394,8 @@ class Reajuste(TimeStampedModel):
 
         # Cancelar boletos das parcelas afetadas cujo valor mudou.
         # O PDF/código de barras foi gerado com o valor antigo — deve ser regenerado.
-        boletos_cancelados = self.contrato.parcelas.filter(
-            numero_parcela__gte=self.parcela_inicial,
-            pago=False,
-            status_boleto__in=[StatusBoleto.GERADO, StatusBoleto.REGISTRADO],
+        boletos_cancelados = self.parcelas_com_boleto_a_cancelar(
+            self.contrato, self.parcela_inicial,
         ).update(
             status_boleto=StatusBoleto.CANCELADO,
             motivo_rejeicao=(

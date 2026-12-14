@@ -2786,6 +2786,14 @@ function _bindReajusteModal(contratoId) {
 
     // Aplicar reajuste (POST AJAX)
     var formApl = document.getElementById('formAplicarModal');
+    // HU-05: o botão do rodapé diz o efeito (percentual e parcelas) e some sem prévia
+    var btnRodape = document.getElementById('btnConfirmarReajuste');
+    var rotuloAplicar = (formApl && formApl.dataset.rotulo) || 'Aplicar reajuste';
+    if (btnRodape) {
+        btnRodape.style.display = formApl ? '' : 'none';
+        btnRodape.disabled = false;
+        btnRodape.innerHTML = '<i class="fas fa-check me-1"></i>' + rotuloAplicar;
+    }
     if (formApl) {
         formApl.addEventListener('submit', function(e) {
             e.preventDefault();
@@ -2797,7 +2805,7 @@ function _bindReajusteModal(contratoId) {
             };
             var resetBtns = function() {
                 if (btn) { btn.disabled = false; btn.innerHTML = '<i class="fas fa-check me-1"></i>Aplicar Reajuste'; }
-                if (btnModal) { btnModal.disabled = false; btnModal.innerHTML = '<i class="fas fa-check me-1"></i>Confirmar Reajuste'; }
+                if (btnModal) { btnModal.disabled = false; btnModal.innerHTML = '<i class="fas fa-check me-1"></i>' + rotuloAplicar; }
             };
             setLoading();
             fetch(formApl.action, {
@@ -2846,10 +2854,10 @@ function _bindReajusteModal(contratoId) {
         </a>
         <div class="d-flex gap-2">
             <a href="#!" id="btnFecharReajuste" class="modal-action modal-close btn btn-sm btn-outline-danger">
-                <i class="fas fa-times me-1"></i>Cancelar
+                <i class="fas fa-times me-1"></i>Cancelar e manter valores
             </a>
             <button type="button" id="btnConfirmarReajuste" class="btn btn-sm btn-success" onclick="_submeterReajuste()">
-                <i class="fas fa-check me-1"></i>Confirmar Reajuste
+                <i class="fas fa-check me-1"></i>Aplicar reajuste
             </button>
         </div>
     </div>

@@ -1,0 +1,88 @@
+{% load format_filters %}
+{# HU-05 — Como o percentual foi formado: índice, spread/juros, ajuste manual, piso e teto. #}
+<section aria-labelledby="tituloComposicaoReajuste" class="small">
+    <h6 id="tituloComposicaoReajuste" class="fw-bold mb-2" style="font-size:0.85rem;">Como o percentual foi calculado</h6>
+
+    {% if composicao.percentual_mudou or composicao.ajuste_rs %}
+    <div class="alert alert-warning py-2 px-2 mb-2" role="status">
+        <i class="fas fa-user-edit me-1" aria-hidden="true"></i>
+        <strong>Alterado manualmente em relação ao índice.</strong>
+        {% if composicao.percentual_mudou %}
+        Pelo índice seriam {{ composicao.percentual_sem_ajuste|floatformat:4 }}%; com o ajuste informado serão {{ preview.percentual_final|floatformat:4 }}%.
+        {% endif %}
+        {% if composicao.ajuste_rs %}
+        Há {{ composicao.ajuste_rs.tipo }} de {{ composicao.ajuste_rs.valor|moeda }} por parcela.
+        {% endif %}
+    </div>
+    {% elif composicao.ajuste_pp %}
+    <div class="alert alert-info py-2 px-2 mb-2" role="status">
+        <i class="fas fa-info-circle me-1" aria-hidden="true"></i>
+        O ajuste informado não muda o percentual: o piso ou o teto do contrato prevalece.
+    </div>
+    {% endif %}
+
+    <ol class="list-unstyled mb-2">
+        <li class="d-flex justify-content-between border-bottom py-1">
+            <span>{{ preview.indice_tipo }} acumulado ({{ preview.periodo_referencia_inicio|date:"m/Y" }} a {{ preview.periodo_referencia_fim|date:"m/Y" }})</span>
+            <strong class="font-monospace">{{ preview.percentual_bruto|floatformat:4 }}%</strong>
+        </li>
+        {% if preview.tipo_calculo == 'SIMPLES' %}
+            {% if preview.spread %}
+            <li class="d-flex justify-content-between border-bottom py-1">
+                <span>Spread do contrato</span>
+                <strong class="font-monospace">{% if preview.spread > 0 %}+{% endif %}{{ preview.spread|floatformat:4 }} p.p.</strong>
+            </li>
+            {% endif %}
+        {% endif %}
+        {% if composicao.ajuste_pp %}
+        <li class="d-flex justify-content-between border-bottom py-1">
+            <span>Ajuste manual ({{ composicao.ajuste_pp.tipo }})</span>
+            <strong class="font-monospace">{% if composicao.ajuste_pp.tipo == 'desconto' %}−{% else %}+{% endif %}{{ composicao.ajuste_pp.valor|floatformat:4 }} p.p.</strong>
+        </li>
+        {% endif %}
+        {% if preview.spread or composicao.ajuste_pp %}
+        <li class="d-flex justify-content-between border-bottom py-1">
+            <span>Percentual calculado</span>
+            <strong class="font-monospace">{{ preview.percentual_liquido|floatformat:4 }}%</strong>
+        </li>
+        {% endif %}
+        <li class="d-flex justify-content-between border-bottom py-1">
+            <span>Limites do contrato</span>
+            <span class="text-end">
+                {% if preview.piso is not None %}piso {{ preview.piso|floatformat:4 }}%{% else %}sem piso{% endif %}
+                ·
+                {% if preview.teto is not None %}teto {{ preview.teto|floatformat:4 }}%{% else %}sem teto{% endif %}
+            </span>
+        </li>
+        <li class="d-flex justify-content-between py-1">
+            <span class="fw-semibold">Percentual aplicado</span>
+            <strong class="font-monospace">{{ preview.percentual_final|floatformat:4 }}%</strong>
+        </li>
+    </ol>
+
+    {% if preview.piso_ativado %}
+    <p class="mb-2"><span class="badge bg-info text-dark"><i class="fas fa-arrow-up me-1" aria-hidden="true"></i>Piso aplicado</span>
+        O percentual calculado ({{ preview.percentual_liquido|floatformat:4 }}%) ficou abaixo do piso do contrato; vale o piso de {{ preview.piso|floatformat:4 }}%.</p>
+    {% elif preview.teto_ativado %}
+    <p class="mb-2"><span class="badge bg-warning text-dark"><i class="fas fa-arrow-down me-1" aria-hidden="true"></i>Teto aplicado</span>
+        O percentual calculado ({{ preview.percentual_liquido|floatformat:4 }}%) passou do teto do contrato; vale o teto de {{ preview.teto|floatformat:4 }}%.</p>
+    {% elif preview.piso is not None or preview.teto is not None %}
+    <p class="mb-2 text-muted">O percentual calculado está dentro dos limites do contrato; piso e teto não alteraram o valor.</p>
+    {% endif %}
+
+    {% if preview.tipo_calculo != 'SIMPLES' %}
+    <p class="mb-2 text-muted">
+        <i class="fas fa-info-circle me-1" aria-hidden="true"></i>
+        {% if preview.tipo_calculo == 'TABELA_PRICE' %}Tabela Price{% else %}SAC{% endif %}:
+        os juros da tabela do ciclo ({{ preview.taxa_tabela|floatformat:4 }}% a.m.) são aplicados à parte, sobre a prestação,
+        e não entram no percentual acima. Por isso a variação de cada parcela pode ser maior que {{ preview.percentual_final|floatformat:4 }}%.
+    </p>
+    {% endif %}
+
+    {% if preview.percentual_final < 0 %}
+    <div class="alert alert-danger py-1 px-2 mb-0" role="alert">
+        <i class="fas fa-exclamation-triangle me-1" aria-hidden="true"></i>
+        <strong>Deflação:</strong> o percentual é negativo e as parcelas serão <strong>reduzidas</strong>.
+    </div>
+    {% endif %}
+</section>
