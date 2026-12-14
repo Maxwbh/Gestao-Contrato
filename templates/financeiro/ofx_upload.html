@@ -53,16 +53,25 @@
                             </div>
                         </div>
 
-                        <div class="mb-3 form-check">
-                            <input type="checkbox" class="form-check-input" id="dry_run" name="dry_run" value="1">
-                            <label class="form-check-label" for="dry_run">
-                                <strong>Simulação</strong> — mostra o que seria baixado, sem gravar nada
-                            </label>
-                        </div>
+                        <fieldset class="mb-3">
+                            <legend class="form-label fs-6 mb-1">O que fazer com o arquivo</legend>
+                            <div class="form-check">
+                                <input type="radio" class="form-check-input" id="modo_simular" name="dry_run" value="1">
+                                <label class="form-check-label" for="modo_simular">
+                                    <strong>Simular</strong> — mostra o que seria baixado, sem baixar nenhuma parcela
+                                </label>
+                            </div>
+                            <div class="form-check">
+                                <input type="radio" class="form-check-input" id="modo_importar" name="dry_run" value="0" checked>
+                                <label class="form-check-label" for="modo_importar">
+                                    <strong>Importar</strong> — baixa as parcelas identificadas com segurança
+                                </label>
+                            </div>
+                        </fieldset>
 
                         <div class="d-grid gap-2">
                             <button type="submit" class="btn btn-primary" id="btnProcessar">
-                                <i class="fas fa-sync-alt"></i> Processar Extrato
+                                <i class="fas fa-file-import" aria-hidden="true"></i> Importar e baixar parcelas identificadas
                             </button>
                         </div>
                     </form>
@@ -104,67 +113,36 @@
 
         <!-- Resultado da Reconciliação -->
         <div class="col-md-7">
-            <div id="resultado" class="d-none">
+            <div id="resultado" class="d-none" aria-live="polite">
                 <!-- Resumo -->
-                <div class="card mb-3" id="cardResumo">
-                    <div class="card-header d-flex justify-content-between align-items-center">
-                        <h5 class="mb-0"><i class="fas fa-chart-bar"></i> Resultado da Reconciliação</h5>
-                        <span id="badgeParser" class="badge bg-secondary"></span>
+                <div class="card mb-3 border-2" id="cardResumo">
+                    <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+                        <h5 class="mb-0" id="tituloResultado" tabindex="-1">Resultado da importação</h5>
+                        <span id="badgeModo" class="badge"></span>
                     </div>
                     <div class="card-body">
-                        <div class="row text-center">
-                            <div class="col-4">
-                                <div class="fs-3 fw-bold text-primary" id="totalTransacoes">—</div>
-                                <div class="text-muted small">Total de transações</div>
-                            </div>
-                            <div class="col-4">
-                                <div class="fs-3 fw-bold text-success" id="totalReconciliadas">—</div>
-                                <div class="text-muted small" id="rotuloReconciliadas">Baixadas</div>
-                            </div>
-                            <div class="col-4">
-                                <div class="fs-3 fw-bold text-warning" id="totalNaoReconciliadas">—</div>
-                                <div class="text-muted small">Não baixadas</div>
-                            </div>
-                        </div>
-                        <div class="d-flex flex-wrap gap-2 justify-content-center mt-3 small">
-                            <span class="badge bg-info text-dark">Sugeridas: <span id="totalSugeridas">0</span></span>
-                            <span class="badge bg-warning text-dark">Escolha manual: <span id="totalAmbiguas">0</span></span>
-                            <span class="badge bg-danger">Pendentes de identificação: <span id="totalPendentes">0</span></span>
-                            <span class="badge bg-secondary">Já registradas: <span id="totalJaRegistradas">0</span></span>
-                        </div>
+                        <p class="mb-3" id="textoModo"></p>
+                        <div class="row g-2 text-center" id="contadoresGrupos"></div>
+                        <p class="text-muted small mb-0 mt-2">
+                            <span id="totalTransacoes">0</span> transação(ões) no arquivo.
+                        </p>
                     </div>
                 </div>
 
-                <!-- Alerta de simulação -->
-                <div id="alertaDryRun" class="alert alert-warning d-none">
-                    <i class="fas fa-exclamation-triangle"></i>
-                    <strong>Modo simulação</strong> — nada foi gravado. As linhas marcadas como
-                    "seria baixada" mostram o que a importação real faria.
+                <!-- Simulação → importação efetiva -->
+                <div id="acaoAposSimulacao" class="alert alert-warning d-none">
+                    <p class="mb-2">
+                        <i class="fas fa-flask" aria-hidden="true"></i>
+                        <strong>Isto foi uma simulação.</strong> Nenhuma parcela foi baixada e nada foi gravado.
+                        Para baixar de fato, importe o mesmo arquivo.
+                    </p>
+                    <button type="button" class="btn btn-primary" id="btnImportarDeVerdade">
+                        <i class="fas fa-file-import" aria-hidden="true"></i> <span id="rotuloImportarDeVerdade">Importar e baixar</span>
+                    </button>
                 </div>
 
-                <!-- Detalhes das transações -->
-                <div class="card">
-                    <div class="card-header">
-                        <h6 class="mb-0"><i class="fas fa-list"></i> Detalhes das Transações</h6>
-                    </div>
-                    <div class="card-body p-0">
-                        <div class="table-responsive">
-                            <table class="table table-sm table-hover mb-0">
-                                <thead class="table-light">
-                                    <tr>
-                                        <th>Data</th>
-                                        <th>Valor</th>
-                                        <th>Histórico</th>
-                                        <th>Situação</th>
-                                        <th>Parcela</th>
-                                        <th></th>
-                                    </tr>
-                                </thead>
-                                <tbody id="tabelaTransacoes"></tbody>
-                            </table>
-                        </div>
-                    </div>
-                </div>
+                <!-- Transações agrupadas -->
+                <div id="gruposTransacoes"></div>
             </div>
 
             <!-- Loading -->
@@ -176,27 +154,31 @@
     </div>
 </div>
 
-<!-- Escolha manual da parcela (D05) -->
-<div class="modal fade" id="modalEscolha" tabindex="-1">
-    <div class="modal-dialog modal-lg">
+<!-- Escolha manual da parcela (D05) — candidatos lado a lado (HU-10) -->
+<div class="modal fade" id="modalEscolha" tabindex="-1" aria-labelledby="tituloEscolha" aria-hidden="true">
+    <div class="modal-dialog modal-xl">
         <div class="modal-content">
             <div class="modal-header">
-                <h5 class="modal-title"><i class="fas fa-hand-pointer me-2"></i>Escolher a parcela deste crédito</h5>
-                <button type="button" class="btn-close modal-close"></button>
+                <h5 class="modal-title" id="tituloEscolha"><i class="fas fa-hand-pointer me-2" aria-hidden="true"></i>Escolher a parcela deste crédito</h5>
+                <button type="button" class="btn-close modal-close" data-bs-dismiss="modal" aria-label="Fechar"></button>
             </div>
             <div class="modal-body">
                 <p class="mb-2" id="escolhaCredito"></p>
                 <p class="text-muted small mb-3" id="escolhaMotivo"></p>
 
                 <div class="table-responsive mb-3">
-                    <table class="table table-sm table-hover mb-0">
+                    <table class="table table-sm table-hover align-middle mb-0">
+                        <caption class="small">Compare as parcelas candidatas com o crédito do extrato e selecione uma.</caption>
                         <thead class="table-light">
                             <tr>
-                                <th>Selecionar</th>
-                                <th>Contrato</th>
-                                <th>Parcela</th>
-                                <th>Vencimento</th>
-                                <th class="text-end">Valor</th>
+                                <th scope="col">Selecionar</th>
+                                <th scope="col">Parcela</th>
+                                <th scope="col">Contrato</th>
+                                <th scope="col">Comprador</th>
+                                <th scope="col">Vencimento</th>
+                                <th scope="col" class="text-end">Valor</th>
+                                <th scope="col">Diferença de dias</th>
+                                <th scope="col" class="text-end">Diferença de valor</th>
                             </tr>
                         </thead>
                         <tbody id="escolhaCandidatas"></tbody>
@@ -208,16 +190,16 @@
                     <input type="text" class="form-control" id="escolhaBusca"
                            placeholder="Número do contrato ou nome do comprador">
                     <button type="button" class="btn btn-outline-secondary" id="btnEscolhaBuscar">
-                        <i class="fas fa-search"></i> Pesquisar
+                        <i class="fas fa-search" aria-hidden="true"></i> Pesquisar
                     </button>
                 </div>
-                <div class="small text-muted" id="escolhaBuscaInfo"></div>
-                <div class="alert alert-danger small d-none mt-2" id="escolhaErro"></div>
+                <div class="small text-muted" id="escolhaBuscaInfo" role="status" aria-live="polite"></div>
+                <div class="alert alert-danger small d-none mt-2" id="escolhaErro" role="alert"></div>
             </div>
             <div class="modal-footer">
-                <button type="button" class="btn btn-secondary modal-close">Cancelar</button>
+                <button type="button" class="btn btn-secondary modal-close" data-bs-dismiss="modal">Cancelar — não baixar</button>
                 <button type="button" class="btn btn-success" id="btnEscolhaConfirmar" disabled>
-                    <i class="fas fa-check"></i> Confirmar baixa
+                    <i class="fas fa-check" aria-hidden="true"></i> <span id="rotuloEscolhaConfirmar">Selecione uma parcela</span>
                 </button>
             </div>
         </div>
@@ -225,21 +207,40 @@
 </div>
 {% endblock %}
 
+
 {% block extra_js %}
 <script>
+// Situação de cada transação (texto junto da cor). Em simulação, as baixas
+// automáticas aparecem como "seria baixada".
 const SITUACOES = {
-    'ALTA':           ['bg-success', 'Baixa automática (nosso número)'],
-    'MEDIA':          ['bg-success', 'Baixa automática (contrato)'],
+    'ALTA':           ['bg-success', 'Baixada (nosso número)', 'Seria baixada (nosso número)'],
+    'MEDIA':          ['bg-success', 'Baixada (contrato)', 'Seria baixada (contrato)'],
     'SUGERIDA':       ['bg-info text-dark', 'Sugerida — confirme'],
-    'AMBIGUA':        ['bg-warning text-dark', 'Escolha manual'],
+    'AMBIGUA':        ['bg-warning text-dark', 'Mais de uma parcela — escolha'],
     'NAO_ENCONTRADA': ['bg-danger', 'Pendente de identificação'],
     'JA_PAGA':        ['bg-secondary', 'Parcela já paga'],
     'DUPLICADA':      ['bg-secondary', 'Já importada'],
     'ERRO':           ['bg-danger', 'Erro na baixa'],
     'MANUAL':         ['bg-success', 'Baixada por escolha manual'],
 };
+// HU-10: grupos do resultado (a classificação vem do servidor em r.grupo)
+const GRUPOS = [
+    ['IDENTIFICADO', 'Identificado', 'text-success',
+     'Parcela identificada com segurança (nosso número ou contrato, valor e vencimento).'],
+    ['CONFERENCIA', 'Conferência necessária', 'text-warning',
+     'Mais de uma parcela possível, ou a baixa falhou. Compare as candidatas e escolha.'],
+    ['DIVERGENTE', 'Divergente', 'text-info',
+     'Uma parcela encontrada, mas valor, vencimento ou histórico não batem. Confirme antes de baixar.'],
+    ['SEM_CORRESPONDENCIA', 'Sem correspondência', 'text-danger',
+     'Nenhuma parcela em aberto compatível. Pesquise a parcela.'],
+    ['JA_REGISTRADO', 'Já registrado', 'text-secondary',
+     'Crédito já importado antes ou parcela já paga. Nenhuma nova baixa.'],
+    ['DEBITO', 'Débitos ignorados', 'text-muted',
+     'Lançamentos de saída do extrato; não são conciliados.'],
+];
 const URL_BUSCA = "{% url 'financeiro:ofx_buscar_parcelas' %}";
 const URL_CONFIRMAR = "{% url 'financeiro:ofx_conciliar_manual' %}";
+const URL_UPLOAD = "{% url 'financeiro:upload_ofx' %}";
 const CSRF = document.querySelector('#ofxForm [name=csrfmiddlewaretoken]').value;
 
 let ultimoResultado = null;
@@ -262,53 +263,153 @@ function descParcela(p) {
     const total = p.total_parcelas ? `/${p.total_parcelas}` : '';
     return `Contrato ${esc(p.numero_contrato)} — Parcela ${esc(p.numero_parcela)}${total}`;
 }
+// Diferenças calculadas no servidor (dif_dias, dif_valor); aqui só o texto.
+function textoDias(d) {
+    if (d === null || d === undefined) return '—';
+    if (d === 0) return 'mesmo dia do vencimento';
+    const n = Math.abs(d);
+    return `crédito ${n} dia${n > 1 ? 's' : ''} ${d > 0 ? 'depois' : 'antes'} do vencimento`;
+}
+function textoValor(v) {
+    if (v === null || v === undefined) return '—';
+    const n = Number(v);
+    if (n === 0) return 'igual';
+    return `${n > 0 ? '+' : '−'}${brl(Math.abs(n))} (crédito ${n > 0 ? 'maior' : 'menor'})`;
+}
+
+function modoSimulacao() {
+    return document.getElementById('modo_simular').checked;
+}
+function atualizarBotaoProcessar() {
+    const btn = document.getElementById('btnProcessar');
+    if (modoSimulacao()) {
+        btn.className = 'btn btn-outline-primary';
+        btn.innerHTML = '<i class="fas fa-flask" aria-hidden="true"></i> Simular importação (não baixa parcelas)';
+    } else {
+        btn.className = 'btn btn-primary';
+        btn.innerHTML = '<i class="fas fa-file-import" aria-hidden="true"></i> Importar e baixar parcelas identificadas';
+    }
+}
+
+function contarGrupos(data) {
+    const cont = {};
+    GRUPOS.forEach(([g]) => { cont[g] = 0; });
+    (data.resultados || []).forEach(r => { cont[r.grupo] = (cont[r.grupo] || 0) + 1; });
+    return cont;
+}
+
+function linhaTransacao(r, i, dry) {
+    const conf = r.confianca || 'NAO_ENCONTRADA';
+    const sit = SITUACOES[conf] || ['bg-secondary', conf];
+    const rotulo = (dry && sit[2]) ? sit[2] : sit[1];
+    let parcela = r.parcela ? descParcela(r.parcela) : '—';
+    const motivo = r.motivo ? `<div class="text-muted">${esc(r.motivo)}</div>` : '';
+    let acao = '';
+    if (r.token_escolha) {
+        const n = (r.candidatas || []).length;
+        acao = `<button type="button" class="btn btn-sm btn-outline-primary" onclick="abrirEscolha(${i})">
+                   <i class="fas fa-columns" aria-hidden="true"></i> ${n > 1 ? `Comparar ${n} parcelas` : 'Escolher parcela'}</button>`;
+    } else if (dry && !r.reconciliada && ['SUGERIDA', 'AMBIGUA', 'NAO_ENCONTRADA', 'JA_PAGA', 'ERRO'].includes(conf) && Number(r.valor) > 0) {
+        acao = '<span class="small text-muted">Escolha disponível após importar</span>';
+    }
+    return `<tr id="linhaTx${i}">
+        <td>${esc(dataBr(r.data))}</td>
+        <td class="text-nowrap">${esc(brl(r.valor))}</td>
+        <td class="text-truncate" style="max-width:180px" title="${esc(r.memo)}">${esc(r.memo)}</td>
+        <td><span class="badge ${sit[0]}">${esc(rotulo)}</span></td>
+        <td class="small">${parcela}${motivo}</td>
+        <td>${acao}</td>
+    </tr>`;
+}
 
 function renderResultado(data) {
     ultimoResultado = data;
-    document.getElementById('alertaDryRun').classList.toggle('d-none', !data.dry_run);
-    document.getElementById('rotuloReconciliadas').textContent = data.dry_run ? 'Seriam baixadas' : 'Baixadas';
-    document.getElementById('totalTransacoes').textContent = data.total_transacoes;
-    document.getElementById('totalReconciliadas').textContent = data.reconciliadas;
-    document.getElementById('totalNaoReconciliadas').textContent = data.nao_reconciliadas;
-    document.getElementById('totalSugeridas').textContent = data.sugeridas || 0;
-    document.getElementById('totalAmbiguas').textContent = data.ambiguas || 0;
-    document.getElementById('totalPendentes').textContent = data.pendentes || 0;
-    document.getElementById('totalJaRegistradas').textContent = (data.duplicadas || 0) + (data.ja_pagas || 0);
-    document.getElementById('badgeParser').textContent = 'Parser: BRCobrança';
+    const dry = !!data.dry_run;
+    const cont = contarGrupos(data);
 
-    const tbody = document.getElementById('tabelaTransacoes');
-    tbody.innerHTML = (data.resultados || []).map((r, i) => {
-        const conf = r.confianca || 'NAO_ENCONTRADA';
-        const [badge, rotulo] = SITUACOES[conf] || ['bg-secondary', conf];
-        let parcela = r.parcela ? descParcela(r.parcela) : esc(r.motivo || '—');
-        if (r.simulada) parcela += ' <span class="badge bg-light text-dark border">seria baixada</span>';
-        else if (r.parcela) parcela += `<div class="text-muted">${esc(r.motivo || '')}</div>`;
-        const acao = r.token_escolha
-            ? `<button type="button" class="btn btn-sm btn-outline-primary" onclick="abrirEscolha(${i})">
-                   <i class="fas fa-hand-pointer"></i> Escolher parcela</button>`
-            : '';
-        const linha = r.reconciliada ? 'table-success' : (conf === 'AMBIGUA' || conf === 'SUGERIDA' ? 'table-warning' : '');
-        return `<tr class="${linha}" id="linhaTx${i}">
-            <td>${esc(dataBr(r.data))}</td>
-            <td>${esc(brl(r.valor))}</td>
-            <td class="text-truncate" style="max-width:180px" title="${esc(r.memo)}">${esc(r.memo)}</td>
-            <td><span class="badge ${badge}">${esc(rotulo)}</span></td>
-            <td class="small">${parcela}</td>
-            <td>${acao}</td>
-        </tr>`;
+    // Títulos distintos para simulação e baixa efetiva
+    const card = document.getElementById('cardResumo');
+    card.classList.toggle('border-warning', dry);
+    card.classList.toggle('border-success', !dry);
+    const badge = document.getElementById('badgeModo');
+    badge.className = 'badge ' + (dry ? 'bg-warning text-dark' : 'bg-success');
+    badge.textContent = dry ? 'Simulação — nada gravado' : 'Baixa efetiva';
+    document.getElementById('tituloResultado').innerHTML = dry
+        ? '<i class="fas fa-flask" aria-hidden="true"></i> Simulação da importação'
+        : '<i class="fas fa-check-circle" aria-hidden="true"></i> Importação do extrato';
+    const ident = cont['IDENTIFICADO'] || 0;
+    document.getElementById('textoModo').textContent = dry
+        ? `${ident} parcela(s) seriam baixadas. Nenhuma parcela foi baixada.`
+        : `${ident} parcela(s) baixada(s). As demais transações aguardam a sua conferência abaixo.`;
+    document.getElementById('totalTransacoes').textContent = data.total_transacoes;
+
+    document.getElementById('contadoresGrupos').innerHTML = GRUPOS
+        .filter(([g]) => g !== 'DEBITO' || cont[g])
+        .map(([g, nome, cor]) => `
+        <div class="col-6 col-md-4 col-xl">
+            <a href="#grupo-${g}" class="d-block border rounded p-2 text-decoration-none h-100${cont[g] ? '' : ' opacity-50'}">
+                <div class="fs-4 fw-bold ${cor}">${cont[g] || 0}</div>
+                <div class="small text-body">${esc(nome)}</div>
+            </a>
+        </div>`).join('');
+
+    // Ação seguinte da simulação: importar o mesmo arquivo de verdade
+    document.getElementById('acaoAposSimulacao').classList.toggle('d-none', !dry);
+    if (dry) {
+        document.getElementById('rotuloImportarDeVerdade').textContent = ident
+            ? `Importar e baixar ${ident} parcela(s) identificada(s)`
+            : 'Importar o arquivo (nenhuma baixa automática; permite escolher parcelas)';
+    }
+
+    const resultados = data.resultados || [];
+    document.getElementById('gruposTransacoes').innerHTML = GRUPOS.map(([g, nome, cor, ajuda]) => {
+        const linhas = resultados.map((r, i) => [r, i]).filter(([r]) => r.grupo === g);
+        if (!linhas.length) return '';
+        return `<section class="card mb-3" id="grupo-${g}" aria-labelledby="titulo-grupo-${g}">
+            <div class="card-header">
+                <h6 class="mb-0 ${cor}" id="titulo-grupo-${g}">${esc(nome)} (${linhas.length})</h6>
+                <div class="small text-muted">${esc(ajuda)}</div>
+            </div>
+            <div class="card-body p-0"><div class="table-responsive">
+                <table class="table table-sm table-hover mb-0">
+                    <thead class="table-light"><tr>
+                        <th scope="col">Data</th><th scope="col">Valor</th><th scope="col">Histórico</th>
+                        <th scope="col">Situação</th><th scope="col">Parcela</th><th scope="col"><span class="visually-hidden">Ação</span></th>
+                    </tr></thead>
+                    <tbody>${linhas.map(([r, i]) => linhaTransacao(r, i, dry)).join('')}</tbody>
+                </table>
+            </div></div>
+        </section>`;
     }).join('');
+
     document.getElementById('resultado').classList.remove('d-none');
+    document.getElementById('tituloResultado').focus();
 }
 
-function linhaCandidata(p, marcada) {
+function linhaCandidata(p) {
+    const id = Number(p.id);
     return `<tr>
-        <td><input type="radio" class="form-check-input" name="parcelaEscolhida" value="${Number(p.id)}"
-                   ${marcada ? 'checked' : ''} onchange="document.getElementById('btnEscolhaConfirmar').disabled=false"></td>
-        <td>${esc(p.numero_contrato)}<div class="text-muted small">${esc(p.comprador)}</div></td>
-        <td>${esc(p.numero_parcela)}${p.total_parcelas ? '/' + esc(p.total_parcelas) : ''}</td>
+        <td><input type="radio" class="form-check-input" name="parcelaEscolhida" value="${id}" id="cand${id}"
+                   aria-label="Selecionar parcela ${esc(p.numero_parcela)} do contrato ${esc(p.numero_contrato)}"
+                   onchange="selecionarCandidata(${id})"></td>
+        <td><label for="cand${id}" class="mb-0">${esc(p.numero_parcela)}${p.total_parcelas ? '/' + esc(p.total_parcelas) : ''}</label></td>
+        <td>${esc(p.numero_contrato)}</td>
+        <td>${esc(p.comprador)}</td>
         <td>${esc(dataBr(p.vencimento))}</td>
-        <td class="text-end">${esc(brl(p.valor))}</td>
+        <td class="text-end text-nowrap">${esc(brl(p.valor))}</td>
+        <td class="small">${esc(textoDias(p.dif_dias))}</td>
+        <td class="text-end small">${esc(textoValor(p.dif_valor))}</td>
     </tr>`;
+}
+
+function selecionarCandidata(id) {
+    const r = ultimoResultado.resultados[escolhaAtual];
+    const p = (r.candidatas || []).find(c => Number(c.id) === id);
+    const btn = document.getElementById('btnEscolhaConfirmar');
+    btn.disabled = !p;
+    document.getElementById('rotuloEscolhaConfirmar').textContent = p
+        ? `Baixar parcela ${p.numero_parcela}${p.total_parcelas ? '/' + p.total_parcelas : ''} do contrato ${p.numero_contrato} com ${brl(r.valor)}`
+        : 'Selecione uma parcela';
 }
 
 function abrirEscolha(indice) {
@@ -320,12 +421,12 @@ function abrirEscolha(indice) {
     document.getElementById('escolhaMotivo').textContent = r.motivo || '';
     const cands = r.candidatas || [];
     document.getElementById('escolhaCandidatas').innerHTML = cands.length
-        ? cands.map(p => linhaCandidata(p, false)).join('')
-        : '<tr><td colspan="5" class="text-muted small">Nenhuma parcela candidata. Pesquise abaixo.</td></tr>';
+        ? cands.map(p => linhaCandidata(p)).join('')
+        : '<tr><td colspan="8" class="text-muted small">Nenhuma parcela candidata. Pesquise abaixo.</td></tr>';
     document.getElementById('escolhaBusca').value = '';
     document.getElementById('escolhaBuscaInfo').textContent = '';
     document.getElementById('escolhaErro').classList.add('d-none');
-    document.getElementById('btnEscolhaConfirmar').disabled = true;
+    selecionarCandidata(null);
     bootstrap.Modal.getOrCreateInstance('#modalEscolha').show();
 }
 
@@ -334,20 +435,22 @@ async function buscarParcelas() {
     const info = document.getElementById('escolhaBuscaInfo');
     if (termo.length < 2) { info.textContent = 'Digite ao menos 2 caracteres.'; return; }
     info.textContent = 'Pesquisando…';
-    const params = new URLSearchParams({imobiliaria_id: ultimoResultado.imobiliaria_id, q: termo});
+    const r = ultimoResultado.resultados[escolhaAtual];
+    const params = new URLSearchParams({
+        imobiliaria_id: ultimoResultado.imobiliaria_id, q: termo, token: r.token_escolha || '',
+    });
     try {
         const resp = await fetch(`${URL_BUSCA}?${params}`, {headers: {'X-Requested-With': 'XMLHttpRequest'}});
         const data = await resp.json();
         if (!data.sucesso) { info.textContent = data.erro || 'Falha na pesquisa.'; return; }
-        const r = ultimoResultado.resultados[escolhaAtual];
         const ja = new Set((r.candidatas || []).map(p => p.id));
         const novas = data.parcelas.filter(p => !ja.has(p.id));
         const tbody = document.getElementById('escolhaCandidatas');
         if (!(r.candidatas || []).length) tbody.innerHTML = '';
-        tbody.insertAdjacentHTML('beforeend', novas.map(p => linhaCandidata(p, false)).join(''));
+        tbody.insertAdjacentHTML('beforeend', novas.map(p => linhaCandidata(p)).join(''));
         (r.candidatas = r.candidatas || []).push(...novas);
         info.textContent = novas.length
-            ? `${novas.length} parcela(s) adicionada(s) à lista.` + (data.mais_resultados ? ' Refine a pesquisa para ver outras.' : '')
+            ? `${novas.length} parcela(s) adicionada(s) à comparação.` + (data.mais_resultados ? ' Refine a pesquisa para ver outras.' : '')
             : 'Nenhuma outra parcela em aberto encontrada.';
     } catch (err) {
         info.textContent = 'Erro de comunicação: ' + err.message;
@@ -379,11 +482,10 @@ async function confirmarEscolha() {
         }
         r.reconciliada = true;
         r.confianca = 'MANUAL';
+        r.grupo = 'IDENTIFICADO';
         r.token_escolha = null;
         r.parcela = data.parcela;
         r.motivo = 'Escolha manual registrada na auditoria';
-        ultimoResultado.reconciliadas += 1;
-        ultimoResultado.nao_reconciliadas -= 1;
         renderResultado(ultimoResultado);
         bootstrap.Modal.getOrCreateInstance('#modalEscolha').hide();
         if (window.showToast) window.showToast(data.mensagem, 'success');
@@ -394,45 +496,65 @@ async function confirmarEscolha() {
     }
 }
 
-document.getElementById('btnEscolhaBuscar').addEventListener('click', buscarParcelas);
-document.getElementById('escolhaBusca').addEventListener('keydown', e => {
-    if (e.key === 'Enter') { e.preventDefault(); buscarParcelas(); }
-});
-document.getElementById('btnEscolhaConfirmar').addEventListener('click', confirmarEscolha);
-
-document.getElementById('ofxForm').addEventListener('submit', async function(e) {
-    e.preventDefault();
+async function enviarArquivo(simular) {
+    const form = document.getElementById('ofxForm');
+    if (!form.reportValidity()) return;
     const btn = document.getElementById('btnProcessar');
+    const btnReal = document.getElementById('btnImportarDeVerdade');
     btn.disabled = true;
-    btn.innerHTML = '<span class="spinner-border spinner-border-sm"></span> Processando…';
+    btnReal.disabled = true;
+    btn.innerHTML = '<span class="spinner-border spinner-border-sm" aria-hidden="true"></span> '
+        + (simular ? 'Simulando…' : 'Importando e baixando…');
 
     document.getElementById('resultado').classList.add('d-none');
     document.getElementById('loading').classList.remove('d-none');
 
-    const formData = new FormData(this);
+    const formData = new FormData(form);
+    formData.set('dry_run', simular ? '1' : '0');
 
     try {
-        const resp = await fetch("{% url 'financeiro:upload_ofx' %}", {
+        const resp = await fetch(URL_UPLOAD, {
             method: 'POST',
             body: formData,
             headers: {'X-CSRFToken': formData.get('csrfmiddlewaretoken')},
         });
         const data = await resp.json();
-
         document.getElementById('loading').classList.add('d-none');
-
         if (!data.sucesso) {
             alert('Erro: ' + (data.erro || 'Falha desconhecida'));
             return;
         }
+        if (!simular) document.getElementById('modo_importar').checked = true;
         renderResultado(data);
     } catch (err) {
         document.getElementById('loading').classList.add('d-none');
         alert('Erro de comunicação: ' + err.message);
     } finally {
         btn.disabled = false;
-        btn.innerHTML = '<i class="fas fa-sync-alt"></i> Processar Extrato';
+        btnReal.disabled = false;
+        atualizarBotaoProcessar();
     }
+}
+
+document.getElementById('btnEscolhaBuscar').addEventListener('click', buscarParcelas);
+document.getElementById('escolhaBusca').addEventListener('keydown', e => {
+    if (e.key === 'Enter') { e.preventDefault(); buscarParcelas(); }
+});
+document.getElementById('btnEscolhaConfirmar').addEventListener('click', confirmarEscolha);
+document.querySelectorAll('input[name=dry_run]').forEach(el => el.addEventListener('change', atualizarBotaoProcessar));
+atualizarBotaoProcessar();
+
+document.getElementById('ofxForm').addEventListener('submit', function(e) {
+    e.preventDefault();
+    enviarArquivo(modoSimulacao());
+});
+document.getElementById('btnImportarDeVerdade').addEventListener('click', function() {
+    const n = ultimoResultado ? (contarGrupos(ultimoResultado)['IDENTIFICADO'] || 0) : 0;
+    const msg = n
+        ? `Importar o arquivo e baixar ${n} parcela(s) identificada(s)? Esta ação grava os pagamentos.`
+        : 'Importar o arquivo? Nenhuma parcela será baixada automaticamente; depois você poderá escolher as parcelas.';
+    if (!confirm(msg)) return;
+    enviarArquivo(false);
 });
 </script>
 {% endblock %}

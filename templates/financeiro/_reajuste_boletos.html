@@ -1,0 +1,41 @@
+{% load format_filters %}
+{# HU-05 — Boletos que a aplicação cancela (Reajuste.parcelas_com_boleto_a_cancelar). #}
+{% if preview.boletos_a_cancelar %}
+<section class="alert alert-warning py-2 px-2 mb-3 small" aria-labelledby="tituloBoletosAfetados">
+    <h6 id="tituloBoletosAfetados" class="fw-bold mb-1" style="font-size:0.85rem;">
+        <i class="fas fa-barcode me-1" aria-hidden="true"></i>
+        Boletos que serão cancelados: {{ preview.boletos_a_cancelar|length }}
+    </h6>
+    <p class="mb-2">
+        O valor destas parcelas muda. Ao aplicar o reajuste, os boletos abaixo deixam de valer
+        e precisam ser gerados de novo com o valor reajustado. Se já foram enviados ao comprador, avise-o.
+    </p>
+    <div class="table-responsive" style="max-height:200px; overflow-y:auto;">
+        <table class="table table-sm mb-0 bg-white" style="font-size:0.78rem;">
+            <caption class="visually-hidden">Boletos que serão cancelados pelo reajuste</caption>
+            <thead>
+                <tr>
+                    <th scope="col">Parcela</th>
+                    <th scope="col">Vencimento</th>
+                    <th scope="col">Nosso número</th>
+                    <th scope="col">Situação</th>
+                    <th scope="col" class="text-end">Valor do boleto</th>
+                    <th scope="col" class="text-end">Valor reajustado</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for b in preview.boletos_a_cancelar %}
+                <tr>
+                    <td class="font-monospace">{{ b.numero_parcela }}</td>
+                    <td>{{ b.data_vencimento|date:"d/m/Y" }}</td>
+                    <td class="font-monospace">{{ b.nosso_numero|default:"—" }}</td>
+                    <td>{{ b.status_boleto }}</td>
+                    <td class="text-end font-monospace">{{ b.valor_boleto|moeda }}</td>
+                    <td class="text-end font-monospace">{% if b.valor_novo is not None %}{{ b.valor_novo|moeda }}{% else %}—{% endif %}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+{% endif %}
