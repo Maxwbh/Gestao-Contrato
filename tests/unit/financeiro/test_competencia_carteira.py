@@ -379,15 +379,21 @@ class TestD08SelecaoCompartilhada:
         assert r.json()['estado']['a_gerar'] == 0
         assert r.json()['estado']['passo1'] == 'concluido'
 
-    def test_botao_encadeado_envia_a_competencia(self, contrato_fixo, staff):
-        """Bug HU-25: o "gerar e preparar remessa" não mandava mês/ano."""
+    def test_acao_principal_do_hub_leva_a_competencia(self, contrato_fixo, staff):
+        """Bug HU-25: o "gerar e preparar remessa" não mandava mês/ano.
+
+        Revisão de UX (HU-25): o botão encadeado, que gerava sem prévia, deu
+        lugar a "Continuar cobrança do mês", que abre a etapa pendente com a
+        imobiliária e a competência do hub.
+        """
         contrato, prox = self._cenario(contrato_fixo)
         r = staff.get(reverse('financeiro:cobranca_hub'),
                       {'imobiliaria': contrato.imobiliaria_id, 'mes': prox.month, 'ano': prox.year})
-        html = r.content.decode()
-        assert f'const MES = "{prox.month}"' in html
-        assert f'const ANO = "{prox.year}"' in html
-        assert 'mes: MES, ano: ANO' in html
+        html = r.content.decode().replace('&amp;', '&')
+        q = f'imobiliaria={contrato.imobiliaria_id}&mes={prox.month}&ano={prox.year}'
+        assert r.context['proximo_url'] == f"{reverse('financeiro:boletos_painel')}?{q}"
+        assert f'href="{reverse("financeiro:boletos_painel")}?{q}" class="btn btn-primary" id="btnContinuar"' in html
+        assert 'btnEncadear' not in html
 
     def test_passo3_conta_so_a_competencia(self, contrato_fixo, staff):
         from financeiro.models import ItemRemessa, StatusArquivoRemessa, StatusBoleto
