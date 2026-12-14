@@ -13,6 +13,21 @@ from .models import Contrato, IndiceReajuste
 from core.models import Imovel, Comprador, Imobiliaria
 
 
+def _compradores_do_form(user, instance=None):
+    """D17: compradores ativos no escopo do usuário (vínculo ou contrato).
+
+    Na edição, o comprador atual do contrato continua na lista. Sem `user`
+    (uso interno) a lista não é restringida.
+    """
+    from core.models import compradores_visiveis
+    qs = Comprador.objects.filter(ativo=True)
+    if user is not None:
+        qs = compradores_visiveis(user, qs)
+    if instance is not None and getattr(instance, 'pk', None) and instance.comprador_id:
+        qs = Comprador.objects.filter(Q(pk__in=qs.values('pk')) | Q(pk=instance.comprador_id))
+    return qs
+
+
 class ContratoForm(forms.ModelForm):
     """Formulário para cadastro de Contrato"""
 
@@ -201,7 +216,7 @@ class ContratoForm(forms.ModelForm):
 
         # Filtrar apenas compradores e imobiliárias ativos
         self.fields['imovel'].queryset = imoveis
-        self.fields['comprador'].queryset = Comprador.objects.filter(ativo=True)
+        self.fields['comprador'].queryset = _compradores_do_form(user, self.instance)
         self.fields['imobiliaria'].queryset = imobiliarias
         self.fields['conta_bancaria_padrao'].queryset = contas
 
@@ -737,7 +752,7 @@ class ContratoWizardBasicoForm(forms.ModelForm):
             imobiliarias = get_imobiliarias_usuario(user)
             imoveis = imoveis.filter(imobiliaria__in=imobiliarias)
         self.fields['imovel'].queryset = imoveis
-        self.fields['comprador'].queryset = Comprador.objects.filter(ativo=True)
+        self.fields['comprador'].queryset = _compradores_do_form(user, self.instance)
         self.fields['imobiliaria'].queryset = imobiliarias
 
     def clean(self):

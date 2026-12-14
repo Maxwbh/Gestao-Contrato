@@ -197,8 +197,11 @@ class TestCompradorUpdateView:
         assert response.status_code == 302
 
     def test_authenticated_returns_200(self):
-        user = UserFactory.create()
+        # D17: usuário comum só edita comprador vinculado a imobiliária sua.
+        acesso = AcessoUsuarioFactory.create()
+        user = acesso.usuario
         comprador = CompradorFactory.create()
+        comprador.imobiliarias.add(acesso.imobiliaria)
         response = sget(make_client(user), reverse('core:editar_comprador', args=[comprador.pk]))
         assert response.status_code == 200
 
@@ -210,8 +213,10 @@ class TestCompradorDeleteView:
         assert response.status_code == 302
 
     def test_post_authenticated_soft_deletes(self):
-        user = UserFactory.create()
+        acesso = AcessoUsuarioFactory.create()
+        user = acesso.usuario
         comprador = CompradorFactory.create()
+        comprador.imobiliarias.add(acesso.imobiliaria)
         client = make_client(user)
         response = client.post(reverse('core:excluir_comprador', args=[comprador.pk]))
         assert response.status_code == 302
