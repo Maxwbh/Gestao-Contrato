@@ -222,14 +222,6 @@ class TestHu24Previa:
         assert pv['exclusoes']['sem_conta'] == 1
         assert pv['contas'] == []
 
-    def test_conta_da_previa_e_a_principal_mesmo_com_conta_na_parcela(self, imob_conta, staff):
-        """Bug 27 (aguarda decisão): a prévia mostra a conta que será usada."""
-        imob, principal = imob_conta
-        outra = ContaBancariaFactory(imobiliaria=imob, principal=False, banco='341')
-        venc = _competencia()
-        _parcela(_contrato(imob, 'UX2-C'), venc, conta_bancaria=outra)
-        pv = _post(staff, _corpo(imob, venc, modo='previa')).json()['previa']
-        assert [c['conta_id'] for c in pv['contas']] == [principal.pk]
 
     def test_previa_com_competencia_invalida(self, imob_conta, staff):
         imob, _ = imob_conta
@@ -249,6 +241,131 @@ class TestHu24Previa:
         cli.force_login(u)
         pv = _post(cli, _corpo(imob, venc, modo='previa')).json()['previa']
         assert pv['total_boletos'] == 0 and pv['itens'] == []
+
+
+# =============================================================================
+# RN-11 / bug 27 — cada parcela gerada na sua conta efetiva (parcela → contrato)
+# =============================================================================
+
+@pytest.mark.django_db
+class TestContaEfetivaNaGeracao:
+    def _duas_contas(self, imob, principal):
+        """Mesma imobiliária e competência: 2 parcelas na principal, 1 no Itaú."""
+        itau = ContaBancariaFactory(imobiliaria=imob, principal=False, banco='341',
+                                    descricao='Conta Itaú', cobranca_registrada=True)
+        venc = _competencia()
+        na_principal = [_parcela(_contrato(imob, f'UX2-D{i}'), venc, conta_bancaria=principal)
+                        for i in range(2)]
+        p_itau = _parcela(_contrato(imob, 'UX2-DI'), venc, conta_bancaria=itau,
+                          valor_atual=Decimal('500.00'))
+        return venc, itau, na_principal, p_itau
+
+    def test_duas_contas_mesma_imobiliaria_e_competencia(self, imob_conta, staff):
+        imob, principal = imob_conta
+        venc, itau, na_principal, p_itau = self._duas_contas(imob, principal)
+        pv = _post(staff, _corpo(imob, venc, modo='previa')).json()['previa']
+        por_conta = {c['conta_id']: c for c in pv['contas']}
+        assert (por_conta[principal.pk]['boletos'], por_conta[principal.pk]['valor']) == (2, '2000.00')
+        assert (por_conta[itau.pk]['boletos'], por_conta[itau.pk]['valor']) == (1, '500.00')
+        assert pv['total_boletos'] == 3 and Decimal(pv['valor_total']) == Decimal('2500.00')
+        assert pv['contas_itens'][f'p{p_itau.pk}'] == itau.pk
+        assert all(pv['contas_itens'][f'p{p.pk}'] == principal.pk for p in na_principal)
+
+    def test_previa_bate_com_o_gerado_por_conta(self, imob_conta, staff):
+        imob, principal = imob_conta
+        venc, itau, na_principal, p_itau = self._duas_contas(imob, principal)
+        pv = _post(staff, _corpo(imob, venc, modo='previa')).json()['previa']
+        with patch(LOTE, side_effect=_lote_ok) as lote, patch(NOTIFICAR):
+            r = _post(staff, _corpo(imob, venc, previa={
+                'itens': pv['itens'], 'valor_total': pv['valor_total'],
+                'contas_itens': pv['contas_itens']}))
+        data = r.json()
+        assert r.status_code == 200 and data['total_gerados'] == pv['total_boletos'] == 3
+        pares = lote.call_args.args[0]
+        usado = {p.pk: c.pk for p, c in pares}
+        assert {f'p{k}': v for k, v in usado.items()} == pv['contas_itens']
+        assert usado[p_itau.pk] == itau.pk
+
+    def test_filtro_por_conta(self, imob_conta, staff):
+        imob, principal = imob_conta
+        venc, itau, na_principal, p_itau = self._duas_contas(imob, principal)
+        pv = _post(staff, _corpo(imob, venc, modo='previa', conta_id=itau.pk)).json()['previa']
+        assert pv['itens'] == [f'p{p_itau.pk}']
+        assert [c['conta_id'] for c in pv['contas']] == [itau.pk]
+        assert pv['exclusoes']['outra_conta'] == 2
+        with patch(LOTE, side_effect=_lote_ok) as lote, patch(NOTIFICAR):
+            r = _post(staff, _corpo(imob, venc, conta_id=itau.pk, previa={
+                'itens': pv['itens'], 'valor_total': pv['valor_total'],
+                'contas_itens': pv['contas_itens']}))
+        assert r.json()['total_gerados'] == 1
+        assert [(p.pk, c.pk) for p, c in lote.call_args.args[0]] == [(p_itau.pk, itau.pk)]
+
+    def test_filtro_por_conta_de_outra_imobiliaria_da_404(self, imob_conta, db):
+        from core.models import AcessoUsuario
+        imob, _ = imob_conta
+        alheia = ContaBancariaFactory(imobiliaria=ImobiliariaFactory())
+        u = User.objects.create_user('ux2_conta_alheia', password='x')
+        AcessoUsuario.objects.create(usuario=u, contabilidade=imob.contabilidade, imobiliaria=imob)
+        cli = Client()
+        cli.force_login(u)
+        r = _post(cli, _corpo(imob, _competencia(), modo='previa', conta_id=alheia.pk))
+        assert r.status_code == 404
+
+    def test_sem_conta_na_parcela_usa_a_do_contrato(self, imob_conta, staff):
+        imob, principal = imob_conta
+        do_contrato = ContaBancariaFactory(imobiliaria=imob, principal=False, banco='237')
+        venc = _competencia()
+        c = _contrato(imob, 'UX2-CC')
+        type(c).objects.filter(pk=c.pk).update(conta_bancaria_padrao=do_contrato)
+        p = _parcela(c, venc)
+        p_sem = _parcela(_contrato(imob, 'UX2-CP'), venc)   # contrato sem conta → principal
+        pv = _post(staff, _corpo(imob, venc, modo='previa')).json()['previa']
+        assert pv['contas_itens'][f'p{p.pk}'] == do_contrato.pk
+        assert pv['contas_itens'][f'p{p_sem.pk}'] == principal.pk
+
+    def test_parcela_sem_conta_vai_para_a_exclusao(self, db, staff):
+        """Sem conta na parcela nem no contrato: não usa "qualquer conta ativa"."""
+        imob = ImobiliariaFactory(nome='Só conta secundária')
+        ContaBancariaFactory(imobiliaria=imob, principal=False, ativo=True)
+        venc = _competencia()
+        _parcela(_contrato(imob, 'UX2-SC2'), venc)
+        pv = _post(staff, _corpo(imob, venc, modo='previa')).json()['previa']
+        assert pv['total_boletos'] == 0 and pv['contas'] == []
+        assert pv['exclusoes']['sem_conta'] == 1
+
+    def test_revalidacao_considera_a_conta(self, imob_conta, staff):
+        from financeiro.models import Parcela
+        imob, principal = imob_conta
+        venc, itau, _na_principal, p_itau = self._duas_contas(imob, principal)
+        pv = _post(staff, _corpo(imob, venc, modo='previa')).json()['previa']
+        Parcela.objects.filter(pk=p_itau.pk).update(conta_bancaria=principal)
+        with patch(LOTE, side_effect=_lote_ok) as lote, patch(NOTIFICAR):
+            r = _post(staff, _corpo(imob, venc, previa={
+                'itens': pv['itens'], 'valor_total': pv['valor_total'],
+                'contas_itens': pv['contas_itens']}))
+        assert r.status_code == 409
+        dif = r.json()['diferenca']
+        assert dif['mudaram_conta'] == 1 and (dif['sairam'], dif['entraram']) == (0, 0)
+        assert any('mudaram de conta' in d for d in dif['detalhes'])
+        lote.assert_not_called()
+
+    def test_lote_multi_recebe_cada_parcela_com_a_sua_conta(self, imob_conta, staff):
+        """O /api/boleto/multi agrupa por conta: um lote (PDF) por conta."""
+        from financeiro.services.boleto_service import BoletoService
+        imob, principal = imob_conta
+        venc, itau, na_principal, p_itau = self._duas_contas(imob, principal)
+        vistos = []
+
+        def _grupos(self_svc, pares, *a, **kw):
+            vistos.extend((p.pk, c.pk) for p, c in pares)
+            return _lote_ok(pares)
+
+        with patch.object(BoletoService, 'gerar_boletos_lote', autospec=True, side_effect=_grupos), \
+                patch(NOTIFICAR):
+            r = _post(staff, _corpo(imob, venc))
+        assert r.json()['total_gerados'] == 3
+        assert dict(vistos)[p_itau.pk] == itau.pk
+        assert {dict(vistos)[p.pk] for p in na_principal} == {principal.pk}
 
 
 # =============================================================================

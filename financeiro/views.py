@@ -1682,11 +1682,7 @@ def segunda_via_boleto(request, hid):
     if request.GET.get('download') == '1':
         # Obter conta bancária — a que EMITIU o boleto vem primeiro (a 2ª via
         # precisa do mesmo banco/convênio do título original)
-        conta_bancaria = parcela.conta_bancaria
-        if not conta_bancaria and hasattr(contrato, 'get_conta_bancaria'):
-            conta_bancaria = contrato.get_conta_bancaria()
-        if not conta_bancaria:
-            conta_bancaria = contrato.imobiliaria.contas_bancarias.filter(principal=True, ativo=True).first()
+        conta_bancaria = parcela.conta_efetiva()   # RN-11: parcela → contrato
         if not conta_bancaria:
             conta_bancaria = contrato.imobiliaria.contas_bancarias.filter(ativo=True).first()
 
@@ -2803,7 +2799,16 @@ def boletos_painel(request):
         ).select_related('imobiliaria')
     )
 
+    # RN-11 / bug 27: contas para filtrar o lote (parcelas cuja conta efetiva
+    # é a escolhida). Sem escolha, o lote é agrupado por conta.
+    contas_geracao = ContaBancaria.objects.filter(
+        imobiliaria__in=imobs, ativo=True,
+    ).select_related('imobiliaria').order_by('imobiliaria__nome', '-principal', 'banco')
+    if imobiliaria_id:
+        contas_geracao = contas_geracao.filter(imobiliaria_id=imobiliaria_id)
+
     context = {
+        'contas_geracao': list(contas_geracao),
         'grupos': conf['grupos'],
         'kpis': conf['kpis'],
         'imobiliarias': imobs.order_by('nome'),
@@ -2865,7 +2870,7 @@ def boletos_painel_gerar(request):
     service = GeracaoBoletosService()
 
     # ----- Resolver alvos por escopo (com validação de acesso — RN-10) -----
-    contratos_alvo = []          # lista de (contrato, [parcelas], [intermediarias])
+    contratos_alvo = []          # lista de (contrato, conta, [parcelas], [intermediarias])
     bloqueados = []              # [{parcela_id, contrato, motivo}]
 
     try:
@@ -2873,6 +2878,14 @@ def boletos_painel_gerar(request):
             # D07/D08: mesma seleção da prévia (normais + intermediárias pelo
             # vencimento efetivo, no intervalo coberto). HU-24: a prévia e a
             # confirmação usam o mesmo lote.
+            # RN-11 / bug 27: a conta escolhida na tela filtra o lote às
+            # parcelas cuja conta efetiva é essa; conta fora do acesso → 404.
+            conta_filtro = None
+            if data.get('conta_id'):
+                conta_filtro = get_object_or_404(
+                    ContaBancaria.objects.select_related('imobiliaria'),
+                    pk=data.get('conta_id'), imobiliaria__in=imobs,
+                )
             lote = service.montar_lote(
                 escopo, imobs,
                 imobiliaria_id=data.get('imobiliaria_id'),
@@ -2880,6 +2893,7 @@ def boletos_painel_gerar(request):
                 quantidade=quantidade,
                 incluir_intermediarias=incluir_intermediarias,
                 mes=data.get('mes'), ano=data.get('ano'),
+                conta=conta_filtro,
             )
             if data.get('modo') == 'previa':
                 # Só calcula: nada é gerado nem gravado.
@@ -2915,7 +2929,8 @@ def boletos_painel_gerar(request):
             elif parcela.pago or parcela.status_boleto != StatusBoleto.NAO_GERADO:
                 return JsonResponse({'sucesso': False, 'erro': 'Parcela não elegível (paga ou já gerada).'}, status=400)
             else:
-                contratos_alvo.append((contrato, [parcela], []))
+                contratos_alvo.append(
+                    (contrato, service.conta_do_item(contrato, parcela=parcela), [parcela], []))
 
         elif escopo == 'intermediaria':
             from contratos.models import PrestacaoIntermediaria
@@ -2926,7 +2941,9 @@ def boletos_painel_gerar(request):
             verificar_acesso_tenant(request, inter.contrato.imobiliaria)
             if inter.paga:
                 return JsonResponse({'sucesso': False, 'erro': 'Intermediária já paga.'}, status=400)
-            contratos_alvo.append((inter.contrato, [], [inter]))
+            contratos_alvo.append((inter.contrato,
+                                   service.conta_do_item(inter.contrato, intermediaria=inter),
+                                   [], [inter]))
     except ValueError as e:
         return JsonResponse({'sucesso': False, 'erro': str(e)}, status=400)
 
@@ -2950,21 +2967,24 @@ def boletos_painel_gerar(request):
     # seguem no caminho individual (registro no banco via gateway).
     pares_cnab_lote = []   # [(parcela, conta, contrato)]
 
-    for contrato, parcelas, intermediarias in contratos_alvo:
+    # Notificação consolidada por contrato (RN-14): um contrato pode ter
+    # parcelas em mais de uma conta (vários grupos), mas o comprador recebe
+    # uma só mensagem.
+    geradas_por_contrato: dict = {}
+
+    for contrato, conta_bancaria, parcelas, intermediarias in contratos_alvo:
         imob_nome = contrato.imobiliaria.nome
-        geradas_contrato = []
         ultimo_mes_atualizado = False
 
-        # Conta bancária principal da imobiliária — a mesma mostrada na prévia
-        # (bug 27 da conferência: RN-11 pede a conta da parcela; aguarda decisão).
-        conta_bancaria = service.conta_para_geracao(contrato.imobiliaria)
+        # RN-11 / bug 27: conta efetiva do grupo (parcela, depois contrato), a
+        # mesma mostrada na prévia. Sem conta, nada é gerado.
         if not conta_bancaria:
             total_erros += 1
             por_imob[imob_nome]['erros'] += 1
             erros.append({
                 'parcela_id': None,
                 'contrato': contrato.numero_contrato,
-                'erro': 'Nenhuma conta bancária principal configurada para esta imobiliária.',
+                'erro': 'Nenhuma conta bancária na parcela nem no contrato.',
             })
             continue
 
@@ -2995,7 +3015,7 @@ def boletos_painel_gerar(request):
                 if resultado and resultado.get('sucesso'):
                     total_gerados += 1
                     por_imob[imob_nome]['gerados'] += 1
-                    geradas_contrato.append(parcela)
+                    geradas_por_contrato.setdefault(contrato, []).append(parcela)
 
                     # S-04 — renovar token e expiração a cada nova geração
                     parcela.renovar_token()
@@ -3040,20 +3060,8 @@ def boletos_painel_gerar(request):
         if ultimo_mes_atualizado:
             contrato.save(update_fields=['ultimo_mes_boleto_gerado'])
 
-        # Notificação consolidada por canal (RN-14)
-        if geradas_contrato:
-            try:
-                service.notificar_lote(contrato, geradas_contrato)
-            except Exception:
-                logger.exception('HU-24: falha ao notificar lote do contrato %s', contrato.pk)
-            # Tipo carnê: expõe PDF consolidado por contrato (RN-13)
-            if tipo == 'carne':
-                carnes.append({
-                    'contrato': contrato.numero_contrato,
-                    'carne_url': reverse('financeiro:download_carne_pdf', kwargs={'contrato_id': contrato.id}),
-                })
-
     # ----- Geração em massa CNAB via /api/boleto/multi (feature multi boletos) -----
+    # gerar_boletos_lote agrupa por (banco, conta): um lote (PDF) por conta.
     if pares_cnab_lote and not _rate_limit_abort:
         from .services.boleto_service import BoletoService
         # tamanho do lote vem de BOLETO_MULTI_TAMANHO_LOTE (padrão 200 —
@@ -3062,7 +3070,6 @@ def boletos_painel_gerar(request):
             [(p, c) for p, c, _ in pares_cnab_lote])
         _erros_lote = resultado_lote.get('erros') or []
 
-        geradas_por_contrato: dict = {}
         for parcela, conta, contrato in pares_cnab_lote:
             imob_nome = contrato.imobiliaria.nome
             parcela.refresh_from_db()
@@ -3093,17 +3100,17 @@ def boletos_painel_gerar(request):
                     'erro': _erros_lote[0] if _erros_lote else 'Falha no lote /api/boleto/multi',
                 })
 
-        # Notificação consolidada por contrato (RN-14) + carnê (RN-13)
-        for contrato, geradas in geradas_por_contrato.items():
-            try:
-                service.notificar_lote(contrato, geradas)
-            except Exception:
-                logger.exception('HU-24: falha ao notificar lote do contrato %s', contrato.pk)
-            if tipo == 'carne':
-                carnes.append({
-                    'contrato': contrato.numero_contrato,
-                    'carne_url': reverse('financeiro:download_carne_pdf', kwargs={'contrato_id': contrato.id}),
-                })
+    # Notificação consolidada por contrato (RN-14) + carnê (RN-13)
+    for contrato, geradas in geradas_por_contrato.items():
+        try:
+            service.notificar_lote(contrato, geradas)
+        except Exception:
+            logger.exception('HU-24: falha ao notificar lote do contrato %s', contrato.pk)
+        if tipo == 'carne':
+            carnes.append({
+                'contrato': contrato.numero_contrato,
+                'carne_url': reverse('financeiro:download_carne_pdf', kwargs={'contrato_id': contrato.id}),
+            })
 
     return JsonResponse({
         'sucesso': True,

@@ -232,8 +232,23 @@
                     <dl class="row small mb-2">
                         <dt class="col-5 text-muted">Imobiliária</dt><dd class="col-7 mb-1 fw-semibold" id="pvImobiliaria">—</dd>
                         <dt class="col-5 text-muted">Competência</dt><dd class="col-7 mb-1 fw-semibold">{{ filtro_mes|stringformat:'02d' }}/{{ filtro_ano }}</dd>
-                        <dt class="col-5 text-muted">Conta usada</dt><dd class="col-7 mb-1" id="pvContas">—</dd>
                     </dl>
+
+                    <!-- RN-11 / bug 27: cada parcela usa a sua conta (parcela → contrato) -->
+                    <div class="mb-2">
+                        <label class="form-label small fw-semibold mb-1" for="gConta">Conta bancária</label>
+                        <select id="gConta" class="form-select form-select-sm" aria-describedby="gContaAjuda">
+                            <option value="">Todas: cada parcela na sua conta</option>
+                            {% for cb in contas_geracao %}
+                            <option value="{{ cb.pk }}">{{ cb.banco_nome }} · ag. {{ cb.agencia }} · c/c {{ cb.conta }}{% if cb.descricao %} ({{ cb.descricao }}){% endif %}{% if contas_geracao|length > 1 and not filtro_imobiliaria %} · {{ cb.imobiliaria.nome }}{% endif %}</option>
+                            {% endfor %}
+                        </select>
+                        <div class="form-text" id="gContaAjuda">Cada parcela é gerada na conta dela ou, se não tiver, na conta do contrato. Escolha uma conta para gerar só as parcelas dessa conta.</div>
+                    </div>
+                    <div class="small mb-2">
+                        <div class="text-muted">Boletos por conta</div>
+                        <div id="pvContas">—</div>
+                    </div>
 
                     <div id="previaCarregando" class="small text-muted" role="status">
                         <span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span> Calculando a prévia no servidor…
@@ -253,7 +268,6 @@
                             <div class="fw-semibold" id="pvUniverso"></div>
                             <ul class="mb-0 ps-3" id="pvExclusoes"></ul>
                         </div>
-                        <div class="form-text" id="pvNotaConta">A geração em massa usa a conta principal de cada imobiliária.</div>
                     </div>
 
                     <details class="mt-3" id="opcoesAvancadas">
@@ -338,17 +352,29 @@
             tipo: document.getElementById('gTipo').value,
             incluir_intermediarias: document.getElementById('gIntermediarias').checked,
         }, extraAtual);
+        const conta = document.getElementById('gConta');
+        if (conta && conta.value && escopoAtual !== 'parcela' && escopoAtual !== 'intermediaria') {
+            body.conta_id = conta.value;
+        }
         if (FILTRO_MES && FILTRO_ANO) { body.mes = FILTRO_MES; body.ano = FILTRO_ANO; }
         return body;
     }
 
+    // Botão: total e, por conta, a contagem e o valor (RN-11 / bug 27)
     function rotuloConfirmar(pv) {
         const btn = document.getElementById('btnConfirmarGerar');
         const n = pv ? pv.total_boletos : 0;
         btn.disabled = !n;
-        btn.innerHTML = n
-            ? '<i class="fas fa-bolt me-1" aria-hidden="true"></i> Gerar ' + plural(n, 'boleto', 'boletos')
-            : 'Nenhum boleto a gerar';
+        if (!n) { btn.innerHTML = 'Nenhum boleto a gerar'; return; }
+        const contas = pv.contas || [];
+        let txt = 'Gerar ' + plural(n, 'boleto', 'boletos') + ' · ' + brl(pv.valor_total);
+        if (contas.length > 1) {
+            txt = 'Gerar ' + plural(n, 'boleto', 'boletos') + ' em ' + contas.length + ' contas (' +
+                contas.map(c => c.boletos + ' · ' + brl(c.valor)).join('; ') + ')';
+        } else if (contas.length === 1) {
+            txt += ' na conta ' + contas[0].conta;
+        }
+        btn.innerHTML = '<i class="fas fa-bolt me-1" aria-hidden="true"></i> ' + esc(txt);
     }
 
     function renderPrevia(pv) {
@@ -371,13 +397,15 @@
         if (ex.bloqueadas) linhas.push(esc(plural(ex.bloqueadas, 'bloqueada', 'bloqueadas')) +
             ' por reajuste pendente (<a href="' + URL_REAJUSTES + '">ver reajustes</a>)');
         if (ex.sem_conta) linhas.push(esc(plural(ex.sem_conta, 'boleto', 'boletos')) +
-            ' de imobiliária sem conta bancária principal ativa (não serão gerados)');
+            ' sem conta bancária na parcela nem no contrato (não serão gerados)');
+        if (ex.outra_conta) linhas.push(esc(plural(ex.outra_conta, 'boleto', 'boletos')) +
+            ' de outra conta (escolha "Todas" para incluir)');
         if (!linhas.length) linhas.push('nada');
         const q = parseInt(document.getElementById('gQuantidade').value, 10) || 1;
         if (q > 1) linhas.push(esc('Com ' + q + ' boletos por contrato, o lote também adianta parcelas dos meses seguintes.'));
         document.getElementById('pvExclusoes').innerHTML = linhas.map(l => '<li>' + l + '</li>').join('');
 
-        // Imobiliária e conta usada (bug 27 da conferência: hoje é a principal)
+        // Imobiliária e boletos por conta efetiva (RN-11 / bug 27)
         const contas = pv.contas || [];
         const imobs = [...new Set(contas.map(c => c.imobiliaria))];
         let imobTxt = imobs.join(', ');
@@ -389,8 +417,9 @@
         document.getElementById('pvContas').innerHTML = contas.length
             ? contas.map(c => esc(c.conta) + ' <span class="badge ' +
                 (c.tipo === 'api' ? 'bg-info text-dark">integrada por API' : 'bg-secondary text-white">envio por arquivo') +
-                '</span>' + (contas.length > 1 ? ' <span class="text-muted">(' + esc(c.imobiliaria) + ': ' +
-                plural(c.boletos, 'boleto', 'boletos') + ')</span>' : '')).join('<br>')
+                '</span> <strong>' + esc(plural(c.boletos, 'boleto', 'boletos')) + ' · ' + esc(brl(c.valor)) +
+                '</strong>' + (imobs.length > 1 ? ' <span class="text-muted">(' + esc(c.imobiliaria) + ')</span>' : ''))
+                .join('<br>')
             : '<span class="text-muted">—</span>';
         rotuloConfirmar(pv);
     }
@@ -419,7 +448,7 @@
             document.getElementById('btnConfirmarGerar').textContent = 'Prévia indisponível';
         }
     }
-    ['gQuantidade', 'gTipo', 'gIntermediarias'].forEach(id => {
+    ['gQuantidade', 'gTipo', 'gIntermediarias', 'gConta'].forEach(id => {
         const el = document.getElementById(id);
         if (el) el.addEventListener('change', () => {
             document.getElementById('previaDiferenca').classList.add('d-none');
@@ -521,7 +550,8 @@
         if (!previaAtual || !previaAtual.total_boletos) return;
         // HU-24: o servidor revalida o lote contra esta prévia antes de gerar.
         const body = Object.assign(corpoBase(), {
-            previa: { itens: previaAtual.itens, valor_total: previaAtual.valor_total },
+            previa: { itens: previaAtual.itens, valor_total: previaAtual.valor_total,
+                      contas_itens: previaAtual.contas_itens || {} },
         });
 
         // Verificar e aguardar API de boletos antes de gerar (cold start)

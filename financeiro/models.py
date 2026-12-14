@@ -1148,6 +1148,17 @@ class Parcela(TimeStampedModel):
 
         return resultado
 
+    def conta_efetiva(self):
+        """
+        RN-11: conta bancária efetiva da parcela — a da própria parcela; se não
+        houver, a do contrato (`Contrato.get_conta_bancaria`: a padrão do
+        contrato ou a principal ativa da imobiliária). Regra única usada pela
+        geração em massa (HU-24) e pela 2ª via (HU-08). Pode ser None.
+        """
+        if self.conta_bancaria_id:
+            return self.conta_bancaria
+        return self.contrato.get_conta_bancaria()
+
     def gerar_boleto(self, conta_bancaria=None, force=False, enviar_email=True):
         """
         Gera o boleto para esta parcela.
