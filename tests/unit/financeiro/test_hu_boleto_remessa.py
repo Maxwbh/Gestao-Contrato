@@ -29,6 +29,14 @@ from unittest.mock import patch, MagicMock
 from django.test import Client
 from django.urls import reverse
 from core.hashids_utils import encode_id
+from tests.fixtures.pdf import pdf_minimo
+
+# PDFs reais: o carnê valida e consolida com pypdf (D19).
+PDF_BRCOBRANCA = pdf_minimo('BRCOBRANCA')
+PDF_CARNE_MOCK = pdf_minimo('CARNE_MOCK')
+PDF_FAKE = pdf_minimo('FAKE')
+PDF_MOCK12 = pdf_minimo('MOCK12')
+PDF_MOCK6 = pdf_minimo('MOCK6')
 
 
 # ---------------------------------------------------------------------------
@@ -117,7 +125,7 @@ def _mock_brcobranca_sucesso(nosso_numero='0000000001', linha='12345.67890 00000
         'nosso_numero': nosso_numero,
         'linha_digitavel': linha,
         'codigo_barras': '12345678901234567890123456789012345678901234',
-        'pdf_content': b'%PDF-1.4 FAKE',
+        'pdf_content': PDF_FAKE,
     }
 
 
@@ -268,7 +276,7 @@ class TestHU04_05_CarnePDF:
         parcelas = self._parcelas_com_boleto(contrato_com_parcelas, 6)
         ids = [p.pk for p in parcelas]
 
-        pdf_mock = b'%PDF-1.4 CARNE_MOCK'
+        pdf_mock = PDF_CARNE_MOCK
         with patch.object(BoletoService, 'gerar_carne',
                           return_value={'sucesso': True, 'pdf_content': pdf_mock}):
             url = reverse('financeiro:download_carne_pdf',
@@ -570,7 +578,7 @@ class TestCarneService:
         from financeiro.services.boleto_service import BoletoService
         parcelas = _com_boletos_emitidos(contrato_com_parcelas, 6)
 
-        pdf_brcobranca = b'%PDF-1.4 BRCOBRANCA'
+        pdf_brcobranca = PDF_BRCOBRANCA
         with patch.object(BoletoService, 'gerar_carne', return_value={'sucesso': True, 'pdf_content': pdf_brcobranca}):
             result = gerar_carne_pdf(parcelas, contrato_com_parcelas)
 
@@ -599,7 +607,7 @@ class TestCarneService:
         from financeiro.services.boleto_service import BoletoService
         parcelas = _com_boletos_emitidos(contrato_com_parcelas, 6)
 
-        pdf_mock = b'%PDF-1.4 MOCK6'
+        pdf_mock = PDF_MOCK6
         with patch.object(BoletoService, 'gerar_carne', return_value={'sucesso': True, 'pdf_content': pdf_mock}):
             result = gerar_carne_pdf(parcelas, contrato_com_parcelas)
 
@@ -611,7 +619,7 @@ class TestCarneService:
         from financeiro.services.boleto_service import BoletoService
         parcelas = _com_boletos_emitidos(contrato_com_parcelas)
 
-        pdf_mock = b'%PDF-1.4 MOCK12'
+        pdf_mock = PDF_MOCK12
         with patch.object(BoletoService, 'gerar_carne', return_value={'sucesso': True, 'pdf_content': pdf_mock}):
             result = gerar_carne_pdf(parcelas, contrato_com_parcelas)
 

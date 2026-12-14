@@ -338,22 +338,38 @@ class TestDownloadCarneDb:
         assert resp['Content-Type'] == 'application/pdf'
         assert resp.content == self.PDF
 
-    def test_zip_inclui_boletos_do_carne(self, contrato_limpo, staff_cli):
+    def test_zip_traz_o_boleto_de_cada_parcela_e_nao_o_lote(self, contrato_limpo, staff_cli):
         from financeiro.models import StatusBoleto
+        from financeiro.services.boleto_service import BoletoService
+        from tests.fixtures.pdf import pdf_minimo
         contrato, conta = contrato_limpo
         _, c = staff_cli
-        p1 = _boleto(contrato, conta, StatusBoleto.GERADO, boleto_pdf_db=self.PDF)
-        p2 = _boleto(contrato, conta, StatusBoleto.GERADO, boleto_pdf_db=self.PDF)
+        # Geração em lote: as duas parcelas guardam o PDF do LOTE inteiro.
+        lote = pdf_minimo('lote p1', 'lote p2')
+        p1 = _boleto(contrato, conta, StatusBoleto.GERADO, boleto_pdf_db=lote)
+        p2 = _boleto(contrato, conta, StatusBoleto.GERADO, boleto_pdf_db=lote)
         _boleto(contrato, conta, StatusBoleto.NAO_GERADO)  # sem PDF: fora do ZIP
+        individuais = {p1.pk: pdf_minimo('so p1'), p2.pk: pdf_minimo('so p2')}
 
-        resp = c.get(reverse('financeiro:download_zip_boletos', kwargs={'contrato_id': contrato.pk}))
+        def _reimprimir(self_svc, parcelas, conta_bancaria):
+            (p,) = parcelas
+            return {'sucesso': True, 'pdf_content': individuais[p.pk]}
+
+        with patch.object(BoletoService, 'gerar_carne', autospec=True,
+                          side_effect=_reimprimir) as mock_reimp:
+            resp = c.get(reverse('financeiro:download_zip_boletos',
+                                 kwargs={'contrato_id': contrato.pk}))
 
         assert resp.status_code == 200
         assert resp['Content-Type'] == 'application/zip'
-        nomes = zipfile.ZipFile(io.BytesIO(resp.content)).namelist()
+        zf = zipfile.ZipFile(io.BytesIO(resp.content))
+        nomes = zf.namelist()
         assert len(nomes) == 2
-        assert any(f'{p1.numero_parcela:03d}' in n for n in nomes)
-        assert any(f'{p2.numero_parcela:03d}' in n for n in nomes)
+        assert mock_reimp.call_count == 2
+        # Bug 44: cada arquivo é o boleto da própria parcela, não o lote.
+        for p in (p1, p2):
+            (nome,) = [n for n in nomes if f'{p.numero_parcela:03d}' in n]
+            assert zf.read(nome) == individuais[p.pk]
 
 
 # ---------------------------------------------------------------------------

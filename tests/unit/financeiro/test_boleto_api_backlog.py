@@ -13,6 +13,12 @@ from django.utils import timezone
 
 from core.models import MetodoCobranca
 from financeiro.models import (StatusCobranca as S, RecorrenciaPix, RecStatusPA)
+from tests.fixtures.pdf import pdf_minimo
+
+# PDFs reais: o carnê valida e consolida com pypdf (D19).
+PDF_BR = pdf_minimo('br')
+PDF_CARNE = pdf_minimo('carne')
+
 
 CLIENT = 'financeiro.services.boleto_api_client.BoletoApiClient'
 
@@ -280,10 +286,10 @@ class TestCarneViaGateway:
              'nosso_numero': 'N2', 'ext_ref': 'E2'},
         ]
         with patch(f'{CLIENT}.gerar_carne', return_value={
-                'sucesso': True, 'carne_pdf_content': b'%PDF-carne',
+                'sucesso': True, 'carne_pdf_content': PDF_CARNE,
                 'cobrancas': cobrancas}) as m:
             pdf = gerar_carne_pdf([p1, p2], p1.contrato)
-        assert pdf == b'%PDF-carne'
+        assert pdf == PDF_CARNE
         assert m.call_args.args[1] == conta.provider
         p1.refresh_from_db(); p2.refresh_from_db()
         assert p1.cobranca_id == 'K1' and p2.cobranca_id == 'K2'
@@ -308,6 +314,6 @@ class TestCarneViaGateway:
         # Parcela com boleto já emitido: o carnê só reimprime (HU-07/08)
         p = _parcela(imob, conta_bancaria=conta, nosso_numero='7', status_boleto='GERADO')
         with patch('financeiro.services.boleto_service.BoletoService.gerar_carne',
-                   return_value={'sucesso': True, 'pdf_content': b'%PDF-br'}) as m:
+                   return_value={'sucesso': True, 'pdf_content': PDF_BR}) as m:
             pdf = gerar_carne_pdf([p], p.contrato)
-        assert pdf == b'%PDF-br' and m.called
+        assert pdf == PDF_BR and m.called

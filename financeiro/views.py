@@ -1620,9 +1620,6 @@ def download_zip_boletos(request, contrato_id):
     Download em ZIP de todos os boletos com PDF de um contrato.
     POST opcionalmente com lista de parcela_ids para filtrar.
     """
-    import io
-    import zipfile
-
     from contratos.models import Contrato
     contrato = get_object_or_404(Contrato.objects.select_related('imobiliaria'), pk=contrato_id)
     verificar_acesso_tenant(request, contrato.imobiliaria)
@@ -1640,27 +1637,17 @@ def download_zip_boletos(request, contrato_id):
         messages.error(request, 'Nenhum boleto disponível para download neste contrato.')
         return redirect('contratos:detalhe', hid=_encode_id(contrato_id))
 
-    buf = io.BytesIO()
-    with zipfile.ZipFile(buf, 'w', zipfile.ZIP_DEFLATED) as zf:
-        for p in parcelas:
-            try:
-                fname = f'boleto_{contrato.numero_contrato}_parcela_{p.numero_parcela:03d}.pdf'
-                conteudo = None
-                if p.boleto_pdf and p.boleto_pdf.storage.exists(p.boleto_pdf.name):
-                    with p.boleto_pdf.open('rb') as f:
-                        conteudo = f.read()
-                elif p.boleto_pdf_db:
-                    conteudo = bytes(p.boleto_pdf_db)
-                if conteudo is None:
-                    logger.warning("Boleto parcela %s sem PDF disponível para o ZIP", p.pk)
-                    continue
-                zf.writestr(fname, conteudo)
-            except Exception as e:
-                logger.warning("Erro ao incluir boleto parcela %s no ZIP: %s", p.pk, e)
+    # Bug 44: cada arquivo do ZIP é o boleto da própria parcela (não o PDF do
+    # lote/carnê inteiro gravado em boleto_pdf_db pela geração em lote).
+    from financeiro.services.carne_service import CarneIndisponivel, montar_zip_boletos
+    try:
+        conteudo, _, _ = montar_zip_boletos(parcelas)
+    except CarneIndisponivel as e:
+        messages.error(request, str(e))
+        return redirect('contratos:detalhe', hid=_encode_id(contrato_id))
 
-    buf.seek(0)
     zip_name = f'boletos_{contrato.numero_contrato}.zip'
-    response = HttpResponse(buf.read(), content_type='application/zip')
+    response = HttpResponse(conteudo, content_type='application/zip')
     response['Content-Disposition'] = f'attachment; filename="{zip_name}"'
     return response
 
@@ -4404,6 +4391,16 @@ def gerar_carne(request, contrato_id):
         }, status=500)
 
 
+def _resposta_carne_indisponivel(exc):
+    """D19: carnê não montado e nenhuma cobrança nova — oferece o ZIP."""
+    return JsonResponse({
+        'sucesso': False,
+        'erro': str(exc),
+        'contingencia_zip': exc.contingencia_zip,
+        'parcelas_com_problema': exc.parcelas,
+    }, status=409)
+
+
 @login_required
 def download_carne_pdf(request, contrato_id):
     """
@@ -4412,13 +4409,19 @@ def download_carne_pdf(request, contrato_id):
     POST body JSON:
         parcela_ids: list[int]  — IDs das parcelas a incluir no carnê
         apenas_com_boleto: bool — se True, inclui só parcelas com boleto gerado (padrão False)
+        formato: 'pdf' (padrão) | 'zip' — D19: 'zip' é a contingência com os
+            PDFs individuais dos boletos já emitidos (não emite nada)
 
     GET:  retorna JSON com parcelas disponíveis para carnê
 
-    Retorna: application/pdf (Content-Disposition: attachment)
+    Retorna: application/pdf (ou application/zip) como anexo. Se o carnê não
+    puder ser montado sem efeito bancário (pypdf ausente, PDF inválido de uma
+    parcela), responde 409 com `contingencia_zip` e as parcelas com problema.
     """
     import json as _json
-    from financeiro.services.carne_service import gerar_carne_pdf
+    from financeiro.services.carne_service import (
+        CarneIndisponivel, gerar_carne_pdf, montar_zip_carne,
+    )
 
     contrato = get_object_or_404(_contratos_do_usuario(request.user), pk=contrato_id)
 
@@ -4470,8 +4473,22 @@ def download_carne_pdf(request, contrato_id):
     if not parcelas:
         return JsonResponse({'sucesso': False, 'erro': 'Nenhuma parcela válida encontrada'}, status=400)
 
+    if body.get('formato') == 'zip':
+        try:
+            conteudo, _, _ = montar_zip_carne(parcelas, contrato)
+        except CarneIndisponivel as e:
+            return JsonResponse({'sucesso': False, 'erro': str(e)}, status=409)
+        response = HttpResponse(conteudo, content_type='application/zip')
+        response['Content-Disposition'] = (
+            f'attachment; filename="boletos_{contrato.numero_contrato}.zip"'
+        )
+        return response
+
     try:
         pdf_bytes = gerar_carne_pdf(parcelas, contrato)
+    except CarneIndisponivel as e:
+        logger.warning('Carnê PDF contrato %s não montado: %s', contrato_id, e)
+        return _resposta_carne_indisponivel(e)
     except Exception as e:
         logger.exception('Erro ao gerar carnê PDF contrato %s: %s', contrato_id, e)
         return JsonResponse({'sucesso': False, 'erro': f'Erro ao gerar PDF: {e}'}, status=500)
@@ -4491,10 +4508,13 @@ def download_carne_pdf_multiplos(request):
     POST body JSON:
         contratos: list[{contrato_id: int, parcela_ids: list[int]}]
 
-    Retorna: application/pdf com todos os carnês concatenados.
+    Retorna: application/pdf com todos os carnês concatenados; com
+    `formato: 'zip'`, os PDFs individuais em ZIP (D19, contingência).
     """
     import json as _json
-    from financeiro.services.carne_service import gerar_carne_multiplos_contratos
+    from financeiro.services.carne_service import (
+        CarneIndisponivel, gerar_carne_multiplos_contratos, montar_zip_carne,
+    )
 
     try:
         body = _json.loads(request.body)
@@ -4533,8 +4553,23 @@ def download_carne_pdf_multiplos(request):
     if not contratos_parcelas:
         return JsonResponse({'sucesso': False, 'erro': 'Nenhum dado válido encontrado'}, status=400)
 
+    if body.get('formato') == 'zip':
+        try:
+            conteudo, _, _ = montar_zip_carne(
+                [p for c in contratos_parcelas for p in c['parcelas']])
+        except CarneIndisponivel as e:
+            return JsonResponse({'sucesso': False, 'erro': str(e)}, status=409)
+        response = HttpResponse(conteudo, content_type='application/zip')
+        response['Content-Disposition'] = (
+            f'attachment; filename="boletos_{len(contratos_parcelas)}contratos.zip"'
+        )
+        return response
+
     try:
         pdf_bytes = gerar_carne_multiplos_contratos(contratos_parcelas)
+    except CarneIndisponivel as e:
+        logger.warning('Carnê múltiplos não montado: %s', e)
+        return _resposta_carne_indisponivel(e)
     except Exception as e:
         logger.exception('Erro ao gerar carnê multiplos: %s', e)
         return JsonResponse({'sucesso': False, 'erro': f'Erro ao gerar PDF: {e}'}, status=500)
