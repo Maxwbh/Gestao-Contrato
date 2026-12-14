@@ -9406,6 +9406,117 @@ def enviar_boleto_sms(request, hid):
 # SEÇÃO 18 — SIMULADOR DE ANTECIPAÇÃO / RENEGOCIAÇÃO
 # =============================================================================
 
+def _ler_desconto_antecipacao(valor):
+    """
+    HU-09 CT-04: lê o percentual de desconto da antecipação.
+
+    Retorna (Decimal, None) quando válido ou (None, mensagem) quando o valor
+    não é número ou está fora de 0 a 100%. Nada é truncado: o operador vê o
+    erro e corrige antes de qualquer prévia ou gravação.
+    """
+    from decimal import InvalidOperation
+    texto = (valor or '').replace('%', '').strip().replace(',', '.') or '0'
+    try:
+        desconto = Decimal(texto)
+    except (InvalidOperation, ValueError):
+        desconto = None
+    if desconto is None or not desconto.is_finite():
+        return None, 'Informe o desconto como número, de 0 a 100%.'
+    if desconto < 0 or desconto > 100:
+        return None, (
+            f'O desconto deve ficar entre 0% e 100% (informado: {texto.replace(".", ",")}%). '
+            'Nada foi calculado nem gravado.'
+        )
+    return desconto.quantize(Decimal('0.01')), None
+
+
+def _previa_antecipacao(contrato, parcelas_disponiveis, ids_selecionados, desconto_perc):
+    """
+    HU-09: cálculo único da antecipação. A prévia da tela, a prévia em JSON
+    (tabela da esquerda) e a gravação usam este mesmo resultado, então o
+    valor do botão "Registrar pagamento de R$ X" é o valor gravado.
+    Nada é persistido aqui.
+    """
+    ids_validos = set()
+    for x in ids_selecionados:
+        try:
+            ids_validos.add(int(x))
+        except (TypeError, ValueError):
+            pass
+    parcelas_sel = list(
+        parcelas_disponiveis.filter(id__in=ids_validos).order_by('numero_parcela')
+    )
+    # Ids enviados que não estão mais disponíveis (pagos entre a prévia e a
+    # confirmação, de outro contrato ou de outro tipo).
+    indisponiveis = len(set(map(str, ids_selecionados))) - len(parcelas_sel)
+
+    itens = []
+    total_original = Decimal('0')
+    total_antecipado = Decimal('0')
+    for p in parcelas_sel:
+        valor_original = p.valor_atual
+        desconto_valor = (valor_original * desconto_perc / 100).quantize(Decimal('0.01'))
+        valor_antecipado = valor_original - desconto_valor
+        itens.append({
+            'parcela': p,
+            'valor_original': valor_original,
+            'desconto_valor': desconto_valor,
+            'valor_antecipado': valor_antecipado,
+        })
+        total_original += valor_original
+        total_antecipado += valor_antecipado
+
+    # Saldo restante: parcelas do contrato (todos os tipos) que continuam em
+    # aberto depois do pagamento, pelo valor atual (sem desconto).
+    restantes = contrato.parcelas.filter(pago=False).exclude(id__in=[p.id for p in parcelas_sel])
+    agg = restantes.aggregate(qtd=Count('id'), total=Sum('valor_atual'))
+    agora = timezone.localtime()
+
+    return {
+        'itens': itens,
+        'total_original': total_original,
+        'total_antecipado': total_antecipado,
+        'economia': total_original - total_antecipado,
+        'desconto_perc': desconto_perc,
+        'qtd': len(itens),
+        'indisponiveis': indisponiveis,
+        'saldo_restante_qtd': agg['qtd'] or 0,
+        'saldo_restante_valor': agg['total'] or Decimal('0'),
+        'calculado_em': agora,
+        # O pagamento é registrado com a data de hoje: a simulação vale para hoje.
+        'data_simulacao': agora.date(),
+    }
+
+
+def _previa_antecipacao_json(preview):
+    from core.templatetags.format_filters import moeda
+
+    return {
+        'sucesso': True,
+        'desconto_perc': str(preview['desconto_perc']),
+        'qtd': preview['qtd'],
+        'itens': [
+            {
+                'id': i['parcela'].id,
+                'numero_parcela': i['parcela'].numero_parcela,
+                'valor_original': str(i['valor_original']),
+                'desconto_valor': str(i['desconto_valor']),
+                'valor_antecipado': str(i['valor_antecipado']),
+                'valor_original_fmt': moeda(i['valor_original']),
+                'desconto_valor_fmt': moeda(i['desconto_valor']),
+                'valor_antecipado_fmt': moeda(i['valor_antecipado']),
+            }
+            for i in preview['itens']
+        ],
+        'total_original': str(preview['total_original']),
+        'total_antecipado': str(preview['total_antecipado']),
+        'economia': str(preview['economia']),
+        'total_original_fmt': moeda(preview['total_original']),
+        'total_antecipado_fmt': moeda(preview['total_antecipado']),
+        'economia_fmt': moeda(preview['economia']),
+    }
+
+
 @login_required
 def simulador_antecipacao(request, contrato_id):
     """
@@ -9414,11 +9525,13 @@ def simulador_antecipacao(request, contrato_id):
     R-03: Aplicar antecipação — cria HistoricoPagamento com antecipado=True.
 
     GET  → formulário: lista parcelas NORMAL não pagas + campo % desconto
-    POST action=preview → tabela preview sem persistir
-    POST action=aplicar → quita as parcelas selecionadas com desconto
+    POST action=preview → prévia sem persistir ("Calcular antecipação");
+         com formato=json devolve a mesma prévia em JSON (tabela da esquerda)
+    POST action=aplicar → quita as parcelas selecionadas com desconto, só se
+         o total e a quantidade conferem com a prévia mostrada (HU-09)
     """
-    from django.db import transaction
     from contratos.models import Contrato
+    from core.templatetags.format_filters import moeda
     from .models import HistoricoPagamento
 
     contrato = get_object_or_404(Contrato, pk=contrato_id)
@@ -9435,89 +9548,77 @@ def simulador_antecipacao(request, contrato_id):
     preview = None
     parcelas_selecionadas_ids = []
     desconto_perc = Decimal('0')
+    desconto_informado = None
+    erro_desconto = None
+    aviso_divergencia = None
 
     if request.method == 'POST':
         action = request.POST.get('action', 'preview')
+        formato_json = request.POST.get('formato') == 'json'
         parcelas_selecionadas_ids = request.POST.getlist('parcelas')
-        desconto_str = request.POST.get('desconto', '0').replace(',', '.')
-        try:
-            desconto_perc = Decimal(desconto_str)
-        except Exception:
-            desconto_perc = Decimal('0')
-        desconto_perc = max(Decimal('0'), min(Decimal('100'), desconto_perc))
+        desconto_informado = request.POST.get('desconto', '0')
+        desconto_lido, erro_desconto = _ler_desconto_antecipacao(desconto_informado)
 
-        parcelas_sel = list(
-            parcelas_disponiveis.filter(id__in=parcelas_selecionadas_ids).order_by('numero_parcela')
-        )
+        if erro_desconto:
+            if formato_json:
+                return JsonResponse({'sucesso': False, 'erro': erro_desconto}, status=400)
+        else:
+            desconto_perc = desconto_lido
+            preview = _previa_antecipacao(
+                contrato, parcelas_disponiveis, parcelas_selecionadas_ids, desconto_perc)
 
-        preview_itens = []
-        total_original = Decimal('0')
-        total_antecipado = Decimal('0')
+            if formato_json:
+                return JsonResponse(_previa_antecipacao_json(preview))
 
-        for p in parcelas_sel:
-            valor_original = p.valor_atual
-            desconto_valor = (valor_original * desconto_perc / 100).quantize(Decimal('0.01'))
-            valor_antecipado = valor_original - desconto_valor
-            preview_itens.append({
-                'parcela': p,
-                'valor_original': valor_original,
-                'desconto_valor': desconto_valor,
-                'valor_antecipado': valor_antecipado,
-            })
-            total_original += valor_original
-            total_antecipado += valor_antecipado
+            if action == 'aplicar' and preview['itens']:
+                aviso_divergencia = _divergencia_previa_antecipacao(request.POST, preview)
 
-        preview = {
-            'itens': preview_itens,
-            'total_original': total_original,
-            'total_antecipado': total_antecipado,
-            'economia': total_original - total_antecipado,
-            'desconto_perc': desconto_perc,
-            'qtd': len(preview_itens),
-        }
+            if action == 'aplicar' and preview['itens'] and not aviso_divergencia:
+                itens = preview['itens']
+                data_pagamento = timezone.now().date()
+                obs = f'Antecipação com {desconto_perc}% de desconto'
+                with transaction.atomic():
+                    historicos = []
+                    for item in itens:
+                        p = item['parcela']
+                        p.pago = True
+                        p.data_pagamento = data_pagamento
+                        p.valor_pago = item['valor_antecipado']
+                        p.valor_desconto = item['desconto_valor']
+                        if p.tem_boleto:
+                            p.status_boleto = StatusBoleto.PAGO
+                            p.data_pagamento_boleto = timezone.now()
+                            p.valor_pago_boleto = item['valor_antecipado']
+                        historicos.append(HistoricoPagamento(
+                            parcela=p,
+                            data_pagamento=data_pagamento,
+                            valor_pago=item['valor_antecipado'],
+                            valor_parcela=item['valor_original'],
+                            valor_desconto=item['desconto_valor'],
+                            forma_pagamento='DINHEIRO',
+                            antecipado=True,
+                            observacoes=obs,
+                            origem_pagamento='ANTECIPACAO',
+                        ))
 
-        if action == 'aplicar' and preview_itens:
-            data_pagamento = timezone.now().date()
-            obs = f'Antecipação com {desconto_perc}% de desconto'
-            with transaction.atomic():
-                historicos = []
-                for item in preview_itens:
-                    p = item['parcela']
-                    p.pago = True
-                    p.data_pagamento = data_pagamento
-                    p.valor_pago = item['valor_antecipado']
-                    p.valor_desconto = item['desconto_valor']
-                    if p.tem_boleto:
-                        p.status_boleto = StatusBoleto.PAGO
-                        p.data_pagamento_boleto = timezone.now()
-                        p.valor_pago_boleto = item['valor_antecipado']
-                    historicos.append(HistoricoPagamento(
-                        parcela=p,
-                        data_pagamento=data_pagamento,
-                        valor_pago=item['valor_antecipado'],
-                        valor_parcela=item['valor_original'],
-                        valor_desconto=item['desconto_valor'],
-                        forma_pagamento='DINHEIRO',
-                        antecipado=True,
-                        observacoes=obs,
-                        origem_pagamento='ANTECIPACAO',
-                    ))
+                    Parcela.objects.bulk_update(
+                        [item['parcela'] for item in itens],
+                        ['pago', 'data_pagamento', 'valor_pago', 'valor_desconto',
+                         'status_boleto', 'data_pagamento_boleto', 'valor_pago_boleto'],
+                    )
+                    HistoricoPagamento.objects.bulk_create(historicos)
+                    # HU-09: antecipação que zera o saldo quita o contrato
+                    contrato.sincronizar_quitacao()
 
-                Parcela.objects.bulk_update(
-                    [item['parcela'] for item in preview_itens],
-                    ['pago', 'data_pagamento', 'valor_pago', 'valor_desconto',
-                     'status_boleto', 'data_pagamento_boleto', 'valor_pago_boleto'],
+                messages.success(
+                    request,
+                    f'Pagamento de {moeda(preview["total_antecipado"])} registrado: '
+                    f'{len(itens)} parcela(s) antecipada(s), economia de '
+                    f'{moeda(preview["economia"])}. '
+                    f'Continuam em aberto {preview["saldo_restante_qtd"]} parcela(s), '
+                    f'somando {moeda(preview["saldo_restante_valor"])}.'
                 )
-                HistoricoPagamento.objects.bulk_create(historicos)
-                # HU-09: antecipação que zera o saldo quita o contrato
-                contrato.sincronizar_quitacao()
-
-            messages.success(
-                request,
-                f'{len(preview_itens)} parcela(s) antecipada(s) com sucesso. '
-                f'Economia total: R$ {(total_original - total_antecipado):,.2f}.'
-            )
-            return redirect('contratos:detalhe', hid=_encode_id(contrato_id))
+                return redirect('contratos:detalhe', hid=_encode_id(contrato_id))
 
     return render(request, 'financeiro/simulador_antecipacao.html', {
         'contrato': contrato,
@@ -9525,7 +9626,39 @@ def simulador_antecipacao(request, contrato_id):
         'preview': preview,
         'parcelas_selecionadas_ids': [str(x) for x in parcelas_selecionadas_ids],
         'desconto_perc': desconto_perc,
+        'desconto_informado': desconto_informado if erro_desconto else None,
+        'erro_desconto': erro_desconto,
+        'aviso_divergencia': aviso_divergencia,
     })
+
+
+def _divergencia_previa_antecipacao(post, preview):
+    """
+    HU-09: a gravação só acontece se o que será gravado é o que a prévia
+    mostrou (mesmo total, mesma quantidade, simulação do mesmo dia).
+    Retorna a mensagem de divergência ou None.
+    """
+    from decimal import InvalidOperation
+    from core.templatetags.format_filters import moeda
+
+    try:
+        total_previsto = Decimal(post.get('total_previsto', ''))
+        qtd_prevista = int(post.get('qtd_prevista', ''))
+    except (InvalidOperation, TypeError, ValueError):
+        return ('Calcule a antecipação antes de registrar o pagamento. '
+                'Nada foi gravado.')
+
+    if post.get('data_simulacao') != preview['data_simulacao'].isoformat():
+        return ('A simulação era de outro dia e o pagamento é registrado com a data de hoje. '
+                'Confira a nova prévia abaixo antes de registrar. Nada foi gravado.')
+    if preview['indisponiveis'] or qtd_prevista != preview['qtd']:
+        return ('Alguma parcela selecionada já foi paga ou não está mais disponível. '
+                'Confira a nova prévia abaixo antes de registrar. Nada foi gravado.')
+    if total_previsto != preview['total_antecipado']:
+        return (f'Os valores mudaram desde a simulação: era {moeda(total_previsto)}, '
+                f'agora é {moeda(preview["total_antecipado"])}. '
+                'Confira a nova prévia abaixo antes de registrar. Nada foi gravado.')
+    return None
 
 
 @login_required
