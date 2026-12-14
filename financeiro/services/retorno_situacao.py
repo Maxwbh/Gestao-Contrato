@@ -11,7 +11,7 @@ Fonte única para:
 import re
 from decimal import Decimal
 
-from django.db.models import Count, DecimalField, Q, Sum
+from django.db.models import Count, DecimalField, F, Q, Sum
 from django.db.models.functions import Coalesce
 
 from .cnab_service import OCORRENCIAS_CNAB
@@ -76,6 +76,50 @@ def q_para_repetir(prefixo: str = '') -> Q:
     return q(aguardando_conciliacao=False, processado=False)
 
 
+# ---------------------------------------------------------------------------
+# Decisão 6 (UX 2): liquidação com valor pago diferente do valor do título.
+# A baixa segue a regra atual; o registro só é sinalizado para conferência.
+# Não há tolerância para o retorno CNAB (a de R$ 0,10 do OFX é da conciliação
+# do extrato): a comparação é exata ao centavo. O alerta é calculado dos
+# campos que o item já guarda (valor_titulo e valor_pago), sem campo novo.
+# ---------------------------------------------------------------------------
+VALOR_DIVERGENTE = 'VALOR_DIVERGENTE'
+ALERTA_VALOR_DIVERGENTE = {
+    'rotulo': 'Valor divergente', 'cor': 'warning', 'icone': 'fa-scale-unbalanced',
+    'mensagem': 'Valor pago diferente do valor do título',
+}
+
+
+def q_valor_divergente(prefixo: str = '') -> Q:
+    """Filtro equivalente a `divergencia_valor(item) is not None`."""
+    q = _q(prefixo)
+    return (q(tipo_ocorrencia='LIQUIDACAO', valor_pago__isnull=False, valor_titulo__isnull=False)
+            & ~q(valor_pago=F(f'{prefixo}valor_titulo')))
+
+
+def divergencia_valor(item):
+    """
+    Valor do título, valor pago e diferença (pago − título) de uma liquidação
+    paga com valor diferente do título, ou None.
+    """
+    if item.tipo_ocorrencia != 'LIQUIDACAO':
+        return None
+    if item.valor_pago is None or item.valor_titulo is None:
+        return None
+    titulo = Decimal(item.valor_titulo).quantize(Decimal('0.01'))
+    pago = Decimal(item.valor_pago).quantize(Decimal('0.01'))
+    if pago == titulo:
+        return None
+    return {
+        'mensagem': ALERTA_VALOR_DIVERGENTE['mensagem'],
+        'valor_titulo': titulo,
+        'valor_pago': pago,
+        'diferenca': pago - titulo,
+        'diferenca_absoluta': abs(pago - titulo),
+        'sentido': 'a mais' if pago > titulo else 'a menos',
+    }
+
+
 def situacao_item(item) -> str:
     """Situação de um ItemRetorno (mesma regra de `q_situacao`)."""
     if item.aguardando_conciliacao:
@@ -109,6 +153,8 @@ def contar_situacoes(itens_qs) -> dict:
     - erros: registros não aplicados (inclui os que aguardam escolha);
     - para_repetir: os que um novo processamento tenta de novo;
     - valor_recebido: soma dos pagamentos recebidos;
+    - VALOR_DIVERGENTE: liquidações com valor pago diferente do título (alerta,
+      não é situação: o registro continua na sua situação);
     - percentual_sem_pendencia: registros sem pendência / total (0–100).
     """
     agregados = {k: Count('id', filter=q_situacao(k)) for k in SITUACOES}
@@ -117,6 +163,7 @@ def contar_situacoes(itens_qs) -> dict:
     agregados['aplicados'] = Count('id', filter=Q(processado=True, erro_processamento='',
                                                   aguardando_conciliacao=False))
     agregados['valor_recebido'] = Sum(_VALOR_RECEBIDO, filter=q_situacao('PAGAMENTO_RECEBIDO'))
+    agregados[VALOR_DIVERGENTE] = Count('id', filter=q_valor_divergente())
     r = itens_qs.aggregate(**agregados)
     r['valor_recebido'] = r['valor_recebido'] or Decimal('0.00')
     r['pendencias'] = sum(r[k] for k in SITUACOES_PENDENTES)
@@ -128,11 +175,15 @@ def contar_situacoes(itens_qs) -> dict:
 
 
 def anotar_contadores(arquivos_qs):
-    """Anota cada ArquivoRetorno com n_recusados, n_divergencias e n_pagamentos."""
+    """
+    Anota cada ArquivoRetorno com n_recusados, n_divergencias, n_pagamentos e
+    n_valor_divergente (liquidações com valor pago diferente do título).
+    """
     return arquivos_qs.annotate(
         n_recusados=Count('itens', filter=q_situacao('RECUSADO', 'itens__'), distinct=True),
         n_divergencias=Count('itens', filter=q_situacao('AGUARDANDO_ESCOLHA', 'itens__'), distinct=True),
         n_pagamentos=Count('itens', filter=q_situacao('PAGAMENTO_RECEBIDO', 'itens__'), distinct=True),
+        n_valor_divergente=Count('itens', filter=q_valor_divergente('itens__'), distinct=True),
     )
 
 
@@ -140,9 +191,12 @@ def anotar_contadores(arquivos_qs):
 # Motivo da recusa e ação indicada
 # ---------------------------------------------------------------------------
 
-# Motivos de rejeição (códigos FEBRABAN do CNAB 240, que os layouts 400 dos bancos
-# atendidos repetem para estes casos). Código fora daqui mostra a descrição do banco
-# e "consulte o banco".
+# Motivos de rejeição: códigos FEBRABAN do CNAB 240 (decisão 8, referência do
+# mapa). O BRCobrança entrega os códigos em `motivo_ocorrencia`, como lista, lidos
+# no CNAB 240 do segmento T, posições 214 a 223 (campo FEBRABAN), e no CNAB 400 de
+# posições próprias de cada banco, sem tradução. Detalhes e fontes em
+# docs/integracao/brcobranca-retorno.md. Código fora daqui mostra a descrição do
+# banco e "consulte o banco".
 GERAR_DE_NOVO = 'e gere o arquivo para enviar ao banco de novo.'
 MOTIVOS_REJEICAO = {
     '07': ('A agência, a conta ou o dígito da conta do beneficiário não conferem com o banco.',
@@ -254,6 +308,7 @@ def orientar_item(item) -> dict:
         'motivos': [],
         'tecnico': f'Ocorrência {item.codigo_ocorrencia}'
                    + (f' — {item.descricao_ocorrencia}' if item.descricao_ocorrencia else ''),
+        'alerta_valor': divergencia_valor(item),
     }
     if situacao == 'RECUSADO':
         exp = explicar_recusa(item)

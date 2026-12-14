@@ -2736,6 +2736,8 @@ def remessa_painel_retorno_upload(request):
             'pagamentos_recebidos': contagem['PAGAMENTO_RECEBIDO'],
             'rejeicoes': contagem['RECUSADO'],
             'divergencias': contagem['AGUARDANDO_ESCOLHA'],
+            'valor_divergente': contagem['VALOR_DIVERGENTE'],
+            'aviso': resultado.get('aviso', ''),
             'valor_total_pago': str(resultado['valor_total_pago']),
             'detalhe_url': reverse('financeiro:detalhe_retorno', kwargs={'hid': _encode_id(arquivo_retorno.pk)}),
         })
@@ -4310,6 +4312,8 @@ def listar_arquivos_retorno(request):
         arquivos = arquivos.filter(n_recusados__gt=0)
     elif pendencia == 'divergencias':
         arquivos = arquivos.filter(n_divergencias__gt=0)
+    elif pendencia == 'valor_divergente':
+        arquivos = arquivos.filter(n_valor_divergente__gt=0)
 
     contas = ContaBancaria.objects.filter(
         imobiliaria__in=imobs, arquivos_retorno__isnull=False,
@@ -4363,21 +4367,36 @@ def detalhe_arquivo_retorno(request, hid):
     )
     verificar_acesso_tenant(request, arquivo.conta_bancaria.imobiliaria)
 
-    from .services.retorno_situacao import SITUACOES, contar_situacoes, orientar_item
+    from .services.retorno_situacao import (
+        ALERTA_VALOR_DIVERGENTE, SITUACOES, VALOR_DIVERGENTE, contar_situacoes, orientar_item,
+    )
 
     # Situação de cada registro, com o motivo e a ação indicada
     todos = list(arquivo.itens.all())
     registros = [(item, orientar_item(item)) for item in todos]
     contagem = contar_situacoes(arquivo.itens.all())
     situacao = (request.GET.get('situacao') or '').strip().upper()
-    if situacao not in SITUACOES:
+    if situacao not in SITUACOES and situacao != VALOR_DIVERGENTE:
         situacao = ''
-    if situacao:
+    if situacao == VALOR_DIVERGENTE:
+        # Decisão 6: alerta, não situação — o registro mantém a sua situação.
+        registros = [(i, o) for i, o in registros if o['alerta_valor']]
+    elif situacao:
         registros = [(i, o) for i, o in registros if o['situacao'] == situacao]
     filtros_situacao = [
         {'chave': k, 'rotulo': v['rotulo'], 'cor': v['cor'], 'icone': v['icone'], 'quantidade': contagem[k]}
         for k, v in SITUACOES.items() if contagem[k]
     ]
+    if contagem[VALOR_DIVERGENTE]:
+        filtros_situacao.append({
+            'chave': VALOR_DIVERGENTE, 'rotulo': ALERTA_VALOR_DIVERGENTE['rotulo'],
+            'cor': ALERTA_VALOR_DIVERGENTE['cor'], 'icone': ALERTA_VALOR_DIVERGENTE['icone'],
+            'quantidade': contagem[VALOR_DIVERGENTE],
+        })
+    if situacao == VALOR_DIVERGENTE:
+        filtro_situacao_rotulo = ALERTA_VALOR_DIVERGENTE['rotulo']
+    else:
+        filtro_situacao_rotulo = SITUACOES[situacao]['rotulo'] if situacao else ''
 
     context = {
         'arquivo': arquivo,
@@ -4386,7 +4405,7 @@ def detalhe_arquivo_retorno(request, hid):
         'contagem': contagem,
         'filtros_situacao': filtros_situacao,
         'filtro_situacao': situacao,
-        'filtro_situacao_rotulo': SITUACOES[situacao]['rotulo'] if situacao else '',
+        'filtro_situacao_rotulo': filtro_situacao_rotulo,
         'itens_aguardando_conciliacao': [i for i in todos if i.aguardando_conciliacao],
     }
     return render(request, 'financeiro/cnab/detalhe_retorno.html', context)
@@ -4532,6 +4551,8 @@ def processar_arquivo_retorno(request, hid):
                 'pagamentos_recebidos': contagem['PAGAMENTO_RECEBIDO'],
                 'rejeicoes': contagem['RECUSADO'],
                 'divergencias': contagem['AGUARDANDO_ESCOLHA'],
+                'valor_divergente': contagem['VALOR_DIVERGENTE'],
+                'aviso': resultado.get('aviso', ''),
                 'total_registros': resultado.get('total_registros'),
                 'registros_processados': resultado.get('registros_processados'),
                 'registros_erro': resultado.get('registros_erro'),
