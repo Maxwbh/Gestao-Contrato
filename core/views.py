@@ -2213,8 +2213,16 @@ class UsuarioListView(GerenciaUsuariosMixin, PaginacaoMixin, ListView):
         for c in ConviteUsuario.objects.filter(
                 usuario__in=[u.pk for u in usuarios]).order_by('criado_em'):
             convites[c.usuario_id] = c
+        # Revisão de UX (HU-28): imobiliárias de cada usuário no escopo do gestor,
+        # para ver o alcance antes de revogar um acesso ou desativar a conta.
+        vinculos = {}
+        for ac in _acessos_do_escopo(self.request.user).filter(
+                usuario__in=[u.pk for u in usuarios]).select_related(
+                'imobiliaria').order_by('imobiliaria__nome'):
+            vinculos.setdefault(ac.usuario_id, []).append(ac)
         for u in usuarios:
             u.convite_atual = convites.get(u.pk)
+            u.acessos_no_escopo = vinculos.get(u.pk, [])
         ctx['usuarios'] = usuarios
         return ctx
 
@@ -2268,8 +2276,13 @@ class UsuarioDesativarView(GerenciaUsuariosMixin, View):
     Só o administrador global (`usuario_tem_permissao_total`) desativa contas;
     superuser só é desativado por outro superuser. O administrador local
     revoga o vínculo com a imobiliária (excluir acesso), não a conta.
+
+    GET mostra a confirmação com o alcance (HU-28, revisão de UX): organizações,
+    imobiliárias em que a pessoa perde o acesso e a consequência. POST desativa.
     """
-    def post(self, request, pk):
+    template_name = 'core/usuario_confirm_desativar.html'
+
+    def _alvo(self, request, pk):
         if not usuario_tem_permissao_total(request.user):
             _negar_fora_do_escopo(
                 request, f'Tentativa de desativar a conta do usuário {pk} sem ser administrador global')
@@ -2278,6 +2291,34 @@ class UsuarioDesativarView(GerenciaUsuariosMixin, View):
         if user.is_superuser and not request.user.is_superuser:
             _negar_fora_do_escopo(
                 request, f'Tentativa de desativar o superusuário {user.get_username()}')
+        return user
+
+    def get(self, request, pk):
+        user = self._alvo(request, pk)
+        if not user.is_active:
+            messages.info(request, f'Usuário {user.get_username()} já está desativado.')
+            return redirect('core:listar_usuarios')
+        acessos = list(AcessoUsuario.objects.filter(usuario=user, ativo=True).select_related(
+            'contabilidade', 'imobiliaria').order_by('contabilidade__nome', 'imobiliaria__nome'))
+        organizacoes = []
+        for ac in acessos:
+            if ac.contabilidade not in organizacoes:
+                organizacoes.append(ac.contabilidade)
+        convite = ConviteUsuario.objects.filter(usuario=user).order_by('-criado_em').first()
+        perfil = PerfilUsuario.objects.filter(usuario=user).first()
+        return render(request, self.template_name, {
+            'alvo': user,
+            'papel': perfil.get_papel_display() if perfil else 'sem perfil',
+            'acessos': acessos,
+            'organizacoes': organizacoes,
+            'ultimos_admin': _imobiliarias_onde_e_ultimo_admin(user),
+            'e_o_proprio': user == request.user,
+            'convite_pendente': bool(
+                convite and convite.situacao == ConviteUsuario.SITUACAO_PENDENTE),
+        })
+
+    def post(self, request, pk):
+        user = self._alvo(request, pk)
         if user == request.user:
             messages.error(request, 'Você não pode desativar a própria conta.')
             return redirect('core:listar_usuarios')
@@ -2567,9 +2608,18 @@ class AcessoUsuarioDeleteView(GerenciaUsuariosMixin, DeleteView):
         ctx = super().get_context_data(**kwargs)
         ac = self.object
         ctx['outros_acessos'] = _acessos_do_escopo(self.request.user).filter(
-            usuario_id=ac.usuario_id).exclude(pk=ac.pk).select_related('imobiliaria')
+            usuario_id=ac.usuario_id).exclude(pk=ac.pk).select_related(
+            'contabilidade', 'imobiliaria').order_by('imobiliaria__nome')
         ctx['ultimo_admin'] = bool(
             _imobiliarias_onde_e_ultimo_admin(ac.usuario, [ac.imobiliaria_id]))
+        perfil = PerfilUsuario.objects.filter(usuario=ac.usuario).first()
+        ctx['papel'] = perfil.get_papel_display() if perfil else 'sem perfil'
+        # Revogar é local; desativar é global e só para o administrador global.
+        permissao_total = usuario_tem_permissao_total(self.request.user)
+        ctx['permissao_total'] = permissao_total
+        ctx['pode_desativar_conta'] = (
+            permissao_total and ac.usuario.is_active and ac.usuario != self.request.user
+            and (self.request.user.is_superuser or not ac.usuario.is_superuser))
         return ctx
 
     def form_valid(self, form):
