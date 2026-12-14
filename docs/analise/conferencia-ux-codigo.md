@@ -57,6 +57,7 @@
 
 A coluna **Correção** indica:
 - **Em andamento (Dxx):** o bug está no caminho de uma decisão D01–D19 e entra no mesmo PR;
+- **Em andamento (UX entrega 1):** o bug está no caminho da entrega 1 da Revisão de UX (Prevenção de erros), registrada nas HUs 02, 04, 05, 09, 10, 17 e 28;
 - **Pendente:** nenhuma correção prevista ainda;
 - **Parcialmente corrigido:** parte da correção já está em `hml`; o bug continua aberto até o restante ser entregue;
 - **Corrigido:** correção já entregue em `hml`.
@@ -112,7 +113,7 @@ O detalhe e a evidência (`arquivo:linha`) de cada bug estão na seção da resp
 | 38 | 01 | Reenviar o passo 1 apaga as intermediárias. As manuais se perdem ao voltar. O duplo envio mostra o erro cru | Pendente |
 | 39 | 02 | O caminho simples não ajusta os centavos (sobra R$ 0,01) nem preenche a amortização | Pendente |
 | 40 | 14 | O pagamento de intermediária pela tela sempre grava DINHEIRO (o modal não pede a forma) | Pendente |
-| 41 | 17 | A data de hoje é aceita no formulário de renegociação e recusada pelo servidor, que perde o que foi preenchido | Pendente |
+| 41 | 17 | A data de hoje é aceita no formulário de renegociação e recusada pelo servidor, que perde o que foi preenchido | Em andamento (UX entrega 1) |
 
 ### 3. Exibição e totais
 
@@ -122,9 +123,9 @@ O detalhe e a evidência (`arquivo:linha`) de cada bug estão na seção da resp
 | 43 | 16, 18 | "Boletos Liquidados" e a taxa de sucesso contam rejeições. Painel, relatório e exportação divergem | Pendente |
 | 44 | 07 | O modal do carnê esconde os erros, a resposta não diz por que cada parcela falhou e o ZIP repete o carnê inteiro | Em andamento (D19) |
 | 45 | 26 | O contador da faixa de atraso é maior que as linhas mostradas | Em andamento (D09) |
-| 46 | 09 | Os totais do simulador perdem os centavos; desconto acima de 100% é aceito sem aviso | Pendente |
-| 47 | 05 | A grade de pendentes diverge da prévia no PRICE e com piso 0; aparece "+" em diferença negativa | Pendente |
-| 48 | 01 | O simulador do passo 1 nunca calcula por causa da máscara de moeda | Pendente |
+| 46 | 09 | Os totais do simulador perdem os centavos; desconto acima de 100% é aceito sem aviso | Em andamento (UX entrega 1) |
+| 47 | 05 | A grade de pendentes diverge da prévia no PRICE e com piso 0; aparece "+" em diferença negativa | Em andamento (UX entrega 1) |
+| 48 | 01 | O simulador do passo 1 nunca calcula por causa da máscara de moeda | Em andamento (UX entrega 1) |
 | 49 | 08 | O botão de 2ª via aparece sem boleto gerado, e o serviço recusa | Pendente |
 | 50 | 15, 11, 27 | Menores: contagem "atualizados" inflada; rescisão de contrato não ativo; links de contrato na busca dão 404 | Pendente |
 
