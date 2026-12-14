@@ -2146,10 +2146,23 @@ def marcar_remessa_enviada(request, hid):
         }, status=400)
 
     arquivo.marcar_enviado(usuario=request.user)
+    # HU-23: o "enviado" é uma marcação manual do operador — fica auditada.
+    conta = arquivo.conta_bancaria
+    registrar_auditoria(
+        request, 'REMESSA_ENVIADA', 'ArquivoRemessa', arquivo.pk,
+        f'Arquivo {arquivo.nome_arquivo} (remessa {arquivo.numero_remessa}, '
+        f'{arquivo.quantidade_boletos} boleto(s)) marcado como enviado ao banco '
+        f'{conta.banco_nome}, conta {conta.agencia}/{conta.conta}.',
+        dados={
+            'imobiliaria_id': conta.imobiliaria_id,
+            'antes': {'status': 'GERADO'},
+            'depois': {'status': arquivo.status},
+        },
+    )
     return JsonResponse({
         'sucesso': True,
-        'mensagem': 'Remessa marcada como enviada',
-        'status': 'ENVIADO',
+        'mensagem': 'Arquivo marcado como enviado ao banco.',
+        'status': arquivo.status,
     })
 
 
@@ -2368,10 +2381,16 @@ def remessa_painel(request):
     from datetime import date as _date
     competencia_aviso = _date(ano_comp, mes_comp, 1)
 
-    # Histórico recente
-    arquivos_recentes = ArquivoRemessa.objects.select_related(
+    # HU-23: situação por conta na competência (pendências agrupadas: a
+    # preparar, gerados e não enviados, aguardando resposta, recusados).
+    contas_situacao, contas_sem_movimento = _progresso_por_conta(
+        imobs, imobiliaria_id, mes_comp, ano_comp, elegiveis_comp,
+    )
+
+    # Histórico recente (com a confirmação do banco por arquivo)
+    arquivos_recentes = _anotar_confirmacao(ArquivoRemessa.objects.select_related(
         'conta_bancaria', 'conta_bancaria__imobiliaria'
-    ).filter(conta_bancaria__imobiliaria__in=imobs).order_by('-data_geracao')[:10]
+    ).filter(conta_bancaria__imobiliaria__in=imobs)).order_by('-data_geracao')[:10]
 
     contratos_ativos = Contrato.objects.filter(
         status=StatusContrato.ATIVO, imobiliaria__in=imobs
@@ -2418,6 +2437,8 @@ def remessa_painel(request):
         'bancos_enviados': bancos_enviados,
         'remessas_enviadas_comp': remessas_enviadas_comp,
         'competencia_aviso': competencia_aviso,
+        'contas_situacao': contas_situacao,
+        'contas_sem_movimento': contas_sem_movimento,
         # Boleto-API: registrados via gateway, conciliação por webhook (fora do CNAB)
         'boleto_api_count': boleto_api_count,
         # RN-01: gerados com vencimento no passado — fora da remessa (explicar!)
@@ -2849,22 +2870,37 @@ def boletos_painel_gerar(request):
 
     try:
         if escopo in ('todos', 'imobiliaria', 'contratos'):
-            qs = service.resolver_contratos(
+            # D07/D08: mesma seleção da prévia (normais + intermediárias pelo
+            # vencimento efetivo, no intervalo coberto). HU-24: a prévia e a
+            # confirmação usam o mesmo lote.
+            lote = service.montar_lote(
                 escopo, imobs,
                 imobiliaria_id=data.get('imobiliaria_id'),
                 contrato_ids=data.get('contrato_ids'),
+                quantidade=quantidade,
+                incluir_intermediarias=incluir_intermediarias,
+                mes=data.get('mes'), ano=data.get('ano'),
             )
-            for contrato in qs:
-                # D07/D08: mesma seleção da prévia (normais + intermediárias
-                # pelo vencimento efetivo, no intervalo coberto).
-                elegiveis, bloq, inter = service.selecionar_alvos(
-                    contrato, quantidade, venc_inicio, venc_fim, venc_fim_mes,
-                    incluir_intermediarias=incluir_intermediarias,
-                )
-                for p, motivo in bloq:
-                    bloqueados.append({'parcela_id': p.pk, 'contrato': contrato.numero_contrato, 'motivo': motivo})
-                if elegiveis or inter:
-                    contratos_alvo.append((contrato, elegiveis, inter))
+            if data.get('modo') == 'previa':
+                # Só calcula: nada é gerado nem gravado.
+                return JsonResponse({'sucesso': True, 'modo': 'previa',
+                                     'previa': service.lote_para_json(lote)})
+            if 'previa' in data:
+                # HU-24: revalida o lote no servidor. Se algo mudou desde a
+                # prévia, não gera: devolve a diferença e a nova prévia.
+                diferenca = service.comparar_lote(data.get('previa'), lote)
+                if diferenca:
+                    return JsonResponse({
+                        'sucesso': False,
+                        'lote_alterado': True,
+                        'erro': 'O lote mudou desde a prévia. Nada foi gerado. '
+                                'Confira a diferença e confirme de novo.',
+                        'diferenca': diferenca,
+                        'previa': service.lote_para_json(lote),
+                    }, status=409)
+            for contrato, p, motivo in lote['bloqueados']:
+                bloqueados.append({'parcela_id': p.pk, 'contrato': contrato.numero_contrato, 'motivo': motivo})
+            contratos_alvo.extend(lote['alvos'])
 
         elif escopo == 'parcela':
             parcela = get_object_or_404(
@@ -2919,10 +2955,9 @@ def boletos_painel_gerar(request):
         geradas_contrato = []
         ultimo_mes_atualizado = False
 
-        # Resolver conta bancária principal da imobiliária (via FK direto no contrato)
-        conta_bancaria = contrato.imobiliaria.contas_bancarias.filter(
-            principal=True, ativo=True
-        ).first()
+        # Conta bancária principal da imobiliária — a mesma mostrada na prévia
+        # (bug 27 da conferência: RN-11 pede a conta da parcela; aguarda decisão).
+        conta_bancaria = service.conta_para_geracao(contrato.imobiliaria)
         if not conta_bancaria:
             total_erros += 1
             por_imob[imob_nome]['erros'] += 1
@@ -3128,6 +3163,128 @@ def _remessas_da_competencia(imobs, imobiliaria_id, mes, ano, status):
     return qs.distinct()
 
 
+def _anotar_confirmacao(qs):
+    """HU-23: anota total de títulos e respondidos pelo banco (estado_ui/confirmacao)."""
+    from django.db.models import Count, Q
+    return qs.annotate(
+        _n_itens=Count('itens', distinct=True),
+        _n_respondidos=Count('itens', filter=Q(itens__processado=True), distinct=True),
+    )
+
+
+def _progresso_por_conta(imobs, imobiliaria_id, mes, ano, elegiveis_remessa):
+    """
+    HU-25 / HU-23: progresso da competência por conta bancária.
+
+    Contas integradas por API (C6/Sicoob) têm confirmação automática e não
+    passam por arquivo; as demais mostram as etapas do arquivo para enviar ao
+    banco e da resposta do banco. `elegiveis_remessa` é a lista do passo 2
+    (boletos prontos para entrar num arquivo), já calculada por quem chama.
+    Retorna (linhas, contas_sem_movimento).
+    """
+    from collections import Counter
+    from django.db.models import Count, Q
+    from .models import ArquivoRemessa, ItemRemessa, Parcela, StatusArquivoRemessa, StatusBoleto
+    from .services.cnab_service import PROVIDERS_BOLETO_API
+
+    contas = ContaBancaria.objects.filter(imobiliaria__in=imobs, ativo=True).select_related('imobiliaria')
+    if imobiliaria_id:
+        contas = contas.filter(imobiliaria_id=imobiliaria_id)
+    contas = list(contas.order_by('imobiliaria__nome', 'banco', 'descricao'))
+    ids = [c.pk for c in contas]
+    q_mes = _q_vencimento_competencia(mes, ano)
+
+    a_preparar = Counter(p.conta_bancaria_id for p in elegiveis_remessa)
+    boletos = {
+        r['conta_bancaria_id']: r for r in
+        Parcela.objects.filter(q_mes, conta_bancaria_id__in=ids)
+        .exclude(status_boleto=StatusBoleto.NAO_GERADO)
+        .values('conta_bancaria_id')
+        .annotate(
+            total=Count('id'),
+            pagos=Count('id', filter=Q(pago=True)),
+            aguardando_pgto=Count('id', filter=Q(pago=False, status_boleto=StatusBoleto.REGISTRADO)),
+        )
+    }
+    remessas_ids = _remessas_da_competencia(
+        imobs, imobiliaria_id, mes, ano,
+        [StatusArquivoRemessa.GERADO, StatusArquivoRemessa.ENVIADO, StatusArquivoRemessa.PROCESSADO],
+    ).values('pk')
+    remessas = {}
+    for arq in _anotar_confirmacao(ArquivoRemessa.objects.filter(pk__in=remessas_ids)):
+        remessas.setdefault(arq.conta_bancaria_id, []).append(arq)
+    recusados = Counter(
+        ItemRemessa.objects.filter(
+            _q_vencimento_competencia(mes, ano, 'parcela__'),
+            status=ItemRemessa.Status.REJEITADO,
+            arquivo_remessa__conta_bancaria_id__in=ids,
+        ).values_list('arquivo_remessa__conta_bancaria_id', flat=True)
+    )
+
+    linhas, sem_movimento = [], 0
+    for conta in contas:
+        b = boletos.get(conta.pk, {})
+        arqs = remessas.get(conta.pk, [])
+        api = conta.provider in PROVIDERS_BOLETO_API
+        nao_enviados = [a for a in arqs if a.status == StatusArquivoRemessa.GERADO]
+        aguardando = [a for a in arqs if a.status == StatusArquivoRemessa.ENVIADO]
+        confirmados = [a for a in arqs if a.status == StatusArquivoRemessa.PROCESSADO]
+        n_preparar = a_preparar.get(conta.pk, 0)
+        n_recusados = recusados.get(conta.pk, 0)
+        if not (b or arqs or n_preparar or n_recusados):
+            sem_movimento += 1
+            continue
+
+        pendencias = []
+        if api:
+            etapa, passo = 'Integrada por API: confirmação automática', None
+            if b.get('aguardando_pgto'):
+                pendencias.append(f"{b['aguardando_pgto']} boleto(s) registrados aguardando pagamento")
+        elif n_preparar:
+            etapa, passo = 'Gerar o arquivo para enviar ao banco', 2
+        elif nao_enviados:
+            baixados = sum(1 for a in nao_enviados if a.data_download)
+            etapa, passo = 'Enviar o arquivo ao banco e marcar como enviado', 2
+            if baixados:
+                pendencias.append(f'{baixados} arquivo(s) baixado(s), falta marcar como enviado')
+        elif aguardando:
+            etapa, passo = 'Importar a resposta do banco', 3
+        else:
+            etapa, passo = 'Concluída', None
+        if n_preparar:
+            pendencias.append(f'{n_preparar} boleto(s) prontos para entrar num arquivo')
+        if nao_enviados:
+            pendencias.append(f'{len(nao_enviados)} arquivo(s) gerado(s) e não enviado(s)')
+        for a in aguardando:
+            resp, total = a.confirmacao
+            if resp:
+                pendencias.append(
+                    f'Arquivo {a.numero_remessa}: parcialmente confirmado ({resp} de {total})')
+            else:
+                pendencias.append(f'Arquivo {a.numero_remessa}: aguardando resposta do banco ({total} títulos)')
+        if n_recusados:
+            pendencias.append(f'{n_recusados} título(s) recusado(s) pelo banco')
+        linhas.append({
+            'conta': conta,
+            'imobiliaria': conta.imobiliaria.nome,
+            'banco_nome': conta.banco_nome,
+            'tipo': 'api' if api else 'arquivo',
+            'boletos_mes': b.get('total', 0),
+            'pagos': b.get('pagos', 0),
+            'a_preparar': n_preparar,
+            'arquivos_nao_enviados': len(nao_enviados),
+            'arquivos_aguardando': len(aguardando),
+            'arquivos_confirmados': len(confirmados),
+            'recusados': n_recusados,
+            'etapa': etapa,
+            'passo': passo,
+            'pendencias': pendencias,
+            'concluida': passo is None,
+        })
+    linhas.sort(key=lambda x: (x['concluida'], x['imobiliaria'], x['banco_nome']))
+    return linhas, sem_movimento
+
+
 def _competencia_erro_ctx(request, imobs, erro):
     """Contexto mínimo das telas do ciclo quando a competência é inválida."""
     return {
@@ -3171,6 +3328,7 @@ def _cobranca_estado(request):
         a_gerar, valor_gerar, bloqueados, contratos_pend = 0, Decimal('0.00'), 0, 0
 
     # Passo 2 — Gerar Remessa
+    elegiveis = []
     try:
         elegiveis = CNABService().obter_boletos_elegiveis_painel(
             imobiliarias=imobs, imobiliaria_id=imobiliaria_id, mes=mes, ano=ano, hoje=hoje,
@@ -3223,7 +3381,40 @@ def _cobranca_estado(request):
     recomendado = next((i + 1 for i, e in enumerate(estados) if e == 'pendente'), None)
     concluidos = sum(1 for e in estados if e == 'concluido')
 
+    # HU-25: "Continuar cobrança do mês" leva à primeira etapa não concluída
+    # (inclusive "aguardando envio", que não é 'pendente' mas exige ação).
+    # Com as 3 concluídas, o próximo passo é o fechamento (passo 4).
+    proximo = next((i + 1 for i, e in enumerate(estados) if e != 'concluido'), 4)
+    comp = f'{mes:02d}/{ano}'
+    if proximo == 1:
+        proxima_tarefa = f'Gerar {a_gerar} boleto(s) da competência {comp}.'
+    elif proximo == 2 and a_enviar_boletos:
+        proxima_tarefa = (f'Gerar {a_enviar_contas} arquivo(s) para enviar ao banco '
+                          f'({a_enviar_boletos} boleto(s)).')
+    elif proximo == 2:
+        proxima_tarefa = (f'Enviar ao banco {remessas_nao_enviadas} arquivo(s) já gerado(s) '
+                          f'e marcar como enviado.')
+    elif proximo == 3:
+        proxima_tarefa = (f'Importar a resposta do banco de {a_conciliar_arquivos} '
+                          f'arquivo(s) enviado(s).')
+    else:
+        proxima_tarefa = f'Conferir o fechamento de {comp}.'
+
+    contas_progresso, contas_sem_movimento = [], 0
+    try:
+        contas_progresso, contas_sem_movimento = _progresso_por_conta(
+            imobs, imobiliaria_id, mes, ano, elegiveis,
+        )
+    except Exception:
+        logger.exception('HU-25: falha ao montar o progresso por conta')
+
     return {
+        'proximo': proximo,
+        'proxima_tarefa': proxima_tarefa,
+        'contas': contas_progresso,
+        'contas_sem_movimento': contas_sem_movimento,
+        'contas_exigem_resposta': sum(
+            1 for c in contas_progresso if c['tipo'] == 'arquivo' and c['arquivos_aguardando']),
         'mes': mes, 'ano': ano,
         'passo1': p1, 'passo2': p2, 'passo3': p3,
         'recomendado': recomendado,
@@ -3253,6 +3444,8 @@ def cobranca_hub(request):
                       _competencia_erro_ctx(request, imobs, e))
     context = {
         'estado': estado,
+        'proximo_url': _cobranca_url_passo(
+            estado['proximo'], request.GET.get('imobiliaria') or '', estado['mes'], estado['ano']),
         'imobiliarias': imobs.order_by('nome'),
         'filtro_imobiliaria': request.GET.get('imobiliaria') or '',
         'filtro_mes': estado['mes'],
@@ -3260,6 +3453,20 @@ def cobranca_hub(request):
         'hoje': timezone.localdate(),
     }
     return render(request, 'financeiro/cobranca/hub.html', context)
+
+
+def _cobranca_url_passo(passo, imobiliaria_id, mes, ano):
+    """URL da tela de um passo do ciclo, com a imobiliária e a competência."""
+    from urllib.parse import urlencode
+    from django.urls import reverse
+    nomes = {
+        1: 'financeiro:boletos_painel',
+        2: 'financeiro:remessa_painel',
+        3: 'financeiro:retorno_painel',
+        4: 'financeiro:painel_conciliacao_saude',
+    }
+    q = urlencode({'imobiliaria': imobiliaria_id or '', 'mes': mes, 'ano': ano})
+    return f'{reverse(nomes[passo])}?{q}'
 
 
 @login_required
@@ -3271,6 +3478,13 @@ def api_cobranca_estado(request):
     except CompetenciaInvalida as e:
         return JsonResponse({'sucesso': False, 'erro': str(e)}, status=400)
     estado['valor_gerar'] = float(estado.get('valor_gerar') or 0)
+    estado['proximo_url'] = _cobranca_url_passo(
+        estado['proximo'], request.GET.get('imobiliaria') or '', estado['mes'], estado['ano'])
+    estado['contas'] = [
+        dict({k: v for k, v in c.items() if k != 'conta'},
+             conta_id=c['conta'].pk, conta_descricao=c['conta'].descricao)
+        for c in estado['contas']
+    ]
     return JsonResponse({'sucesso': True, 'estado': estado})
 
 

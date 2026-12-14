@@ -2692,15 +2692,48 @@ class ArquivoRemessa(TimeStampedModel):
         return self.status in [StatusArquivoRemessa.GERADO, StatusArquivoRemessa.ERRO]
 
     @property
+    def confirmacao(self):
+        """
+        HU-23 (bug 24 da conferência): (respondidos, total) de títulos da
+        remessa. Respondido = item com resposta do banco processada (entrada
+        confirmada ou recusa). Usa as anotações `_n_itens`/`_n_respondidos`
+        quando a consulta já as trouxe (evita uma consulta por linha).
+        """
+        total = getattr(self, '_n_itens', None)
+        resp = getattr(self, '_n_respondidos', None)
+        if total is None or resp is None:
+            total = self.itens.count()
+            resp = self.itens.filter(processado=True).count()
+        return resp, total
+
+    @property
     def estado_ui(self):
         """
         HU-23: estado derivado para a interface. "BAIXADO" não é um valor do enum —
         é GERADO + data_download preenchido (mantém a semântica de conciliação).
-        Retorna: ERRO | PROCESSADO | ENVIADO | BAIXADO | GERADO.
+        "PARCIAL" é ENVIADO com parte dos títulos já respondida pelo banco.
+        Retorna: ERRO | PROCESSADO | PARCIAL | ENVIADO | BAIXADO | GERADO.
         """
         if self.status == StatusArquivoRemessa.GERADO and self.data_download:
             return 'BAIXADO'
+        if self.status == StatusArquivoRemessa.ENVIADO:
+            resp, total = self.confirmacao
+            if resp and total:
+                return 'PARCIAL'
         return self.status
+
+    def atualizar_confirmacao(self):
+        """
+        HU-23 (bug 24): a remessa ENVIADA passa a PROCESSADO ("confirmada")
+        quando todos os seus títulos têm resposta do banco processada
+        (entrada confirmada ou recusa). Retorna True se mudou de estado.
+        """
+        if self.status != StatusArquivoRemessa.ENVIADO:
+            return False
+        if not self.itens.exists() or self.itens.filter(processado=False).exists():
+            return False
+        self.marcar_processado()
+        return True
 
     def registrar_download(self):
         """HU-23: marca o 1º download (habilita o estado BAIXADO). Idempotente."""
@@ -2715,6 +2748,8 @@ class ArquivoRemessa(TimeStampedModel):
         if usuario is not None:
             self.enviado_por = usuario
         self.save()
+        # A resposta do banco pode ter sido importada antes da marcação manual.
+        self.atualizar_confirmacao()
 
     def cancelar_envio(self):
         """
@@ -2821,11 +2856,29 @@ class ItemRemessa(TimeStampedModel):
     def __str__(self):
         return f"Item {self.nosso_numero} - Remessa {self.arquivo_remessa.numero_remessa}"
 
-    def marcar_rejeitado(self, motivo=''):
-        """HU-23 RN-18: marca o item como rejeitado pelo banco."""
+    def marcar_rejeitado(self, motivo='', codigo=''):
+        """HU-23 RN-18: marca o item como rejeitado pelo banco (a recusa é uma resposta)."""
         self.status = ItemRemessa.Status.REJEITADO
         self.motivo_rejeicao = (motivo or '')[:255]
-        self.save(update_fields=['status', 'motivo_rejeicao', 'atualizado_em'])
+        self.registrar_resposta(codigo, motivo, salvar=False)
+        self.save(update_fields=[
+            'status', 'motivo_rejeicao', 'processado', 'codigo_ocorrencia',
+            'descricao_ocorrencia', 'atualizado_em',
+        ])
+
+    def registrar_resposta(self, codigo='', descricao='', salvar=True):
+        """
+        HU-23 (bug 24): registra que o banco respondeu por este título
+        (entrada confirmada ou recusa). Quem chama reavalia a confirmação
+        da remessa (`ArquivoRemessa.atualizar_confirmacao`).
+        """
+        self.processado = True
+        self.codigo_ocorrencia = (codigo or '')[:10]
+        self.descricao_ocorrencia = (descricao or '')[:255]
+        if salvar:
+            self.save(update_fields=[
+                'processado', 'codigo_ocorrencia', 'descricao_ocorrencia', 'atualizado_em',
+            ])
 
 
 class StatusArquivoRetorno(models.TextChoices):
@@ -3220,6 +3273,19 @@ class ItemRetorno(TimeStampedModel):
                 self.parcela.status_boleto = StatusBoleto.REGISTRADO
                 self.parcela.data_registro_boleto = timezone.now()
                 self.parcela.save()
+                # HU-23 (bug 24): a entrada confirmada é a resposta do banco
+                # para o título da remessa (conta para a confirmação).
+                item_remessa = (
+                    self.parcela.itens_remessa
+                    .filter(status=ItemRemessa.Status.ATIVO, processado=False)
+                    .select_related('arquivo_remessa')
+                    .order_by('-arquivo_remessa__data_geracao')
+                    .first()
+                )
+                if item_remessa:
+                    item_remessa.registrar_resposta(
+                        self.codigo_ocorrencia, self.descricao_ocorrencia)
+                    item_remessa.arquivo_remessa.atualizar_confirmacao()
             elif self.tipo_ocorrencia == 'BAIXA':
                 self.parcela.status_boleto = StatusBoleto.BAIXADO
                 self.parcela.motivo_rejeicao = self.descricao_ocorrencia
@@ -3236,7 +3302,8 @@ class ItemRetorno(TimeStampedModel):
                     .first()
                 )
                 if item_remessa:
-                    item_remessa.marcar_rejeitado(motivo)
+                    item_remessa.marcar_rejeitado(motivo, codigo=self.codigo_ocorrencia)
+                    item_remessa.arquivo_remessa.atualizar_confirmacao()
                 self.parcela.status_boleto = StatusBoleto.GERADO
                 self.parcela.data_registro_boleto = None
                 self.parcela.motivo_rejeicao = motivo
