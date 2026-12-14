@@ -39,12 +39,19 @@
 | D17 | Vínculo cadastral do comprador com a imobiliária e escopo de visualização | HU-01 (vale para o cadastro de comprador) |
 | D18 | Escopo das notificações pela origem | HU-20 |
 | D19 | `pypdf` e carnê consolidado com os PDFs registrados | HU-07 |
+| D20 | Conta da geração em massa: a da parcela ou, se não houver, a do contrato; geração por conta filtrada às parcelas dessa conta (bug 27) | HU-24, HU-25 |
+| D21 | Arquivo de resposta de outro banco bloqueado, sem processar nenhum registro | HU-16, HU-23 |
+| D22 | Liquidação com valor diferente do título: alerta, baixa pela regra atual; pagamento parcial na HU-29 | HU-16 |
+| D23 | Vencido e faixas de tempo de atraso pelo valor total com encargos (RN-04) | HU-26 |
+| D24 | Mapa FEBRABAN como referência dos motivos de recusa; divergências do BRCobrança pela documentação dele | HU-16 |
 
 A coluna anterior reproduz o índice antes da revisão. O resumo geral indicava implementação parcial das HUs 19 e 22, embora o índice exibisse ✅ para ambas. Os itens marcados nas histórias e os relatos de testes são históricos. Cada história começa com a proposta e o cenário a conferir. As propostas dependem de validação funcional.
 
 Para encerrar a revisão de cada HU, registrar o commit avaliado, as regras verificadas, o teste executado e seu resultado. Identificar divergências e indicar se a correção cabe ao código ou à especificação. Atualizar a história e os dois índices juntos. A homologação funcional é uma etapa separada.
 
 **12/2026 · hml · Revisão de UX, entrega 2 (Rotina da contadora)** — propostas de UX aplicadas às HUs 16, 23, 24, 25 e 26. Cada uma ganhou a seção "Experiência de uso (Revisão de UX — entrega 2)", com critérios de aceite de UX, o aceite de UX proposto, o cenário funcional a conferir, os itens fora do escopo e os bugs relacionados. Nenhuma regra de negócio mudou. Na HU-23, os estados do arquivo para o banco (gerado, baixado, enviado, confirmado e parcialmente confirmado) ficam como proposta de UX, condicionada ao aceite do responsável; ela resolve o bug 24. A conta usada na geração em massa (RN-11 da HU-24, bug 27) aguarda decisão; substituição bancária e prazo de links dependem de decisão funcional. Na [conferência com o código](../conferencia-ux-codigo.md), os bugs 22, 23, 24 e 43 passam a "Em andamento (UX entrega 2)".
+
+**14/12/2026 · hml · Revisão de UX, entrega 2 — decisões do responsável** — decisões D20–D24 aplicadas às HUs 16, 23, 24, 25 e 26 (bloco de decisão, regras, critérios e cenários; tabela acima). Registradas também as regras confirmadas pelo responsável: reprocessamento de arquivo "Processado parcialmente" sem repetir baixas (regra 1) e registro duplicado que não conta como erro (regra 2), na HU-16; título pago sem "entrada confirmada" prévia que não conta como respondido (regra 3), na HU-23. Os itens decididos saem de "Fora do escopo desta entrega". Na conferência com o código, o bug 27 passa a "Em andamento (D20)".
 
 | ID | Arquivo | Nome | Módulo | Anterior | Alteração documental | Status atual |
 |---|---|---|---|---|---|---|
@@ -63,17 +70,17 @@ Para encerrar a revisão de cada HU, registrar o commit avaliado, as regras veri
 | [HU-13](HU-13.md) | `HU-13.md` | Link Público de Boleto | `financeiro` | ✅ | Revogação e renovação do link público | 🟠 Precisa de revisão com o código |
 | [HU-14](HU-14.md) | `HU-14.md` | Gestão de Prestações Intermediárias | `contratos` | ✅ | Intermediárias no saldo financiado; preservação dos reajustes (D15) | 🟠 Precisa de revisão com o código |
 | [HU-15](HU-15.md) | `HU-15.md` | Importação de Índices Econômicos | `contratos` | ✅ | Retificação de índice econômico; permissões por operação (D14) | 🟠 Precisa de revisão com o código |
-| [HU-16](HU-16.md) | `HU-16.md` | CNAB — Remessa e Retorno Bancário | `financeiro` | ✅ | Reprocessamento de retorno por registro; nosso número duplicado (D16) | 🟠 Precisa de revisão com o código |
+| [HU-16](HU-16.md) | `HU-16.md` | CNAB — Remessa e Retorno Bancário | `financeiro` | ✅ | Reprocessamento de retorno por registro; nosso número duplicado (D16); banco da resposta, valor divergente e motivos de recusa (D21/D22/D24) | 🟠 Precisa de revisão com o código |
 | [HU-17](HU-17.md) | `HU-17.md` | Renegociação de Parcelas | `financeiro` | ✅ | Comparação da renegociação | 🟠 Precisa de revisão com o código |
 | [HU-18](HU-18.md) | `HU-18.md` | Relatórios Financeiros e Dashboard | `financeiro` | ✅ | Dicionário dos indicadores | 🟠 Precisa de revisão com o código |
 | [HU-19](HU-19.md) | `HU-19.md` | Chatbot WhatsApp — Atendimento Automático | `notificacoes` | ✅ | Transferência do chatbot para atendimento humano | 🟠 Precisa de revisão com o código |
 | [HU-20](HU-20.md) | `HU-20.md` | Notificações e Cobrança Automática | `notificacoes` | ✅ | Preferências e repetição de notificações; modo de teste pelo `.env` (D01); escopo pela origem (D18) | 🟠 Precisa de revisão com o código |
 | [HU-21](HU-21.md) | `HU-21.md` | Portal do Comprador — Acesso e Autoatendimento Digital | `portal_comprador` | ✅ | Primeiro acesso e recuperação no portal | 🟠 Precisa de revisão com o código |
 | [HU-22](HU-22.md) | `HU-22.md` | Mapa Interativo de Lotes | `core` | ✅ | Lista alternativa ao mapa | 🟠 Precisa de revisão com o código |
-| [HU-23](HU-23.md) | `HU-23.md` | Ciclo Mensal de Cobrança CNAB — Remessa + Retorno (Fluxo da Contadora) | `financeiro` | ✅ | Separação do ciclo CNAB em seis entregas; nosso número duplicado (D16); experiência de uso (UX entrega 2) | 🟠 Precisa de revisão com o código |
-| [HU-24](HU-24.md) | `HU-24.md` | Geração Mensal de Boletos — tela dedicada por escopo (Fluxo da Contadora) | `financeiro` | ✅ | Prévia financeira da geração mensal; competência e intermediárias (D06/D07/D08); experiência de uso (UX entrega 2) | 🟠 Precisa de revisão com o código |
-| [HU-25](HU-25.md) | `HU-25.md` | Hub "Cobrança do Mês" — assistente de ciclo mensal (passo a passo) | `financeiro` | ✅ | Etapas do assistente por canal; competência compartilhada (D08); experiência de uso (UX entrega 2) | 🟠 Precisa de revisão com o código |
-| [HU-26](HU-26.md) | `HU-26.md` | Painel de Conciliação & Saúde da Cobrança | `financeiro` | ✅ | Competência, carteira e limites de atraso; carteira a vencer e indicadores (D08/D09); experiência de uso (UX entrega 2) | 🟠 Precisa de revisão com o código |
+| [HU-23](HU-23.md) | `HU-23.md` | Ciclo Mensal de Cobrança CNAB — Remessa + Retorno (Fluxo da Contadora) | `financeiro` | ✅ | Separação do ciclo CNAB em seis entregas; nosso número duplicado (D16); banco da resposta (D21); experiência de uso (UX entrega 2) | 🟠 Precisa de revisão com o código |
+| [HU-24](HU-24.md) | `HU-24.md` | Geração Mensal de Boletos — tela dedicada por escopo (Fluxo da Contadora) | `financeiro` | ✅ | Prévia financeira da geração mensal; competência e intermediárias (D06/D07/D08); conta da parcela (D20); experiência de uso (UX entrega 2) | 🟠 Precisa de revisão com o código |
+| [HU-25](HU-25.md) | `HU-25.md` | Hub "Cobrança do Mês" — assistente de ciclo mensal (passo a passo) | `financeiro` | ✅ | Etapas do assistente por canal; competência compartilhada (D08); conta da parcela (D20); experiência de uso (UX entrega 2) | 🟠 Precisa de revisão com o código |
+| [HU-26](HU-26.md) | `HU-26.md` | Painel de Conciliação & Saúde da Cobrança | `financeiro` | ✅ | Competência, carteira e limites de atraso; carteira a vencer e indicadores (D08/D09); vencido com encargos (D23); experiência de uso (UX entrega 2) | 🟠 Precisa de revisão com o código |
 | [HU-27](HU-27.md) | `HU-27.md` | Reorganização do Menu (navegação orientada à rotina da Contadora) | `core` (base.html) | ✅ | Navegação por rotina e perfil | 🟠 Precisa de revisão com o código |
 | [HU-28](HU-28.md) | `HU-28.md` | Cadastro e Gestão de Usuários do Sistema (Comprador × Usuário Interno) | `accounts` · `core` (AcessoUsuario) · `portal_comprador` | ⬜ | Revogação local e desativação global; convite, auditoria e lista de usuários (D10–D13) | 🟠 Precisa de revisão com o código |
 | [HU-29](HU-29.md) | `HU-29.md` | Pagamento Parcial e Estorno | `financeiro` | — | Nova HU: pagamento parcial e estorno (D02/D03) | ⏳ Implementação futura — não implementado |

@@ -56,7 +56,7 @@
 ## Bugs encontrados, por gravidade
 
 A coluna **Correção** indica:
-- **Em andamento (Dxx):** o bug está no caminho de uma decisão D01–D19 e entra no mesmo PR;
+- **Em andamento (Dxx):** o bug está no caminho de uma decisão D01–D24 e entra no mesmo PR;
 - **Pendente:** nenhuma correção prevista ainda;
 - **Parcialmente corrigido:** parte da correção já está em `hml`; o bug continua aberto até o restante ser entregue;
 - **Corrigido:** correção já entregue em `hml`.
@@ -99,7 +99,7 @@ O detalhe e a evidência (`arquivo:linha`) de cada bug estão na seção da resp
 | 24 | 23, 25 | A remessa nunca chega a PROCESSADO; o passo 3 do hub fica pendente para sempre | Em andamento (UX entrega 2) |
 | 25 | 24, 25 | O hub ignora a competência no passo 1 e no botão encadeado | Em andamento (D08) |
 | 26 | 25 | "Remessa concluída" aparece com remessa ainda não enviada e ignora os filtros | Em andamento (D08) |
-| 27 | 24 | A geração em massa usa sempre a conta principal, contra a RN-11 | Pendente (avaliado em D06–D09) |
+| 27 | 24 | A geração em massa usa sempre a conta principal, contra a RN-11 | Em andamento (D20) |
 | 28 | 28 | Revogar acesso pela interface dá erro 500; criar ou editar acesso não gera auditoria | Em andamento (D11/D13) |
 | 29 | 28 | Reenviar convite não invalida o link anterior | Em andamento (D10) |
 | 30 | 14 | Editar intermediária burla o limite de 80% | Pendente |
