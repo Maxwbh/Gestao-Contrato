@@ -1,0 +1,12 @@
+{# HU-26: um indicador com data de corte, fórmula em texto e link para as parcelas de origem. #}
+<div class="kpi-col"><div class="kpi-card p-3 h-100 d-flex flex-column{% if ind.tom == 'danger' %} kpi-danger{% elif ind.tom == 'primary' %} kpi-primary{% endif %}">
+  <span class="kpi-label{% if ind.tom == 'danger' %} text-danger{% elif ind.tom == 'primary' %} text-primary{% endif %}">{{ ind.titulo }}</span>
+  <div class="kpi-value{% if ind.tom == 'danger' %} text-danger{% elif ind.tom == 'success' %} text-success{% elif ind.tom == 'primary' %} text-primary{% elif ind.tom == 'muted' %} text-muted{% endif %}">{{ ind.valor }}</div>
+  {% if ind.progresso or ind.progresso == 0 %}<div class="progress mt-2" style="height:6px" role="progressbar" aria-label="{{ ind.titulo }}" aria-valuenow="{{ ind.progresso }}" aria-valuemin="0" aria-valuemax="100"><div class="progress-bar" style="width:{{ ind.progresso }}%"></div></div>{% endif %}
+  <div class="small text-muted mt-1">{{ ind.detalhe }}</div>
+  <dl class="ind-dl mt-2 mb-2">
+    <dt>Data de corte</dt><dd>{{ ind.corte }}</dd>
+    <dt>Como é calculado</dt><dd class="ind-formula">{{ ind.formula }}</dd>
+  </dl>
+  <a class="ind-link small mt-auto" href="{{ ind.link }}">{{ ind.link_rotulo|default:"Ver parcelas de origem" }} <i class="fas fa-arrow-right" aria-hidden="true"></i></a>
+</div></div>

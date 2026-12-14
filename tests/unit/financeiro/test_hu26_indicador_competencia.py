@@ -133,7 +133,9 @@ class TestIndicadorCompetencia:
         r = cliente.get(reverse('financeiro:painel_conciliacao_saude'), {
             'imobiliaria': contrato.imobiliaria_id, 'mes': comp.month, 'ano': comp.year,
         })
-        assert 'Sem títulos' in r.content.decode()
+        # UX: "—" e a frase explícita, nunca "0%".
+        assert 'Não há títulos nesta competência' in r.content.decode()
+        assert r.context['indicadores_fechamento'][0]['valor'] == '—'
 
     def test_mes_invalido_responde_erro_claro(self, cliente, contrato):
         # D06: competência inválida é erro (400), nunca "sem filtro".
