@@ -1384,6 +1384,10 @@ class ImovelListView(LoginRequiredMixin, PaginacaoMixin, ListView):
             bc('Cadastros'),
             bc('Imóveis'),
         ]
+        # HU-22: planta baixa só das imobiliárias do usuário (o dicionário
+        # montado acima casava apenas pelo nome do loteamento).
+        context['overlays_json'] = json.dumps(
+            _overlays_por_loteamento(self.request, context['loteamentos']))
         return context
 
 
@@ -1470,6 +1474,36 @@ class ImovelDeleteView(LoginRequiredMixin, DeleteView):
 # LOTEAMENTO DEDICATED PAGE — M-11 / M-12
 # =============================================================================
 
+def _overlays_ordenados(user):
+    """HU-22: plantas ativas no escopo do usuário; as ligadas a uma imobiliária
+    vêm antes das sem vínculo (legado), e a mais recente primeiro."""
+    from django.db.models import F
+    from core.models import overlays_visiveis
+    return overlays_visiveis(user, LoteamentoOverlay.objects.filter(ativo=True)).order_by(
+        F('imobiliaria_id').asc(nulls_last=True), '-atualizado_em', '-pk')
+
+
+def _overlay_do_loteamento(user, nome, imobiliaria_ids=None):
+    """Planta do loteamento `nome` visível ao usuário. `imobiliaria_ids`
+    restringe às imobiliárias indicadas (sem vínculo continua só para staff)."""
+    qs = _overlays_ordenados(user).filter(nome_loteamento__iexact=nome)
+    if imobiliaria_ids is not None:
+        qs = qs.filter(Q(imobiliaria_id__in=imobiliaria_ids) | Q(imobiliaria__isnull=True))
+    return qs.first()
+
+
+def _overlays_por_loteamento(request, nomes):
+    """Mapa nome → {url, bounds, opacidade} das plantas visíveis ao usuário."""
+    overlays = {}
+    for ov in _overlays_ordenados(request.user).filter(nome_loteamento__in=list(nomes)):
+        overlays.setdefault(ov.nome_loteamento, {
+            'url': request.build_absolute_uri(ov.imagem.url),
+            'bounds': ov.bounds(),
+            'opacidade': ov.opacidade,
+        })
+    return overlays
+
+
 @login_required
 def loteamento_detalhe(request, nome):
     """
@@ -1520,7 +1554,8 @@ def loteamento_detalhe(request, nome):
         lista_imoveis = imoveis.filter(disponivel=False)
 
     import json as _json
-    overlay_obj = LoteamentoOverlay.objects.filter(nome_loteamento__iexact=nome, ativo=True).first()
+    overlay_obj = _overlay_do_loteamento(
+        request.user, nome, imobiliaria_ids=imoveis.values('imobiliaria_id'))
     overlay_data = None
     if overlay_obj:
         overlay_data = _json.dumps({
@@ -2927,14 +2962,26 @@ def api_overlay_loteamento(request, nome):
     GET  → JSON com dados do overlay ativo para o loteamento.
     POST → cria/atualiza overlay (staff/superuser; multipart com campos + arquivo).
     M-14: Planta baixa como overlay no mapa.
+
+    HU-22: a planta é da imobiliária + loteamento. GET só entrega plantas das
+    imobiliárias do usuário (`?imobiliaria=<id>` escolhe entre elas). POST
+    grava na imobiliária do campo `imobiliaria`; sem ele, só quando o nome do
+    loteamento existe numa única imobiliária.
     """
     import urllib.parse
     nome = urllib.parse.unquote(nome)
 
+    imob_param = request.POST.get('imobiliaria') if request.method == 'POST' else request.GET.get('imobiliaria')
+    imob_id = None
+    if imob_param:
+        try:
+            imob_id = int(imob_param)
+        except (TypeError, ValueError):
+            return JsonResponse({'erro': 'Imobiliária inválida.'}, status=400)
+
     if request.method == 'GET':
-        overlay = LoteamentoOverlay.objects.filter(
-            nome_loteamento__iexact=nome, ativo=True
-        ).first()
+        overlay = _overlay_do_loteamento(
+            request.user, nome, imobiliaria_ids=[imob_id] if imob_id else None)
         if not overlay:
             return JsonResponse({'overlay': None})
         return JsonResponse({
@@ -2958,8 +3005,21 @@ def api_overlay_loteamento(request, nome):
         except (TypeError, ValueError):
             return JsonResponse({'erro': 'Parâmetros inválidos.'}, status=400)
 
+        if imob_id:
+            imobiliaria = get_object_or_404(Imobiliaria, pk=imob_id)
+        else:
+            donas = list(
+                Imovel.objects.filter(loteamento__iexact=nome)
+                .values_list('imobiliaria_id', flat=True).distinct()[:2]
+            )
+            if len(donas) != 1:
+                return JsonResponse(
+                    {'erro': 'Informe a imobiliária do loteamento (campo "imobiliaria").'}, status=400)
+            imobiliaria = get_object_or_404(Imobiliaria, pk=donas[0])
+
         imagem = request.FILES.get('imagem')
         overlay, created = LoteamentoOverlay.objects.get_or_create(
+            imobiliaria=imobiliaria,
             nome_loteamento=nome,
             defaults={'lat_sw': lat_sw, 'lng_sw': lng_sw, 'lat_ne': lat_ne, 'lng_ne': lng_ne,
                       'opacidade': opacidade, 'ativo': True},

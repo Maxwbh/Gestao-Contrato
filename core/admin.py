@@ -187,14 +187,16 @@ class ParametroSistemaAdmin(admin.ModelAdmin):
 
 @admin.register(LoteamentoOverlay)
 class LoteamentoOverlayAdmin(admin.ModelAdmin):
-    list_display = ['nome_loteamento', 'imagem', 'opacidade', 'ativo', 'atualizado_em']
-    list_filter = ['ativo', 'nome_loteamento']
-    search_fields = ['nome_loteamento']
+    list_display = ['nome_loteamento', 'imobiliaria', 'imagem', 'opacidade', 'ativo', 'atualizado_em']
+    list_filter = ['ativo', 'imobiliaria', 'nome_loteamento']
+    search_fields = ['nome_loteamento', 'imobiliaria__nome']
+    list_select_related = ['imobiliaria']
+    autocomplete_fields = ['imobiliaria']
     list_editable = ['opacidade', 'ativo']
     readonly_fields = ['criado_em', 'atualizado_em', 'preview_imagem']
     fieldsets = (
         ('Identificação', {
-            'fields': ('nome_loteamento', 'imagem', 'preview_imagem', 'opacidade', 'ativo'),
+            'fields': ('imobiliaria', 'nome_loteamento', 'imagem', 'preview_imagem', 'opacidade', 'ativo'),
         }),
         ('Limites Geográficos (SW = Sudoeste, NE = Nordeste)', {
             'description': 'Define o retângulo sobre o qual a imagem será projetada no mapa.',
