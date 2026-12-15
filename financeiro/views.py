@@ -9895,10 +9895,19 @@ def boleto_publico(request, token):
         return _HR('Muitos acessos. Tente novamente em até 1 hora.', status=429)
     _cache.set(_rl_key, _count + 1, timeout=3700)
 
-    parcela = get_object_or_404(
-        Parcela.objects.select_related('contrato', 'contrato__comprador', 'contrato__imobiliaria'),
-        token_publico=token
+    parcela = (
+        Parcela.objects
+        .select_related('contrato', 'contrato__comprador', 'contrato__imobiliaria')
+        .filter(token_publico=token)
+        .first()
     )
+    if parcela is None:
+        # HU-13: link inexistente ou substituído por um novo. Não diz de quem é
+        # nem se já existiu: só orienta a pedir o link atual.
+        response = render(request, 'financeiro/boleto_link_invalido.html', status=404)
+        response['X-Robots-Tag'] = 'noindex, nofollow'
+        response['Cache-Control'] = 'private, no-store'
+        return response
 
     # S-01 — verificar expiração
     if parcela.token_esta_expirado():
@@ -9921,21 +9930,19 @@ def boleto_publico(request, token):
     except Exception:
         pass  # log nunca bloqueia a resposta
 
-    if not parcela.tem_boleto:
-        response = render(request, 'financeiro/boleto_publico.html', {
-            'sem_boleto': True,
-            'imobiliaria': imobiliaria,
-        })
-    else:
-        valores_hoje = parcela.calcular_valores_hoje()
-        response = render(request, 'financeiro/boleto_publico.html', {
-            'parcela': parcela,
-            'contrato': contrato,
-            'imobiliaria': imobiliaria,
-            'comprador_nome': contrato.comprador.nome,
-            'valores_hoje': valores_hoje,
-            'token': token,
-        })
+    # HU-13: a página diz se o boleto pode ser pago e, se não puder, por quê
+    # (pago, cancelado, contrato encerrado, ainda não emitido).
+    from .services.boleto_publico import situacao_publica
+    situacao = situacao_publica(parcela)
+    response = render(request, 'financeiro/boleto_publico.html', {
+        'parcela': parcela,
+        'contrato': contrato,
+        'imobiliaria': imobiliaria,
+        'comprador_nome': contrato.comprador.nome,
+        'situacao': situacao,
+        'valores_hoje': parcela.calcular_valores_hoje() if situacao['pode_pagar'] else None,
+        'token': token,
+    })
 
     # S-06 — headers de segurança
     response['X-Robots-Tag'] = 'noindex, nofollow'
@@ -9961,15 +9968,15 @@ def download_boleto_publico(request, token):
 
     # HU-13: boleto pago ou cancelado não é servido — o link antigo não pode
     # levar a um pagamento indevido.
-    from .models import StatusBoleto, StatusCobranca
-    if (parcela.pago or parcela.status_boleto == StatusBoleto.PAGO
-            or parcela.status_cobranca == StatusCobranca.LIQUIDADA):
+    from .services.boleto_publico import (
+        boleto_esta_cancelado, contrato_encerrado, parcela_esta_paga,
+    )
+    if parcela_esta_paga(parcela):
         response = HttpResponse(
             'Este boleto já foi pago. Não é necessário pagá-lo novamente.', status=410)
         response['X-Robots-Tag'] = 'noindex, nofollow'
         return response
-    if (parcela.status_boleto in (StatusBoleto.CANCELADO, StatusBoleto.BAIXADO)
-            or parcela.status_cobranca in (StatusCobranca.BAIXADA, StatusCobranca.ESTORNADA)):
+    if boleto_esta_cancelado(parcela) or contrato_encerrado(parcela):
         response = HttpResponse(
             'Este boleto foi cancelado e não deve ser pago. '
             'Entre em contato com a imobiliária para obter um boleto válido.', status=410)

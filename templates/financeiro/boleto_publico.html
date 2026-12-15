@@ -5,18 +5,29 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>{% if sem_boleto %}Boleto Indisponível{% else %}Boleto — Parcela {{ parcela.numero_parcela }}{% endif %}</title>
+  <meta name="robots" content="noindex, nofollow">
+  <title>{% if situacao.pode_pagar %}Boleto — Parcela {{ parcela.numero_parcela }}{% else %}Boleto — {{ situacao.rotulo }}{% endif %}</title>
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
   <style>
     body { background: #F4F7FC; }
-    .boleto-card { max-width: 680px; margin: 2rem auto; }
-    .logo-nome { font-size: 1.1rem; font-weight: 700; color: #1a1a2e; }
-    .valor-destaque { font-size: 2rem; font-weight: 700; color: #1D4ED8; }
-    .linha-digitavel { font-family: monospace; font-size: 0.95rem; word-break: break-all; }
-    .badge-vencido { background: #B42318; }
-    .badge-vigente { background: #047857; }
+    .boleto-card { max-width: 680px; margin: 1rem auto 2rem; }
+    .logo-nome { font-size: 1.1rem; font-weight: 700; color: #1a1a2e; overflow-wrap: anywhere; }
+    .rotulo { font-size: .78rem; color: #5F6C88; display: block; }
+    .valor-destaque { font-size: 2rem; font-weight: 700; color: #1D4ED8; line-height: 1.15; }
+    .codigo { font-family: monospace; font-size: .95rem; word-break: break-all; resize: none; }
+    .btn-alvo { min-height: 44px; display: inline-flex; align-items: center; justify-content: center; }
+    .btn-alvo.text-start { justify-content: flex-start; }
+    .situacao { font-size: .9rem; font-weight: 600; padding: .35rem .7rem; border-radius: 999px; display: inline-flex; align-items: center; gap: .4rem; }
+    .situacao-success   { background: #E8F5E9; color: #047857; }
+    .situacao-danger    { background: #FFEBEE; color: #B42318; }
+    .situacao-secondary { background: #EEF0F4; color: #344054; }
+    .situacao-warning   { background: #FEF6EE; color: #B54708; }
+    .situacao-primary   { background: #E8EEFC; color: #1D4ED8; }
+    .aviso-copia { font-size: .85rem; }
+    details > summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; }
     .footer-aviso { font-size: 0.78rem; color: #5F6C88; }
+    a:focus-visible, button:focus-visible, textarea:focus-visible, summary:focus-visible { outline: 3px solid #1D4ED8; outline-offset: 2px; }
     @media print {
       .btn, .no-print { display: none !important; }
       body { background: #fff; }
@@ -25,200 +36,177 @@
 </head>
 <body>
 
-<div class="boleto-card px-3 px-md-0">
+<main class="boleto-card px-3 px-md-0">
 
-  <!-- Cabeçalho -->
+  <!-- Beneficiário -->
   <div class="card shadow-sm border-0 mb-3">
     <div class="card-body py-3 d-flex align-items-center gap-3">
       {% if imobiliaria.logo %}
-        <img src="{{ imobiliaria.logo.url }}" alt="{{ imobiliaria.nome }}" style="max-height:48px; max-width:120px; object-fit:contain;">
+        <img src="{{ imobiliaria.logo.url }}" alt="" style="max-height:48px; max-width:120px; object-fit:contain;">
       {% else %}
-        <div class="bg-primary text-white rounded d-flex align-items-center justify-content-center" style="width:48px;height:48px;font-size:1.4rem;">
+        <div class="bg-primary text-white rounded d-flex align-items-center justify-content-center flex-shrink-0" style="width:48px;height:48px;font-size:1.4rem;" aria-hidden="true">
           <i class="fas fa-building"></i>
         </div>
       {% endif %}
-      <div>
-        <div class="logo-nome">{{ imobiliaria.nome }}</div>
-        <small class="text-muted">Boleto de Pagamento</small>
+      <div class="min-w-0">
+        <span class="rotulo">Beneficiário</span>
+        <h1 class="logo-nome mb-0">{{ imobiliaria.nome }}</h1>
       </div>
     </div>
   </div>
 
-  {% if sem_boleto %}
-  <!-- Boleto não disponível -->
-  <div class="card shadow-sm border-0">
-    <div class="card-body text-center py-5">
-      <i class="fas fa-exclamation-circle fa-3x text-warning mb-3"></i>
-      <h5>Boleto não disponível</h5>
-      <p class="text-muted">O boleto desta parcela ainda não foi gerado ou foi cancelado.<br>
-        Entre em contato com {{ imobiliaria.nome }} para mais informações.</p>
-      {% if imobiliaria.telefone %}
-        <a href="tel:{{ imobiliaria.telefone }}" class="btn btn-outline-primary">
-          <i class="fas fa-phone me-1"></i>{{ imobiliaria.telefone }}
-        </a>
-      {% endif %}
-    </div>
-  </div>
-
-  {% else %}
-  <!-- Dados do boleto -->
-  <div class="card shadow-sm border-0 mb-3">
-    <div class="card-header bg-white border-bottom py-2 d-flex align-items-center justify-content-between">
-      <span class="fw-bold"><i class="fas fa-barcode me-2 text-primary"></i>Dados do Boleto</span>
-      {% if parcela.pago %}
-        <span class="badge bg-success">Pago</span>
-      {% elif parcela.status_boleto == 'CANCELADO' %}
-        <span class="badge bg-secondary">Cancelado</span>
-      {% elif valores_hoje.vencido %}
-        <span class="badge badge-vencido">Vencido</span>
-      {% else %}
-        <span class="badge badge-vigente">Em aberto</span>
-      {% endif %}
-    </div>
+  <!-- Resumo: valor, vencimento e situação -->
+  <section class="card shadow-sm border-0 mb-3" aria-labelledby="resumoTitulo">
     <div class="card-body">
+      <h2 id="resumoTitulo" class="visually-hidden">Resumo do boleto</h2>
 
-      <!-- Comprador e parcela -->
-      <div class="row g-2 mb-3">
+      {% if situacao.pode_pagar %}
+        <span class="rotulo">{% if valores_hoje.vencido %}Valor para pagamento hoje{% else %}Valor do boleto{% endif %}</span>
+        <div class="valor-destaque {% if valores_hoje.vencido %}text-danger{% endif %}" id="valorBoleto">
+          {% if valores_hoje.vencido %}{{ valores_hoje.valor_total_hoje|moeda }}{% else %}{{ parcela.valor_boleto|default:parcela.valor_atual|moeda }}{% endif %}
+        </div>
+        {% if valores_hoje.vencido %}
+          <div class="small text-muted">
+            Valor original {{ valores_hoje.valor_original|moeda }} + juros e multa de {{ valores_hoje.dias_atraso }} dia{{ valores_hoje.dias_atraso|pluralize }} de atraso
+          </div>
+        {% endif %}
+      {% elif situacao.codigo == 'PAGO' %}
+        <span class="rotulo">Valor pago</span>
+        <div class="valor-destaque text-success">{{ parcela.valor_pago|default:parcela.valor_pago_boleto|default:parcela.valor_atual|moeda }}</div>
+      {% else %}
+        <span class="rotulo">Valor da parcela</span>
+        <div class="valor-destaque text-secondary">{{ parcela.valor_atual|moeda }}</div>
+      {% endif %}
+
+      <div class="row g-3 mt-1">
+        <div class="col-6">
+          <span class="rotulo">Vencimento</span>
+          <strong class="{% if situacao.codigo == 'VENCIDO' %}text-danger{% endif %}">{{ parcela.data_vencimento|date:"d/m/Y" }}</strong>
+        </div>
+        <div class="col-6">
+          <span class="rotulo">Situação</span>
+          <span class="situacao situacao-{{ situacao.cor }}">
+            <i class="fas {{ situacao.icone }}" aria-hidden="true"></i>{{ situacao.rotulo }}
+          </span>
+        </div>
         <div class="col-sm-6">
-          <small class="text-muted d-block">Pagador</small>
-          <strong>{{ comprador_nome }}</strong>
+          <span class="rotulo">Pagador</span>
+          <strong class="text-break">{{ comprador_nome }}</strong>
         </div>
-        <div class="col-sm-3">
-          <small class="text-muted d-block">Parcela</small>
-          <strong>{{ parcela.numero_parcela }} / {{ contrato.numero_parcelas }}</strong>
-        </div>
-        <div class="col-sm-3">
-          <small class="text-muted d-block">Vencimento</small>
-          <strong class="{% if valores_hoje.vencido %}text-danger{% endif %}">{{ parcela.data_vencimento|date:"d/m/Y" }}</strong>
+        <div class="col-sm-6">
+          <span class="rotulo">Parcela</span>
+          <strong>{{ parcela.numero_parcela }} de {{ contrato.numero_parcelas }}</strong>
         </div>
       </div>
+    </div>
+  </section>
 
-      <!-- Valor -->
-      <div class="mb-4 text-center">
-        {% if not parcela.pago %}
-          {% if valores_hoje.vencido %}
-            <div class="text-muted small mb-1">
-              Valor original: {{ valores_hoje.valor_original|moeda }}
-              &nbsp;+&nbsp; juros/multa ({{ valores_hoje.dias_atraso }} dias de atraso)
-            </div>
-            <div class="valor-destaque text-danger">{{ valores_hoje.valor_total_hoje|moeda }}</div>
-            <div class="text-muted small">Total para pagamento hoje</div>
-          {% else %}
-            <div class="valor-destaque">{{ parcela.valor_boleto|default:parcela.valor_atual|moeda }}</div>
-            <div class="text-muted small">Valor do boleto</div>
-          {% endif %}
-        {% else %}
-          <div class="valor-destaque text-success">{{ parcela.valor_pago_boleto|default:parcela.valor_boleto|moeda }}</div>
-          <div class="text-muted small">Valor pago em {{ parcela.data_pagamento_boleto|date:"d/m/Y" }}</div>
+  {% if situacao.pode_pagar %}
+
+  {% if valores_hoje.desconto_disponivel %}
+  <div class="alert alert-success py-2 small" role="note">
+    <i class="fas fa-tag me-1" aria-hidden="true"></i>
+    Desconto para pagamento antecipado: <strong>{{ valores_hoje.desconto_hoje|moeda }}</strong>
+    (válido até {{ valores_hoje.config_desconto_dias }} dias antes do vencimento).
+  </div>
+  {% endif %}
+
+  <!-- Como pagar: Pix, linha digitável e PDF -->
+  <section class="card shadow-sm border-0 mb-3" aria-labelledby="pagarTitulo">
+    <div class="card-body">
+      <h2 id="pagarTitulo" class="h6 fw-bold mb-3">Como pagar</h2>
+
+      {% if parcela.pix_copia_cola %}
+      <div class="mb-4">
+        <label for="pixCopiaECola" class="form-label fw-semibold mb-1">
+          <i class="fas fa-bolt text-success me-1" aria-hidden="true"></i>Pix copia e cola
+        </label>
+        <p class="small text-muted mb-2">Copie o código e cole na opção “Pix copia e cola” do aplicativo do seu banco.</p>
+        <textarea class="form-control codigo mb-2" id="pixCopiaECola" rows="3" readonly>{{ parcela.pix_copia_cola }}</textarea>
+        <button class="btn btn-success btn-alvo w-100" type="button"
+                data-copiar="pixCopiaECola" data-nome="Código Pix">
+          <i class="far fa-copy me-2" aria-hidden="true"></i><span>Copiar código Pix</span>
+        </button>
+        {% if parcela.pix_qrcode %}
+        <div class="text-center mt-3">
+          <img src="data:image/png;base64,{{ parcela.pix_qrcode }}"
+               alt="QR Code Pix para pagar este boleto" style="width:160px;height:160px;border:1px solid #DDE5F2;border-radius:4px;">
+          <div class="small text-muted">Ou leia o QR Code pelo aplicativo do banco.</div>
+        </div>
         {% endif %}
       </div>
-
-      {% if not parcela.pago and parcela.status_boleto != 'CANCELADO' %}
-      <!-- Linha Digitável -->
-      <div class="mb-3">
-        <label class="form-label fw-bold small text-muted">LINHA DIGITÁVEL</label>
-        <div class="input-group">
-          <input type="text" class="form-control linha-digitavel"
-                 id="linhaDigitavel"
-                 value="{{ parcela.linha_digitavel }}" readonly>
-          <button class="btn btn-outline-primary" type="button" onclick="copiar('linhaDigitavel', this)">
-            <i class="far fa-copy"></i>
-          </button>
-        </div>
-      </div>
-
-      <!-- Código de Barras -->
-      {% if parcela.codigo_barras %}
-      <div class="mb-3">
-        <label class="form-label fw-bold small text-muted">CÓDIGO DE BARRAS</label>
-        <div class="input-group mb-2">
-          <input type="text" class="form-control linha-digitavel font-monospace"
-                 id="codigoBarras"
-                 value="{{ parcela.codigo_barras }}" readonly>
-          <button class="btn btn-outline-primary" type="button" onclick="copiar('codigoBarras', this)">
-            <i class="far fa-copy"></i>
-          </button>
-        </div>
-        <!-- Representação visual para leitura por scanner -->
-        <div class="text-center py-2 bg-white border rounded" id="barcode-wrap">
-          <svg id="boleto-barcode"></svg>
-        </div>
-      </div>
       {% endif %}
 
-      <!-- PIX -->
-      {% if parcela.pix_copia_cola %}
-      <div class="mb-3">
-        <label class="form-label fw-bold small text-muted">PIX COPIA E COLA</label>
-        <div class="row align-items-start g-2">
-          <div class="col">
-            <div class="input-group">
-              <textarea class="form-control linha-digitavel" id="pixCopiaECola"
-                        rows="2" readonly>{{ parcela.pix_copia_cola }}</textarea>
-              <button class="btn btn-outline-success" type="button" onclick="copiar('pixCopiaECola', this)">
-                <i class="far fa-copy"></i>
-              </button>
-            </div>
-          </div>
-          {% if parcela.pix_qrcode %}
-          <div class="col-auto">
-            <img src="data:image/png;base64,{{ parcela.pix_qrcode }}"
-                 alt="QR Code PIX" style="width:90px;height:90px;border:1px solid #DDE5F2;border-radius:4px;">
-          </div>
-          {% endif %}
-        </div>
-      </div>
-      {% endif %}
-      {% endif %}
-
-    </div>
-
-    {% if not parcela.pago and parcela.status_boleto != 'CANCELADO' %}
-    <div class="card-footer bg-white border-top">
-      <div class="d-flex gap-2 flex-wrap justify-content-center">
-        <a href="{% url 'boleto_publico:download' token %}"
-           class="btn btn-primary" target="_blank">
-          <i class="fas fa-file-pdf me-1"></i>Abrir / Baixar PDF
-        </a>
-        <button class="btn btn-outline-secondary no-print" onclick="window.print()">
-          <i class="fas fa-print me-1"></i>Imprimir
+      {% if parcela.linha_digitavel %}
+      <div class="mb-4">
+        <label for="linhaDigitavel" class="form-label fw-semibold mb-1">
+          <i class="fas fa-barcode text-primary me-1" aria-hidden="true"></i>Linha digitável
+        </label>
+        <p class="small text-muted mb-2">Use na opção “Pagar boleto” do aplicativo ou do internet banking.</p>
+        <textarea class="form-control codigo mb-2" id="linhaDigitavel" rows="2" readonly>{{ parcela.linha_digitavel }}</textarea>
+        <button class="btn btn-outline-primary btn-alvo w-100" type="button"
+                data-copiar="linhaDigitavel" data-nome="Linha digitável">
+          <i class="far fa-copy me-2" aria-hidden="true"></i><span>Copiar linha digitável</span>
         </button>
       </div>
+      {% endif %}
+
+      <div class="d-grid gap-2">
+        <a href="{% url 'boleto_publico:download' token %}" class="btn btn-primary btn-alvo" target="_blank" rel="noopener">
+          <i class="fas fa-file-pdf me-2" aria-hidden="true"></i>Abrir boleto em PDF
+        </a>
+        <button class="btn btn-outline-secondary btn-alvo no-print" type="button" onclick="window.print()">
+          <i class="fas fa-print me-2" aria-hidden="true"></i>Imprimir esta página
+        </button>
+      </div>
+
+      <p id="avisoCopia" class="aviso-copia mt-3 mb-0" role="status" aria-live="polite"></p>
+
+      {% if parcela.codigo_barras %}
+      <details class="mt-3">
+        <summary class="small fw-semibold">Código de barras para leitura</summary>
+        <div class="mt-2">
+          <label for="codigoBarras" class="visually-hidden">Código de barras</label>
+          <textarea class="form-control codigo mb-2" id="codigoBarras" rows="2" readonly>{{ parcela.codigo_barras }}</textarea>
+          <button class="btn btn-outline-primary btn-alvo w-100 mb-2" type="button"
+                  data-copiar="codigoBarras" data-nome="Código de barras">
+            <i class="far fa-copy me-2" aria-hidden="true"></i><span>Copiar código de barras</span>
+          </button>
+          <div class="text-center py-2 bg-white border rounded overflow-hidden" id="barcode-wrap">
+            <svg id="boleto-barcode" style="max-width:100%;" role="img" aria-label="Código de barras do boleto"></svg>
+          </div>
+        </div>
+      </details>
+      {% endif %}
     </div>
+  </section>
+
+  {% else %}
+
+  <!-- Boleto que não deve ser pago: motivo e contato -->
+  <section class="alert {% if situacao.codigo == 'PAGO' %}alert-success{% elif situacao.codigo == 'NAO_EMITIDO' %}alert-warning{% else %}alert-secondary{% endif %} mb-3"
+           role="status" id="motivoSituacao">
+    <h2 class="h6 fw-bold mb-1">
+      <i class="fas {{ situacao.icone }} me-1" aria-hidden="true"></i>{{ situacao.titulo }}
+    </h2>
+    {% if situacao.codigo == 'PAGO' and situacao.data_pagamento %}
+      <p class="mb-1">Pagamento registrado em {{ situacao.data_pagamento|date:"d/m/Y" }}.</p>
     {% endif %}
-  </div>
-
-  <!-- Aviso de desconto antecipado -->
-  {% if not parcela.pago and valores_hoje.desconto_disponivel %}
-  <div class="alert alert-success py-2 text-center small">
-    <i class="fas fa-tag me-1"></i>
-    Desconto antecipado disponível:
-    <strong>{{ valores_hoje.desconto_hoje|moeda }} de desconto</strong>
-    (válido até {{ valores_hoje.config_desconto_dias }} dias antes do vencimento)
-  </div>
-  {% endif %}
-
-  <!-- Aviso pagamento confirmado -->
-  {% if parcela.pago %}
-  <div class="alert alert-success text-center">
-    <i class="fas fa-check-circle fa-lg me-2"></i>
-    <strong>Pagamento confirmado</strong> em {{ parcela.data_pagamento_boleto|date:"d/m/Y" }}
-  </div>
-  {% endif %}
+    <p class="mb-0">{{ situacao.mensagem }}</p>
+  </section>
 
   {% endif %}
 
-  <!-- Rodapé -->
-  <div class="text-center footer-aviso mt-3 mb-4 no-print">
-    <p class="mb-1">Em caso de dúvidas, entre em contato com <strong>{{ imobiliaria.nome }}</strong>.</p>
-    {% if imobiliaria.email %}
-      <a href="mailto:{{ imobiliaria.email }}" class="text-muted">{{ imobiliaria.email }}</a>
-    {% endif %}
-    {% if imobiliaria.telefone %}
-      &nbsp;·&nbsp; <a href="tel:{{ imobiliaria.telefone }}" class="text-muted">{{ imobiliaria.telefone }}</a>
-    {% endif %}
+  <div class="card shadow-sm border-0 mb-3 no-print">
+    <div class="card-body">
+      {% include 'financeiro/_boleto_publico_contato.html' %}
+    </div>
   </div>
-</div>
+
+  <p class="text-center footer-aviso mb-4 no-print">
+    Esta página mostra apenas os dados necessários para o pagamento.
+  </p>
+</main>
 
 <script src="{% static 'vendor/jsbarcode/JsBarcode.all.min.js' %}"></script>
 <script>
@@ -228,54 +216,59 @@
   var svg = document.getElementById('boleto-barcode');
   if (!codigo || !svg || !codigo.value || typeof JsBarcode === 'undefined') return;
   try {
-    JsBarcode(svg, codigo.value, {
-      format: 'ITF',
-      width: 2,
-      height: 60,
-      displayValue: false,
-      margin: 10,
-    });
+    JsBarcode(svg, codigo.value.trim(), { format: 'ITF', width: 2, height: 60, displayValue: false, margin: 10 });
   } catch (e) { document.getElementById('barcode-wrap').style.display = 'none'; }
 })();
 
-function copiar(id, btn) {
-  const el = document.getElementById(id);
-  const text = el.value;
+// Cópia com confirmação e alternativa manual (texto selecionado) quando o
+// navegador não permite copiar automaticamente.
+(function () {
+  var aviso = document.getElementById('avisoCopia');
 
-  function feedbackOk() {
-    const orig = btn.innerHTML;
-    btn.innerHTML = '<i class="fas fa-check"></i>';
-    btn.classList.add('btn-success');
-    btn.classList.remove('btn-outline-primary', 'btn-outline-success');
-    setTimeout(() => {
-      btn.innerHTML = orig;
-      btn.classList.remove('btn-success');
-      btn.classList.add(id === 'pixCopiaECola' ? 'btn-outline-success' : 'btn-outline-primary');
-    }, 2000);
+  function avisar(texto, tipo) {
+    if (!aviso) return;
+    aviso.textContent = texto;
+    aviso.className = 'aviso-copia mt-3 mb-0 ' + (tipo === 'ok' ? 'text-success' : 'text-danger fw-semibold');
   }
 
-  // Fallback para http/navegadores antigos: seleciona o texto e usa execCommand
-  function copiarLegado() {
-    try {
+  function copiar(btn) {
+    var el = document.getElementById(btn.getAttribute('data-copiar'));
+    var nome = btn.getAttribute('data-nome');
+    var rotulo = btn.querySelector('span');
+    var original = rotulo.textContent;
+    var texto = el.value.trim();
+
+    function ok() {
+      rotulo.textContent = 'Copiado';
+      avisar(nome + ' copiado. Cole no aplicativo do seu banco.', 'ok');
+      setTimeout(function () { rotulo.textContent = original; }, 2500);
+    }
+    function manual() {
       el.focus();
       el.select();
-      el.setSelectionRange(0, text.length);
-      const ok = document.execCommand('copy');
-      if (ok) { feedbackOk(); return; }
-    } catch (e) { /* segue para seleção manual */ }
-    // Última alternativa: deixa o texto selecionado para o usuário copiar (Ctrl+C)
-    el.focus(); el.select();
-    const orig = btn.innerHTML;
-    btn.innerHTML = 'Ctrl+C';
-    setTimeout(() => { btn.innerHTML = orig; }, 3000);
+      try { el.setSelectionRange(0, el.value.length); } catch (e) { /* ignora */ }
+      avisar('Não foi possível copiar automaticamente. O código já está selecionado: ' +
+             'toque e segure sobre ele e escolha “Copiar” (no computador, use Ctrl+C).', 'erro');
+    }
+    function legado() {
+      try {
+        el.focus(); el.select();
+        if (document.execCommand && document.execCommand('copy')) { ok(); return; }
+      } catch (e) { /* segue para a cópia manual */ }
+      manual();
+    }
+
+    if (navigator.clipboard && navigator.clipboard.writeText && window.isSecureContext) {
+      navigator.clipboard.writeText(texto).then(ok).catch(legado);
+    } else {
+      legado();
+    }
   }
 
-  if (navigator.clipboard && navigator.clipboard.writeText) {
-    navigator.clipboard.writeText(text).then(feedbackOk).catch(copiarLegado);
-  } else {
-    copiarLegado();
-  }
-}
+  document.querySelectorAll('[data-copiar]').forEach(function (btn) {
+    btn.addEventListener('click', function () { copiar(btn); });
+  });
+})();
 </script>
 </body>
 </html>
