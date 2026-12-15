@@ -14,7 +14,7 @@ opcionalmente, `compacto` (lista: sem a linha de ações disponíveis).
     <br><span>
         <i class="fas fa-user-shield me-1" aria-hidden="true"></i>
         Você não pode aplicar o reajuste nesta imobiliária. A liberação é feita por
-        quem tem permissão de edição em {{ o.imobiliaria.nome }}{% if o.responsaveis %}:
+        quem tem acesso a {{ o.imobiliaria.nome }}{% if o.responsaveis %}:
         <strong>{{ o.responsaveis|join:", " }}</strong>{% if o.responsaveis_restantes %} e mais {{ o.responsaveis_restantes }}{% endif %}{% endif %}
         — ou por um administrador do sistema.
     </span>

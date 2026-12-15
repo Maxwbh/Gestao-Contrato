@@ -5,11 +5,9 @@ Monta, para um contrato bloqueado, o que a tela precisa mostrar além do
 motivo: o ciclo pendente e desde quando, se o usuário pode liberá-lo (aplicar
 o reajuste), quem pode quando ele não pode, e o que continua disponível.
 
-Quem pode liberar segue a regra de permissão existente para alterar registros
-da imobiliária: `core.models.usuario_pode_editar` (superusuário/staff, ou
-`AcessoUsuario.pode_editar=True` na imobiliária do contrato). Os papéis estão
-descritos em `core/permissions.py`; o "Operador de Relatórios" (somente
-leitura) não aplica reajuste.
+Quem pode liberar segue a regra atual de aplicação do reajuste (mantida por
+decisão do responsável): qualquer usuário com acesso ativo à imobiliária do
+contrato, além de superusuário/staff. A orientação não cria permissão nova.
 """
 from django.urls import reverse
 
@@ -24,17 +22,23 @@ LIMITE_RESPONSAVEIS = 3
 
 
 def pode_liberar_reajuste(user, imobiliaria):
-    """True se o usuário pode aplicar o reajuste (liberar o bloqueio)."""
-    from core.models import usuario_pode_editar
-    return usuario_pode_editar(user, imobiliaria)
+    """True se o usuário pode aplicar o reajuste (liberar o bloqueio): regra
+    atual, com acesso ativo à imobiliária ou superusuário/staff."""
+    from core.models import AcessoUsuario, usuario_tem_permissao_total
+    if not getattr(user, 'is_authenticated', False):
+        return False
+    if usuario_tem_permissao_total(user):
+        return True
+    return AcessoUsuario.objects.filter(
+        usuario=user, imobiliaria=imobiliaria, ativo=True).exists()
 
 
 def responsaveis_liberacao(imobiliaria, limite=LIMITE_RESPONSAVEIS):
-    """(nomes, restantes): usuários ativos com permissão de edição na
-    imobiliária — quem o operador sem permissão deve procurar."""
+    """(nomes, restantes): usuários ativos com acesso à imobiliária — quem
+    procurar quando o usuário não pode aplicar o reajuste."""
     from core.models import AcessoUsuario
     acessos = (AcessoUsuario.objects
-               .filter(imobiliaria=imobiliaria, ativo=True, pode_editar=True,
+               .filter(imobiliaria=imobiliaria, ativo=True,
                        usuario__is_active=True)
                .select_related('usuario')
                .order_by('usuario__first_name', 'usuario__username'))

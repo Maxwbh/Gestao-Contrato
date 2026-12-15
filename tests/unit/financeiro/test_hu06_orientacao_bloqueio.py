@@ -2,10 +2,9 @@
 HU-06 (revisão de UX, entrega 3) — bloqueio de boleto por reajuste.
 
 A orientação do detalhe da parcela (ciclo pendente, desde quando) se repete na
-lista de parcelas e na geração em lote. Quem pode liberar segue a regra de
-edição existente (`core.models.usuario_pode_editar`): quem pode vê "Resolver
-reajuste"; quem não pode vê os responsáveis e as ações que continuam
-disponíveis, e o servidor recusa a aplicação do reajuste.
+lista de parcelas e na geração em lote. Quem pode liberar segue a regra atual,
+mantida pelo responsável: qualquer usuário com acesso à imobiliária (inclusive
+sem permissão de edição) vê "Resolver reajuste" e pode aplicar o reajuste.
 """
 import json
 from datetime import date
@@ -94,18 +93,21 @@ class TestDetalheParcela:
         assert 'Continuam disponíveis' in html
         assert 'registrar o pagamento manualmente' in html
 
-    def test_somente_leitura_ve_responsavel_sem_resolver(self, client, editor, leitor, contrato):
+    def test_acesso_sem_edicao_tambem_resolve(self, client, editor, leitor, contrato):
+        """Regra atual mantida: acesso à imobiliária basta para aplicar."""
         client.force_login(leitor)
         p = _parcela(contrato, 13)
         resp = client.get(reverse('financeiro:detalhe_parcela', kwargs={'hid': encode_id(p.pk)}))
-        html = resp.content.decode()
         o = resp.context['orientacao_bloqueio']
+        assert o['pode_liberar'] is True
+        assert 'Resolver reajuste do ciclo 2' in resp.content.decode()
+
+    def test_sem_acesso_nao_resolve(self, imobiliaria, editor, contrato):
+        from financeiro.services.bloqueio_reajuste import orientacao_parcela
+        estranho = UserFactory(is_staff=False, is_superuser=False)
+        o = orientacao_parcela(estranho, _parcela(contrato, 13))
         assert o['pode_liberar'] is False
         assert 'Ana Editora' in o['responsaveis']
-        assert 'Lia Leitora' not in o['responsaveis']
-        assert 'Resolver reajuste' not in html
-        assert 'Ana Editora' in html and 'administrador do sistema' in html
-        assert 'Continuam disponíveis' in html
 
     def test_parcela_do_ciclo_1_sem_orientacao(self, client, editor, contrato):
         client.force_login(editor)
@@ -132,12 +134,6 @@ class TestListaParcelas:
         assert 'bloqueio_ciclo: 2' in html
         assert 'Resolver reajuste do ciclo 2' in html
 
-    def test_lista_somente_leitura_indica_responsavel(self, client, editor, leitor, contrato):
-        client.force_login(leitor)
-        resp = client.get(reverse('financeiro:listar_parcelas'), {'contrato': contrato.pk})
-        html = resp.content.decode()
-        assert 'Resolver reajuste' not in html
-        assert 'Ana Editora' in html
 
     def test_liberacao_so_das_parcelas_elegiveis(self, client, editor, imobiliaria):
         """Cenário: regularizar o ciclo 2 libera só o ciclo 2; o ciclo 3, já
@@ -175,48 +171,13 @@ class TestGeracaoEmLote:
         assert 'Resolver reajuste do ciclo 2' in html
         assert reverse('financeiro:aplicar_reajuste', args=[contrato.pk]) in html
 
-    def test_painel_somente_leitura_indica_responsavel(self, client, editor, leitor, contrato):
-        client.force_login(leitor)
-        html = self._get(client).content.decode()
-        assert 'alertBloqueiosReajusteLote' in html
-        assert 'Resolver reajuste' not in html
-        assert 'Ana Editora' in html
-        assert 'Continuam disponíveis' in html
-
-
 @pytest.mark.django_db
 class TestPermissaoAplicarReajuste:
-    """Sem permissão de edição, aplicar (liberar) é recusado e nada é gravado."""
+    """Regra atual mantida: quem tem acesso à imobiliária aplica o reajuste,
+    com ou sem permissão de edição."""
 
-    def test_api_contrato_recusa_somente_leitura(self, client, leitor, contrato):
+    def test_acesso_sem_edicao_aplica_reajuste(self, client, leitor, contrato):
         client.force_login(leitor)
-        resp = client.post(reverse('financeiro:aplicar_reajuste_api', args=[contrato.pk]),
-                           data=json.dumps({'ciclo': 2}), content_type='application/json')
-        assert resp.status_code == 403
-        assert 'permissão' in resp.json()['erro']
-        assert not Reajuste.objects.filter(contrato=contrato).exists()
-
-    def test_pagina_recusa_somente_leitura(self, client, leitor, contrato):
-        client.force_login(leitor)
-        resp = client.post(reverse('financeiro:aplicar_reajuste', args=[contrato.pk]),
-                           {'ciclo': 2, 'modal': '1'})
-        assert resp.status_code == 403
-        assert not Reajuste.objects.filter(contrato=contrato).exists()
-
-    @pytest.mark.parametrize('rota', ['financeiro:aplicar_reajuste_lote',
-                                      'financeiro:aplicar_reajuste_informado_lote'])
-    def test_lote_recusa_somente_leitura(self, client, leitor, contrato, rota):
-        client.force_login(leitor)
-        resp = client.post(reverse(rota),
-                           data=json.dumps({'contrato_ids': [contrato.pk], 'percentual_informado': '4.5'}),
-                           content_type='application/json')
-        data = resp.json()
-        assert data['total_ok'] == 0
-        assert 'permissão' in data['resultados'][0]['erro']
-        assert not Reajuste.objects.filter(contrato=contrato).exists()
-
-    def test_editor_nao_e_recusado_por_permissao(self, client, editor, contrato):
-        client.force_login(editor)
         resp = client.post(reverse('financeiro:aplicar_reajuste_informado_lote'),
                            data=json.dumps({'contrato_ids': [contrato.pk], 'percentual_informado': '4.5'}),
                            content_type='application/json')

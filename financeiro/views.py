@@ -54,22 +54,6 @@ def _contratos_do_usuario(user):
     return qs
 
 
-def _negar_aplicar_reajuste(request, contrato):
-    """HU-06: mensagem de recusa quando o usuário não pode aplicar o reajuste
-    (liberar o bloqueio) do contrato; None quando pode. Regra existente de
-    edição da imobiliária: `core.models.usuario_pode_editar`."""
-    from financeiro.services.bloqueio_reajuste import pode_liberar_reajuste, responsaveis_liberacao
-    if pode_liberar_reajuste(request.user, contrato.imobiliaria):
-        return None
-    nomes, restantes = responsaveis_liberacao(contrato.imobiliaria)
-    quem = f': {", ".join(nomes)}' + (f' e mais {restantes}' if restantes else '') if nomes else ''
-    return (
-        f'Você não tem permissão para aplicar reajuste no contrato {contrato.numero_contrato}. '
-        f'A liberação é feita por quem tem permissão de edição em {contrato.imobiliaria.nome}'
-        f'{quem} — ou por um administrador do sistema. Nada foi alterado.'
-    )
-
-
 def _origem_baixa(event):
     """
     Origem da baixa no painel de conciliação Boleto-API, a partir de
@@ -5243,13 +5227,6 @@ def aplicar_reajuste_pagina(request, contrato_id):
         return req.META.get('REMOTE_ADDR')
 
     if request.method == 'POST':
-        # HU-06: liberar o bloqueio (aplicar o reajuste) exige permissão de edição
-        _negado = _negar_aplicar_reajuste(request, contrato)
-        if _negado:
-            if is_modal:
-                return JsonResponse({'sucesso': False, 'erro': _negado}, status=403)
-            messages.error(request, _negado)
-            return redirect('financeiro:aplicar_reajuste', contrato_id=contrato_id)
         ciclo_param = request.POST.get('ciclo')
         desconto_percentual = request.POST.get('desconto_percentual') or None
         desconto_valor = request.POST.get('desconto_valor') or None
@@ -5428,10 +5405,6 @@ def aplicar_reajuste_contrato(request, contrato_id):
             'sucesso': False,
             'erro': 'Contratos com índice FIXO são pré-fixados e não possuem reajuste periódico.'
         }, status=400)
-
-    _negado = _negar_aplicar_reajuste(request, contrato)
-    if _negado:
-        return JsonResponse({'sucesso': False, 'erro': _negado}, status=403)
 
     # Capturar IP do usuário
     def get_client_ip(req):
@@ -5763,12 +5736,6 @@ def aplicar_reajuste_lote(request):
             resultados.append({'contrato_id': contrato_id, 'sucesso': False, 'erro': 'Contrato não encontrado'})
             total_erro += 1
             continue
-        _negado = _negar_aplicar_reajuste(request, contrato)
-        if _negado:
-            resultados.append({'contrato_id': contrato_id, 'numero_contrato': contrato.numero_contrato,
-                               'sucesso': False, 'erro': _negado})
-            total_erro += 1
-            continue
 
         ciclo = Reajuste.calcular_ciclo_pendente(contrato)
         if ciclo is None:
@@ -5949,12 +5916,6 @@ def aplicar_reajuste_informado_lote(request):
         contrato = _contratos_map_v2.get(_cid2)
         if contrato is None:
             resultados.append({'contrato_id': contrato_id, 'sucesso': False, 'erro': 'Contrato não encontrado'})
-            total_erro += 1
-            continue
-        _negado = _negar_aplicar_reajuste(request, contrato)
-        if _negado:
-            resultados.append({'contrato_id': contrato_id, 'numero_contrato': contrato.numero_contrato,
-                               'sucesso': False, 'erro': _negado})
             total_erro += 1
             continue
 
