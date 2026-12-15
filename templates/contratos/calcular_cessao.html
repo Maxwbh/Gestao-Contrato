@@ -3,29 +3,33 @@
 {% load hashid_tags %}
 {% load format_filters %}
 
-{% block title %}Cálculo de Cessão de Direitos — Contrato {{ contrato.numero_contrato }}{% endblock %}
+{% block title %}Simulação de cessão de direitos — Contrato {{ contrato.numero_contrato }}{% endblock %}
+
+{% block extra_css %}{% include 'contratos/_simulacao_estilos.html' %}{% endblock %}
 
 {% block content %}
 <div class="row">
   <div class="col-12 col-lg-9 mx-auto">
 
     <!-- Cabeçalho -->
-    <div class="d-flex justify-content-between align-items-center mb-3">
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
       <h4 class="mb-0">
-        <i class="fas fa-exchange-alt me-2 text-warning"></i>
-        Cessão de Direitos
+        <i class="fas fa-exchange-alt me-2 text-warning" aria-hidden="true"></i>
+        Simulação de cessão de direitos <span class="sim-selo">Simulação</span>
       </h4>
-      <a href="{% url 'contratos:detalhe' contrato.pk|hashid %}" class="btn btn-outline-secondary btn-sm">
-        <i class="fas fa-arrow-left me-1"></i> Voltar ao Contrato
+      <a href="{% url 'contratos:detalhe' contrato.pk|hashid %}" class="btn btn-outline-secondary btn-sm no-print">
+        <i class="fas fa-arrow-left me-1" aria-hidden="true"></i> Voltar ao contrato
       </a>
     </div>
 
+    {% include 'contratos/_simulacao_aviso.html' with titulo="Simulação da taxa de cessão — a titularidade não muda" detalhe="Calcular a taxa não transfere o contrato, não troca o comprador e não gera cobrança." %}
+
     <!-- Info do contrato -->
-    <div class="card mb-3">
+    <div class="card mb-3 no-print">
       <div class="card-body py-2">
         <div class="row g-2 small text-muted">
           <div class="col-auto"><strong>Contrato:</strong> {{ contrato.numero_contrato }}</div>
-          <div class="col-auto"><strong>Comprador:</strong> {{ contrato.comprador.nome }}</div>
+          <div class="col-auto"><strong>Titular atual:</strong> {{ contrato.comprador.nome }}</div>
           <div class="col-auto"><strong>Imóvel:</strong> {{ contrato.imovel }}</div>
           <div class="col-auto"><strong>Status:</strong> {{ contrato.get_status_display }}</div>
         </div>
@@ -33,22 +37,27 @@
     </div>
 
     <!-- Formulário -->
-    <div class="card mb-3">
+    <div class="card mb-3 no-print">
       <div class="card-header py-2">
-        <i class="fas fa-calendar-alt me-2"></i><strong>Data de Referência</strong>
+        <i class="fas fa-calendar-alt me-2" aria-hidden="true"></i><strong>Data de referência</strong>
       </div>
       <div class="card-body">
-        <form method="post" class="row g-3 align-items-end">
+        <form method="post" class="row g-3 align-items-end sim-form">
           {% csrf_token %}
-          <div class="col-md-4">
-            <label class="form-label">Data da Cessão</label>
-            <input type="date" name="data_cessao" class="form-control"
-                   value="{{ data_cessao|date:'Y-m-d' }}" required>
+          <div class="col-12 col-md-5">
+            <label class="form-label" for="id_data_cessao">Data de referência da cessão</label>
+            <input type="date" id="id_data_cessao" name="data_cessao" class="form-control"
+                   value="{{ data_cessao|date:'Y-m-d' }}" required aria-describedby="ajuda_data_cessao">
           </div>
           <div class="col-auto">
-            <button type="submit" class="btn btn-warning">
-              <i class="fas fa-calculator me-1"></i> Calcular
+            <button type="submit" class="btn btn-warning no-confirm">
+              <i class="fas fa-calculator me-1" aria-hidden="true"></i> Simular taxa de cessão
             </button>
+          </div>
+          <div class="col-12">
+            <small id="ajuda_data_cessao" class="text-muted">
+              O saldo devedor usado é o registrado no momento da simulação.
+            </small>
           </div>
         </form>
       </div>
@@ -56,41 +65,103 @@
 
     <!-- Resultado -->
     {% if resultado %}
-    <div class="card border-warning">
+    <div class="card border-warning mb-3" id="resultado-simulacao">
       <div class="card-header bg-warning text-dark py-2">
-        <i class="fas fa-chart-bar me-2"></i><strong>Resultado do Cálculo</strong>
-        <small class="ms-2">Referência: {{ resultado.data_cessao|date:"d/m/Y" }}</small>
+        <i class="fas fa-chart-bar me-2" aria-hidden="true"></i>
+        <strong>Simulação da taxa de cessão — nada foi alterado no contrato</strong>
       </div>
       <div class="card-body">
 
-        <table class="table table-bordered mb-3">
+        <ul class="list-unstyled small mb-3" aria-label="Base da simulação">
+          <li><strong>Data de referência:</strong> {{ resultado.data_cessao|date:"d/m/Y" }}</li>
+          <li><strong>Saldo devedor na posição de:</strong> {{ calculado_em|date:"d/m/Y H:i" }}
+            {% if resultado.data_cessao != calculado_em.date %}<span class="text-muted">(a data de referência não altera o saldo)</span>{% endif %}
+          </li>
+        </ul>
+
+        <table class="table table-bordered mb-3 sim-tabela">
           <tr>
-            <td>Saldo Devedor Atualizado</td>
+            <td>
+              Saldo devedor
+              <small class="text-muted d-block">{{ situacao_parcelas.abertas_normais }} parcela{{ situacao_parcelas.abertas_normais|pluralize }} mensa{{ situacao_parcelas.abertas_normais|pluralize:"l,is" }} em aberto</small>
+            </td>
             <td class="text-end fw-bold">{{ resultado.saldo_devedor|moeda }}</td>
           </tr>
           <tr>
-            <td>Percentual de Cessão</td>
-            <td class="text-end">{{ resultado.percentual_cessao }}%</td>
+            <td>Percentual de cessão</td>
+            <td class="text-end">{{ resultado.percentual_cessao|numero_br:2 }}%</td>
           </tr>
           <tr class="table-warning">
-            <td><strong>Taxa de Cessão a Pagar ao Vendedor</strong></td>
+            <td><strong>Taxa de cessão a pagar ao vendedor (simulada)</strong></td>
             <td class="text-end fw-bold fs-5">{{ resultado.taxa_cessao|moeda }}</td>
           </tr>
         </table>
 
-        <div class="alert alert-info small">
-          <i class="fas fa-info-circle me-1"></i>
-          Após o pagamento da taxa de cessão ao vendedor ({{ contrato.imobiliaria.nome }}),
-          o saldo devedor de <strong>{{ resultado.saldo_devedor|moeda }}</strong>
-          permanece vinculado ao contrato e será assumido pelo novo titular.
-        </div>
-
-        <p class="text-muted small mt-2 mb-0">
+        <p class="text-muted small mt-2 mb-3 no-print">
           Percentual configurável em
           <a href="{% url 'contratos:editar' contrato.pk|hashid %}">Editar Contrato</a>
           (campo "Taxa de Cessão de Direitos").
         </p>
 
+        <div class="d-flex flex-wrap gap-2 sim-acoes no-print">
+          <button type="button" class="btn btn-outline-secondary no-confirm" onclick="window.print()">
+            <i class="fas fa-print me-1" aria-hidden="true"></i> Imprimir simulação
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- O que falta para transferir (informativo) -->
+    <div class="card mb-3" id="o-que-falta">
+      <div class="card-header py-2">
+        <i class="fas fa-tasks me-2" aria-hidden="true"></i>
+        <strong>O que falta para transferir o contrato</strong>
+        <small class="d-block text-muted">Informativo — o sistema ainda não faz a transferência de titularidade.</small>
+      </div>
+      <div class="card-body">
+        <table class="table table-sm mb-3 sim-tabela" aria-label="Situação da transferência">
+          <tr>
+            <th scope="row">Titular atual</th>
+            <td>
+              {{ contrato.comprador.nome }}
+              {% if contrato.comprador.documento %}<small class="text-muted d-block">{{ contrato.comprador.documento }}</small>{% endif %}
+            </td>
+          </tr>
+          <tr>
+            <th scope="row">Novo titular</th>
+            <td><span class="text-warning fw-bold">Pendente</span> — definido no termo de cessão; não é registrado por esta tela.</td>
+          </tr>
+          <tr>
+            <th scope="row">Data de efeito</th>
+            <td><span class="text-warning fw-bold">Pendente</span> — definida no termo de cessão.</td>
+          </tr>
+          <tr>
+            <th scope="row">Taxa de cessão</th>
+            <td>{{ resultado.taxa_cessao|moeda }} — <span class="text-warning fw-bold">pendente</span>; esta tela não gera cobrança.</td>
+          </tr>
+          <tr>
+            <th scope="row">Parcelas pagas</th>
+            <td>{{ situacao_parcelas.pagas }} — o histórico de pagamentos permanece no contrato.</td>
+          </tr>
+          <tr>
+            <th scope="row">Parcelas em aberto</th>
+            <td>
+              {{ situacao_parcelas.abertas_normais }} mensa{{ situacao_parcelas.abertas_normais|pluralize:"l,is" }}{% if situacao_parcelas.abertas_outras %} e {{ situacao_parcelas.abertas_outras }} de outro tipo{% endif %}
+              (saldo {{ resultado.saldo_devedor|moeda }}) — quem responde por elas é definido no termo de cessão.
+            </td>
+          </tr>
+          <tr>
+            <th scope="row">Documentos</th>
+            <td><span class="text-warning fw-bold">Pendente</span> — termo de cessão assinado e documentos do novo titular exigidos pela imobiliária.</td>
+          </tr>
+        </table>
+
+        <div class="alert alert-warning small mb-0" role="note">
+          <i class="fas fa-exclamation-triangle me-1" aria-hidden="true"></i>
+          <strong>Ainda não há transferência de titularidade no sistema.</strong>
+          Trocar o comprador em "Editar Contrato" não guarda o titular anterior: os pagamentos já feitos
+          passam a aparecer no nome do novo comprador. Consulte o responsável antes de alterar.
+        </div>
       </div>
     </div>
     {% endif %}

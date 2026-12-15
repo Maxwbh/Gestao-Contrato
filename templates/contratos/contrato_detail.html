@@ -243,11 +243,13 @@
                     <a href="{% url 'contratos:minutas_listar' contrato.pk|hashid %}" class="btn btn-sm btn-outline-secondary">
                         <i class="fas fa-file-alt me-1"></i> Minutas
                     </a>
-                    <a href="{% url 'contratos:calcular_rescisao' contrato.pk|hashid %}" class="btn btn-sm btn-outline-danger">
-                        <i class="fas fa-file-contract me-1"></i> Rescisão
+                    <a href="{% url 'contratos:calcular_rescisao' contrato.pk|hashid %}" class="btn btn-sm btn-outline-danger"
+                       title="Simula os valores de uma rescisão — não altera o contrato">
+                        <i class="fas fa-file-contract me-1"></i> Simular rescisão
                     </a>
-                    <a href="{% url 'contratos:calcular_cessao' contrato.pk|hashid %}" class="btn btn-sm btn-outline-warning">
-                        <i class="fas fa-exchange-alt me-1"></i> Cessão
+                    <a href="{% url 'contratos:calcular_cessao' contrato.pk|hashid %}" class="btn btn-sm btn-outline-warning"
+                       title="Simula a taxa de cessão — não muda o titular">
+                        <i class="fas fa-exchange-alt me-1"></i> Simular cessão
                     </a>
                     <button type="button" class="btn btn-sm btn-danger" onclick="confirmarCancelamento()">
                         <i class="fas fa-ban"></i> Cancelar Contrato
