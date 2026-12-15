@@ -44,6 +44,8 @@
 | D22 | Liquidação com valor diferente do título: alerta, baixa pela regra atual; pagamento parcial na HU-29 | HU-16 |
 | D23 | Vencido e faixas de tempo de atraso pelo valor total com encargos (RN-04) | HU-26 |
 | D24 | Mapa FEBRABAN como referência dos motivos de recusa; divergências do BRCobrança pela documentação dele | HU-16 |
+| D25 | Conta bancária desativada bloqueia a geração em massa; a parcela aparece como exclusão | HU-24 |
+| D26 | Intermediária sem parcela na carteira: juros e multa como os de uma parcela de mesmo valor e vencimento | HU-26 |
 
 A coluna anterior reproduz o índice antes da revisão. O resumo geral indicava implementação parcial das HUs 19 e 22, embora o índice exibisse ✅ para ambas. Os itens marcados nas histórias e os relatos de testes são históricos. Cada história começa com a proposta e o cenário a conferir. As propostas dependem de validação funcional.
 
@@ -52,6 +54,8 @@ Para encerrar a revisão de cada HU, registrar o commit avaliado, as regras veri
 **12/2026 · hml · Revisão de UX, entrega 2 (Rotina da contadora)** — propostas de UX aplicadas às HUs 16, 23, 24, 25 e 26. Cada uma ganhou a seção "Experiência de uso (Revisão de UX — entrega 2)", com critérios de aceite de UX, o aceite de UX proposto, o cenário funcional a conferir, os itens fora do escopo e os bugs relacionados. Nenhuma regra de negócio mudou. Na HU-23, os estados do arquivo para o banco (gerado, baixado, enviado, confirmado e parcialmente confirmado) ficam como proposta de UX, condicionada ao aceite do responsável; ela resolve o bug 24. A conta usada na geração em massa (RN-11 da HU-24, bug 27) aguarda decisão; substituição bancária e prazo de links dependem de decisão funcional. Na [conferência com o código](../conferencia-ux-codigo.md), os bugs 22, 23, 24 e 43 passam a "Em andamento (UX entrega 2)".
 
 **14/12/2026 · hml · Revisão de UX, entrega 2 — decisões do responsável** — decisões D20–D24 aplicadas às HUs 16, 23, 24, 25 e 26 (bloco de decisão, regras, critérios e cenários; tabela acima). Registradas também as regras confirmadas pelo responsável: reprocessamento de arquivo "Processado parcialmente" sem repetir baixas (regra 1) e registro duplicado que não conta como erro (regra 2), na HU-16; título pago sem "entrada confirmada" prévia que não conta como respondido (regra 3), na HU-23. Os itens decididos saem de "Fora do escopo desta entrega". Na conferência com o código, o bug 27 passa a "Em andamento (D20)".
+
+**15/12/2026 · hml · Revisão de UX, entrega 2 — decisões D25 e D26** — conta desativada bloqueia a geração em massa (D25, HU-24, CT-23) e intermediária sem parcela entra na carteira com juros e multa de parcela de mesmo valor e vencimento (D26, HU-26).
 
 | ID | Arquivo | Nome | Módulo | Anterior | Alteração documental | Status atual |
 |---|---|---|---|---|---|---|

@@ -56,7 +56,7 @@
 ## Bugs encontrados, por gravidade
 
 A coluna **Correção** indica:
-- **Em andamento (Dxx):** o bug está no caminho de uma decisão D01–D24 e entra no mesmo PR;
+- **Em andamento (Dxx):** o bug está no caminho de uma decisão D01–D26 e entra no mesmo PR;
 - **Pendente:** nenhuma correção prevista ainda;
 - **Parcialmente corrigido:** parte da correção já está em `hml`; o bug continua aberto até o restante ser entregue;
 - **Corrigido:** correção já entregue em `hml`.
