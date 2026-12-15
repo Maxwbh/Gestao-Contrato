@@ -1097,7 +1097,13 @@ class Parcela(TimeStampedModel):
             # 409 (CIP): registro em processamento — marca AGUARDANDO_CIP para
             # a fila de reprocessamento (máquina de estados, Fase 5).
             if resultado.get('motivo') == 'cip':
-                self.transicionar_cobranca(StatusCobranca.AGUARDANDO_CIP)
+                # HU-03: grava a conta e o provedor do pedido em andamento, para a
+                # fila de reprocessamento (reprocessar_fila_cip) encontrar a conta.
+                self.conta_bancaria = conta_bancaria
+                self.provider = provider
+                if self.transicionar_cobranca(StatusCobranca.AGUARDANDO_CIP, salvar=False):
+                    self.save(update_fields=['conta_bancaria', 'provider', 'status_cobranca'])
+                resultado['aguardando_confirmacao'] = True
             return resultado
 
         # Persistir campos do boleto
@@ -1173,6 +1179,17 @@ class Parcela(TimeStampedModel):
                 'nosso_numero': self.nosso_numero,
                 'linha_digitavel': self.linha_digitavel,
                 'codigo_barras': self.codigo_barras,
+            }
+
+        # HU-03: pedido de registro em processamento no banco (409/CIP). Nova
+        # emissão aqui registraria outro título para a mesma parcela; quem tenta
+        # de novo é a fila (reprocessar_fila_cip, force=True).
+        if self.status_cobranca == StatusCobranca.AGUARDANDO_CIP and not force:
+            return {
+                'sucesso': False,
+                'aguardando_confirmacao': True,
+                'erro': ('O banco ainda não confirmou o registro do boleto desta parcela. '
+                         'Consulte a situação antes de tentar novamente.'),
             }
 
         # Obter conta bancária

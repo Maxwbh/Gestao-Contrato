@@ -522,6 +522,7 @@
 {% block extra_js %}
 <script src="{% static 'vendor/flatpickr/js/flatpickr.min.js' %}"></script>
 <script src="{% static 'vendor/flatpickr/js/flatpickr-pt.js' %}"></script>
+<script src="{% static 'js/carne-resultado.js' %}"></script>
 <script>
 const CSRF_TOKEN = '{{ csrf_token }}';
 let parcelaAtualId = null;
@@ -1103,42 +1104,50 @@ function gerarCarneSelecionados() {
     const ids = naoPagas.map(r => r.pk);
     const resultado = document.getElementById('bulkResultado');
 
+    // HU-07: antes de gerar, a prévia do servidor mostra intervalo, quantidade e valor
+    resultado.className = 'alert alert-info';
+    resultado.innerHTML = '<i class="fas fa-spinner fa-spin me-1"></i> Calculando a prévia do carnê (' + ids.length + ' parcela(s))...';
+    resultado.classList.remove('d-none');
+
+    GCCarne.previa(contratoId, ids, CSRF_TOKEN).then(prev => {
+        resultado.className = 'alert alert-light border';
+        let html = GCCarne.htmlPrevia(prev);
+        html += '<div class="d-flex flex-wrap gap-2 mt-2">';
+        if (prev.sucesso && prev.quantidade > 0) {
+            html += '<button type="button" class="btn btn-sm btn-primary" id="btnConfirmarCarne">' +
+                '<i class="fas fa-barcode me-1" aria-hidden="true"></i>Gerar ' + prev.quantidade + ' boleto(s) de ' +
+                GCCarne.esc(prev.valor_total_formatado) + '</button>';
+        }
+        html += '<button type="button" class="btn btn-sm btn-outline-secondary" id="btnCancelarCarne">Cancelar</button></div>';
+        resultado.innerHTML = html;
+        document.getElementById('btnCancelarCarne').onclick = () => resultado.classList.add('d-none');
+        const conf = document.getElementById('btnConfirmarCarne');
+        if (conf) conf.onclick = () => executarCarne(contratoId, ids);
+    }).catch(err => {
+        resultado.className = 'alert alert-danger';
+        resultado.innerHTML = '<i class="fas fa-exclamation-triangle me-1"></i> Erro: ' + GCCarne.esc(err.message);
+    });
+}
+
+function executarCarne(contratoId, ids) {
+    const resultado = document.getElementById('bulkResultado');
     resultado.className = 'alert alert-info';
     resultado.innerHTML = '<i class="fas fa-spinner fa-spin me-1"></i> Gerando carnê (' + ids.length + ' parcela(s))...';
     resultado.classList.remove('d-none');
 
-    fetch('/financeiro/contrato/' + contratoId + '/gerar-carne/', {
-        method: 'POST',
-        headers: {'Content-Type': 'application/json', 'X-CSRFToken': CSRF_TOKEN},
-        body: JSON.stringify({parcelas: ids, force: false}),
-    })
-    .then(r => r.json())
-    .then(data => {
-        if (data.sucesso || data.gerados >= 0) {
-            const gerados = data.gerados || 0;
-            const bloqueados = data.bloqueados || 0;
-            const erros = data.erros || 0;
-            let cls = erros > 0 ? 'alert-warning' : 'alert-success';
-            let msg = '<strong><i class="fas fa-book me-1"></i>' + gerados + ' boleto(s) do carnê gerado(s)</strong>';
-            // HU-06: bloqueio por reajuste com deep-link para a resolução
-            if (bloqueados) msg += ' &nbsp; <span class="text-warning">' + bloqueados + ' bloqueado(s)</span>' +
-                ' — <a href="{% url "financeiro:reajustes_pendentes" %}" class="alert-link">Resolver reajustes pendentes →</a>';
-            if (erros) msg += ' &nbsp; <span class="text-danger">' + erros + ' erro(s)</span>';
-            resultado.className = 'alert ' + cls;
-            let btnPdf = gerados > 0
-                ? ' <button class="btn btn-sm btn-outline-primary ms-2" onclick="baixarCarnePdf(' + contratoId + ',[' + ids.join(',') + '])"><i class="fas fa-file-pdf me-1"></i>Baixar Carnê PDF</button>'
-                : '';
-            resultado.innerHTML = msg + '<br><small class="text-muted">Recarregue para ver os status atualizados.</small>' +
-                ' <button class="btn btn-sm btn-outline-secondary ms-2" onclick="location.reload()">Recarregar</button>' + btnPdf;
-        } else {
-            resultado.className = 'alert alert-danger';
-            resultado.innerHTML = '<i class="fas fa-exclamation-triangle me-1"></i> ' + (data.erro || 'Erro ao gerar carnê.');
-        }
-        window.parcelasGridApi.deselectAll();
-    })
-    .catch(err => {
+    GCCarne.gerar(contratoId, ids, CSRF_TOKEN).then(data => {
+        // HU-07: resultado separado por situação, com "Baixar carnê",
+        // "Ver detalhes" e "Repetir falhas" (só as parcelas com erro)
+        resultado.className = '';
+        GCCarne.renderResultado(resultado, data, {
+            baixar: idsComBoleto => baixarCarnePdf(contratoId, idsComBoleto),
+            repetir: idsFalha => executarCarne(contratoId, idsFalha),
+            atualizar: () => location.reload(),
+        });
+        if (window.parcelasGridApi) window.parcelasGridApi.deselectAll();
+    }).catch(err => {
         resultado.className = 'alert alert-danger';
-        resultado.innerHTML = '<i class="fas fa-exclamation-triangle me-1"></i> Erro: ' + err.message;
+        resultado.innerHTML = '<i class="fas fa-exclamation-triangle me-1"></i> Erro: ' + GCCarne.esc(err.message);
     });
 }
 
