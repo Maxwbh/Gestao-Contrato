@@ -398,6 +398,8 @@
             ' por reajuste pendente (<a href="' + URL_REAJUSTES + '">ver reajustes</a>)');
         if (ex.sem_conta) linhas.push(esc(plural(ex.sem_conta, 'boleto', 'boletos')) +
             ' sem conta bancária na parcela nem no contrato (não serão gerados)');
+        if (ex.conta_inativa) linhas.push(esc(plural(ex.conta_inativa, 'boleto', 'boletos')) +
+            ' com conta bancária desativada na parcela ou no contrato (não serão gerados; reative a conta ou troque a conta do contrato)');
         if (ex.outra_conta) linhas.push(esc(plural(ex.outra_conta, 'boleto', 'boletos')) +
             ' de outra conta (escolha "Todas" para incluir)');
         if (!linhas.length) linhas.push('nada');

@@ -138,6 +138,7 @@ class TestHu24Previa:
         assert Decimal(pv['valor_total']) == Decimal('4000.00')
         assert pv['exclusoes'] == {
             'parcelas_no_mes': 8, 'ja_geradas': 2, 'pagas': 1, 'bloqueadas': 1, 'sem_conta': 0,
+            'conta_inativa': 0,
         }
         assert sorted(pv['itens']) == sorted(f'p{p.pk}' for p in a_gerar)
         # Conta usada (bug 27: a principal da imobiliária) e o tipo de envio
@@ -332,6 +333,37 @@ class TestContaEfetivaNaGeracao:
         pv = _post(staff, _corpo(imob, venc, modo='previa')).json()['previa']
         assert pv['total_boletos'] == 0 and pv['contas'] == []
         assert pv['exclusoes']['sem_conta'] == 1
+
+    def test_conta_inativa_bloqueia_a_geracao(self, imob_conta, staff):
+        """D25: conta desativada na parcela ou no contrato não emite boleto."""
+        from core.models import ContaBancaria
+        imob, principal = imob_conta
+        venc, itau, na_principal, p_itau = self._duas_contas(imob, principal)
+        ContaBancaria.objects.filter(pk=itau.pk).update(ativo=False)
+        pv = _post(staff, _corpo(imob, venc, modo='previa')).json()['previa']
+        assert f'p{p_itau.pk}' not in pv['itens']
+        assert pv['exclusoes']['conta_inativa'] == 1
+        assert [c['conta_id'] for c in pv['contas']] == [principal.pk]
+        with patch(LOTE, side_effect=_lote_ok) as lote, patch(NOTIFICAR):
+            r = _post(staff, _corpo(imob, venc, previa={
+                'itens': pv['itens'], 'valor_total': pv['valor_total'],
+                'contas_itens': pv['contas_itens']}))
+        assert r.status_code == 200 and r.json()['total_gerados'] == 2
+        assert all(c.pk == principal.pk for _p, c in lote.call_args.args[0])
+
+    def test_conta_desativada_depois_da_previa(self, imob_conta, staff):
+        from core.models import ContaBancaria
+        imob, principal = imob_conta
+        venc, itau, _na_principal, p_itau = self._duas_contas(imob, principal)
+        pv = _post(staff, _corpo(imob, venc, modo='previa')).json()['previa']
+        ContaBancaria.objects.filter(pk=itau.pk).update(ativo=False)
+        with patch(LOTE, side_effect=_lote_ok) as lote, patch(NOTIFICAR):
+            r = _post(staff, _corpo(imob, venc, previa={
+                'itens': pv['itens'], 'valor_total': pv['valor_total'],
+                'contas_itens': pv['contas_itens']}))
+        assert r.status_code == 409
+        assert any('conta bancária foi desativada' in d for d in r.json()['diferenca']['detalhes'])
+        lote.assert_not_called()
 
     def test_revalidacao_considera_a_conta(self, imob_conta, staff):
         from financeiro.models import Parcela

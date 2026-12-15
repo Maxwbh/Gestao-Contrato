@@ -426,7 +426,7 @@ class GeracaoBoletosService:
 
         cache_contrato = {}
         bloqueados = []
-        sem_conta = outra_conta = 0
+        sem_conta = outra_conta = conta_inativa = 0
         # conta.pk → {'conta': ContaBancaria, 'por_contrato': {contrato.pk: [contrato, parcelas, inter]}}
         grupos = {}
         for contrato in contratos:
@@ -444,6 +444,9 @@ class GeracaoBoletosService:
             for item, eh_inter, c in itens_contrato:
                 if c is None:
                     sem_conta += 1     # a geração não tem conta para emitir
+                    continue
+                if not c.ativo:
+                    conta_inativa += 1  # D25: conta desativada não emite boleto
                     continue
                 if conta is not None and c.pk != conta.pk:
                     outra_conta += 1   # conta efetiva diferente da escolhida
@@ -488,6 +491,7 @@ class GeracaoBoletosService:
             'pagas': qs_mes.filter(pago=True).count(),
             'bloqueadas': len(bloqueados),
             'sem_conta': sem_conta,
+            'conta_inativa': conta_inativa,
         }
         if conta is not None:
             exclusoes['outra_conta'] = outra_conta
@@ -562,6 +566,10 @@ class GeracaoBoletosService:
 
         bloqueadas = {p.pk for _c, p, _m in lote['bloqueados']}
         detalhes = []
+
+        def _conta_inativa(contrato, **item):
+            c = GeracaoBoletosService.conta_do_item(contrato, **item)
+            return c is not None and not c.ativo
         for p in (Parcela.objects.filter(pk__in=_ids(sairam, 'p'))
                   .select_related('contrato').order_by('contrato__numero_contrato', 'numero_parcela')):
             if p.pago:
@@ -570,6 +578,8 @@ class GeracaoBoletosService:
                 motivo = 'já tem boleto'
             elif p.pk in bloqueadas:
                 motivo = 'ficou bloqueada por reajuste'
+            elif _conta_inativa(p.contrato, parcela=p):
+                motivo = 'a conta bancária foi desativada'
             else:
                 motivo = 'saiu do lote'
             detalhes.append(
@@ -580,6 +590,8 @@ class GeracaoBoletosService:
                 motivo = 'foi paga'
             elif it.parcela_vinculada and it.parcela_vinculada.status_boleto != StatusBoleto.NAO_GERADO:
                 motivo = 'já tem boleto'
+            elif _conta_inativa(it.contrato, intermediaria=it):
+                motivo = 'a conta bancária foi desativada'
             else:
                 motivo = 'saiu do lote'
             detalhes.append(
