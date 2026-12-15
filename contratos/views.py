@@ -3317,15 +3317,20 @@ class ContratoWizardView(LoginRequiredMixin, View):
 @login_required
 def calcular_rescisao_view(request, hid):
     """
-    Calcula o valor de devolução em caso de rescisão pelo comprador.
+    Simula o valor de devolução em caso de rescisão pelo comprador.
     GET: exibe formulário com data de rescisão.
-    POST: processa cálculo e exibe resultado.
+    POST: processa a simulação e exibe o resultado.
+
+    HU-11 (UX): é só simulação — nada é gravado e o contrato continua como
+    está. Não existe efetivação de rescisão no sistema (decisão funcional
+    pendente); a tela e a impressão dizem isso explicitamente.
     """
     pk = _decode_id(hid)
     if pk is None:
         from django.http import Http404
         raise Http404
-    contrato = get_object_or_404(Contrato, pk=pk)
+    contrato = get_object_or_404(Contrato.objects.select_related('imobiliaria', 'comprador'), pk=pk)
+    verificar_acesso_tenant(request, contrato.imobiliaria)
 
     from datetime import date as date_type
     resultado = None
@@ -3343,7 +3348,34 @@ def calcular_rescisao_view(request, hid):
         'contrato': contrato,
         'resultado': resultado,
         'data_rescisao': data_rescisao,
+        **_contexto_simulacao(contrato, resultado),
     })
+
+
+def _contexto_simulacao(contrato, resultado):
+    """
+    HU-11/12 (UX): dados comuns às telas de simulação de rescisão e cessão.
+
+    - `calculado_em`: momento da simulação — pagamentos e saldo são os desta
+      posição (o cálculo do modelo usa o estado atual das parcelas);
+    - `contrato_nao_ativo`: a simulação abre para qualquer status, mas a HU
+      pressupõe contrato ATIVO — a tela avisa;
+    - `situacao_parcelas`: contagens das parcelas pagas e em aberto, com o
+      mesmo filtro do saldo devedor (parcelas NORMAL não pagas).
+    """
+    from django.utils import timezone as tz
+    from financeiro.models import TipoParcela
+
+    agg = contrato.parcelas.aggregate(
+        pagas=Count('pk', filter=Q(pago=True)),
+        abertas_normais=Count('pk', filter=Q(pago=False, tipo_parcela=TipoParcela.NORMAL)),
+        abertas_outras=Count('pk', filter=Q(pago=False) & ~Q(tipo_parcela=TipoParcela.NORMAL)),
+    )
+    return {
+        'calculado_em': tz.localtime() if resultado is not None else None,
+        'contrato_nao_ativo': contrato.status != StatusContrato.ATIVO,
+        'situacao_parcelas': agg,
+    }
 
 
 # =============================================================================
@@ -3353,15 +3385,20 @@ def calcular_rescisao_view(request, hid):
 @login_required
 def calcular_cessao_view(request, hid):
     """
-    Calcula a taxa de cessão de direitos.
+    Simula a taxa de cessão de direitos.
     GET: exibe formulário com data de cessão.
-    POST: processa cálculo e exibe resultado.
+    POST: processa a simulação e exibe o resultado.
+
+    HU-12 (UX): calcular a taxa não muda a titularidade nem gera cobrança.
+    O quadro "O que falta para transferir" é só informativo — não existe
+    efetivação de cessão no sistema (decisão funcional pendente).
     """
     pk = _decode_id(hid)
     if pk is None:
         from django.http import Http404
         raise Http404
-    contrato = get_object_or_404(Contrato, pk=pk)
+    contrato = get_object_or_404(Contrato.objects.select_related('imobiliaria', 'comprador'), pk=pk)
+    verificar_acesso_tenant(request, contrato.imobiliaria)
 
     from datetime import date as date_type
     resultado = None
@@ -3379,6 +3416,7 @@ def calcular_cessao_view(request, hid):
         'contrato': contrato,
         'resultado': resultado,
         'data_cessao': data_cessao,
+        **_contexto_simulacao(contrato, resultado),
     })
 
 
