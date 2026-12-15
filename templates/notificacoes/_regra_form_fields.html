@@ -1,34 +1,35 @@
-<!-- Partial: campos do formulário de RegraNotificacao -->
+<!-- Partial: campos do formulário de RegraNotificacao (prefixo: ids únicos por modal) -->
 <div class="mb-3">
-    <label class="form-label fw-semibold">Nome da Regra <span class="text-danger">*</span></label>
-    <input type="text" name="nome" class="form-control" required placeholder="Ex: Lembrete 3 dias antes">
+    <label class="form-label fw-semibold" for="{{ prefixo }}-nome">Nome da Regra <span class="text-danger" aria-hidden="true">*</span></label>
+    <input type="text" name="nome" id="{{ prefixo }}-nome" class="form-control" required placeholder="Ex: Lembrete 3 dias antes">
 </div>
 <div class="row g-3 mb-3">
-    <div class="col-6">
-        <label class="form-label fw-semibold">Gatilho <span class="text-danger">*</span></label>
-        <select name="tipo_gatilho" class="form-select" required>
+    <div class="col-sm-6">
+        <label class="form-label fw-semibold" for="{{ prefixo }}-gatilho">Quando enviar <span class="text-danger" aria-hidden="true">*</span></label>
+        <select name="tipo_gatilho" id="{{ prefixo }}-gatilho" class="form-select" required>
             {% for valor, label in tipos_gatilho %}
             <option value="{{ valor }}">{{ label }}</option>
             {% endfor %}
         </select>
     </div>
-    <div class="col-6">
-        <label class="form-label fw-semibold">Dias <span class="text-danger">*</span></label>
-        <input type="number" name="dias_offset" class="form-control" min="0" max="365" required value="3">
-        <div class="form-text">Dias antes/após o vencimento</div>
+    <div class="col-sm-6">
+        <label class="form-label fw-semibold" for="{{ prefixo }}-dias">Quantos dias <span class="text-danger" aria-hidden="true">*</span></label>
+        <input type="number" name="dias_offset" id="{{ prefixo }}-dias" class="form-control" min="0" max="365" required value="3" inputmode="numeric" aria-describedby="{{ prefixo }}-dias-ajuda">
+        <div class="form-text" id="{{ prefixo }}-dias-ajuda">Dias antes ou depois do vencimento da parcela (0 = no dia do vencimento)</div>
     </div>
 </div>
 <div class="mb-3">
-    <label class="form-label fw-semibold">Canal <span class="text-danger">*</span></label>
-    <select name="tipo_notificacao" class="form-select" required>
+    <label class="form-label fw-semibold" for="{{ prefixo }}-canal">Canal <span class="text-danger" aria-hidden="true">*</span></label>
+    <select name="tipo_notificacao" id="{{ prefixo }}-canal" class="form-select" required aria-describedby="{{ prefixo }}-canal-ajuda">
         {% for valor, label in tipos_notificacao %}
         <option value="{{ valor }}">{{ label }}</option>
         {% endfor %}
     </select>
+    <div class="form-text" id="{{ prefixo }}-canal-ajuda">Só recebe o comprador com esse canal cadastrado e permitido no cadastro dele.</div>
 </div>
 <div class="mb-3">
-    <label class="form-label fw-semibold">Template de Mensagem</label>
-    <select name="template" class="form-select">
+    <label class="form-label fw-semibold" for="{{ prefixo }}-template">Modelo da mensagem</label>
+    <select name="template" id="{{ prefixo }}-template" class="form-select">
         <option value="">— Usar mensagem padrão do sistema —</option>
         {% for tpl in templates %}
         <option value="{{ tpl.pk }}">{{ tpl.nome }}</option>
@@ -36,6 +37,6 @@
     </select>
 </div>
 <div class="form-check mb-2">
-    <input type="checkbox" name="ativo" class="form-check-input" id="regraAtivo" checked>
-    <label class="form-check-label" for="regraAtivo">Ativa</label>
+    <input type="checkbox" name="ativo" class="form-check-input" id="{{ prefixo }}-ativo" checked>
+    <label class="form-check-label" for="{{ prefixo }}-ativo">Ativa (desmarque para pausar sem excluir)</label>
 </div>

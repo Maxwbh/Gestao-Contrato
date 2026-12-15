@@ -925,13 +925,40 @@ def preview_template(request, pk):
 # 3.27 — Configurações de Notificação: Régua (RegraNotificacao) CRUD
 # ==========================================================================
 
+def _nome_imobiliaria_exemplo(user):
+    """Nome usado na prévia: a primeira imobiliária do usuário, se houver."""
+    from core.models import get_imobiliarias_usuario
+    imob = get_imobiliarias_usuario(user).order_by('nome').first()
+    return imob.nome if imob else ''
+
+
+def _agenda_regua(user):
+    """HU-20: itens da régua com situação de hoje e próximo envio (sem enviar)."""
+    from datetime import date
+    from . import regua
+    hoje = date.today()
+    agenda = []
+    for item in regua.itens_regua():
+        agenda.append({
+            'item': item,
+            'hoje': regua.estimar(item, user, hoje=hoje) if item.ativo else None,
+            'proximo': regua.proximo_envio(item, user, hoje=hoje),
+            'historico': regua.historico_hoje(item, user, hoje=hoje),
+        })
+    return agenda
+
+
 @login_required
 def listar_regras_notificacao(request):
     """Lista e gerencia as regras de notificação (régua de cobrança)."""
+    from . import regua
     regras = RegraNotificacao.objects.select_related('template').order_by('tipo_gatilho', 'dias_offset')
     templates = TemplateNotificacao.objects.all().order_by('nome')
 
     context = {
+        'agenda': _agenda_regua(request.user),
+        'horizonte_proximo_envio': regua.HORIZONTE_PROXIMO_ENVIO,
+        'pode_testar_regra': _pode_editar_regua(request.user, 'editar'),
         'regras': regras,
         'templates': templates,
         'tipos_gatilho': TipoGatilho.choices,
@@ -1021,6 +1048,60 @@ def excluir_regra_notificacao(request, pk):
         regra.delete()
         messages.success(request, f'Regra "{nome}" excluída.')
     return redirect('notificacoes:listar_regras')
+
+
+@login_required
+def previa_regra_notificacao(request):
+    """HU-20: assunto e texto de um item da régua com dados de exemplo (JSON)."""
+    from . import regua
+    item = regua.item_por_chave(request.GET.get('item', ''))
+    if item is None:
+        return JsonResponse({'sucesso': False, 'erro': 'Item da régua não encontrado.'}, status=404)
+    conteudo = regua.previa(item, _nome_imobiliaria_exemplo(request.user))
+    return JsonResponse({
+        'sucesso': True,
+        'canal': item.canal_nome,
+        'quando': item.quando,
+        'assunto': conteudo['assunto'],
+        'mensagem': conteudo['mensagem'],
+    })
+
+
+@login_required
+def testar_regra_notificacao(request):
+    """
+    HU-20: envia a prévia de um item da régua para o próprio operador.
+
+    Passa pelos serviços de envio normais, então o modo de teste do .env (D01)
+    redireciona ou bloqueia. Não grava notificação nem altera a régua.
+    """
+    from . import regua
+    if request.method != 'POST':
+        return JsonResponse({'sucesso': False}, status=405)
+    if not _pode_editar_regua(request.user, 'editar'):
+        return JsonResponse(
+            {'sucesso': False, 'erro': 'Sem permissão para testar a régua de cobrança.'},
+            status=403)
+    item = regua.item_por_chave(request.POST.get('item', ''))
+    if item is None:
+        return JsonResponse({'sucesso': False, 'erro': 'Item da régua não encontrado.'}, status=404)
+    try:
+        envio = regua.enviar_teste(item, request.user, _nome_imobiliaria_exemplo(request.user))
+    except regua.TesteIndisponivel as e:
+        return JsonResponse({'sucesso': False, 'erro': str(e)}, status=400)
+    except Exception:
+        logger.exception('[Régua] falha no envio de teste do item %s', item.chave)
+        return JsonResponse({
+            'sucesso': False,
+            'erro': f'O {item.canal_nome} não foi enviado: o provedor recusou ou não respondeu. '
+                    'Confira a configuração do canal e tente de novo.',
+        }, status=502)
+    aviso = (' O modo de teste está ativo: a mensagem foi para o destinatário de teste.'
+             if envio['modo_teste'] else '')
+    return JsonResponse({
+        'sucesso': True,
+        'mensagem': f'Teste enviado por {item.canal_nome} para {envio["destino"]}.{aviso}',
+    })
 
 
 @login_required
