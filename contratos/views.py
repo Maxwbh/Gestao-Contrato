@@ -710,10 +710,16 @@ class IndiceReajusteListView(LoginRequiredMixin, PermissaoIndiceMixin, Paginacao
             .annotate(total=Count('id'))
             .values_list('tipo_indice', 'total')
         )
+        # HU-15: última tentativa de importação e contratos afetados por índice
+        from .models import UltimaConsultaIndice
+        tentativas = {t.tipo_indice: t for t in UltimaConsultaIndice.objects.filter(tipo_indice__in=tipos)}
+        contratos_por_tipo = _contratos_ativos_por_indice(self.request.user, tipos)
         estatisticas_indices = []
         for tipo in tipos:
             total = counts_por_tipo.get(tipo, 0)
-            if not total:
+            tentativa = tentativas.get(tipo)
+            afetados = contratos_por_tipo.get(tipo, 0)
+            if not (total or tentativa or afetados):
                 continue
             ultimo = (
                 IndiceReajuste.objects
@@ -721,8 +727,13 @@ class IndiceReajusteListView(LoginRequiredMixin, PermissaoIndiceMixin, Paginacao
                 .order_by('-ano', '-mes')
                 .only('tipo_indice', 'ano', 'mes', 'valor')
                 .first()
-            )
-            estatisticas_indices.append({'tipo': tipo, 'total': total, 'ultimo': ultimo})
+            ) if total else None
+            estatisticas_indices.append({
+                'tipo': tipo, 'total': total, 'ultimo': ultimo,
+                'tentativa': tentativa,
+                'contratos_afetados': afetados,
+                'competencia_aguardada': _competencia_seguinte(ultimo),
+            })
         context['estatisticas_indices'] = estatisticas_indices
 
         # Contagem de registros fictícios (teste) por tipo — usado pela UI para
@@ -742,6 +753,24 @@ class IndiceReajusteListView(LoginRequiredMixin, PermissaoIndiceMixin, Paginacao
             context['data_contrato_mais_antigo'] = None
 
         return context
+
+
+def _competencia_seguinte(ultimo):
+    """'MM/AAAA' do mês seguinte ao último índice gravado (o que a importação
+    incremental aguarda), ou '' sem índice."""
+    if not ultimo:
+        return ''
+    ano, mes = (ultimo.ano + 1, 1) if ultimo.mes == 12 else (ultimo.ano, ultimo.mes + 1)
+    return f'{mes:02d}/{ano}'
+
+
+def _contratos_ativos_por_indice(user, tipos):
+    """{tipo: nº de contratos ativos corrigidos pelo índice}, no escopo das
+    imobiliárias do usuário (todas para superusuário/staff)."""
+    from core.models import get_imobiliarias_usuario
+    qs = Contrato.objects.filter(status=StatusContrato.ATIVO, tipo_correcao__in=tipos)
+    qs = qs.filter(imobiliaria__in=get_imobiliarias_usuario(user))
+    return dict(qs.values_list('tipo_correcao').annotate(n=Count('id')).values_list('tipo_correcao', 'n'))
 
 
 def _indices_utilizados_na_pagina(indices):
@@ -1174,6 +1203,41 @@ def _periodo_base_importacao(tipo_indice, sobrescrever, ano_req, mes_req):
     return base_ano, base_mes
 
 
+def _mudou_indice(antes, obj):
+    """True se o mês reimportado difere do gravado (valor, acumulados,
+    número-índice ou fonte), comparando com a precisão do banco (4 casas)."""
+    def _q(v):
+        if v is None:
+            return None
+        return Decimal(str(v)).quantize(Decimal('0.0001'))
+    depois = (obj.valor, obj.valor_acumulado_ano, obj.valor_acumulado_12m,
+              obj.numero_indice, obj.fonte)
+    return any(
+        (a != d) if i == 4 else (_q(a) != _q(d))
+        for i, (a, d) in enumerate(zip(antes, depois))
+    )
+
+
+def _registrar_tentativa_indice(tipo_indice, situacao, usuario, competencia='', mensagem=''):
+    """HU-15: guarda a última tentativa de importação do índice (para a tela
+    mostrar quando foi e o que aconteceu). Falha aqui nunca derruba a importação."""
+    from django.utils import timezone
+    from .models import UltimaConsultaIndice
+    try:
+        UltimaConsultaIndice.objects.update_or_create(
+            tipo_indice=tipo_indice,
+            defaults={
+                'data': timezone.now(),
+                'situacao': situacao,
+                'competencia_aguardada': competencia or '',
+                'mensagem': (mensagem or '')[:1000],
+                'usuario': usuario if getattr(usuario, 'is_authenticated', False) else None,
+            },
+        )
+    except Exception:  # pragma: no cover - registro informativo
+        logger.exception('Falha ao registrar tentativa de importação de %s', tipo_indice)
+
+
 @login_required
 @require_http_methods(["POST"])
 def importar_indices_ibge(request):
@@ -1234,15 +1298,18 @@ def importar_indices_ibge(request):
         try:
             indices = _buscar_indices_api(tipo_indice, ano_inicio, mes_inicio)
         except FalhaConsultaIndice as e:
+            erro = (
+                f'Erro de consulta: não foi possível consultar a fonte oficial '
+                f'({e.fonte}) agora. Nenhum dado foi gravado. Isso não significa que '
+                f'os índices estão atualizados — tente novamente em instantes.'
+            )
+            _registrar_tentativa_indice(tipo_indice, 'erro_consulta', request.user,
+                                        f'{int(mes_inicio):02d}/{ano_inicio}', erro)
             return JsonResponse({
                 'success': False,
                 'situacao': 'erro_consulta',
                 'pode_tentar_novamente': True,
-                'error': (
-                    f'Erro de consulta: não foi possível consultar a fonte oficial '
-                    f'({e.fonte}) agora. Nenhum dado foi gravado. Isso não significa que '
-                    f'os índices estão atualizados — tente novamente em instantes.'
-                ),
+                'error': erro,
             }, status=502)
 
         # Nenhum dado novo, mas a fonte respondeu: no modo incremental é
@@ -1253,6 +1320,9 @@ def importar_indices_ibge(request):
             incremental = (not sobrescrever) and total_existente > 0
             competencia = f'{int(mes_inicio):02d}/{ano_inicio}'
             if incremental:
+                _registrar_tentativa_indice(
+                    tipo_indice, 'publicacao_pendente', request.user, competencia,
+                    f'A fonte oficial ainda não publicou o {tipo_indice} de {competencia}.')
                 return JsonResponse({
                     'success': True,
                     'situacao': 'publicacao_pendente',
@@ -1265,6 +1335,9 @@ def importar_indices_ibge(request):
                     ),
                     'created': 0, 'updated': 0, 'ignored': 0, 'total': 0,
                 })
+            _registrar_tentativa_indice(
+                tipo_indice, 'sem_dados', request.user, competencia,
+                f'A fonte oficial não retornou dados a partir de {competencia}.')
             return JsonResponse({
                 'success': False,
                 'situacao': 'sem_dados',
@@ -1296,6 +1369,7 @@ def importar_indices_ibge(request):
         to_create = []
         to_update = []
         count_ignorados = 0
+        count_sem_mudanca = 0
         now = timezone.now()
         # D14: meses já utilizados em reajuste aplicado não são sobrescritos
         # pela importação — só recebem dados que estavam vazios. Valor
@@ -1333,6 +1407,11 @@ def importar_indices_ibge(request):
             if key in existing_indices:
                 # Atualizar existente com dado real
                 obj = existing_indices[key]
+                # HU-15: "atualizados" conta só o que mudou de fato; mês reimportado
+                # igual à fonte continua sendo regravado (data_importacao), mas não
+                # infla a contagem.
+                _antes = (obj.valor, obj.valor_acumulado_ano, obj.valor_acumulado_12m,
+                          obj.numero_indice, obj.fonte)
                 obj.valor = valor
                 obj.valor_acumulado_ano = indice_data.get('acumulado_ano')
                 obj.valor_acumulado_12m = indice_data.get('acumulado_12m')
@@ -1342,7 +1421,10 @@ def importar_indices_ibge(request):
                 obj.numero_indice = indice_data.get('numero_indice')
                 obj.data_importacao = now
                 to_update.append(obj)
-                count_updated += 1
+                if _mudou_indice(_antes, obj):
+                    count_updated += 1
+                else:
+                    count_sem_mudanca += 1
             else:
                 # Criar novo
                 to_create.append(IndiceReajuste(
@@ -1389,6 +1471,8 @@ def importar_indices_ibge(request):
                 invalidos_qs.delete()
 
         msg = f'Importação concluída! {count_created} novos, {count_updated} atualizados.'
+        if count_sem_mudanca:
+            msg += f' {count_sem_mudanca} mês(es) conferido(s) sem alteração.'
         if count_ignorados:
             msg += f' {count_ignorados} mês(es) sem valor publicado foram ignorados.'
         if removidos_invalidos:
@@ -1400,12 +1484,14 @@ def importar_indices_ibge(request):
                 'Para corrigir, use "Retificar" (exige permissão de retificar índice).'
             )
 
+        _registrar_tentativa_indice(tipo_indice, 'importado', request.user, '', msg)
         return JsonResponse({
             'success': True,
             'message': msg,
             'created': count_created,
             'updated': count_updated,
             'ignored': count_ignorados,
+            'sem_mudanca': count_sem_mudanca,
             'removed_invalid': removidos_invalidos,
             'protegidos_divergentes': len(divergentes),
             'total': count_created + count_updated,
@@ -1413,6 +1499,9 @@ def importar_indices_ibge(request):
 
     except Exception as e:
         logger.exception("Erro ao importar indices: %s", e)
+        _tipo = locals().get('tipo_indice')
+        if _tipo in ('IPCA', 'IGPM', 'INCC', 'IGPDI', 'INPC', 'TR', 'SELIC'):
+            _registrar_tentativa_indice(_tipo, 'erro', request.user, '', str(e))
         return JsonResponse({'success': False, 'error': str(e)}, status=500)
 
 

@@ -259,6 +259,48 @@ class RetificacaoIndice(models.Model):
                 f'{self.valor_anterior}% → {self.valor_novo}%')
 
 
+class UltimaConsultaIndice(models.Model):
+    """HU-15: última tentativa de importação de cada índice pela tela.
+
+    Uma linha por tipo de índice, sobrescrita a cada tentativa. Serve só para
+    informar o operador (quando foi, o que aconteceu, a competência aguardada);
+    não participa de cálculo e não altera índices nem parcelas.
+    """
+    IMPORTADO = 'importado'
+    PUBLICACAO_PENDENTE = 'publicacao_pendente'
+    ERRO_CONSULTA = 'erro_consulta'
+    SEM_DADOS = 'sem_dados'
+    ERRO = 'erro'
+    SITUACOES = [
+        (IMPORTADO, 'Importação concluída'),
+        (PUBLICACAO_PENDENTE, 'Publicação pendente'),
+        (ERRO_CONSULTA, 'Erro de consulta à fonte'),
+        (SEM_DADOS, 'Fonte sem dados para o período'),
+        (ERRO, 'Erro na importação'),
+    ]
+
+    tipo_indice = models.CharField(max_length=10, unique=True, verbose_name='Tipo de Índice')
+    data = models.DateTimeField(verbose_name='Data da tentativa')
+    situacao = models.CharField(max_length=20, choices=SITUACOES, verbose_name='Situação')
+    competencia_aguardada = models.CharField(
+        max_length=7, blank=True, verbose_name='Competência aguardada (MM/AAAA)')
+    mensagem = models.TextField(blank=True, verbose_name='Mensagem')
+    usuario = models.ForeignKey(
+        'auth.User', null=True, blank=True, on_delete=models.SET_NULL,
+        verbose_name='Usuário')
+
+    class Meta:
+        verbose_name = 'Última consulta de índice'
+        verbose_name_plural = 'Últimas consultas de índices'
+
+    def __str__(self):
+        return f'{self.tipo_indice}: {self.get_situacao_display()} em {self.data:%d/%m/%Y %H:%M}'
+
+    @property
+    def falhou(self):
+        return self.situacao in (self.ERRO_CONSULTA, self.SEM_DADOS, self.ERRO)
+
+
 class StatusContrato(models.TextChoices):
     """Status possíveis do contrato"""
     ATIVO = 'ATIVO', 'Ativo'
@@ -1512,6 +1554,31 @@ class Contrato(TimeStampedModel):
         if ciclo_parcela <= 1:
             return True, "Primeiro ciclo — liberado."
 
+        bloqueio = self.ciclo_reajuste_bloqueante(numero_parcela, ciclos_aplicados)
+        if bloqueio:
+            ciclo_check, data_reajuste = bloqueio
+            return False, (
+                f"Reajuste do ciclo {ciclo_check} pendente desde "
+                f"{data_reajuste.strftime('%d/%m/%Y')}. "
+                f"Execute o reajuste antes de gerar boletos."
+            )
+
+        return True, f"Reajuste do ciclo {ciclo_parcela} aplicado."
+
+    def ciclo_reajuste_bloqueante(self, numero_parcela, ciclos_aplicados=None):
+        """
+        HU-06: ciclo que bloqueia o boleto da parcela, pela mesma cascata de
+        `pode_gerar_boleto`. Retorna `(ciclo, data_prevista)` do primeiro ciclo
+        vencido e não aplicado entre 2 e o ciclo da parcela, ou None.
+        """
+        if self.tipo_correcao == TipoCorrecao.FIXO:
+            return None
+
+        prazo = self.prazo_reajuste_meses or 12
+        ciclo_parcela = (numero_parcela - 1) // prazo + 1
+        if ciclo_parcela <= 1:
+            return None
+
         from django.utils import timezone as tz
 
         hoje = tz.now().date()
@@ -1530,13 +1597,9 @@ class Contrato(TimeStampedModel):
                     contrato=self, ciclo=ciclo_check, aplicado=True
                 ).exists()
             if not reajuste_aplicado:
-                return False, (
-                    f"Reajuste do ciclo {ciclo_check} pendente desde "
-                    f"{data_reajuste.strftime('%d/%m/%Y')}. "
-                    f"Execute o reajuste antes de gerar boletos."
-                )
+                return ciclo_check, data_reajuste
 
-        return True, f"Reajuste do ciclo {ciclo_parcela} aplicado."
+        return None
 
     def verificar_bloqueio_reajuste(self):
         """

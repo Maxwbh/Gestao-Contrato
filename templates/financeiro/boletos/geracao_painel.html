@@ -105,6 +105,9 @@
             <div class="small text-muted">prestações elegíveis</div>
         </div></div>
     </div>
+    {% load financeiro_tags %}
+    {% orientacoes_bloqueio_lote grupos as orientacoes_bloqueio %}
+    {% include "financeiro/boletos/_bloqueios_reajuste_lote.html" %}
 
     <!-- Boleto-API: contas com cobrança registrada (registro online, sem remessa CNAB) -->
     {% if contas_boleto_api %}
@@ -160,6 +163,7 @@
                             {% elif row.status == 'GERADO' %}<span class="badge bg-success text-white">Gerado ({{ row.ja_gerados }})</span>
                             {% else %}<span class="badge bg-secondary text-white">Não Gerado</span>
                             {% endif %}
+                            {% if row.orientacao_bloqueio %}<div class="small text-warning-emphasis">{{ row.bloqueados }} bloqueada(s): ciclo {{ row.orientacao_bloqueio.ciclo }} pendente desde {{ row.orientacao_bloqueio.desde|date:"d/m/Y" }}</div>{% endif %}
                         </td>
                         <td class="text-end fw-semibold">R$ {{ row.valor|floatformat:2 }}</td>
                         <td class="text-end text-nowrap">
@@ -168,8 +172,10 @@
                             <button class="btn btn-sm btn-primary btn-gerar-contrato" data-contrato="{{ row.contrato.pk }}">
                                 {% if row.status == 'PARCIAL' %}Gerar Pendente{% else %}Gerar{% endif %}
                             </button>
+                            {% elif row.orientacao_bloqueio.pode_liberar %}
+                            <a href="{{ row.orientacao_bloqueio.resolver_url }}" class="btn btn-sm btn-warning">Resolver reajuste</a>
                             {% else %}
-                            <button class="btn btn-sm btn-secondary" disabled>Bloqueado</button>
+                            <button class="btn btn-sm btn-secondary" disabled{% if row.orientacao_bloqueio %} title="Reajuste do ciclo {{ row.orientacao_bloqueio.ciclo }} pendente — veja quem pode liberar no aviso acima"{% endif %}>Bloqueado</button>
                             {% endif %}
                         </td>
                     </tr>
