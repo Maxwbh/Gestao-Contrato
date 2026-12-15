@@ -18,6 +18,11 @@
     .lote-disponivel { background: #047857; }
     .lote-vendido    { background: #B42318; }
     .lote-popup { min-width: 200px; font-size: 0.84rem; }
+    .lote-dot { display: inline-block; width: 12px; height: 12px; border-radius: 50%; vertical-align: middle; }
+    @media (max-width: 575.98px) { #mapa-loteamento { height: 320px; } }
+    @media (min-width: 576px) { .d-sm-table-cell { display: table-cell !important; } }
+    .list-inline-item { display: inline-block; margin-right: .75rem; }
+    ul.list-inline { list-style: none; padding-left: 0; }
     .stat-card { transition: transform .15s; }
     .stat-card:hover { transform: translateY(-2px); }
 </style>
@@ -37,9 +42,14 @@
             </nav>
             <h2 class="mb-0"><i class="fas fa-map-marked-alt text-primary me-2"></i>{{ nome_loteamento }}</h2>
         </div>
-        <a href="{% url 'core:listar_imoveis' %}" class="btn btn-outline-secondary">
-            <i class="fas fa-arrow-left me-1"></i> Voltar
-        </a>
+        <div class="d-flex flex-wrap gap-2">
+            <a href="{% url 'core:listar_imoveis' %}?loteamento={{ nome_loteamento|urlencode }}{% if filtro_disp %}&amp;disponivel={{ filtro_disp }}{% endif %}&amp;visao=mapa" class="btn btn-outline-primary">
+                <i class="fas fa-map me-1" aria-hidden="true"></i> Abrir no mapa de imóveis
+            </a>
+            <a href="{% url 'core:listar_imoveis' %}" class="btn btn-outline-secondary">
+                <i class="fas fa-arrow-left me-1" aria-hidden="true"></i> Voltar
+            </a>
+        </div>
     </div>
 
     <!-- KPI Cards -->
@@ -100,30 +110,42 @@
         </div>
     </div>
 
+    {% if sem_coordenadas %}
+    <div class="alert alert-warning py-2 d-flex flex-wrap align-items-center gap-2" role="status">
+        <i class="fas fa-map-pin" aria-hidden="true"></i>
+        <span>{{ sem_coordenadas }} de {{ total_filtrado }} lote{{ total_filtrado|pluralize }} da lista não aparece{{ sem_coordenadas|pluralize:",m" }} no mapa por estar{{ sem_coordenadas|pluralize:",em" }} sem localização (marcados como “Sem localização” na lista).</span>
+    </div>
+    {% endif %}
+
     <div class="row g-4">
         <!-- Mapa -->
         {% if imoveis_mapa %}
         <div class="col-lg-6">
             <div class="card shadow-sm h-100">
                 <div class="card-header bg-white fw-semibold">
-                    <i class="fas fa-map me-2 text-primary"></i>Mapa do Empreendimento
+                    <i class="fas fa-map me-2 text-primary" aria-hidden="true"></i>Mapa do Empreendimento
+                    <span class="badge bg-light text-dark border ms-1">{{ imoveis_mapa|length }} no mapa</span>
                 </div>
                 <div class="card-body p-2">
-                    <div id="mapa-loteamento"></div>
+                    <div id="mapa-loteamento" role="region" aria-label="Mapa do loteamento. A mesma relação de lotes está na tabela ao lado."></div>
+                    <ul class="list-inline small mt-2 mb-0" aria-label="Legenda do mapa">
+                        <li class="list-inline-item"><span class="lote-dot lote-disponivel" aria-hidden="true"></span> Disponível</li>
+                        <li class="list-inline-item"><span class="lote-dot lote-vendido" aria-hidden="true"></span> Vendido</li>
+                    </ul>
                 </div>
             </div>
         </div>
         {% endif %}
 
         <!-- Lista de Lotes -->
-        <div class="col-lg-{% if imoveis_mapa %}6{% else %}12{% endif %}">
+        <div class="col-lg-{% if imoveis_mapa %}6{% else %}12{% endif %}" style="min-width:0;">
             <div class="card shadow-sm">
-                <div class="card-header bg-white d-flex justify-content-between align-items-center">
-                    <span class="fw-semibold"><i class="fas fa-list me-2 text-primary"></i>Lotes</span>
-                    <div class="d-flex gap-2">
-                        <a href="?disponivel=" class="btn btn-sm {% if not filtro_disp %}btn-primary{% else %}btn-outline-secondary{% endif %}">Todos</a>
-                        <a href="?disponivel=true" class="btn btn-sm {% if filtro_disp == 'true' %}btn-success{% else %}btn-outline-success{% endif %}">Disponíveis</a>
-                        <a href="?disponivel=false" class="btn btn-sm {% if filtro_disp == 'false' %}btn-danger{% else %}btn-outline-danger{% endif %}">Vendidos</a>
+                <div class="card-header bg-white d-flex justify-content-between align-items-center flex-wrap gap-2">
+                    <span class="fw-semibold"><i class="fas fa-list me-2 text-primary" aria-hidden="true"></i>Lotes ({{ total_filtrado }})</span>
+                    <div class="d-flex flex-wrap gap-2" role="group" aria-label="Filtrar por situação (vale para a lista e o mapa)">
+                        <a href="?disponivel=" class="btn btn-sm {% if not filtro_disp %}btn-primary{% else %}btn-outline-secondary{% endif %}"{% if not filtro_disp %} aria-current="true"{% endif %}>Todos</a>
+                        <a href="?disponivel=true" class="btn btn-sm {% if filtro_disp == 'true' %}btn-success{% else %}btn-outline-success{% endif %}"{% if filtro_disp == 'true' %} aria-current="true"{% endif %}>Disponíveis</a>
+                        <a href="?disponivel=false" class="btn btn-sm {% if filtro_disp == 'false' %}btn-danger{% else %}btn-outline-danger{% endif %}"{% if filtro_disp == 'false' %} aria-current="true"{% endif %}>Vendidos</a>
                     </div>
                 </div>
                 <div class="card-body p-0">
@@ -131,20 +153,25 @@
                         <table class="table table-hover table-sm mb-0">
                             <thead class="table-light">
                                 <tr>
-                                    <th>Identificação</th>
-                                    <th>Tipo</th>
-                                    <th class="text-end">Área (m²)</th>
-                                    <th class="text-end">Valor</th>
-                                    <th class="text-center">Status</th>
-                                    <th></th>
+                                    <th scope="col">Identificação</th>
+                                    <th scope="col" class="d-none d-sm-table-cell">Tipo</th>
+                                    <th scope="col" class="text-end d-none d-sm-table-cell">Área (m²)</th>
+                                    <th scope="col" class="text-end">Valor</th>
+                                    <th scope="col" class="text-center">Situação</th>
+                                    <th scope="col"><span class="visually-hidden">Ações</span></th>
                                 </tr>
                             </thead>
                             <tbody>
                             {% for imovel in imoveis %}
                             <tr>
-                                <td class="fw-semibold">{{ imovel.identificacao }}</td>
-                                <td><span class="badge bg-secondary">{{ imovel.get_tipo_display }}</span></td>
-                                <td class="text-end">{{ imovel.area|floatformat:0 }}</td>
+                                <td class="fw-semibold text-break">
+                                    {{ imovel.identificacao }}
+                                    {% if not imovel.tem_coordenadas %}
+                                    <br><span class="badge bg-warning text-dark fw-normal"><i class="fas fa-map-pin" aria-hidden="true"></i> Sem localização</span>
+                                    {% endif %}
+                                </td>
+                                <td class="d-none d-sm-table-cell"><span class="badge bg-secondary">{{ imovel.get_tipo_display }}</span></td>
+                                <td class="text-end d-none d-sm-table-cell">{{ imovel.area|floatformat:0 }}</td>
                                 <td class="text-end">
                                     {% if imovel.valor %}R$ {{ imovel.valor|floatformat:0 }}{% else %}<span class="text-muted">—</span>{% endif %}
                                 </td>
@@ -159,14 +186,15 @@
                                     {% if not imovel.disponivel %}
                                         {% for contrato in imovel.contratos.all|slice:":1" %}
                                         <a href="{% url 'contratos:detalhe' contrato.pk|hashid %}"
-                                           class="btn btn-xs btn-outline-primary" style="font-size:.75rem;padding:2px 6px;">
+                                           class="btn btn-xs btn-outline-primary" style="font-size:.75rem;padding:2px 6px;"
+                                           title="Ver contrato" aria-label="Ver contrato de {{ imovel.identificacao }}">
                                             <i class="fas fa-file-contract"></i>
                                         </a>
                                         {% endfor %}
                                     {% endif %}
                                     <a href="{% url 'core:editar_imovel' imovel.pk %}"
                                        class="btn btn-xs btn-outline-secondary" style="font-size:.75rem;padding:2px 6px;"
-                                       title="Editar">
+                                       title="Editar" aria-label="Editar {{ imovel.identificacao }}">
                                         <i class="fas fa-edit"></i>
                                     </a>
                                 </td>
@@ -196,6 +224,11 @@
         attribution: '© OpenStreetMap contributors', maxZoom: 19
     }).addTo(map);
 
+    function esc(v) {
+        return String(v).replace(/[&<>"']/g, function (c) {
+            return {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c];
+        });
+    }
     var cluster = L.markerClusterGroup();
     var bounds = [];
     var imoveis = [
@@ -217,14 +250,15 @@
         var icon = L.divIcon({
             className: '',
             html: '<div class="lote-marker ' + (im.disponivel ? 'lote-disponivel' : 'lote-vendido') +
-                  '" style="width:28px;height:28px;">' + im.label.slice(0, 4) + '</div>',
+                  '" style="width:28px;height:28px;" aria-hidden="true">' + esc(im.label.slice(0, 4)) + '</div>',
             iconSize: [28, 28],
             iconAnchor: [14, 14],
         });
-        var marker = L.marker([im.lat, im.lng], {icon: icon});
+        var rotulo = im.label + ' — ' + (im.disponivel ? 'Disponível' : 'Vendido');
+        var marker = L.marker([im.lat, im.lng], {icon: icon, title: rotulo, alt: rotulo, keyboard: true});
         marker.bindPopup(
             '<div class="lote-popup">' +
-            '<strong>' + im.label + '</strong><br>' +
+            '<strong>' + esc(im.label) + '</strong><br>' +
             '<span class="badge" style="background:' + cor + '">' + (im.disponivel ? 'Disponível' : 'Vendido') + '</span><br>' +
             'Área: ' + im.area + ' m²<br>' +
             'Valor: ' + im.valor +
