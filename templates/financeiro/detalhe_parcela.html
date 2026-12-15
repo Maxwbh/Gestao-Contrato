@@ -225,13 +225,13 @@
 
     <!-- HU-06: bloqueio por reajuste visível ANTES de qualquer clique -->
     {% if bloqueado_reajuste %}
-    <div class="alert alert-warning d-flex align-items-start mb-3" id="alertBloqueioReajuste">
-        <i class="fas fa-lock me-2 mt-1"></i>
+    <div class="alert alert-warning d-flex align-items-start mb-3" id="alertBloqueioReajuste" role="status">
+        <i class="fas fa-lock me-2 mt-1" aria-hidden="true"></i>
         <div>
             <strong>Geração de boleto bloqueada:</strong> {{ motivo_bloqueio }}
-            <br>
-            <a href="{% url 'financeiro:reajustes_pendentes' %}" class="alert-link">Resolver reajuste pendente →</a>
-            <span class="text-muted small ms-2">Quitação manual e OFX não são afetadas pelo bloqueio.</span>
+            {% if orientacao_bloqueio %}
+            {% include "financeiro/_orientacao_bloqueio_reajuste.html" with o=orientacao_bloqueio %}
+            {% endif %}
         </div>
     </div>
     {% endif %}
@@ -303,19 +303,26 @@ async function gerarBoletoDetalhe() {
             btn.innerHTML = '<i class="fas fa-check me-2"></i>Boleto Gerado';
             setTimeout(() => location.reload(), 1000);
         } else if (data.bloqueado_reajuste) {
-            // HU-06: bloqueio por reajuste → deep-link para a tela de resolução
+            // HU-06: bloqueio por reajuste — a orientação (ciclo, quem libera) está no aviso da página
             btn.disabled = false;
             btn.innerHTML = '<i class="fas fa-barcode me-2"></i>Gerar Boleto';
+            // O aviso da página já traz o ciclo, quem pode liberar e as ações
+            // disponíveis: só leva o foco até ele.
             let box = document.getElementById('alertBloqueioReajuste');
-            if (!box) {
+            if (box) {
+                box.setAttribute('tabindex', '-1');
+                box.scrollIntoView({block: 'center'});
+                box.focus();
+            } else {
                 box = document.createElement('div');
                 box.id = 'alertBloqueioReajuste';
                 box.className = 'alert alert-warning alert-dismissible mt-3';
+                box.setAttribute('role', 'status');
                 btn.closest('.card-body, .container-fluid, body').prepend(box);
+                box.innerHTML = '<i class="fas fa-lock me-1" aria-hidden="true"></i> ' + (data.erro || 'Boleto bloqueado por reajuste pendente.') +
+                    ' Recarregue a página para ver o ciclo pendente e quem pode liberá-lo.' +
+                    '<button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Fechar"></button>';
             }
-            box.innerHTML = '<i class="fas fa-lock me-1"></i> ' + (data.erro || 'Boleto bloqueado por reajuste pendente.') +
-                ' <a href="{% url "financeiro:reajustes_pendentes" %}" class="alert-link">Resolver reajuste pendente →</a>' +
-                '<button type="button" class="btn-close" data-bs-dismiss="alert"></button>';
         } else {
             btn.disabled = false;
             btn.innerHTML = '<i class="fas fa-barcode me-2"></i>Gerar Boleto';
