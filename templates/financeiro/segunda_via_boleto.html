@@ -81,6 +81,61 @@
                 </div>
             </div>
 
+            <!-- HU-08: o que muda em relação ao boleto emitido -->
+            {% if mudancas.tem_boleto %}
+            <div class="card shadow-sm mb-4" id="cardMudancasSegundaVia">
+                <div class="card-header">
+                    <h6 class="mb-0"><i class="fas fa-list-check me-2" aria-hidden="true"></i>O que muda nesta segunda via</h6>
+                </div>
+                <div class="card-body">
+                    <ul class="list-unstyled mb-3">
+                        <li class="mb-2">
+                            <i class="fas fa-equals text-success me-2" aria-hidden="true"></i>
+                            <strong>Título:</strong> não muda. É o mesmo boleto, com o mesmo nosso número
+                            <span class="font-monospace">{{ mudancas.nosso_numero }}</span>. Nenhum título novo é criado e nada é enviado ao banco.
+                        </li>
+                        <li class="mb-2">
+                            <i class="fas fa-equals text-success me-2" aria-hidden="true"></i>
+                            <strong>Vencimento:</strong> não muda. O PDF continua com o vencimento original,
+                            {{ parcela.data_vencimento|date:"d/m/Y" }}.
+                        </li>
+                        <li class="mb-2">
+                            {% if mudancas.muda_valor %}
+                            <i class="fas fa-arrow-right-arrow-left text-warning me-2" aria-hidden="true"></i>
+                            <strong>Valor:</strong> muda de {{ mudancas.valor_anterior|moeda }} para
+                            <strong>{{ mudancas.valor_novo|moeda }}</strong>, com juros e multa calculados para pagamento hoje,
+                            {{ hoje|date:"d/m/Y" }}.
+                            {% else %}
+                            <i class="fas fa-equals text-success me-2" aria-hidden="true"></i>
+                            <strong>Valor:</strong> não muda, {{ mudancas.valor_novo|moeda }}.
+                            {% endif %}
+                        </li>
+                    </ul>
+                    {% if mudancas.anterior_valido %}
+                    <div class="alert alert-success mb-0" role="status">
+                        <i class="fas fa-circle-check me-2" aria-hidden="true"></i>
+                        <strong>O boleto anterior continua válido.</strong> A segunda via não o substitui no banco:
+                        os dois documentos se referem ao mesmo título (mesmo nosso número) e o comprador deve pagar só um deles.
+                    </div>
+                    {% else %}
+                    <div class="alert alert-danger mb-0" role="alert">
+                        <i class="fas fa-triangle-exclamation me-2" aria-hidden="true"></i>
+                        <strong>O boleto anterior não está ativo</strong> (situação: {{ mudancas.situacao_anterior }}).
+                        A segunda via reimprime o mesmo título e também não deve ser enviada ao comprador.
+                        Gere um novo boleto pela parcela.
+                    </div>
+                    {% endif %}
+                    {% if mudancas.registrado_por_api and mudancas.muda_valor %}
+                    <p class="small text-muted mt-2 mb-0">
+                        <i class="fas fa-circle-info me-1" aria-hidden="true"></i>
+                        Este título foi registrado pelo banco por integração. O valor atualizado deste PDF não é
+                        enviado ao banco, que continua com o valor registrado.
+                    </p>
+                    {% endif %}
+                </div>
+            </div>
+            {% endif %}
+
             <!-- Ações -->
             <div class="card shadow-sm">
                 <div class="card-body d-flex flex-wrap gap-2 justify-content-between">
@@ -92,20 +147,22 @@
                         <a href="{% url 'financeiro:download_boleto' parcela.pk|hashid %}" class="btn btn-outline-primary">
                             <i class="fas fa-download me-1"></i> Baixar boleto original
                         </a>
-                        {% endif %}
+                        {% if mudancas.anterior_valido %}
                         <a href="{% url 'financeiro:segunda_via_boleto' parcela.pk|hashid %}?download=1"
-                           class="btn btn-warning text-dark fw-semibold">
-                            <i class="fas fa-file-pdf me-1"></i> Gerar Segunda Via (PDF atualizado)
+                           class="btn btn-warning text-dark fw-semibold" id="btnBaixarSegundaVia">
+                            <i class="fas fa-file-pdf me-1"></i> Baixar 2ª via do mesmo boleto ({{ valor_total|moeda }})
                         </a>
+                        {% endif %}
+                        {% endif %}
                     </div>
                 </div>
             </div>
 
             {% if not parcela.tem_boleto %}
-            <div class="alert alert-info mt-3">
-                <i class="fas fa-info-circle me-2"></i>
-                Esta parcela não possui boleto registrado. A segunda via será gerada com os dados atuais
-                e o nosso número será atribuído na emissão.
+            <div class="alert alert-warning mt-3" role="status">
+                <i class="fas fa-info-circle me-2" aria-hidden="true"></i>
+                Esta parcela ainda não tem boleto, então não há segunda via. Gere o boleto pela
+                <a href="{% url 'financeiro:detalhe_parcela' parcela.pk|hashid %}" class="alert-link">página da parcela</a>.
             </div>
             {% endif %}
 

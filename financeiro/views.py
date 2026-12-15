@@ -764,6 +764,9 @@ def detalhe_parcela(request, hid):
             bc(f'Parcela {parcela.numero_parcela}/{parcela.contrato.numero_parcelas}'),
         ],
     }
+    # HU-03: situação do boleto (gerado, aguardando o banco, registrado, recusado)
+    from financeiro.services.situacao_boleto import situacao_boleto
+    context['situacao_boleto'] = situacao_boleto(parcela)
     return render(request, 'financeiro/detalhe_parcela.html', context)
 
 
@@ -1414,7 +1417,9 @@ def gerar_boleto_parcela(request, hid):
         else:
             return JsonResponse({
                 'sucesso': False,
-                'erro': resultado.get('erro', 'Erro ao gerar boleto') if resultado else 'Erro desconhecido'
+                'erro': resultado.get('erro', 'Erro ao gerar boleto') if resultado else 'Erro desconhecido',
+                # HU-03: pedido em processamento no banco — a tela oferece a consulta
+                'aguardando_confirmacao': bool(resultado and resultado.get('aguardando_confirmacao')),
             }, status=400)
 
     except Exception as e:
@@ -1714,8 +1719,40 @@ def segunda_via_boleto(request, hid):
         'valor_multa': valor_multa,
         'valor_total': valor_total,
         'dias_atraso': (hoje - parcela.data_vencimento).days if hoje > parcela.data_vencimento else 0,
+        'mudancas': _mudancas_segunda_via(parcela, valor_total),
     }
     return render(request, 'financeiro/segunda_via_boleto.html', context)
+
+
+def _mudancas_segunda_via(parcela, valor_total):
+    """
+    HU-08: o que a 2ª via muda em relação ao boleto emitido, segundo o que
+    `BoletoService.gerar_segunda_via` faz hoje: mesmo nosso número (o mesmo
+    título, sem consumir a sequência da conta), mesmo vencimento impresso e
+    valor atualizado para hoje. Nada é enviado ao banco: não há substituição
+    bancária (decisão funcional pendente), então o boleto anterior continua
+    válido enquanto o título não for cancelado ou baixado.
+    """
+    from core.models import ProviderBoleto, PROVIDER_OFFLINE_LEGADO
+    valor_anterior = parcela.valor_boleto or parcela.valor_atual
+    anterior_valido = parcela.tem_boleto and parcela.status_boleto in (
+        StatusBoleto.GERADO, StatusBoleto.REGISTRADO, StatusBoleto.VENCIDO,
+    )
+    prov = parcela.provider or getattr(parcela.conta_bancaria, 'provider', '') or ''
+    registrado_por_api = bool(prov) and prov not in (ProviderBoleto.PYCOBRANCA, PROVIDER_OFFLINE_LEGADO)
+    return {
+        'tem_boleto': parcela.tem_boleto,
+        'nosso_numero': parcela.nosso_numero,
+        'mesmo_titulo': True,
+        'substitui_no_banco': False,
+        'muda_vencimento': False,
+        'valor_anterior': valor_anterior,
+        'valor_novo': valor_total,
+        'muda_valor': valor_total != valor_anterior,
+        'anterior_valido': anterior_valido,
+        'situacao_anterior': parcela.get_status_boleto_display(),
+        'registrado_por_api': registrado_por_api,
+    }
 
 
 @login_required
@@ -1804,7 +1841,13 @@ def cancelar_boleto(request, hid):
 def api_status_boleto(request, hid):
     """
     Retorna o status do boleto de uma parcela (para atualização via AJAX).
+
+    HU-03: inclui a situação em linguagem do operador (`situacao`: gerado,
+    aguardando confirmação do banco, registrado, recusado...). Com `?banco=1`,
+    também lê a cobrança no gateway (C6/Sicoob) — só leitura: a consulta não
+    grava nada nem emite outro título.
     """
+    from financeiro.services.situacao_boleto import consultar_no_banco, situacao_boleto
     pk = _hid_to_pk(hid)
     parcela = get_object_or_404(Parcela.objects.select_related('contrato__imobiliaria'), pk=pk)
     verificar_acesso_tenant(request, parcela.contrato.imobiliaria)
@@ -1818,7 +1861,14 @@ def api_status_boleto(request, hid):
             bloqueado = True
             motivo_bloqueio = _motivo
 
+    situacao = situacao_boleto(parcela)
+    quando = situacao.pop('quando', None)
+    situacao['quando'] = timezone.localtime(quando).strftime('%d/%m/%Y %H:%M') if quando else ''
+    consulta_banco = consultar_no_banco(parcela) if request.GET.get('banco') == '1' else None
+
     return JsonResponse({
+        'situacao': situacao,
+        'consulta_banco': consulta_banco,
         'parcela_id': parcela.id,
         'status': parcela.status_boleto,
         'status_display': parcela.get_status_boleto_display(),
@@ -4250,6 +4300,8 @@ def gerar_carne(request, contrato_id):
     """
     import json
     from core.models import ProviderBoleto, PROVIDER_OFFLINE_LEGADO
+    from core.templatetags.format_filters import moeda
+    from financeiro.models import StatusCobranca
     from financeiro.services.boleto_service import BoletoService
 
     contrato = get_object_or_404(_contratos_do_usuario(request.user), pk=contrato_id)
@@ -4258,6 +4310,8 @@ def gerar_carne(request, contrato_id):
         data = json.loads(request.body)
         parcela_ids = data.get('parcelas', [])
         force = data.get('force', False)
+        # HU-07: prévia — mesma classificação da geração, sem emitir nada
+        previa = bool(data.get('previa', False))
 
         if not parcela_ids:
             return JsonResponse({
@@ -4284,10 +4338,22 @@ def gerar_carne(request, contrato_id):
                 'erro': 'Nenhuma parcela valida encontrada'
             }, status=400)
 
+        # HU-07: cada parcela sai com uma situação — gerada, existente,
+        # bloqueada, aguardando (banco ainda não confirmou) ou erro; na prévia,
+        # "a_gerar". Vencimento e valor acompanham para "Ver detalhes".
         resultados = []
-        gerados = 0
-        bloqueados = 0
-        erros = 0
+
+        def _item(parcela, situacao, **extra):
+            item = {
+                'parcela_id': parcela.id,
+                'numero_parcela': parcela.numero_parcela,
+                'vencimento': parcela.data_vencimento.strftime('%d/%m/%Y'),
+                'valor': f'{parcela.valor_atual:.2f}',
+                'situacao': situacao,
+                'sucesso': situacao in ('gerada', 'existente', 'a_gerar'),
+            }
+            item.update(extra)
+            return item
 
         def _conta_da_parcela(parcela):
             """Conta da parcela ou a principal ativa da imobiliária."""
@@ -4304,61 +4370,93 @@ def gerar_carne(request, contrato_id):
             return prov in (ProviderBoleto.PYCOBRANCA, PROVIDER_OFFLINE_LEGADO)
 
         def _registrar_sucesso(parcela, nosso_numero):
-            nonlocal gerados
-            gerados += 1
-            resultados.append({
-                'parcela_id': parcela.id,
-                'numero_parcela': parcela.numero_parcela,
-                'sucesso': True,
-                'nosso_numero': nosso_numero,
-            })
+            resultados.append(_item(parcela, 'gerada', nosso_numero=nosso_numero))
             if hasattr(contrato, 'ultimo_mes_boleto_gerado'):
                 if parcela.numero_parcela > contrato.ultimo_mes_boleto_gerado:
                     contrato.ultimo_mes_boleto_gerado = parcela.numero_parcela
+
+        def _registrar_erro(parcela, motivo):
+            resultados.append(_item(parcela, 'erro', erro=motivo))
 
         # =====================================================================
         # FASE 1 — filtrar elegíveis.
         # BLOQUEIO POR REAJUSTE — fonte única: contrato.pode_gerar_boleto()
         # (mesma regra de HU-03/HU-24). Política do carnê: gera a sequência de
         # parcelas liberadas e PÁRA na primeira bloqueada — as seguintes também
-        # estariam bloqueadas por cascata. `force=True` ignora o bloqueio.
+        # estariam bloqueadas por cascata e não são processadas (HU-07: entram no
+        # resultado como bloqueadas, para o operador saber o que ficou de fora).
+        # `force=True` ignora o bloqueio.
         # =====================================================================
         pares_offline = []   # [(parcela, conta)] → emitidos em 1 lote (/api/boleto/multi)
         pares_registrados = []  # [(parcela, conta)] → gateway Boleto-API, individual
+        primeira_bloqueada = None
         for parcela in parcelas:
+            existente = parcela.tem_boleto and not force
+            if primeira_bloqueada is not None:
+                if existente:
+                    resultados.append(_item(parcela, 'existente', mensagem='Boleto ja existente',
+                                            nosso_numero=parcela.nosso_numero))
+                else:
+                    resultados.append(_item(
+                        parcela, 'bloqueada', bloqueado_reajuste=True,
+                        erro=(f'Não processada: a parcela {primeira_bloqueada} está bloqueada '
+                              'por reajuste e as seguintes dependem dela.'),
+                    ))
+                continue
+
             if not force and hasattr(contrato, 'pode_gerar_boleto'):
                 pode_gerar, motivo = contrato.pode_gerar_boleto(parcela.numero_parcela)
                 if not pode_gerar:
-                    resultados.append({
-                        'parcela_id': parcela.id,
-                        'numero_parcela': parcela.numero_parcela,
-                        'sucesso': False,
-                        'bloqueado_reajuste': True,
-                        'erro': f'Boleto bloqueado: {motivo}',
-                    })
-                    bloqueados += 1
-                    break  # interrompe — próximas parcelas também bloqueadas
+                    resultados.append(_item(parcela, 'bloqueada', bloqueado_reajuste=True,
+                                            erro=f'Boleto bloqueado: {motivo}'))
+                    primeira_bloqueada = parcela.numero_parcela
+                    continue  # as próximas entram como bloqueadas (cascata)
 
-            if parcela.tem_boleto and not force:
-                resultados.append({
-                    'parcela_id': parcela.id,
-                    'numero_parcela': parcela.numero_parcela,
-                    'sucesso': True,
-                    'mensagem': 'Boleto ja existente'
-                })
+            if existente:
+                resultados.append(_item(parcela, 'existente', mensagem='Boleto ja existente',
+                                        nosso_numero=parcela.nosso_numero))
+                continue
+
+            # HU-03: pedido de registro em processamento no banco — não emite de novo
+            if parcela.status_cobranca == StatusCobranca.AGUARDANDO_CIP and not force:
+                resultados.append(_item(
+                    parcela, 'aguardando',
+                    erro=('O banco ainda não confirmou o registro deste boleto. '
+                          'Consulte a situação na parcela antes de tentar novamente.'),
+                ))
                 continue
 
             conta = _conta_da_parcela(parcela)
             if not conta:
-                erros += 1
-                resultados.append({
-                    'parcela_id': parcela.id,
-                    'numero_parcela': parcela.numero_parcela,
-                    'sucesso': False,
-                    'erro': 'Nenhuma conta bancária disponível para gerar boleto',
-                })
+                _registrar_erro(parcela, 'Nenhuma conta bancária disponível para gerar boleto')
                 continue
             (pares_offline if _e_offline(conta) else pares_registrados).append((parcela, conta))
+
+        if previa:
+            a_gerar = sorted((p for p, _ in pares_offline + pares_registrados),
+                             key=lambda p: p.numero_parcela)
+            itens = sorted(resultados + [_item(p, 'a_gerar') for p in a_gerar],
+                           key=lambda r: r['numero_parcela'])
+            valor_total = sum((p.valor_atual for p in a_gerar), Decimal('0.00'))
+            return JsonResponse({
+                'sucesso': True,
+                'previa': True,
+                'mensagem': 'Prévia: nenhum boleto foi gerado.',
+                'quantidade': len(a_gerar),
+                'valor_total': f'{valor_total:.2f}',
+                'valor_total_formatado': moeda(valor_total),
+                'intervalo': {
+                    'primeira': a_gerar[0].numero_parcela,
+                    'ultima': a_gerar[-1].numero_parcela,
+                    'primeiro_vencimento': a_gerar[0].data_vencimento.strftime('%d/%m/%Y'),
+                    'ultimo_vencimento': a_gerar[-1].data_vencimento.strftime('%d/%m/%Y'),
+                } if a_gerar else None,
+                'contagem': {
+                    s: sum(1 for r in itens if r['situacao'] == s)
+                    for s in ('a_gerar', 'existente', 'bloqueada', 'aguardando', 'erro')
+                },
+                'resultados': itens,
+            })
 
         # =====================================================================
         # FASE 2a — OFFLINE: o carnê inteiro em UMA chamada /api/boleto/multi
@@ -4368,29 +4466,18 @@ def gerar_carne(request, contrato_id):
             try:
                 lote = BoletoService().gerar_boletos_lote(pares_offline)
                 ok = set(lote.get('parcelas_ok', []))
+                motivos = lote.get('erros_por_parcela') or {}
                 for e in lote.get('erros', []):
                     logger.warning('gerar_carne (lote): %s', e)
                 for parcela, _conta in pares_offline:
                     if parcela.pk in ok:
                         _registrar_sucesso(parcela, parcela.nosso_numero)
                     else:
-                        erros += 1
-                        resultados.append({
-                            'parcela_id': parcela.id,
-                            'numero_parcela': parcela.numero_parcela,
-                            'sucesso': False,
-                            'erro': 'Falha ao gerar boleto no lote',
-                        })
+                        _registrar_erro(parcela, motivos.get(parcela.pk) or 'Falha ao gerar boleto no lote')
             except Exception as e:
                 logger.exception('Erro ao gerar carnê em lote (contrato pk=%s): %s', contrato.pk, e)
                 for parcela, _conta in pares_offline:
-                    erros += 1
-                    resultados.append({
-                        'parcela_id': parcela.id,
-                        'numero_parcela': parcela.numero_parcela,
-                        'sucesso': False,
-                        'erro': str(e),
-                    })
+                    _registrar_erro(parcela, str(e))
 
         # =====================================================================
         # FASE 2b — REGISTRADO (C6/Sicoob via gateway): individual, cada boleto
@@ -4401,36 +4488,43 @@ def gerar_carne(request, contrato_id):
                 resultado = parcela.gerar_boleto(conta_bancaria=conta, force=force, enviar_email=False)
                 if resultado and resultado.get('sucesso'):
                     _registrar_sucesso(parcela, resultado.get('nosso_numero'))
+                elif resultado and resultado.get('aguardando_confirmacao'):
+                    resultados.append(_item(parcela, 'aguardando', erro=resultado.get('erro', '')))
                 else:
-                    erros += 1
-                    resultados.append({
-                        'parcela_id': parcela.id,
-                        'numero_parcela': parcela.numero_parcela,
-                        'sucesso': False,
-                        'erro': resultado.get('erro') if resultado else 'Erro desconhecido'
-                    })
+                    _registrar_erro(parcela, resultado.get('erro') if resultado else 'Erro desconhecido')
             except Exception as e:
                 logger.exception('Erro ao gerar boleto parcela pk=%s: %s', parcela.id, e)
-                erros += 1
-                resultados.append({
-                    'parcela_id': parcela.id,
-                    'numero_parcela': parcela.numero_parcela,
-                    'sucesso': False,
-                    'erro': str(e)
-                })
+                _registrar_erro(parcela, str(e))
 
         # Salvar atualização do último mês com boleto gerado
         if hasattr(contrato, 'ultimo_mes_boleto_gerado'):
             contrato.save(update_fields=['ultimo_mes_boleto_gerado'])
 
+        resultados.sort(key=lambda r: r['numero_parcela'])
+        contagem = {
+            s: sum(1 for r in resultados if r['situacao'] == s)
+            for s in ('gerada', 'existente', 'bloqueada', 'aguardando', 'erro')
+        }
+        partes = [f"{contagem['gerada']} boleto(s) gerado(s)"]
+        for chave, texto in (('existente', 'já existente(s)'), ('bloqueada', 'bloqueado(s) por reajuste'),
+                             ('aguardando', 'aguardando confirmação do banco'), ('erro', 'com erro')):
+            if contagem[chave]:
+                partes.append(f'{contagem[chave]} {texto}')
+
         return JsonResponse({
             'sucesso': True,
-            'gerados': gerados,
-            'bloqueados': bloqueados,
-            'erros': erros,
+            'gerados': contagem['gerada'],
+            'existentes': contagem['existente'],
+            'bloqueados': contagem['bloqueada'],
+            'aguardando': contagem['aguardando'],
+            'erros': contagem['erro'],
             'total': len(parcela_ids),
             'resultados': resultados,
-            'mensagem': f'{gerados} boletos gerados, {bloqueados} bloqueados por reajuste'
+            # "Repetir falhas": só as parcelas com erro. As existentes não são
+            # reenviadas, as bloqueadas dependem do reajuste e as que aguardam
+            # dependem da confirmação do banco.
+            'parcelas_com_erro': [r['parcela_id'] for r in resultados if r['situacao'] == 'erro'],
+            'mensagem': ', '.join(partes) + '.',
         })
 
     except json.JSONDecodeError:
