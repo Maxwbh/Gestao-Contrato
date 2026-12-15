@@ -56,11 +56,11 @@
 ## Bugs encontrados, por gravidade
 
 A coluna **Correção** indica:
-- **Em andamento (Dxx):** o bug está no caminho de uma decisão D01–D26 e entra no mesmo PR;
+- **Em andamento (Dxx):** o bug está no caminho de uma decisão D01–D19 e entra no mesmo PR;
 - **Pendente:** nenhuma correção prevista ainda;
 - **Parcialmente corrigido:** parte da correção já está em `hml`; o bug continua aberto até o restante ser entregue;
 - **Corrigido:** correção já entregue em `hml`.
-- **Em andamento (UX entrega 2):** o bug está no caminho da entrega 2 da Revisão de UX (Rotina da contadora), registrada nas HUs 16, 23, 24, 25 e 26.
+- **Em andamento (UX entrega 2):** o bug está no caminho da entrega 2 da Revisão de UX (Rotina da contadora), registrada nas HUs 16, 23, 24, 25 e 26. As decisões D20 a D26 dessa entrega usam a mesma marcação "Em andamento (Dxx)".
 
 O detalhe e a evidência (`arquivo:linha`) de cada bug estão na seção da respectiva HU, mais abaixo.
 

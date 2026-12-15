@@ -74,7 +74,7 @@ Para encerrar a revisão de cada HU, registrar o commit avaliado, as regras veri
 | [HU-13](HU-13.md) | `HU-13.md` | Link Público de Boleto | `financeiro` | ✅ | Revogação e renovação do link público | 🟠 Precisa de revisão com o código |
 | [HU-14](HU-14.md) | `HU-14.md` | Gestão de Prestações Intermediárias | `contratos` | ✅ | Intermediárias no saldo financiado; preservação dos reajustes (D15) | 🟠 Precisa de revisão com o código |
 | [HU-15](HU-15.md) | `HU-15.md` | Importação de Índices Econômicos | `contratos` | ✅ | Retificação de índice econômico; permissões por operação (D14) | 🟠 Precisa de revisão com o código |
-| [HU-16](HU-16.md) | `HU-16.md` | CNAB — Remessa e Retorno Bancário | `financeiro` | ✅ | Reprocessamento de retorno por registro; nosso número duplicado (D16); banco da resposta, valor divergente e motivos de recusa (D21/D22/D24) | 🟠 Precisa de revisão com o código |
+| [HU-16](HU-16.md) | `HU-16.md` | CNAB — Remessa e Retorno Bancário | `financeiro` | ✅ | Reprocessamento de retorno por registro; nosso número duplicado (D16) | 🟠 Precisa de revisão com o código |
 | [HU-17](HU-17.md) | `HU-17.md` | Renegociação de Parcelas | `financeiro` | ✅ | Comparação da renegociação | 🟠 Precisa de revisão com o código |
 | [HU-18](HU-18.md) | `HU-18.md` | Relatórios Financeiros e Dashboard | `financeiro` | ✅ | Dicionário dos indicadores | 🟠 Precisa de revisão com o código |
 | [HU-19](HU-19.md) | `HU-19.md` | Chatbot WhatsApp — Atendimento Automático | `notificacoes` | ✅ | Transferência do chatbot para atendimento humano | 🟠 Precisa de revisão com o código |
