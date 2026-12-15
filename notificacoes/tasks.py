@@ -7,13 +7,14 @@ Empresa: M&S do Brasil LTDA
 """
 from celery import shared_task
 from django.utils import timezone
-from django.conf import settings
 from datetime import timedelta
 import logging
 
+from contratos.models import StatusContrato
 from financeiro.models import Parcela
 from .models import (
-    Notificacao, OrigemNotificacao, TemplateNotificacao, TipoNotificacao, StatusNotificacao,
+    ASSUNTO_COMPROVANTE_RECEBIDO, Notificacao, OrigemNotificacao, TemplateNotificacao,
+    TipoNotificacao, StatusNotificacao,
 )
 from .services import enviar_notificacao
 from .modo_teste import EnvioBloqueadoModoTeste
@@ -29,7 +30,8 @@ def enviar_notificacoes_vencimento():
     """
     logger.info("Iniciando envio de notificações de vencimento...")
 
-    dias_antecedencia = settings.NOTIFICACAO_DIAS_ANTECEDENCIA
+    from core.tasks import dias_padrao_regua
+    dias_antecedencia = dias_padrao_regua()[0]
     data_limite = timezone.now().date() + timedelta(days=dias_antecedencia)
 
     # Buscar parcelas a vencer nos próximos X dias (não pagas)
@@ -37,6 +39,9 @@ def enviar_notificacoes_vencimento():
         pago=False,
         data_vencimento__lte=data_limite,
         data_vencimento__gte=timezone.now().date()
+    ).exclude(
+        # Contrato cancelado não é cobrado (D09)
+        contrato__status=StatusContrato.CANCELADO,
     ).select_related('contrato', 'contrato__comprador', 'contrato__imobiliaria')
 
     # Pre-fetch parcela IDs que já têm notificação pendente/enviada — 1 query
@@ -45,7 +50,10 @@ def enviar_notificacoes_vencimento():
     ja_notificadas = set(
         Notificacao.objects.filter(
             parcela_id__in=parcela_ids,
-            status__in=[StatusNotificacao.PENDENTE, StatusNotificacao.ENVIADA],
+            status__in=[
+                StatusNotificacao.PENDENTE, StatusNotificacao.ENVIADA,
+                StatusNotificacao.BLOQUEADA,
+            ],
         ).values_list('parcela_id', flat=True)
     )
 
@@ -172,6 +180,9 @@ def processar_notificacoes_pendentes():
     notificacoes = Notificacao.objects.filter(
         status=StatusNotificacao.PENDENTE,
         data_agendamento__lte=timezone.now()
+    ).exclude(
+        # C-11: comprovante recebido é aviso interno na fila de revisão, não envio
+        assunto__startswith=ASSUNTO_COMPROVANTE_RECEBIDO,
     )
 
     enviadas = 0

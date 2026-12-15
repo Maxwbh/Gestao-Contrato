@@ -26,6 +26,12 @@ class StatusNotificacao(models.TextChoices):
     BLOQUEADA = 'BLOQUEADA', 'Bloqueada (modo de teste)'
 
 
+# C-11: assunto do registro de comprovante enviado pelo comprador. É um aviso
+# interno que fica na fila de revisão (ComprovantePendente) até ser confirmado
+# ou cancelado; as filas de envio não o despacham.
+ASSUNTO_COMPROVANTE_RECEBIDO = 'Comprovante recebido'
+
+
 class OrigemNotificacao(models.TextChoices):
     """D18 (HU-20): de onde a notificação partiu — define quem pode vê-la."""
     PARCELA = 'PARCELA', 'Parcela'

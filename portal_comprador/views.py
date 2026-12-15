@@ -1175,6 +1175,12 @@ def upload_comprovante(request, parcela_id):
         contrato__comprador=comprador,
         pago=False,
     )
+    if parcela.contrato.status == StatusContrato.CANCELADO:
+        # Contrato cancelado não é cobrado (D09): não recebe comprovante.
+        messages.error(
+            request, 'O contrato foi encerrado e não recebe comprovante. Fale com a imobiliária.'
+        )
+        return redirect('portal_comprador:meus_boletos')
 
     pendente_existente = ComprovantePagamentoUpload.objects.filter(
         parcela=parcela,

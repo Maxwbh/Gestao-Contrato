@@ -614,7 +614,8 @@ class WhatsAppBotService:
         from django.core.mail import send_mail
         from financeiro.models import Parcela
         from notificacoes.models import (
-            Notificacao, OrigemNotificacao, TipoNotificacao, StatusNotificacao,
+            ASSUNTO_COMPROVANTE_RECEBIDO, Notificacao, OrigemNotificacao, TipoNotificacao,
+            StatusNotificacao,
         )
 
         try:
@@ -624,13 +625,15 @@ class WhatsAppBotService:
             return
 
         # D18: parte do comprador; responsável é a imobiliária do contrato.
+        # C-11: registro da fila de revisão (PENDENTE até confirmar/cancelar);
+        # as filas de envio não o despacham. O aviso à equipe é o e-mail abaixo.
         Notificacao.objects.create(
             parcela=parcela,
             origem=OrigemNotificacao.COMPRADOR,
             imobiliaria=parcela.contrato.imobiliaria,
             tipo=TipoNotificacao.WHATSAPP,
             destinatario=sessao.numero_whatsapp,
-            assunto=f'Comprovante recebido — Parcela {parcela.numero_parcela}',
+            assunto=f'{ASSUNTO_COMPROVANTE_RECEBIDO} — Parcela {parcela.numero_parcela}',
             mensagem=(
                 f'Comprador {sessao.comprador.nome if sessao.comprador else sessao.numero_whatsapp} '
                 f'enviou comprovante via WhatsApp para parcela {parcela.numero_parcela} '
