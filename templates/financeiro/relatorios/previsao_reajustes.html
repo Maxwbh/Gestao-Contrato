@@ -8,6 +8,7 @@
     <div class="col">
       <h4 class="mb-0"><i class="fas fa-chart-line me-2 text-warning"></i>Previsão de Reajustes</h4>
       <small class="text-muted">Contratos com reajuste programado nos próximos {{ filtros.dias|default:60 }} dias</small>
+      {% if relatorio.data_geracao %}<small class="d-block text-muted" id="relatorio-gerado-em"><i class="fas fa-clock" aria-hidden="true"></i> Gerado em {{ relatorio.data_geracao|date:"d/m/Y" }} às {{ relatorio.data_geracao|date:"H:i" }}. A exportação usa os mesmos filtros desta tela.</small>{% endif %}
     </div>
     <div class="col-auto">
       <div class="btn-group">

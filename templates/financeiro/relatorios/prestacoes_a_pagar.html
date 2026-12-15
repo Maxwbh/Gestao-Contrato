@@ -10,14 +10,15 @@
     <div class="col">
       <h4 class="mb-0"><i class="fas fa-file-invoice-dollar me-2 text-primary"></i>Prestações a Pagar</h4>
       <small class="text-muted">Parcelas em aberto nos filtros selecionados</small>
+      {% if relatorio.data_geracao %}<small class="d-block text-muted" id="relatorio-gerado-em"><i class="fas fa-clock" aria-hidden="true"></i> Gerado em {{ relatorio.data_geracao|date:"d/m/Y" }} às {{ relatorio.data_geracao|date:"H:i" }}. A exportação usa os mesmos filtros desta tela.</small>{% endif %}
     </div>
     <div class="col-auto">
       <div class="btn-group" id="export-btns">
-        <a href="{% url 'financeiro:exportar_relatorio' 'prestacoes_a_pagar' %}?formato=csv{% if filtros.contrato_id %}&contrato={{ filtros.contrato_id }}{% endif %}{% if filtros.imobiliaria_id %}&imobiliaria={{ filtros.imobiliaria_id }}{% endif %}{% if filtros.data_inicio %}&data_inicio={{ filtros.data_inicio }}{% endif %}{% if filtros.data_fim %}&data_fim={{ filtros.data_fim }}{% endif %}"
+        <a href="{% url 'financeiro:exportar_relatorio' 'prestacoes_a_pagar' %}?formato=csv{% if filtros_qs %}&{{ filtros_qs }}{% endif %}"
            class="btn btn-sm btn-outline-secondary"><i class="fas fa-file-csv me-1"></i>CSV</a>
-        <a href="{% url 'financeiro:exportar_relatorio' 'prestacoes_a_pagar' %}?formato=xlsx{% if filtros.contrato_id %}&contrato={{ filtros.contrato_id }}{% endif %}{% if filtros.imobiliaria_id %}&imobiliaria={{ filtros.imobiliaria_id }}{% endif %}{% if filtros.data_inicio %}&data_inicio={{ filtros.data_inicio }}{% endif %}{% if filtros.data_fim %}&data_fim={{ filtros.data_fim }}{% endif %}"
+        <a href="{% url 'financeiro:exportar_relatorio' 'prestacoes_a_pagar' %}?formato=xlsx{% if filtros_qs %}&{{ filtros_qs }}{% endif %}"
            class="btn btn-sm btn-outline-success"><i class="fas fa-file-excel me-1"></i>Excel</a>
-        <a href="{% url 'financeiro:exportar_relatorio' 'prestacoes_a_pagar' %}?formato=pdf{% if filtros.contrato_id %}&contrato={{ filtros.contrato_id }}{% endif %}{% if filtros.imobiliaria_id %}&imobiliaria={{ filtros.imobiliaria_id }}{% endif %}{% if filtros.data_inicio %}&data_inicio={{ filtros.data_inicio }}{% endif %}{% if filtros.data_fim %}&data_fim={{ filtros.data_fim }}{% endif %}"
+        <a href="{% url 'financeiro:exportar_relatorio' 'prestacoes_a_pagar' %}?formato=pdf{% if filtros_qs %}&{{ filtros_qs }}{% endif %}"
            class="btn btn-sm btn-outline-danger"><i class="fas fa-file-pdf me-1"></i>PDF</a>
         <a href="{% url 'financeiro:exportar_relatorio_consolidado' %}?formato=xlsx{% if filtros.imobiliaria_id %}&imobiliaria={{ filtros.imobiliaria_id }}{% endif %}"
            class="btn btn-sm btn-outline-primary" title="Baixar Excel consolidado com todas as abas"><i class="fas fa-layer-group me-1"></i>Consolidado</a>
@@ -29,7 +30,7 @@
   <div class="card mb-3">
     <div class="card-body py-2">
       <form method="get" class="row g-2 align-items-end">
-        <div class="col-md-3">
+        <div class="col-md-2">
           <label class="form-label form-label-sm mb-0">Imobiliária</label>
           <select name="imobiliaria" class="form-select form-select-sm">
             <option value="">Todas</option>
@@ -38,13 +39,21 @@
             {% endfor %}
           </select>
         </div>
-        <div class="col-md-3">
+        <div class="col-md-2">
           <label class="form-label form-label-sm mb-0">Contrato</label>
           <select name="contrato" class="form-select form-select-sm">
             <option value="">Todos</option>
             {% for c in contratos %}
             <option value="{{ c.id }}" {% if filtros.contrato_id == c.id|stringformat:"s" %}selected{% endif %}>{{ c.numero_contrato }}</option>
             {% endfor %}
+          </select>
+        </div>
+        <div class="col-md-2">
+          <label class="form-label form-label-sm mb-0" for="f-status">Situação</label>
+          <select name="status" id="f-status" class="form-select form-select-sm">
+            <option value="">Todas em aberto</option>
+            <option value="vencidas" {% if filtros.status == 'vencidas' %}selected{% endif %}>Vencidas</option>
+            <option value="a_vencer" {% if filtros.status == 'a_vencer' %}selected{% endif %}>A vencer</option>
           </select>
         </div>
         <div class="col-md-2">
@@ -64,18 +73,24 @@
 
   <!-- Totalizadores -->
   {% if relatorio %}
-  {% with tot=relatorio.totalizadores %}
-  <div class="row g-2 mb-3">
+  {% with tot=relatorio.totalizador %}
+  <div class="row g-2 mb-2">
     <div class="col-6 col-md-3">
       <div class="card border-0 bg-primary text-white text-center py-2">
-        <div class="fs-5 fw-bold">{{ tot.total_parcelas }}</div>
+        <div class="fs-5 fw-bold" id="tot-parcelas">{{ tot.total_parcelas }}</div>
         <small>Parcelas</small>
       </div>
     </div>
     <div class="col-6 col-md-3">
       <div class="card border-0 bg-info text-white text-center py-2">
-        <div class="fs-5 fw-bold">{{ tot.valor_total|moeda }}</div>
-        <small>Valor Total</small>
+        <div class="fs-5 fw-bold" id="tot-principal">{{ tot.valor_principal|moeda }}</div>
+        <small>Valor das parcelas (sem encargos)</small>
+      </div>
+    </div>
+    <div class="col-12 col-md-6">
+      <div class="card border-0 bg-dark text-white text-center py-2">
+        <div class="fs-5 fw-bold" id="tot-total">{{ tot.valor_total|moeda }}</div>
+        <small>Total com juros e multa até hoje: {{ tot.valor_juros|moeda }} de juros, {{ tot.valor_multa|moeda }} de multa, {{ tot.valor_desconto|moeda }} de desconto</small>
       </div>
     </div>
     <div class="col-6 col-md-3">
@@ -91,6 +106,9 @@
       </div>
     </div>
   </div>
+  <p class="small text-muted mb-3">Como é calculado: valor da parcela = valor atual sem encargos (é o que o painel financeiro soma).
+    Total = valor atual + juros + multa − desconto, calculados até hoje e arredondados em centavos.
+    Vencidas e a vencer usam o total com encargos.</p>
   {% endwith %}
 
   <!-- Tabela -->

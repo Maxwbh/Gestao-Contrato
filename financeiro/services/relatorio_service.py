@@ -20,6 +20,11 @@ from django.utils import timezone
 logger = logging.getLogger(__name__)
 
 
+def _centavos(valor) -> Decimal:
+    from decimal import ROUND_HALF_UP
+    return Decimal(str(valor or 0)).quantize(Decimal('0.01'), rounding=ROUND_HALF_UP)
+
+
 class TipoRelatorio(Enum):
     """Tipos de relatório disponíveis"""
     PRESTACOES_A_PAGAR = 'prestacoes_a_pagar'
@@ -147,6 +152,10 @@ class RelatorioService:
         for parcela in queryset:
             # Calcular juros e multa atualizados
             juros, multa = parcela.calcular_juros_multa(hoje)
+            # HU-18: centavos (meio para cima), como aparecem na tela e na
+            # exportação; o total é a soma dos valores arredondados.
+            juros = _centavos(juros)
+            multa = _centavos(multa)
             dias_atraso = (hoje - parcela.data_vencimento).days if hoje > parcela.data_vencimento else 0
             valor_total = parcela.valor_atual + juros + multa - parcela.valor_desconto
 
@@ -382,23 +391,32 @@ class RelatorioService:
                 'data_proximo_reajuste': contrato.data_proximo_reajuste,
             })
 
-        # Calcular totalizadores
-        total_valor_contratos = sum(i['valor_total'] for i in itens)
-        total_pago = sum(i['total_pago'] for i in itens)
-        total_saldo = sum(i['saldo_devedor'] for i in itens)
-
         return {
             'tipo': TipoRelatorio.POSICAO_CONTRATOS.value,
             'data_geracao': timezone.now(),
             'filtros_aplicados': self._filtros_para_dict(filtro),
             'itens': itens,
-            'totalizadores': {
-                'total_contratos': len(itens),
-                'valor_total_contratos': total_valor_contratos,
-                'total_pago': total_pago,
-                'total_saldo_devedor': total_saldo,
-            },
+            'totalizadores': self.totalizar_posicao(itens),
             'quantidade_itens': len(itens),
+        }
+
+    @staticmethod
+    def totalizar_posicao(itens) -> Dict[str, Any]:
+        """Totais da posição de contratos (recalculados após filtros da tela)."""
+        return {
+            'total_contratos': len(itens),
+            'valor_total_contratos': sum((i['valor_total'] for i in itens), Decimal('0.00')),
+            'total_pago': sum((i['total_pago'] for i in itens), Decimal('0.00')),
+            'total_saldo_devedor': sum((i['saldo_devedor'] for i in itens), Decimal('0.00')),
+        }
+
+    @staticmethod
+    def totalizar_previsao(itens) -> Dict[str, Any]:
+        """Totais da previsão de reajustes (recalculados após filtros da tela)."""
+        return {
+            'total_contratos': len(itens),
+            'contratos_pendentes': sum(1 for i in itens if i['status_reajuste'] == 'PENDENTE'),
+            'contratos_bloqueados': sum(1 for i in itens if i['bloqueio_ativo']),
         }
 
     def gerar_relatorio_previsao_reajustes(
@@ -503,11 +521,7 @@ class RelatorioService:
             'data_geracao': timezone.now(),
             'dias_antecedencia': dias_antecedencia,
             'itens': itens,
-            'totalizadores': {
-                'total_contratos': len(itens),
-                'contratos_pendentes': sum(1 for i in itens if i['status_reajuste'] == 'PENDENTE'),
-                'contratos_bloqueados': sum(1 for i in itens if i['bloqueio_ativo']),
-            },
+            'totalizadores': self.totalizar_previsao(itens),
             'quantidade_itens': len(itens),
         }
 

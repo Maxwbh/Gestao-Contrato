@@ -35,6 +35,9 @@
                 </span>
             </div>
         </li>
+        <!-- HU-27: busca (telas, contratos, compradores, parcelas), favoritos e recentes no celular -->
+        <li><a href="#!" class="js-abrir-busca sidenav-close" aria-haspopup="dialog"><i class="fas fa-search left" aria-hidden="true"></i> Buscar, favoritos e recentes</a></li>
+        <li><div class="divider"></div></li>
         <!-- Financeiro · Cobrança do Mês (rotina) -->
         <li><span class="subheader menu-section-label">Cobrança do Mês</span></li>
         <li><a href="{% url 'financeiro:cobranca_hub' %}"><i class="fas fa-route left"></i> Cobrança do Mês</a></li>
@@ -49,6 +52,8 @@
         <li><a href="{% url 'financeiro:dashboard' %}"><i class="fas fa-chart-line left"></i> Dashboard Financeiro</a></li>
         <li><a href="{% url 'financeiro:listar_parcelas' %}"><i class="fas fa-list left"></i> Todas as Parcelas</a></li>
         <li><a href="{% url 'financeiro:parcelas_mes' %}"><i class="fas fa-calendar-alt left"></i> Parcelas do Mês</a></li>
+        <li><a href="{% url 'financeiro:listar_parcelas' %}?status_boleto=NAO_GERADO"><i class="fas fa-exclamation-circle left"></i> Boletos Pendentes</a></li>
+        <li><a href="{% url 'financeiro:listar_parcelas' %}?status_boleto=GERADO"><i class="fas fa-check-circle left"></i> Boletos Gerados</a></li>
         <li><a href="{% url 'financeiro:reajustes_pendentes' %}"><i class="fas fa-exclamation-triangle left"></i> Reajustes Pendentes</a></li>
         <li><a href="{% url 'financeiro:listar_reajustes' %}"><i class="fas fa-history left"></i> Histórico de Reajustes</a></li>
         <li><a href="{% url 'financeiro:relatorio_prestacoes_a_pagar' %}"><i class="fas fa-file-invoice left"></i> Relatórios Financeiros</a></li>
@@ -66,8 +71,9 @@
         <li><a href="{% url 'core:listar_imobiliarias' %}"><i class="fas fa-building left"></i> Imobiliárias</a></li>
         <li><a href="{% url 'core:listar_imoveis' %}"><i class="fas fa-home left"></i> Imóveis</a></li>
         <li><a href="{% url 'core:listar_compradores' %}"><i class="fas fa-user-tie left"></i> Compradores</a></li>
-        {% if user.is_staff or user.is_superuser or user.perfil.is_admin %}
+        {% if pode_gerenciar_usuarios %}
         <li><a href="{% url 'core:listar_usuarios' %}"><i class="fas fa-users left"></i> Usuários</a></li>
+        <li><a href="{% url 'core:listar_acessos' %}"><i class="fas fa-key left"></i> Acessos de Usuários</a></li>
         {% endif %}
         <li><div class="divider"></div></li>
         <!-- Notificações -->
@@ -80,8 +86,13 @@
         <li><a href="{% url 'notificacoes:listar_config_whatsapp' %}"><i class="fab fa-whatsapp left"></i> WhatsApp</a></li>
         {% if user.is_staff or user.is_superuser %}
         <li><div class="divider"></div></li>
-        <li><span class="subheader menu-section-label">Admin</span></li>
-        <li><a href="{% url 'core:listar_acessos' %}"><i class="fas fa-key left"></i> Acessos de Usuários</a></li>
+        <li><span class="subheader menu-section-label">Administração</span></li>
+        <li><a href="{% url 'core:configuracoes_sistema' %}"><i class="fas fa-sliders-h left"></i> Configurações do Sistema</a></li>
+        <li><a href="{% url 'core:ia_custos' %}"><i class="fas fa-robot left"></i> Custos de IA</a></li>
+        <li><a href="{% url 'core:ia_limites' %}"><i class="fas fa-shield-alt left"></i> Limites de IA</a></li>
+        <li><a href="{% url 'core:ia_tokens_config' %}"><i class="fas fa-sliders-h left"></i> Configuração de Tokens</a></li>
+        <li><a href="{% url 'core:ia_workflow_list' %}"><i class="fas fa-project-diagram left"></i> Workflow IA</a></li>
+        <li><a href="{% url 'core:auditoria_log' %}"><i class="fas fa-clipboard-list left"></i> Log de Auditoria</a></li>
         <li><a href="{% url 'core:pagina_dados_teste' %}"><i class="fas fa-database left"></i> Dados de Teste</a></li>
         <li><a href="/admin/"><i class="fas fa-tools left"></i> Django Admin</a></li>
         {% endif %}
@@ -120,6 +131,13 @@
                 <img src="{% static 'img/ms-simbolo-claro.svg' %}" alt="M&S do Brasil" height="28" style="vertical-align:middle;margin-right:8px;margin-top:-4px;">
                 <span class="hide-on-med-and-down">Gestão de Contratos</span>
             </a>
+
+            {% if user.is_authenticated %}
+            <!-- HU-27: busca no celular/tablet (no computador: Ctrl+K ou /) -->
+            <ul class="right hide-on-large-only">
+                <li><a href="#!" class="js-abrir-busca nav-busca-mobile" aria-haspopup="dialog" aria-label="Buscar tela, contrato, comprador ou parcela"><i class="fas fa-search" aria-hidden="true"></i></a></li>
+            </ul>
+            {% endif %}
 
             <!-- Desktop nav links -->
             <ul class="right hide-on-med-and-down">
@@ -231,8 +249,9 @@
         <li><a href="{% url 'core:listar_imoveis' %}"><i class="fas fa-home"></i> Imóveis</a></li>
         <li><span class="dropdown-header-item"><i class="fas fa-users"></i> Pessoas</span></li>
         <li><a href="{% url 'core:listar_compradores' %}"><i class="fas fa-user-tie"></i> Compradores</a></li>
-        {% if user.is_staff or user.is_superuser or user.perfil.is_admin %}
+        {% if pode_gerenciar_usuarios %}
         <li><a href="{% url 'core:listar_usuarios' %}"><i class="fas fa-user-shield"></i> Usuários</a></li>
+        <li><a href="{% url 'core:listar_acessos' %}"><i class="fas fa-key"></i> Acessos de Usuários</a></li>
         {% endif %}
     </ul>
 
@@ -256,7 +275,6 @@
         <li class="divider" tabindex="-1"></li>
         <li><span class="dropdown-header-item"><i class="fas fa-cog"></i> Administração</span></li>
         <li><a href="{% url 'core:configuracoes_sistema' %}"><i class="fas fa-sliders-h"></i> Configurações do Sistema</a></li>
-        <li><a href="{% url 'core:listar_acessos' %}"><i class="fas fa-key"></i> Acessos de Usuários</a></li>
         <li><a href="{% url 'core:ia_custos' %}"><i class="fas fa-robot"></i> Custos de IA</a></li>
         <li><a href="{% url 'core:ia_limites' %}"><i class="fas fa-shield-alt"></i> Limites de IA</a></li>
         <li><a href="{% url 'core:ia_tokens_config' %}"><i class="fas fa-sliders-h"></i> Configuração de Tokens</a></li>
@@ -801,62 +819,133 @@
     </script>
     {% endif %}
 
-    <!-- U-06: Modal de Busca Global -->
-    <div id="busca-global-overlay" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:9000;align-items:flex-start;justify-content:center;padding-top:80px;">
-        <div style="background:#fff;border-radius:12px;width:min(600px,92vw);box-shadow:0 20px 60px rgba(0,0,0,.3);overflow:hidden;">
-            <!-- Input -->
-            <div style="display:flex;align-items:center;padding:12px 16px;border-bottom:1px solid #f0f0f0;gap:10px;">
-                <i class="fas fa-search" style="color:#9e9e9e;font-size:1rem;"></i>
-                <input id="busca-input" type="text" placeholder="Buscar contrato, comprador, imóvel…"
-                       autocomplete="off"
-                       style="flex:1;border:none;outline:none;font-size:1rem;color:#212121;">
-                <kbd style="font-size:.72rem;color:#9e9e9e;background:#F4F7FC;border:1px solid #DDE5F2;border-radius:4px;padding:2px 6px;">Esc</kbd>
+    <!-- U-06 / HU-27: Busca global — telas do menu, contratos, compradores, parcelas e imóveis.
+         Sem texto digitado, mostra favoritos, recentes (guardados só neste navegador) e atalhos do perfil. -->
+    <style>
+        #busca-global-overlay { display:none; position:fixed; inset:0; background:rgba(0,0,0,.5); z-index:9000;
+            align-items:flex-start; justify-content:center; padding:min(80px,8vh) 8px 8px; }
+        .busca-caixa { background:#fff; border-radius:12px; width:min(600px,100%); max-height:calc(100vh - 16px);
+            display:flex; flex-direction:column; box-shadow:0 20px 60px rgba(0,0,0,.3); overflow:hidden; }
+        .busca-topo { display:flex; align-items:center; padding:8px 8px 8px 16px; border-bottom:1px solid #f0f0f0; gap:8px; }
+        .busca-topo input { flex:1; min-width:0; border:none !important; box-shadow:none !important; outline:none;
+            font-size:1rem; color:#212121; margin:0 !important; height:44px !important; }
+        .busca-fechar { min-width:44px; min-height:44px; border:none; background:transparent; color:#5F6C88; border-radius:8px; }
+        .busca-fechar:focus-visible, .busca-item:focus-visible, .busca-fav:focus-visible {
+            outline:3px solid #1D4ED8; outline-offset:-3px; }
+        #busca-results { overflow-y:auto; max-height:min(420px, calc(100vh - 180px)); }
+        .busca-secao { padding:8px 16px 2px; font-size:.7rem; font-weight:700; color:#5F6C88; text-transform:uppercase;
+            letter-spacing:.8px; background:#fafafa; margin:0; }
+        .busca-linha { display:flex; align-items:stretch; border-bottom:1px solid #fafafa; }
+        .busca-item { flex:1; min-width:0; display:flex; align-items:center; gap:12px; padding:8px 16px; min-height:48px;
+            color:inherit; text-decoration:none; }
+        .busca-item:hover, .busca-item.ativo { background:#E8EEFC; }
+        .busca-item .bi-titulo { font-weight:600; font-size:.875rem; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+        .busca-item .bi-sub { font-size:.75rem; color:#5F6C88; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+        .busca-item .bi-status { font-size:.68rem; padding:2px 7px; background:#F4F7FC; border-radius:10px; color:#35425E; margin-left:6px; }
+        .busca-fav { min-width:44px; border:none; background:transparent; color:#93370D; }
+        .busca-vazio { padding:24px 16px; text-align:center; color:#5F6C88; font-size:.875rem; }
+        .busca-rodape { padding:8px 16px; border-top:1px solid #f0f0f0; display:flex; flex-wrap:wrap; gap:8px 16px; font-size:.72rem; color:#5F6C88; }
+        .busca-rodape kbd { background:#F4F7FC; border:1px solid #DDE5F2; border-radius:3px; padding:1px 5px; color:#35425E; }
+        .busca-sr { position:absolute; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden; clip:rect(0,0,0,0); border:0; }
+        @media (max-width: 600px) { .busca-rodape .so-teclado { display:none; } }
+        body.dark-mode .busca-caixa { background:#111A33; color:#E6ECF8; }
+        body.dark-mode .busca-topo input { color:#E6ECF8; background:transparent; }
+        body.dark-mode .busca-secao { background:#0B1533; color:#A9B6D3; }
+        body.dark-mode .busca-item:hover, body.dark-mode .busca-item.ativo { background:#1B2A52; }
+        body.dark-mode .busca-item .bi-sub, body.dark-mode .busca-vazio, body.dark-mode .busca-rodape { color:#A9B6D3; }
+        body.dark-mode .busca-fav { color:#FDB022; }
+    </style>
+    <div id="busca-global-overlay" role="dialog" aria-modal="true" aria-labelledby="busca-titulo">
+        <div class="busca-caixa">
+            <h2 id="busca-titulo" class="busca-sr">Buscar no sistema</h2>
+            <div class="busca-topo">
+                <i class="fas fa-search" style="color:#5F6C88;" aria-hidden="true"></i>
+                <label for="busca-input" class="busca-sr">Buscar tela, contrato, comprador, parcela ou imóvel</label>
+                <input id="busca-input" type="search" enterkeyhint="search" autocomplete="off"
+                       placeholder="Tela, contrato, comprador, parcela…" aria-describedby="busca-dica">
+                <button type="button" class="busca-fechar" id="busca-fechar" aria-label="Fechar a busca"><i class="fas fa-times" aria-hidden="true"></i></button>
             </div>
-            <!-- Results -->
-            <div id="busca-results" style="max-height:400px;overflow-y:auto;">
-                <div id="busca-placeholder" style="padding:32px;text-align:center;color:#9e9e9e;">
-                    <i class="fas fa-search" style="font-size:2rem;opacity:.3;margin-bottom:8px;display:block;"></i>
-                    Digite para buscar
-                </div>
-            </div>
-            <div style="padding:8px 16px;border-top:1px solid #f0f0f0;display:flex;gap:16px;font-size:.72rem;color:#9e9e9e;">
-                <span><kbd style="background:#F4F7FC;border:1px solid #DDE5F2;border-radius:3px;padding:1px 5px;">↑↓</kbd> navegar</span>
-                <span><kbd style="background:#F4F7FC;border:1px solid #DDE5F2;border-radius:3px;padding:1px 5px;">Enter</kbd> abrir</span>
-                <span><kbd style="background:#F4F7FC;border:1px solid #DDE5F2;border-radius:3px;padding:1px 5px;">Esc</kbd> fechar</span>
+            <div id="busca-status" class="busca-sr" aria-live="polite"></div>
+            <div id="busca-results"></div>
+            <div class="busca-rodape" id="busca-dica">
+                <span>Parcela: nº do contrato/nº da parcela (ex.: 1024/5) ou nosso número</span>
+                <span class="so-teclado"><kbd>↑↓</kbd> navegar · <kbd>Enter</kbd> abrir · <kbd>Esc</kbd> fechar · <kbd>Ctrl</kbd>+<kbd>K</kbd> ou <kbd>/</kbd> abre</span>
             </div>
         </div>
     </div>
+    {% if user.is_authenticated %}{{ nav_atalhos|json_script:"busca-atalhos" }}{% endif %}
     <script>
     (function() {
         var overlay   = document.getElementById('busca-global-overlay');
         var input     = document.getElementById('busca-input');
         var results   = document.getElementById('busca-results');
-        var placeholder = document.getElementById('busca-placeholder');
+        var statusEl  = document.getElementById('busca-status');
         var searchUrl = '{% url "core:api_busca_global" %}';
         var debounceT = null;
         var activeIdx = -1;
+        var ultimoFoco = null;
 
-        var ICONS = {contrato:'description', comprador:'person', imovel:'home'};
-        var COLORS = {contrato:'#1D4ED8', comprador:'#047857', imovel:'#6a1b9a'};
+        var ICONS  = {tela:'fa-compass', contrato:'fa-file-contract', comprador:'fa-user', imovel:'fa-home', parcela:'fa-receipt'};
+        var COLORS = {tela:'#1E40AF', contrato:'#1D4ED8', comprador:'#047857', imovel:'#6a1b9a', parcela:'#93370D'};
+        var ROTULOS = {tela:'Telas', contrato:'Contratos', comprador:'Compradores', imovel:'Imóveis', parcela:'Parcelas'};
+        // Favoritos e recentes ficam só neste navegador, por usuário (sem dado novo no servidor).
+        var UID = '{{ user.pk|default:"anon" }}';
+        var K_FAV = 'gc_nav_fav_' + UID, K_REC = 'gc_nav_rec_' + UID;
+        var GUARDAVEIS = {tela:1, contrato:1, parcela:1};
+
+        function ler(k) { try { return JSON.parse(localStorage.getItem(k) || '[]') || []; } catch (e) { return []; } }
+        function gravar(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+        function limpo(item) { return {url: item.url, titulo: item.titulo, tipo: item.tipo || 'tela'}; }
+        function ehFavorito(url) { return ler(K_FAV).some(function(f){ return f.url === url; }); }
+        function alternarFavorito(item) {
+            var favs = ler(K_FAV);
+            var i = favs.findIndex(function(f){ return f.url === item.url; });
+            if (i >= 0) favs.splice(i, 1); else favs.unshift(limpo(item));
+            gravar(K_FAV, favs.slice(0, 12));
+        }
+        function registrarRecente(item) {
+            if (!item || !item.url || !GUARDAVEIS[item.tipo || 'tela']) return;
+            var rec = ler(K_REC).filter(function(r){ return r.url !== item.url; });
+            rec.unshift(limpo(item));
+            gravar(K_REC, rec.slice(0, 8));
+        }
+        window.gcNavRegistrarRecente = registrarRecente;
+
+        function atalhos() {
+            var el = document.getElementById('busca-atalhos');
+            try { return el ? JSON.parse(el.textContent) : []; } catch (e) { return []; }
+        }
 
         function open() {
+            ultimoFoco = document.activeElement;
             overlay.style.display = 'flex';
             input.value = '';
-            results.innerHTML = '';
-            results.appendChild(placeholder);
-            placeholder.style.display = '';
-            activeIdx = -1;
+            mostrarInicio();
             setTimeout(function(){ input.focus(); }, 50);
         }
         function close() {
             overlay.style.display = 'none';
             input.value = '';
+            if (ultimoFoco && ultimoFoco.focus) ultimoFoco.focus();
         }
+        window.gcAbrirBusca = open;
 
-        // Botão de busca removido do menu (busca é por tela). Guarda defensiva:
-        var _gsb = document.getElementById('global-search-btn');
-        if (_gsb) _gsb.addEventListener('click', function(e){
-            e.preventDefault(); open();
+        document.querySelectorAll('.js-abrir-busca').forEach(function(el) {
+            el.addEventListener('click', function(e) { e.preventDefault(); open(); });
+        });
+        document.getElementById('busca-fechar').addEventListener('click', close);
+
+        // Itens do menu (computador e celular) também entram nos recentes.
+        document.querySelectorAll('#mobile-sidenav a[href^="/"], .app-dropdown a[href^="/"]').forEach(function(a) {
+            a.addEventListener('click', function() {
+                registrarRecente({url: a.getAttribute('href'), titulo: a.textContent.trim(), tipo: 'tela'});
+            });
+        });
+        // Sair limpa favoritos e recentes deste navegador.
+        document.querySelectorAll('a[href="{% url "accounts:logout" %}"]').forEach(function(a) {
+            a.addEventListener('click', function() {
+                try { localStorage.removeItem(K_FAV); localStorage.removeItem(K_REC); } catch (e) {}
+            });
         });
 
         document.addEventListener('keydown', function(e) {
@@ -884,11 +973,9 @@
                 e.preventDefault();
                 activeIdx = Math.max(activeIdx - 1, 0);
                 setActive(items);
-            } else if (e.key === 'Enter') {
-                if (activeIdx >= 0 && items[activeIdx]) {
-                    var url = items[activeIdx].getAttribute('data-url');
-                    if (url) window.location.href = url;
-                }
+            } else if (e.key === 'Enter' && document.activeElement === input) {
+                var alvo = items[activeIdx >= 0 ? activeIdx : 0];
+                if (alvo) { e.preventDefault(); alvo.click(); }
             }
         });
 
@@ -897,70 +984,97 @@
         });
 
         function setActive(items) {
-            items.forEach(function(el, i) {
-                el.style.background = i === activeIdx ? '#E8EEFC' : '';
-            });
-            if (items[activeIdx]) {
-                items[activeIdx].scrollIntoView({block:'nearest'});
-            }
+            items.forEach(function(el, i) { el.classList.toggle('ativo', i === activeIdx); });
+            if (items[activeIdx]) items[activeIdx].scrollIntoView({block:'nearest'});
         }
 
         input.addEventListener('input', function() {
             clearTimeout(debounceT);
             var q = input.value.trim();
-            if (q.length < 2) {
-                results.innerHTML = '';
-                results.appendChild(placeholder);
-                placeholder.style.display = '';
-                activeIdx = -1;
-                return;
-            }
-            placeholder.style.display = 'none';
-            results.innerHTML = '<div style="padding:20px;text-align:center;color:#9e9e9e;"><i class="fas fa-spinner fa-spin"></i></div>';
+            if (q.length < 2) { mostrarInicio(); return; }
+            results.innerHTML = '<div class="busca-vazio"><i class="fas fa-spinner fa-spin" aria-hidden="true"></i> Buscando…</div>';
             debounceT = setTimeout(function() {
-                fetch(searchUrl + '?q=' + encodeURIComponent(q))
-                    .then(function(r){ return r.json(); })
-                    .then(function(data) {
-                        renderResults(data.results, q);
-                    })
+                fetch(searchUrl + '?q=' + encodeURIComponent(q), {credentials: 'same-origin'})
+                    .then(function(r){ if (!r.ok) throw new Error(r.status); return r.json(); })
+                    .then(function(data) { renderResults(data.results, q); })
                     .catch(function() {
-                        results.innerHTML = '<div style="padding:20px;text-align:center;color:#B42318;">Erro na busca</div>';
+                        results.innerHTML = '<div class="busca-vazio" style="color:#B42318;">Não foi possível buscar agora. Tente de novo em instantes.</div>';
+                        statusEl.textContent = 'Erro na busca.';
                     });
             }, 220);
         });
 
-        function renderResults(items, q) {
-            activeIdx = -1;
-            if (!items || !items.length) {
-                results.innerHTML = '<div style="padding:32px;text-align:center;color:#9e9e9e;"><i class="fas fa-search" style="display:block;font-size:2rem;opacity:.3;margin-bottom:8px;"></i>Nenhum resultado para <strong>' + escHtml(q) + '</strong></div>';
-                return;
+        function linhaHtml(item, idx, q) {
+            var tipo = item.tipo || 'tela';
+            var icone = item.icone || ICONS[tipo] || 'fa-search';
+            var status = item.status ? '<span class="bi-status">' + escHtml(item.status) + '</span>' : '';
+            var html = '<div class="busca-linha">'
+                + '<a class="busca-item" href="' + escHtml(item.url) + '" data-idx="' + idx + '">'
+                + '<i class="fas ' + escHtml(icone) + '" style="color:' + (COLORS[tipo] || '#5F6C88') + ';width:18px;text-align:center;" aria-hidden="true"></i>'
+                + '<span style="flex:1;min-width:0;"><span class="bi-titulo" style="display:block;">' + (q ? highlightQ(item.titulo, q) : escHtml(item.titulo)) + status + '</span>'
+                + (item.subtitulo ? '<span class="bi-sub" style="display:block;">' + escHtml(item.subtitulo) + '</span>' : '')
+                + '</span></a>';
+            if (GUARDAVEIS[tipo]) {
+                var fav = ehFavorito(item.url);
+                html += '<button type="button" class="busca-fav" data-idx="' + idx + '" aria-pressed="' + fav + '"'
+                    + ' aria-label="' + (fav ? 'Remover dos favoritos: ' : 'Adicionar aos favoritos: ') + escHtml(item.titulo) + '">'
+                    + '<i class="' + (fav ? 'fas' : 'far') + ' fa-star" aria-hidden="true"></i></button>';
             }
-            var html = '';
-            var lastTipo = null;
-            items.forEach(function(item, idx) {
-                if (item.tipo !== lastTipo) {
-                    var label = {contrato:'Contratos', comprador:'Compradores', imovel:'Imóveis'}[item.tipo] || item.tipo;
-                    html += '<div style="padding:6px 16px 2px;font-size:.7rem;font-weight:700;color:#9e9e9e;text-transform:uppercase;letter-spacing:.8px;background:#fafafa;">' + label + '</div>';
-                    lastTipo = item.tipo;
-                }
-                var color = COLORS[item.tipo] || '#616161';
-                var statusHtml = item.status ? '<span style="font-size:.68rem;padding:2px 7px;background:#F4F7FC;border-radius:10px;color:#5F6C88;margin-left:6px;">' + escHtml(item.status) + '</span>' : '';
-                html += '<div class="busca-item" data-url="' + escHtml(item.url) + '" data-idx="' + idx + '"'
-                    + ' style="display:flex;align-items:center;padding:10px 16px;cursor:pointer;gap:12px;border-bottom:1px solid #fafafa;"'
-                    + ' onclick="window.location.href=\'' + escHtml(item.url) + '\'"'
-                    + ' onmouseenter="this.style.background=\'#E8EEFC\'" onmouseleave="this.style.background=\'\'">'
-                    + '<span class="material-icons" style="color:' + color + ';font-size:1.1rem;">' + (ICONS[item.tipo]||'search') + '</span>'
-                    + '<div style="flex:1;min-width:0;">'
-                    +   '<div style="font-weight:600;font-size:.875rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">' + highlightQ(item.titulo, q) + statusHtml + '</div>'
-                    +   (item.subtitulo ? '<div style="font-size:.75rem;color:#5F6C88;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">' + escHtml(item.subtitulo) + '</div>' : '')
-                    + '</div>'
-                    + '</div>';
+            return html + '</div>';
+        }
+
+        function montar(secoes, q) {
+            activeIdx = -1;
+            var lista = [], html = '';
+            secoes.forEach(function(sec) {
+                if (!sec.itens.length) return;
+                html += '<h3 class="busca-secao">' + escHtml(sec.titulo) + '</h3>';
+                sec.itens.forEach(function(item) { html += linhaHtml(item, lista.length, q); lista.push(item); });
             });
             results.innerHTML = html;
+            results.querySelectorAll('.busca-item').forEach(function(a) {
+                a.addEventListener('click', function() { registrarRecente(lista[+a.dataset.idx]); });
+            });
+            results.querySelectorAll('.busca-fav').forEach(function(b) {
+                b.addEventListener('click', function() {
+                    alternarFavorito(lista[+b.dataset.idx]);
+                    var fav = ehFavorito(lista[+b.dataset.idx].url);
+                    b.setAttribute('aria-pressed', fav);
+                    b.setAttribute('aria-label', (fav ? 'Remover dos favoritos: ' : 'Adicionar aos favoritos: ') + lista[+b.dataset.idx].titulo);
+                    b.innerHTML = '<i class="' + (fav ? 'fas' : 'far') + ' fa-star" aria-hidden="true"></i>';
+                    statusEl.textContent = fav ? 'Adicionado aos favoritos.' : 'Removido dos favoritos.';
+                });
+            });
+            return lista.length;
+        }
+
+        function mostrarInicio() {
+            var n = montar([
+                {titulo: 'Favoritos', itens: ler(K_FAV)},
+                {titulo: 'Recentes', itens: ler(K_REC)},
+                {titulo: 'Atalhos do seu perfil', itens: atalhos()},
+            ], '');
+            if (!n) results.innerHTML = '<div class="busca-vazio">Digite ao menos 2 letras para buscar.</div>';
+            statusEl.textContent = '';
+        }
+
+        function renderResults(items, q) {
+            if (!items || !items.length) {
+                results.innerHTML = '<div class="busca-vazio"><i class="fas fa-search" style="display:block;font-size:2rem;opacity:.3;margin-bottom:8px;" aria-hidden="true"></i>Nenhum resultado para <strong>' + escHtml(q) + '</strong>. Tente o nome da tela, o nº do contrato ou o nome do comprador.</div>';
+                statusEl.textContent = 'Nenhum resultado.';
+                return;
+            }
+            var porTipo = {}, ordem = [];
+            items.forEach(function(it) {
+                if (!porTipo[it.tipo]) { porTipo[it.tipo] = []; ordem.push(it.tipo); }
+                porTipo[it.tipo].push(it);
+            });
+            montar(ordem.map(function(t){ return {titulo: ROTULOS[t] || t, itens: porTipo[t]}; }), q);
+            statusEl.textContent = items.length + ' resultado(s).';
         }
 
         function escHtml(s) {
-            return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+            return String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
         }
         function highlightQ(text, q) {
             var escaped = escHtml(text);
