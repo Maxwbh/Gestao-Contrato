@@ -55,6 +55,10 @@
 
 ## Bugs encontrados, por gravidade
 
+**Em andamento (UX entrega 4):** o bug está no caminho da entrega 4 da Revisão de UX (Comunicação e autonomia), registrada nas HUs 13, 18, 19, 20, 21, 22 e 27. A entrega é uma proposta de experiência de uso, sem mudança de regra de negócio; o bug só passa a "Corrigido" com a correção entregue em `hml`. Os bugs 21, 33 e 35, das mesmas HUs, seguem pendentes porque dependem de decisão funcional (origem dos dias da régua, prazo dos links públicos e CPF repetido entre imobiliárias).
+
+**Bug 42 (HU-18) e item da HU-27 do bug 50:** Em andamento (UX entrega 4). As linhas da tabela mantêm a marcação atual até a integração com as entregas 2 e 3 da Revisão de UX, que alteram a linha 43 e a própria linha 50; na integração, a linha 42 passa a "Em andamento (UX entrega 4)", e a linha 50 passa a indicar o item da HU-27 como "Em andamento (UX entrega 4)".
+
 A coluna **Correção** indica:
 - **Em andamento (Dxx):** o bug está no caminho de uma decisão D01–D19 e entra no mesmo PR;
 - **Pendente:** nenhuma correção prevista ainda;
@@ -90,8 +94,8 @@ O detalhe e a evidência (`arquivo:linha`) de cada bug estão na seção da resp
 | 16 | 03 | Erro 409/CIP não grava a conta, a fila de reprocessamento nunca age e o operador emite de novo | Pendente |
 | 17 | 12 | A troca de titular é feita editando o comprador do contrato, sem histórico; pagamentos antigos passam a aparecer como do novo comprador | Pendente |
 | 18 | 17 | Na renegociação só de valor, juros e multa voltam no pagamento e na tarefa diária; o boleto fica com valor e vencimento antigos | Pendente |
-| 19 | 19 | O aviso interno de comprovante vai para o WhatsApp do próprio comprador, o comprovante some da fila e o arquivo não é gravado | Pendente |
-| 20 | 20, 21 | Contrato cancelado continua sendo cobrado por e-mail e aparece como atrasado no portal, com 2ª via | Pendente |
+| 19 | 19 | O aviso interno de comprovante vai para o WhatsApp do próprio comprador, o comprovante some da fila e o arquivo não é gravado | Em andamento (UX entrega 4) |
+| 20 | 20, 21 | Contrato cancelado continua sendo cobrado por e-mail e aparece como atrasado no portal, com 2ª via | Em andamento (UX entrega 4) |
 | 21 | 20 | Os dias de aviso e de inadimplência editados na tela não têm efeito, porque o envio lê `settings` | Pendente |
 | 22 | 16 | Reprocessar retorno com ERRO não refaz os itens que falharam e marca PROCESSADO | Pendente |
 | 23 | 23 | Reimportar um `.ret` antigo rejeita de novo um boleto já reincluído (sem deduplicação entre arquivos) | Pendente |
@@ -105,7 +109,7 @@ O detalhe e a evidência (`arquivo:linha`) de cada bug estão na seção da resp
 | 31 | 15 | API oficial indisponível é informada como "já estão atualizados" | Em andamento (D14) |
 | 32 | 12 | A data de referência da cessão é ignorada no saldo (CT-03) | Pendente |
 | 33 | 13 | Só a geração individual renova o token público e aplica os 90 dias; nas outras origens o link fica permanente | Pendente |
-| 34 | 19 | Pedir atendente não pausa o bot nem evita solicitação repetida | Pendente |
+| 34 | 19 | Pedir atendente não pausa o bot nem evita solicitação repetida | Em andamento (UX entrega 4) |
 | 35 | 21 | CPF repetido em dois cadastros faz o portal mostrar só os contratos de um deles | Pendente |
 | 36 | 09 | O recibo padrão de antecipação mistura operações diferentes | Pendente |
 | 37 | 10 | A opção de simulação do OFX não simula (só lê o arquivo) | Em andamento (D04/D05) |
