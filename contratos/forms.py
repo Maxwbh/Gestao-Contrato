@@ -11,6 +11,7 @@ from crispy_forms.layout import Layout, Field, Row, Column, HTML
 from decimal import Decimal
 from .models import Contrato, IndiceReajuste
 from core.models import Imovel, Comprador, Imobiliaria
+from core.forms import CompradorForm
 
 
 def _compradores_do_form(user, instance=None):
@@ -812,6 +813,18 @@ class TabelaJurosForm(forms.Form):
         if inicio and fim and fim < inicio:
             raise forms.ValidationError('Ciclo Fim deve ser maior ou igual ao Ciclo Início.')
         return cleaned_data
+
+
+class CompradorRapidoForm(CompradorForm):
+    """
+    HU-01: cadastro rápido do comprador dentro do assistente do contrato.
+    Só identificação e contato; o restante é completado depois no cadastro.
+    Mantém as regras do cadastro completo (CPF/CNPJ obrigatório e vínculo
+    com a imobiliária do operador — D17).
+    """
+
+    class Meta(CompradorForm.Meta):
+        fields = ['tipo_pessoa', 'nome', 'cpf', 'cnpj', 'celular', 'email']
 
 
 class IntermediariaPadraoForm(forms.Form):

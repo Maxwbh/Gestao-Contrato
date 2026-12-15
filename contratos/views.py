@@ -1727,17 +1727,82 @@ def _quer_previa(data):
     return str(data.get('previa', '')).lower() in ('true', '1', 'on')
 
 
-def _resposta_previa(recalculo):
+def _resposta_previa(recalculo, impacto=None):
     """
     Resposta JSON da prévia do recálculo das parcelas (nada foi gravado).
     `recalcula` é False quando o contrato não reduz o PMT pelas intermediárias.
+    `impacto` (HU-14): efeito na prestação mensal e no saldo, para a tela.
     """
     return JsonResponse({
         'sucesso': True,
         'previa': True,
         'recalcula': recalculo is not None,
         'recalculo': recalculo,
+        'impacto': impacto,
     })
+
+
+def _soma_intermediarias(contrato):
+    return contrato.intermediarias.aggregate(total=Sum('valor'))['total'] or Decimal('0')
+
+
+def _impacto_reforcos(contrato, soma_antes, recalculo):
+    """
+    HU-14: efeito da inclusão, alteração ou exclusão de parcelas adicionais
+    (intermediárias) na prestação mensal e no saldo, com os valores do mesmo
+    recálculo que será gravado (`_recalcular_se_necessario`). Chamado dentro
+    da transação da prévia, depois da mudança e antes do rollback.
+    """
+    from core.templatetags.format_filters import moeda
+    from financeiro.models import TipoParcela
+
+    soma_depois = _soma_intermediarias(contrato)
+    reduz = bool(contrato.intermediarias_reduzem_pmt)
+    financiado = contrato.valor_financiado
+
+    def base(soma):
+        return max(financiado - soma, Decimal('0.01')) if reduz else financiado
+
+    numero = antes = depois = None
+    if recalculo:
+        for p in recalculo['parcelas']:
+            if p['situacao'] in (Contrato.RECALC_ABERTA, Contrato.RECALC_REAJUSTADA):
+                numero = p['numero_parcela']
+                antes, depois = Decimal(p['valor_atual']), Decimal(p['valor_novo'])
+                break
+    else:
+        proxima = contrato.parcelas.filter(
+            tipo_parcela=TipoParcela.NORMAL, pago=False
+        ).order_by('numero_parcela').first()
+        if proxima:
+            numero, antes, depois = proxima.numero_parcela, proxima.valor_atual, proxima.valor_atual
+
+    if antes is None:
+        efeito = 'sem_parcela'
+    elif depois < antes:
+        efeito = 'diminui'
+    elif depois > antes:
+        efeito = 'aumenta'
+    else:
+        efeito = 'igual'
+
+    def par(valor):
+        return (str(valor), moeda(valor)) if valor is not None else (None, None)
+
+    impacto = {
+        'reduzem_pmt': reduz,
+        'efeito_prestacao': efeito,
+        'parcela_referencia': numero,
+        'parcelas_alteradas': recalculo['qtd_alteradas'] if recalculo else 0,
+    }
+    for nome, valor in (
+        ('valor_financiado', financiado),
+        ('reforcos_antes', soma_antes), ('reforcos_depois', soma_depois),
+        ('base_prestacoes_antes', base(soma_antes)), ('base_prestacoes_depois', base(soma_depois)),
+        ('prestacao_antes', antes), ('prestacao_depois', depois),
+    ):
+        impacto[nome], impacto[f'{nome}_fmt'] = par(valor)
+    return impacto
 
 
 def _mensagem_recalculo(mensagem, recalculo):
@@ -1775,12 +1840,23 @@ def criar_intermediaria(request, contrato_hid):
     try:
         data = json.loads(request.body) if request.content_type == 'application/json' else request.POST
 
+        # HU-14: reforço único (padrão) ou série — anual (12), semestral (6)
+        # ou outro intervalo — a partir do mês informado.
+        mes_inicial = int(data.get('mes_vencimento', 12))
+        valor = Decimal(str(data.get('valor', 0)))
+        intervalo = int(data.get('intervalo_meses') or 0)
+        ocorrencias = int(data.get('ocorrencias') or 1) if intervalo > 0 else 1
+        if ocorrencias < 1:
+            return JsonResponse({'sucesso': False, 'erro': 'Informe ao menos 1 ocorrência.'}, status=400)
+        meses = [mes_inicial + i * intervalo for i in range(ocorrencias)]
+
         # Validar quantidade máxima de intermediárias
         qtd_atual = contrato.intermediarias.count() if hasattr(contrato, 'intermediarias') else 0
-        if qtd_atual >= 30:  # Limite absoluto
+        if qtd_atual + len(meses) > 30:  # Limite absoluto
             return JsonResponse({
                 'sucesso': False,
                 'erro': 'Limite máximo de 30 prestações intermediárias atingido'
+                        + (f' (o contrato já tem {qtd_atual}).' if qtd_atual else '')
             }, status=400)
 
         # Determinar próximo número sequencial
@@ -1788,16 +1864,21 @@ def criar_intermediaria(request, contrato_hid):
             max_seq=models.Max('numero_sequencial')
         )['max_seq'] or 0
         proximo_numero = ultimo_numero + 1
+        soma_antes = _soma_intermediarias(contrato)
 
         with transaction.atomic():
-            # Criar a intermediária
-            intermediaria = PrestacaoIntermediaria.objects.create(
-                contrato=contrato,
-                numero_sequencial=proximo_numero,
-                mes_vencimento=int(data.get('mes_vencimento', 12)),
-                valor=Decimal(str(data.get('valor', 0))),
-                observacoes=data.get('observacoes', '')
-            )
+            # Criar a(s) intermediária(s)
+            criadas = [
+                PrestacaoIntermediaria.objects.create(
+                    contrato=contrato,
+                    numero_sequencial=proximo_numero + i,
+                    mes_vencimento=mes,
+                    valor=valor,
+                    observacoes=data.get('observacoes', '')
+                )
+                for i, mes in enumerate(meses)
+            ]
+            intermediaria = criadas[0]
 
             # HU-14 RN-02: soma das intermediárias ≤ 80% do valor financiado
             validacao = contrato.validar_soma_intermediarias()
@@ -1808,18 +1889,24 @@ def criar_intermediaria(request, contrato_hid):
             # HU-14 / D15: prévia — calcula o recálculo e desfaz tudo
             if _quer_previa(data):
                 recalculo = _recalcular_se_necessario(contrato, previa=True)
+                impacto = _impacto_reforcos(contrato, soma_antes, recalculo)
                 transaction.set_rollback(True)
-                return _resposta_previa(recalculo)
+                return _resposta_previa(recalculo, impacto)
 
             # Recalcular PMT das parcelas se a flag intermediarias_reduzem_pmt estiver ativa
             recalculo = _recalcular_se_necessario(contrato)
 
+        if len(criadas) == 1:
+            mensagem = f'Prestação intermediária #{proximo_numero} criada com sucesso'
+        else:
+            mensagem = (f'{len(criadas)} prestações intermediárias criadas com sucesso '
+                        f'(#{proximo_numero} a #{criadas[-1].numero_sequencial})')
         return JsonResponse({
             'sucesso': True,
-            'mensagem': _mensagem_recalculo(
-                f'Prestação intermediária #{proximo_numero} criada com sucesso', recalculo),
+            'mensagem': _mensagem_recalculo(mensagem, recalculo),
             'intermediaria_id': intermediaria.id,
             'numero_sequencial': intermediaria.numero_sequencial,
+            'quantidade_criada': len(criadas),
             'recalculo': recalculo,
         })
 
@@ -1842,6 +1929,7 @@ def criar_intermediaria(request, contrato_hid):
 @require_http_methods(["POST"])
 def atualizar_intermediaria(request, hid):
     """Atualiza uma prestação intermediária"""
+    from django.core.exceptions import ValidationError
     pk = _decode_id(hid)
     if pk is None:
         from django.http import Http404
@@ -1868,8 +1956,16 @@ def atualizar_intermediaria(request, hid):
         if 'observacoes' in data:
             intermediaria.observacoes = data['observacoes']
 
+        contrato = intermediaria.contrato
+        soma_antes = _soma_intermediarias(contrato)
         with transaction.atomic():
             intermediaria.save()
+
+            # HU-14 RN-02: a edição também respeita o limite de 80% do financiado
+            validacao = contrato.validar_soma_intermediarias()
+            if not validacao['valido']:
+                transaction.set_rollback(True)
+                return JsonResponse({'sucesso': False, 'erro': validacao['erro']}, status=400)
 
             # Sincronizar parcela vinculada se o valor foi alterado e existe parcela
             if valor_alterado and intermediaria.parcela_vinculada:
@@ -1878,9 +1974,10 @@ def atualizar_intermediaria(request, hid):
 
             # HU-14 / D15: prévia — calcula o recálculo e desfaz tudo
             if _quer_previa(data):
-                recalculo = _recalcular_se_necessario(intermediaria.contrato, previa=True)
+                recalculo = _recalcular_se_necessario(contrato, previa=True)
+                impacto = _impacto_reforcos(contrato, soma_antes, recalculo)
                 transaction.set_rollback(True)
-                return _resposta_previa(recalculo)
+                return _resposta_previa(recalculo, impacto)
 
             # Recalcular PMT das parcelas se a flag intermediarias_reduzem_pmt estiver ativa
             recalculo = _recalcular_se_necessario(intermediaria.contrato)
@@ -1892,6 +1989,8 @@ def atualizar_intermediaria(request, hid):
             'recalculo': recalculo,
         })
 
+    except ValidationError as e:
+        return JsonResponse({'sucesso': False, 'erro': _erro_validacao(e)}, status=400)
     except Exception as e:
         logger.exception("Erro ao atualizar intermediaria pk=%s: %s", pk, e)
         return JsonResponse({
@@ -1929,14 +2028,16 @@ def excluir_intermediaria(request, hid):
             data = {}
         contrato = intermediaria.contrato
         numero = intermediaria.numero_sequencial
+        soma_antes = _soma_intermediarias(contrato)
         with transaction.atomic():
             intermediaria.delete()
 
             # HU-14 / D15: prévia — calcula o recálculo e desfaz tudo
             if _quer_previa(data):
                 recalculo = _recalcular_se_necessario(contrato, previa=True)
+                impacto = _impacto_reforcos(contrato, soma_antes, recalculo)
                 transaction.set_rollback(True)
-                return _resposta_previa(recalculo)
+                return _resposta_previa(recalculo, impacto)
 
             # Recalcular PMT das parcelas se a flag intermediarias_reduzem_pmt estiver ativa
             recalculo = _recalcular_se_necessario(contrato)
@@ -2450,19 +2551,150 @@ def _gerar_numero_contrato():
     return f'{prefix}{seq:04d}'
 
 
+WIZARD_SESSION_KEY = 'wizard_contrato'
+# HU-01: último contrato criado pelo assistente nesta sessão (token do envio
+# → contrato), para que um segundo "Criar contrato" não crie outro.
+WIZARD_CONCLUIDO_KEY = 'wizard_contrato_concluido'
+
+
+def _reforcos_do_post(post, modo, numero_parcelas=None):
+    """
+    HU-01 / HU-14: parcelas adicionais (intermediárias) da etapa 3 do
+    assistente → (lista, erros, padrao_form). `lista` é None quando o
+    formulário do modo padrão é inválido (erros ficam no próprio form).
+    Com `numero_parcelas`, recusa mês além do prazo (o modelo recusaria
+    só ao criar o contrato).
+    """
+    from .forms import IntermediariaPadraoForm, IntermediariaManualForm
+    lista, erros, padrao_form = [], [], None
+    if modo == 'padrao':
+        padrao_form = IntermediariaPadraoForm(post)
+        if not padrao_form.is_valid():
+            return None, [], padrao_form
+        lista = padrao_form.gerar_intermediarias_serializable()
+    elif modo == 'manual':
+        try:
+            count = max(0, int(post.get('inter_count', 0)))
+        except (ValueError, TypeError):
+            count = 0
+        for i in range(count):
+            f = IntermediariaManualForm({
+                'numero_sequencial': post.get(f'inter_{i}_seq'),
+                'mes_vencimento': post.get(f'inter_{i}_mes'),
+                'valor': post.get(f'inter_{i}_valor'),
+            })
+            if f.is_valid():
+                lista.append({
+                    'numero_sequencial': f.cleaned_data['numero_sequencial'],
+                    'mes_vencimento': f.cleaned_data['mes_vencimento'],
+                    'valor': str(f.cleaned_data['valor']),
+                })
+            else:
+                erros.extend(f.errors.as_text().splitlines())
+    if numero_parcelas:
+        fora = sorted({r['mes_vencimento'] for r in lista if r['mes_vencimento'] > int(numero_parcelas)})
+        if fora:
+            erros.append(
+                f'Mês {", ".join(str(m) for m in fora)} passa do prazo do contrato '
+                f'({numero_parcelas} parcelas). Ajuste o mês ou a quantidade de reforços.'
+            )
+    return lista, erros, padrao_form
+
+
+def _erros_do_form(form):
+    return [
+        (f'{form.fields[campo].label}: {msg}' if campo in form.fields else msg)
+        for campo, msgs in form.errors.items() for msg in msgs
+    ]
+
+
+@login_required
+@require_http_methods(['POST'])
+def api_wizard_previa_reforcos(request):
+    """
+    HU-14: prévia, na etapa 3 do assistente, do efeito das parcelas
+    adicionais (reforços) na prestação mensal e no saldo — com o mesmo
+    cálculo que gera as parcelas ao criar o contrato. Nada é gravado.
+    """
+    from django.core.exceptions import ValidationError
+    from .services.previa_reforcos import previa_json, simular_reforcos, taxa_ciclo1_das_faixas
+    from .validators import verificar_limite_intermediarias
+
+    sess = request.session.get(WIZARD_SESSION_KEY) or {}
+    basico = sess.get('basico')
+    if not basico:
+        return JsonResponse({
+            'sucesso': False,
+            'erros': ['Preencha primeiro a etapa "Cliente e imóvel".'],
+        }, status=400)
+
+    numero_parcelas = int(basico.get('numero_parcelas') or 0)
+    modo = request.POST.get('modo', 'nenhuma')
+    lista, erros, padrao_form = _reforcos_do_post(request.POST, modo, numero_parcelas)
+    if lista is None:
+        erros = _erros_do_form(padrao_form)
+    if erros:
+        return JsonResponse({'sucesso': False, 'erros': erros}, status=400)
+
+    financiado = (Decimal(str(basico.get('valor_total') or 0))
+                  - Decimal(str(basico.get('valor_entrada') or 0)))
+    soma = sum((Decimal(str(r['valor'])) for r in lista), Decimal('0'))
+    aviso_limite = None
+    try:
+        verificar_limite_intermediarias(soma, financiado)
+    except ValidationError as e:
+        aviso_limite = _erro_validacao(e)
+
+    previa = simular_reforcos(
+        financiado, numero_parcelas, taxa_ciclo1_das_faixas(sess.get('juros', [])),
+        str(basico.get('tipo_amortizacao') or TipoAmortizacao.PRICE), lista,
+        request.POST.get('intermediarias_reduzem_pmt') == 'on',
+    )
+    return JsonResponse({
+        'sucesso': True,
+        'previa': previa_json(previa),
+        'meses': [r['mes_vencimento'] for r in lista],
+        'aviso_limite': aviso_limite,
+    })
+
+
+@login_required
+@require_http_methods(['POST'])
+def api_wizard_comprador_rapido(request):
+    """
+    HU-01: cadastro rápido do comprador sem sair do assistente. Usa as
+    regras do cadastro completo (CPF/CNPJ obrigatório, vínculo com a
+    imobiliária do operador — D17) e devolve a opção para o seletor.
+    """
+    from .forms import CompradorRapidoForm
+    form = CompradorRapidoForm(request.POST, user=request.user)
+    if form.is_valid():
+        with transaction.atomic():
+            comprador = form.save()
+        return JsonResponse({
+            'sucesso': True,
+            'comprador': {'id': comprador.pk, 'texto': str(comprador)},
+            'mensagem': f'Comprador {comprador.nome} cadastrado e selecionado.',
+        }, status=201)
+    return JsonResponse({
+        'sucesso': False,
+        'erros': {campo: [str(m) for m in msgs] for campo, msgs in form.errors.items()},
+    }, status=400)
+
+
 class ContratoWizardView(LoginRequiredMixin, View):
     """
-    Wizard de 4 etapas para criar contratos com TabelaJuros escalante
+    Assistente de 4 etapas para criar contratos com TabelaJuros escalante
     e intermediárias parametrizadas.
 
-    Etapas:
-      1. basico        — dados do contrato
-      2. juros         — faixas de TabelaJurosContrato
-      3. intermediarias — padrão (intervalo) ou manual
-      4. preview       — confirmação + salvar
+    Etapas (HU-01):
+      1. basico         — Cliente e imóvel (partes, valores e prazo)
+      2. juros          — Condições de pagamento (faixas de TabelaJurosContrato)
+      3. intermediarias — Parcelas adicionais (padrão, manual ou nenhuma)
+      4. preview        — Revisar e criar
     """
     STEPS = ['basico', 'juros', 'intermediarias', 'preview']
-    SESSION_KEY = 'wizard_contrato'
+    SESSION_KEY = WIZARD_SESSION_KEY
 
     def _session(self, request):
         return request.session.setdefault(self.SESSION_KEY, {})
@@ -2470,6 +2702,19 @@ class ContratoWizardView(LoginRequiredMixin, View):
     def _clear(self, request):
         request.session.pop(self.SESSION_KEY, None)
         request.session.modified = True
+
+    def _marcar_salvo(self, request, sess):
+        """HU-01: hora em que os dados da etapa ficaram guardados na sessão."""
+        from django.utils import timezone
+        sess['salvo_em'] = timezone.now().isoformat()
+        request.session.modified = True
+
+    def _render(self, request, template, contexto):
+        """Render das etapas com a hora do último salvamento (HU-01)."""
+        from django.utils.dateparse import parse_datetime
+        sess = request.session.get(self.SESSION_KEY) or {}
+        contexto.setdefault('wizard_salvo_em', parse_datetime(sess.get('salvo_em') or ''))
+        return render(request, template, contexto)
 
     def get(self, request, step='basico'):
         from .forms import (
@@ -2484,8 +2729,9 @@ class ContratoWizardView(LoginRequiredMixin, View):
                 initial = dict(initial)
                 initial['numero_contrato'] = _gerar_numero_contrato()
             form = ContratoWizardBasicoForm(initial=initial, user=request.user)
-            return render(request, 'contratos/wizard/step1_basico.html', {
+            return self._render(request, 'contratos/wizard/step1_basico.html', {
                 'form': form, 'step': step, 'step_num': 1,
+                'em_andamento': 'basico' in sess,
             })
 
         elif step == 'juros':
@@ -2493,7 +2739,7 @@ class ContratoWizardView(LoginRequiredMixin, View):
                 return redirect('contratos:wizard', step='basico')
             juros_data = sess.get('juros', [{'ciclo_inicio': 1, 'ciclo_fim': 1, 'juros_mensal': '0.0000', 'observacoes': 'Ciclo 1 — isenção'}])
             prazo = sess['basico'].get('prazo_reajuste_meses', 12)
-            return render(request, 'contratos/wizard/step2_juros.html', {
+            return self._render(request, 'contratos/wizard/step2_juros.html', {
                 'juros_rows': juros_data, 'step': step, 'step_num': 2,
                 'basico': sess['basico'],
                 'prazo_reajuste_meses': prazo,
@@ -2502,13 +2748,16 @@ class ContratoWizardView(LoginRequiredMixin, View):
         elif step == 'intermediarias':
             if 'basico' not in sess:
                 return redirect('contratos:wizard', step='basico')
-            padrao_form = IntermediariaPadraoForm(initial=sess.get('intermediarias_padrao_initial', {'intervalo_meses': 6, 'mes_inicio': 6}))
-            manual_rows = sess.get('intermediarias_manual', [])
-            modo = sess.get('intermediarias_modo', 'padrao')
-            return render(request, 'contratos/wizard/step3_intermediarias.html', {
+            padrao_form = IntermediariaPadraoForm(initial=sess.get('intermediarias_padrao_initial', {'intervalo_meses': 12, 'mes_inicio': 12}))
+            # HU-01: sem escolha anterior, a etapa abre em "sem reforços";
+            # ao voltar, mostra o que foi informado (inclusive a lista manual).
+            modo = sess.get('intermediarias_modo', 'nenhuma')
+            manual_rows = sess.get('intermediarias_lista', []) if modo == 'manual' else []
+            return self._render(request, 'contratos/wizard/step3_intermediarias.html', {
                 'padrao_form': padrao_form,
                 'manual_rows': manual_rows,
                 'modo': modo,
+                'tipo_reforco': self._tipo_reforco(modo, sess.get('intermediarias_padrao_initial')),
                 'step': step, 'step_num': 3,
                 'basico': sess['basico'],
             })
@@ -2517,20 +2766,56 @@ class ContratoWizardView(LoginRequiredMixin, View):
             if 'basico' not in sess:
                 return redirect('contratos:wizard', step='basico')
             resumo = self._calcular_resumo(sess)
-            return render(request, 'contratos/wizard/step4_preview.html', {
+            # HU-01: identifica este envio; um segundo "Criar contrato" com o
+            # mesmo token leva ao contrato já criado em vez de criar outro.
+            if not sess.get('token_envio'):
+                import uuid
+                sess['token_envio'] = uuid.uuid4().hex
+                request.session.modified = True
+            return self._render(request, 'contratos/wizard/step4_preview.html', {
                 'resumo': resumo, 'step': step, 'step_num': 4,
-                'sess': sess,
+                'sess': sess, 'token_envio': sess['token_envio'],
+                'partes': self._partes(request, sess['basico']),
             })
 
         return redirect('contratos:wizard', step='basico')
 
+    @staticmethod
+    def _partes(request, basico):
+        """HU-01: comprador, imóvel e imobiliária para a revisão (no escopo do usuário)."""
+        from core.models import Comprador, Imovel, compradores_visiveis, get_imobiliarias_usuario
+        imobs = get_imobiliarias_usuario(request.user)
+        return {
+            'imobiliaria': imobs.filter(pk=basico.get('imobiliaria')).first(),
+            'imovel': Imovel.objects.filter(pk=basico.get('imovel'), imobiliaria__in=imobs).first(),
+            'comprador': compradores_visiveis(request.user, Comprador.objects.filter(pk=basico.get('comprador'))).first(),
+        }
+
+    @staticmethod
+    def _tipo_reforco(modo, padrao):
+        """Exemplo escolhido na etapa 3: anual, semestral, único ou personalizado."""
+        if modo == 'manual':
+            return 'personalizado'
+        if modo != 'padrao' or not padrao:
+            return 'anual'
+        if int(padrao.get('numero_ocorrencias') or 0) == 1:
+            return 'unico'
+        if int(padrao.get('intervalo_meses') or 0) == 6:
+            return 'semestral'
+        return 'anual'
+
     def post(self, request, step='basico'):
         from .forms import (
             ContratoWizardBasicoForm, TabelaJurosForm,
-            IntermediariaPadraoForm, IntermediariaManualForm,
         )
         from django.db import transaction
         sess = self._session(request)
+
+        if step == 'descartar':
+            # HU-01: começar outro contrato descartando o que está em andamento
+            self._clear(request)
+            messages.info(request, 'O preenchimento anterior foi descartado. Nenhum contrato foi criado.')
+            return redirect('contratos:wizard', step='basico')
 
         if step == 'basico':
             form = ContratoWizardBasicoForm(request.POST, user=request.user)
@@ -2543,19 +2828,26 @@ class ContratoWizardView(LoginRequiredMixin, View):
                             f'{comprador.nome} possui bloqueio de crédito ativo. '
                             'Contate o administrador para desbloqueio antes de criar o contrato.',
                         )
-                        return render(request, 'contratos/wizard/step1_basico.html', {
+                        return self._render(request, 'contratos/wizard/step1_basico.html', {
                             'form': form, 'step': step, 'step_num': 1,
                             'comprador_bloqueado': comprador,
                         })
                     elif not request.POST.get('confirmar_bloqueio'):
-                        return render(request, 'contratos/wizard/step1_basico.html', {
+                        return self._render(request, 'contratos/wizard/step1_basico.html', {
                             'form': form, 'step': step, 'step_num': 1,
                             'comprador_bloqueado': comprador,
                         })
-                sess['basico'] = form.cleaned_data_serializable()
-                request.session.modified = True
+                # HU-01: voltar à etapa 1 e corrigir (ex.: a entrada) não apaga
+                # as opções das parcelas adicionais escolhidas na etapa 3.
+                anterior = sess.get('basico') or {}
+                novo = form.cleaned_data_serializable()
+                for chave in ('intermediarias_reduzem_pmt', 'intermediarias_reajustadas'):
+                    if chave in anterior:
+                        novo[chave] = anterior[chave]
+                sess['basico'] = novo
+                self._marcar_salvo(request, sess)
                 return redirect('contratos:wizard', step='juros')
-            return render(request, 'contratos/wizard/step1_basico.html', {
+            return self._render(request, 'contratos/wizard/step1_basico.html', {
                 'form': form, 'step': step, 'step_num': 1,
             })
 
@@ -2589,7 +2881,7 @@ class ContratoWizardView(LoginRequiredMixin, View):
                 return redirect('contratos:wizard', step='juros')
 
             sess['juros'] = juros_rows
-            request.session.modified = True
+            self._marcar_salvo(request, sess)
             return redirect('contratos:wizard', step='intermediarias')
 
         elif step == 'intermediarias':
@@ -2601,85 +2893,121 @@ class ContratoWizardView(LoginRequiredMixin, View):
                 sess['basico']['intermediarias_reduzem_pmt'] = request.POST.get('intermediarias_reduzem_pmt') == 'on'
                 sess['basico']['intermediarias_reajustadas'] = request.POST.get('intermediarias_reajustadas') == 'on'
 
-            if modo == 'padrao':
-                form = IntermediariaPadraoForm(request.POST)
-                if form.is_valid():
+            numero_parcelas = (sess.get('basico') or {}).get('numero_parcelas')
+            if modo in ('padrao', 'manual'):
+                lista, errors, padrao_form = _reforcos_do_post(request.POST, modo, numero_parcelas)
+                if modo == 'padrao' and padrao_form.is_valid():
                     sess['intermediarias_padrao_initial'] = {
-                        'valor': str(form.cleaned_data['valor']),
-                        'intervalo_meses': form.cleaned_data['intervalo_meses'],
-                        'numero_ocorrencias': form.cleaned_data['numero_ocorrencias'],
-                        'mes_inicio': form.cleaned_data['mes_inicio'],
+                        'valor': str(padrao_form.cleaned_data['valor']),
+                        'intervalo_meses': padrao_form.cleaned_data['intervalo_meses'],
+                        'numero_ocorrencias': padrao_form.cleaned_data['numero_ocorrencias'],
+                        'mes_inicio': padrao_form.cleaned_data['mes_inicio'],
                     }
-                    lista = form.gerar_intermediarias_serializable()
-                    if not self._lista_dentro_do_limite(request, sess, lista):
-                        return redirect('contratos:wizard', step='intermediarias')
-                    sess['intermediarias_lista'] = lista
                     request.session.modified = True
-                    return redirect('contratos:wizard', step='preview')
-                padrao_form = form
-                return render(request, 'contratos/wizard/step3_intermediarias.html', {
-                    'padrao_form': padrao_form, 'manual_rows': [],
-                    'modo': modo, 'step': step, 'step_num': 3, 'basico': sess.get('basico', {}),
-                })
-
-            elif modo == 'manual':
-                try:
-                    count = max(0, int(request.POST.get('inter_count', 0)))
-                except (ValueError, TypeError):
-                    count = 0
-                lista = []
-                errors = []
-                for i in range(count):
-                    f = IntermediariaManualForm({
-                        'numero_sequencial': request.POST.get(f'inter_{i}_seq'),
-                        'mes_vencimento': request.POST.get(f'inter_{i}_mes'),
-                        'valor': request.POST.get(f'inter_{i}_valor'),
+                if lista is None:
+                    return self._render(request, 'contratos/wizard/step3_intermediarias.html', {
+                        'padrao_form': padrao_form, 'manual_rows': [],
+                        'modo': modo, 'tipo_reforco': request.POST.get('tipo_reforco') or 'anual',
+                        'step': step, 'step_num': 3, 'basico': sess.get('basico', {}),
                     })
-                    if f.is_valid():
-                        lista.append({
-                            'numero_sequencial': f.cleaned_data['numero_sequencial'],
-                            'mes_vencimento': f.cleaned_data['mes_vencimento'],
-                            'valor': str(f.cleaned_data['valor']),
-                        })
-                    else:
-                        errors.extend(f.errors.as_text().splitlines())
-
                 if errors:
-                    messages.error(request, f'Erros nas intermediárias: {"; ".join(errors[:3])}')
+                    messages.error(request, f'Erros nas parcelas adicionais: {"; ".join(errors[:3])}')
+                    request.session.modified = True
                     return redirect('contratos:wizard', step='intermediarias')
 
                 if not self._lista_dentro_do_limite(request, sess, lista):
                     return redirect('contratos:wizard', step='intermediarias')
 
                 sess['intermediarias_lista'] = lista
-                request.session.modified = True
+                self._marcar_salvo(request, sess)
                 return redirect('contratos:wizard', step='preview')
 
             elif modo == 'nenhuma':
                 sess['intermediarias_lista'] = []
-                request.session.modified = True
+                self._marcar_salvo(request, sess)
                 return redirect('contratos:wizard', step='preview')
 
         elif step == 'salvar':
+            token = request.POST.get('token_envio') or ''
+            concluido = request.session.get(WIZARD_CONCLUIDO_KEY) or {}
+            if token and concluido.get('token') == token:
+                # HU-01: o mesmo envio chegou de novo (duplo clique, voltar e
+                # reenviar): leva ao contrato já criado, sem criar outro.
+                return self._ja_criado(request, concluido.get('contrato_id'))
+
             if 'basico' not in sess:
                 return redirect('contratos:wizard', step='basico')
+
+            existente = self._contrato_do_envio(request, sess['basico'])
+            if existente:
+                return self._concluir(request, existente, token, ja_existia=True)
 
             try:
                 with transaction.atomic():
                     contrato = self._salvar_contrato(request, sess)
-                self._clear(request)
-                messages.success(
-                    request,
-                    f'Contrato {contrato.numero_contrato} criado com sucesso! '
-                    f'{contrato.numero_parcelas} parcelas geradas.'
-                )
-                return redirect('contratos:detalhe', hid=encode_id(contrato.pk))
             except Exception as e:
+                # Envio simultâneo: o outro pedido criou o contrato primeiro.
+                existente = self._contrato_do_envio(request, sess['basico'])
+                if existente:
+                    return self._concluir(request, existente, token, ja_existia=True)
                 logger.exception('Erro ao salvar wizard: %s', e)
-                messages.error(request, f'Erro ao criar contrato: {e}')
+                from django.core.exceptions import ValidationError
+                detalhe = _erro_validacao(e) if isinstance(e, ValidationError) else str(e)
+                messages.error(
+                    request,
+                    f'O contrato não foi criado: {detalhe} '
+                    'Os dados preenchidos foram mantidos; corrija a etapa indicada e tente de novo.',
+                )
                 return redirect('contratos:wizard', step='preview')
+            return self._concluir(request, contrato, token)
 
         return redirect('contratos:wizard', step='basico')
+
+    def _contrato_do_envio(self, request, basico):
+        """
+        Contrato que este envio do assistente já criou: mesmo número, mesma
+        imobiliária, imóvel e comprador, dentro do escopo do usuário.
+        """
+        from core.models import get_imobiliarias_usuario
+        if not basico.get('numero_contrato'):
+            return None
+        return Contrato.objects.filter(
+            numero_contrato=basico['numero_contrato'],
+            imobiliaria_id=basico.get('imobiliaria'),
+            imovel_id=basico.get('imovel'),
+            comprador_id=basico.get('comprador'),
+            imobiliaria__in=get_imobiliarias_usuario(request.user),
+        ).first()
+
+    def _concluir(self, request, contrato, token, ja_existia=False):
+        self._clear(request)
+        request.session[WIZARD_CONCLUIDO_KEY] = {'token': token, 'contrato_id': contrato.pk}
+        if ja_existia:
+            messages.info(
+                request,
+                f'O contrato {contrato.numero_contrato} já tinha sido criado por um envio anterior. '
+                'Nenhum contrato novo foi criado.',
+            )
+        else:
+            messages.success(
+                request,
+                f'Contrato {contrato.numero_contrato} criado com sucesso! '
+                f'{contrato.numero_parcelas} parcelas geradas.'
+            )
+        return redirect('contratos:detalhe', hid=encode_id(contrato.pk))
+
+    def _ja_criado(self, request, contrato_id):
+        from core.models import get_imobiliarias_usuario
+        contrato = Contrato.objects.filter(
+            pk=contrato_id, imobiliaria__in=get_imobiliarias_usuario(request.user)
+        ).first()
+        if not contrato:
+            return redirect('contratos:wizard', step='basico')
+        messages.info(
+            request,
+            f'O contrato {contrato.numero_contrato} já foi criado. Nenhum contrato novo foi criado.',
+        )
+        return redirect('contratos:detalhe', hid=encode_id(contrato.pk))
 
     def _lista_dentro_do_limite(self, request, sess, lista):
         """
