@@ -16,6 +16,7 @@ from .models import (
     MetodoCobranca,
 )
 from django.contrib.auth import get_user_model
+from django.utils.formats import number_format
 import logging
 import re
 
@@ -695,6 +696,122 @@ class ImovelForm(forms.ModelForm):
                 </div>
             ''')
         )
+
+
+_CODIGO_LOTE_RE = r'^[0-9A-Za-z]{1,10}$'
+_CODIGO_LOTE_ERRO = 'Use só letras e números (até 10 caracteres).'
+
+
+class ImovelFiltroForm(forms.Form):
+    """HU-22 (revisão de UX): filtros do mapa e da lista de imóveis.
+
+    Aplicados no servidor sobre a mesma consulta para as duas visões, de modo
+    que identificadores e quantidades do mapa e da lista sempre coincidam.
+    Os valores ficam na URL (GET), então trocar de visão ou de página não os perde.
+    """
+    SITUACAO_CHOICES = [('', 'Todas'), ('true', 'Disponível'), ('false', 'Vendido')]
+    LOCALIZACAO_CHOICES = [
+        ('', 'Todos'), ('com', 'Com localização no mapa'), ('sem', 'Sem localização no mapa'),
+    ]
+    search = forms.CharField(label='Buscar', required=False, max_length=100)
+    imobiliaria = forms.ModelChoiceField(
+        label='Imobiliária', queryset=Imobiliaria.objects.none(), required=False,
+        empty_label='Todas as imobiliárias',
+        error_messages={'invalid_choice': 'Imobiliária fora do seu acesso.'},
+    )
+    loteamento = forms.ChoiceField(label='Loteamento', required=False, choices=())
+    disponivel = forms.ChoiceField(label='Situação', required=False, choices=SITUACAO_CHOICES)
+    quadra = forms.RegexField(
+        label='Quadra', regex=_CODIGO_LOTE_RE, required=False, max_length=10,
+        error_messages={'invalid': _CODIGO_LOTE_ERRO},
+    )
+    lote = forms.RegexField(
+        label='Lote', regex=_CODIGO_LOTE_RE, required=False, max_length=10,
+        error_messages={'invalid': _CODIGO_LOTE_ERRO},
+    )
+    area_min = forms.DecimalField(label='Área mínima (m²)', required=False, min_value=0, decimal_places=2)
+    area_max = forms.DecimalField(label='Área máxima (m²)', required=False, min_value=0, decimal_places=2)
+    valor_min = forms.DecimalField(label='Preço mínimo (R$)', required=False, min_value=0, decimal_places=2)
+    valor_max = forms.DecimalField(label='Preço máximo (R$)', required=False, min_value=0, decimal_places=2)
+    localizacao = forms.ChoiceField(label='Localização', required=False, choices=LOCALIZACAO_CHOICES)
+
+    def __init__(self, *args, imobiliarias=None, loteamentos=(), **kwargs):
+        super().__init__(*args, **kwargs)
+        if imobiliarias is not None:
+            self.fields['imobiliaria'].queryset = imobiliarias
+        self.fields['loteamento'].choices = [('', 'Todos os loteamentos')] + [
+            (lot, lot) for lot in loteamentos
+        ]
+
+    def clean(self):
+        dados = super().clean()
+        for campo_min, campo_max, nome in (
+            ('area_min', 'area_max', 'área'), ('valor_min', 'valor_max', 'preço'),
+        ):
+            vmin, vmax = dados.get(campo_min), dados.get(campo_max)
+            if vmin is not None and vmax is not None and vmin > vmax:
+                self.add_error(campo_max, f'O {nome} máximo deve ser maior ou igual ao mínimo.')
+        return dados
+
+    @staticmethod
+    def _regex_codigo(prefixos, codigo):
+        """Regex (case-insensitive) que acha 'Quadra A', 'Qd. 02', 'Lote 13', 'Lt 5'
+        dentro da identificação. Zeros à esquerda são ignorados ('05' = '5')."""
+        codigo = codigo.lstrip('0') or '0'
+        return (r'(^|[^0-9a-z])(' + '|'.join(prefixos) + r')\.?\s*0*'
+                + re.escape(codigo) + r'([^0-9a-z]|$)')
+
+    def filtrar(self, queryset):
+        """Aplica os filtros válidos ao queryset (já limitado ao escopo do usuário)."""
+        from django.db.models import Q
+        # Campo inválido sai de cleaned_data: aplica só os filtros válidos.
+        self.is_valid()
+        dados = self.cleaned_data
+        for termo in (dados.get('search') or '').split():
+            queryset = queryset.filter(
+                Q(identificacao__icontains=termo) | Q(loteamento__icontains=termo)
+                | Q(cidade__icontains=termo) | Q(bairro__icontains=termo)
+            )
+        if dados.get('imobiliaria'):
+            queryset = queryset.filter(imobiliaria=dados['imobiliaria'])
+        if dados.get('loteamento'):
+            queryset = queryset.filter(loteamento=dados['loteamento'])
+        if dados.get('disponivel'):
+            queryset = queryset.filter(disponivel=(dados['disponivel'] == 'true'))
+        if dados.get('quadra'):
+            queryset = queryset.filter(identificacao__iregex=self._regex_codigo(
+                ('quadra', 'qd', 'q'), dados['quadra']))
+        if dados.get('lote'):
+            queryset = queryset.filter(identificacao__iregex=self._regex_codigo(
+                ('lote', 'lt', 'l'), dados['lote']))
+        if dados.get('area_min') is not None:
+            queryset = queryset.filter(area__gte=dados['area_min'])
+        if dados.get('area_max') is not None:
+            queryset = queryset.filter(area__lte=dados['area_max'])
+        if dados.get('valor_min') is not None:
+            queryset = queryset.filter(valor__gte=dados['valor_min'])
+        if dados.get('valor_max') is not None:
+            queryset = queryset.filter(valor__lte=dados['valor_max'])
+        if dados.get('localizacao') == 'com':
+            queryset = queryset.filter(latitude__isnull=False, longitude__isnull=False)
+        elif dados.get('localizacao') == 'sem':
+            queryset = queryset.filter(Q(latitude__isnull=True) | Q(longitude__isnull=True))
+        return queryset
+
+    def filtros_ativos(self):
+        """Descrição textual dos filtros aplicados (para leitura e conferência)."""
+        self.is_valid()
+        ativos = []
+        for nome, campo in self.fields.items():
+            valor = self.cleaned_data.get(nome)
+            if valor in (None, ''):
+                continue
+            if isinstance(campo, forms.ChoiceField) and not isinstance(campo, forms.ModelChoiceField):
+                valor = dict(campo.choices).get(valor, valor)
+            elif isinstance(campo, forms.DecimalField):
+                valor = number_format(valor, force_grouping=True)
+            ativos.append(f'{campo.label}: {valor}')
+        return ativos
 
 
 class ImobiliariaForm(forms.ModelForm):

@@ -31,7 +31,7 @@ from .models import (
     compradores_visiveis, CompradorImobiliaria, vincular_comprador_imobiliaria,
 )
 from .forms import (ContabilidadeForm, CompradorForm, ImovelForm, ImobiliariaForm,
-                    AcessoUsuarioForm, NovoUsuarioForm)
+                    AcessoUsuarioForm, NovoUsuarioForm, ImovelFiltroForm)
 from django.core.cache import cache
 import io
 import json
@@ -1303,51 +1303,65 @@ def _limitar_imobiliarias_form_imovel(form, user):
 
 
 class ImovelListView(LoginRequiredMixin, PaginacaoMixin, ListView):
-    """Lista todos os imóveis ativos"""
+    """Lista e mapa dos imóveis ativos do escopo do usuário (HU-22).
+
+    Revisão de UX: os filtros (busca, imobiliária, loteamento, situação, quadra,
+    lote, área, preço e localização) são aplicados no servidor sobre a mesma
+    consulta para a lista e para o mapa; ficam na URL junto com a visão aberta
+    (`visao=lista|mapa`), então trocar de visão ou de página não os perde.
+    """
     model = Imovel
     template_name = 'core/imovel_list.html'
     context_object_name = 'imoveis'
     paginate_by = 20
 
-    def get_queryset(self):
-        queryset = _imoveis_do_usuario(self.request.user).select_related('imobiliaria').prefetch_related('contratos').order_by('-criado_em')
-
-        # Filtros
-        search = self.request.GET.get('search')
-        if search:
-            queryset = queryset.filter(
-                Q(identificacao__icontains=search) |
-                Q(loteamento__icontains=search) |
-                Q(cidade__icontains=search) |
-                Q(bairro__icontains=search)
+    def get_filtro_form(self):
+        if not hasattr(self, '_filtro_form'):
+            escopo = _imoveis_do_usuario(self.request.user)
+            loteamentos = list(
+                escopo.exclude(loteamento='').exclude(loteamento__isnull=True)
+                .values_list('loteamento', flat=True)
+                .distinct().order_by('loteamento')
             )
+            self._loteamentos = loteamentos
+            self._filtro_form = ImovelFiltroForm(
+                self.request.GET,
+                imobiliarias=get_imobiliarias_usuario(self.request.user),
+                loteamentos=loteamentos,
+            )
+        return self._filtro_form
 
-        disponivel = self.request.GET.get('disponivel')
-        if disponivel:
-            queryset = queryset.filter(disponivel=(disponivel == 'true'))
+    def get_filtrados(self):
+        """Mesma consulta para lista e mapa: escopo do usuário + filtros."""
+        if not hasattr(self, '_filtrados'):
+            self._filtrados = self.get_filtro_form().filtrar(
+                _imoveis_do_usuario(self.request.user))
+        return self._filtrados
 
-        imobiliaria = self.request.GET.get('imobiliaria')
-        if imobiliaria:
-            queryset = queryset.filter(imobiliaria_id=imobiliaria)
-
-        return queryset
+    def get_queryset(self):
+        return (self.get_filtrados().select_related('imobiliaria')
+                .prefetch_related('contratos').order_by('loteamento', 'identificacao', 'pk'))
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
-        ativos = _imoveis_do_usuario(self.request.user)
-        _agg = ativos.aggregate(
+        form = self.get_filtro_form()
+        filtrados = self.get_filtrados()
+        com_coord = Q(latitude__isnull=False, longitude__isnull=False)
+        _agg = filtrados.aggregate(
             total=Count('id'),
             disponiveis=Count('id', filter=Q(disponivel=True)),
+            com_coordenadas=Count('id', filter=com_coord),
         )
         context['total_imoveis'] = _agg['total']
         context['imoveis_disponiveis'] = _agg['disponiveis']
+        context['imoveis_vendidos'] = _agg['total'] - _agg['disponiveis']
+        context['imoveis_sem_coordenadas'] = _agg['total'] - _agg['com_coordenadas']
 
-        # Todos os imóveis com coordenadas — passados ao mapa (não paginado)
+        # Mesmos imóveis filtrados que têm coordenadas — passados ao mapa (não paginado)
         todos_mapa = list(
-            ativos.filter(
-                latitude__isnull=False,
-                longitude__isnull=False
-            ).select_related('imobiliaria').prefetch_related('vertices').order_by('loteamento', 'identificacao')
+            filtrados.filter(com_coord)
+            .select_related('imobiliaria').prefetch_related('vertices')
+            .order_by('loteamento', 'identificacao', 'pk')
         )
         context['todos_imoveis_mapa'] = todos_mapa
         context['imoveis_com_coordenadas'] = len(todos_mapa)
@@ -1361,28 +1375,35 @@ class ImovelListView(LoginRequiredMixin, PaginacaoMixin, ListView):
             ]
             if verts:
                 poligonos[im.pk] = verts
-        import json as _json
-        context['poligonos_json'] = _json.dumps(poligonos)
+        context['poligonos_json'] = json.dumps(poligonos)
 
-        # Lista de loteamentos distintos para o filtro do mapa
-        loteamentos = list(
-            ativos.exclude(loteamento='').exclude(loteamento__isnull=True)
-            .values_list('loteamento', flat=True)
-            .distinct().order_by('loteamento')
-        )
-        context['loteamentos'] = loteamentos
+        context['loteamentos'] = self._loteamentos
 
-        # M-14: overlays de planta baixa por loteamento
+        # M-14: overlays de planta baixa por loteamento (só nomes do escopo do usuário)
         overlays = {}
-        for ov in LoteamentoOverlay.objects.filter(ativo=True, nome_loteamento__in=loteamentos):
+        for ov in LoteamentoOverlay.objects.filter(ativo=True, nome_loteamento__in=self._loteamentos):
             overlays[ov.nome_loteamento] = {
                 'url': self.request.build_absolute_uri(ov.imagem.url),
                 'bounds': ov.bounds(),
                 'opacidade': ov.opacidade,
             }
         context['overlays_json'] = json.dumps(overlays)
+        lot_sel = form.cleaned_data.get('loteamento')
+        context['filtro_form'] = form
+        context['filtros_ativos'] = form.filtros_ativos()
+        context['loteamento_selecionado'] = lot_sel
         context['imobiliarias'] = get_imobiliarias_usuario(self.request.user)
-        context['search'] = self.request.GET.get('search', '')
+        context['search'] = form.cleaned_data.get('search', '')
+        context['visao'] = 'mapa' if self.request.GET.get('visao') == 'mapa' else 'lista'
+
+        # Mesmos filtros, sem página e sem visão: base para os links entre visões.
+        params = self.request.GET.copy()
+        for chave in ('page', 'visao'):
+            params.pop(chave, None)
+        context['filtros_query'] = params.urlencode()
+        sem_coord = params.copy()
+        sem_coord['localizacao'] = 'sem'
+        context['sem_coordenadas_query'] = sem_coord.urlencode()
 
         from core.breadcrumbs import bc, bc_dashboard
         context['breadcrumb'] = [
@@ -1512,18 +1533,23 @@ def loteamento_detalhe(request, nome):
         maximo=Max('valor'),
     )
 
-    imoveis_mapa = imoveis.filter(
-        latitude__isnull=False,
-        longitude__isnull=False,
-    )
-
-    # Filtro de disponibilidade
+    # Filtro de disponibilidade — HU-22 (revisão de UX): vale para a lista E
+    # para o mapa (antes o mapa mostrava todos os lotes com a lista filtrada).
     filtro_disp = request.GET.get('disponivel', '')
     lista_imoveis = imoveis
     if filtro_disp == 'true':
         lista_imoveis = imoveis.filter(disponivel=True)
     elif filtro_disp == 'false':
         lista_imoveis = imoveis.filter(disponivel=False)
+    else:
+        filtro_disp = ''
+
+    imoveis_mapa = lista_imoveis.filter(
+        latitude__isnull=False,
+        longitude__isnull=False,
+    )
+    total_filtrado = lista_imoveis.count()
+    sem_coordenadas = total_filtrado - imoveis_mapa.count()
 
     import json as _json
     overlay_obj = LoteamentoOverlay.objects.filter(nome_loteamento__iexact=nome, ativo=True).first()
@@ -1548,6 +1574,8 @@ def loteamento_detalhe(request, nome):
         'valor_minimo': stats_valor['minimo'],
         'valor_maximo': stats_valor['maximo'],
         'filtro_disp': filtro_disp,
+        'total_filtrado': total_filtrado,
+        'sem_coordenadas': sem_coordenadas,
         'overlay_json': overlay_data,
     }
     return render(request, 'core/loteamento_detalhe.html', context)
