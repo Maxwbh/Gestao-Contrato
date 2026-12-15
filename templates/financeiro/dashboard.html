@@ -45,250 +45,133 @@
     .badge-atraso {
         font-size: 0.85rem;
     }
+
+    /* HU-18 (revisão de UX): blocos Valores / Tarefas / Tendências e indicadores
+       com fórmula e data de corte (mesmo padrão da Conciliação & Saúde). */
+    .painel-bloco { margin-bottom: 2rem; }
+    .painel-bloco-titulo { font-size: 1.1rem; font-weight: 700; color: #1B2741; margin-bottom: .15rem; }
+    .painel-bloco-sub { font-size: .82rem; color: #5F6C88; margin-bottom: .75rem; }
+    .kpi-grid { display: flex; flex-wrap: wrap; gap: .75rem; }
+    .kpi-grid > .kpi-col { flex: 1 1 210px; min-width: 0; }
+    .kpi-card { border: 1px solid #DDE5F2; border-radius: .5rem; box-shadow: 0 4px 12px rgba(13, 27, 75, .05); background: #fff; }
+    .kpi-card.kpi-danger { background: rgba(180, 35, 24, .05); border-color: rgba(180, 35, 24, .3); }
+    .kpi-card.kpi-primary { background: rgba(29, 78, 216, .06); border-color: rgba(29, 78, 216, .3); }
+    .kpi-value { font-size: 1.4rem; font-weight: 700; line-height: 1.1; overflow-wrap: anywhere; }
+    .kpi-label { font-size: .72rem; letter-spacing: .04em; text-transform: uppercase; color: #35425E; font-weight: 600; }
+    .ind-dl { font-size: .75rem; margin: 0; }
+    .ind-dl dt { font-weight: 600; color: #35425E; }
+    .ind-dl dd { margin-bottom: .3rem; color: #35425E; overflow-wrap: anywhere; }
+    .ind-link, .painel-link { min-height: 44px; display: inline-flex; align-items: center; gap: .25rem; }
+    .ind-link:focus-visible, .painel-link:focus-visible, .painel-filtros :focus-visible { outline: 3px solid #1D4ED8; outline-offset: 2px; }
+    .painel-filtros .form-select, .painel-filtros .btn { min-height: 44px; }
+    @media (max-width: 576px) {
+        .painel-filtros, .painel-filtros > div { width: 100%; }
+        .painel-filtros .btn { width: 100%; }
+        .stat-value { font-size: 1.4rem; }
+    }
+    body.dark-mode .kpi-card { background: #111A33; border-color: #24335C; }
+    body.dark-mode .painel-bloco-titulo { color: #E6ECF8; }
+    body.dark-mode .painel-bloco-sub, body.dark-mode .kpi-label, body.dark-mode .ind-dl dt, body.dark-mode .ind-dl dd { color: #A9B6D3; }
 </style>
 {% endblock %}
 
 {% block content %}
 <div class="container-fluid py-4">
-    <!-- Header -->
-    <div class="d-flex justify-content-between align-items-center mb-4">
+    <!-- Cabeçalho + filtros (HU-18: imobiliária e competência; data do cálculo) -->
+    <div class="d-flex flex-wrap justify-content-between align-items-end gap-2 mb-2">
         <div>
-            <h2><i class="fas fa-chart-line"></i> Dashboard Financeiro</h2>
+            <h2 class="mb-1"><i class="fas fa-chart-line" aria-hidden="true"></i> Dashboard Financeiro</h2>
             <p class="text-muted mb-0">
-                {% if imobiliaria_selecionada %}
-                    {{ imobiliaria_selecionada.nome }}
-                {% else %}
-                    Todas as Imobiliarias
-                {% endif %}
+                {% if imobiliaria_selecionada %}{{ imobiliaria_selecionada.nome }}{% else %}Todas as imobiliárias que você acessa{% endif %}
+                · competência <strong>{{ competencia.texto }}</strong>
+                (vencimentos de {{ competencia.inicio|date:"d/m/Y" }} a {{ competencia.fim|date:"d/m/Y" }})
             </p>
         </div>
-        <div>
-            <form method="get" class="d-flex gap-2">
-                <select name="imobiliaria" class="form-select" onchange="this.form.submit()">
-                    <option value="">Todas as Imobiliarias</option>
+        <form method="get" class="painel-filtros d-flex flex-wrap align-items-end gap-2" aria-label="Filtros do painel">
+            <div>
+                <label for="f-imobiliaria" class="form-label small mb-0">Imobiliária</label>
+                <select id="f-imobiliaria" name="imobiliaria" class="form-select">
+                    <option value="">Todas</option>
                     {% for imob in imobiliarias %}
-                    <option value="{{ imob.id }}" {% if imobiliaria_selecionada.id == imob.id %}selected{% endif %}>
-                        {{ imob.nome }}
-                    </option>
+                    <option value="{{ imob.id }}" {% if imobiliaria_selecionada.id == imob.id %}selected{% endif %}>{{ imob.nome }}</option>
                     {% endfor %}
                 </select>
-            </form>
-        </div>
+            </div>
+            <div>
+                <label for="f-mes" class="form-label small mb-0">Mês</label>
+                <select id="f-mes" name="mes" class="form-select">
+                    {% for m, rotulo in meses_opcoes %}<option value="{{ m }}" {% if m == competencia.mes %}selected{% endif %}>{{ rotulo }}</option>{% endfor %}
+                </select>
+            </div>
+            <div>
+                <label for="f-ano" class="form-label small mb-0">Ano</label>
+                <select id="f-ano" name="ano" class="form-select">
+                    {% for a in anos_opcoes %}<option value="{{ a }}" {% if a == competencia.ano %}selected{% endif %}>{{ a }}</option>{% endfor %}
+                </select>
+            </div>
+            <button type="submit" class="btn btn-primary"><i class="fas fa-filter me-1" aria-hidden="true"></i> Aplicar filtros</button>
+        </form>
     </div>
+    <p class="small text-muted mb-4" id="painel-calculado-em">
+        <i class="fas fa-clock" aria-hidden="true"></i>
+        Calculado em {{ calculado_em|date:"d/m/Y" }} às {{ calculado_em|date:"H:i" }}, a partir das parcelas cadastradas.
+        Recarregue a página para atualizar. Os gráficos de tendência usam a mesma imobiliária e os últimos 12 meses até hoje.
+    </p>
+    {% if erro_competencia %}
+    <div class="alert alert-warning" role="alert"><i class="fas fa-exclamation-triangle me-1" aria-hidden="true"></i>{{ erro_competencia }} Mostrando a competência atual.</div>
+    {% endif %}
 
-    <!-- Cards de Resumo Principal — linha 1 -->
-    <div class="row mb-3">
-        <div class="col-md-2">
-            <div class="card card-stats primary h-100">
-                <div class="card-body">
-                    <div class="stat-value text-primary">{{ contratos_ativos }}</div>
-                    <div class="stat-label">Contratos Ativos</div>
-                    <hr class="my-2">
-                    <small class="text-muted">
-                        {{ total_contratos }} total |
-                        <span class="text-secondary">{{ contratos_quitados }} quit.</span>
-                    </small>
-                </div>
-            </div>
+    <!-- 1. Valores financeiros (HU-18) -->
+    <section class="painel-bloco" aria-labelledby="bloco-valores">
+        <h3 class="painel-bloco-titulo" id="bloco-valores"><i class="fas fa-coins" aria-hidden="true"></i> Valores financeiros</h3>
+        <p class="painel-bloco-sub">Cada valor abre a lista de parcelas com os mesmos filtros; a soma da lista é o valor do card. Juros e multa não entram nesses valores; o relatório "Prestações a Pagar" mostra o total com encargos.</p>
+        <div class="kpi-grid">
+            {% for ind in indicadores %}{% include "financeiro/_indicador_painel.html" with ind=ind %}{% endfor %}
         </div>
-        <div class="col-md-2">
-            <div class="card card-stats info h-100">
-                <div class="card-body">
-                    <div class="stat-value text-info">{{ total_lotes }}</div>
-                    <div class="stat-label">Total de Lotes</div>
-                    <hr class="my-2">
-                    <small class="text-muted">
-                        <span class="text-success">{{ lotes_disponiveis }} disp.</span> |
-                        <span class="text-danger">{{ lotes_vendidos }} vend.</span>
-                    </small>
-                </div>
-            </div>
-        </div>
-        <div class="col-md-2">
-            <div class="card card-stats success h-100">
-                <div class="card-body">
-                    <div class="stat-value text-success" style="font-size:1.4rem;">{{ parcelas_mes_atual.valor_recebido|moeda }}</div>
-                    <div class="stat-label d-flex align-items-center gap-1">
-                      Arrecadação Mês
-                      {% if mom_recebido is not None %}
-                        {% if mom_recebido >= 0 %}
-                          <span class="badge bg-success" style="font-size:0.65rem;" title="vs mês anterior">&#8593; +{{ mom_recebido }}%</span>
-                        {% else %}
-                          <span class="badge bg-danger" style="font-size:0.65rem;" title="vs mês anterior">&#8595; {{ mom_recebido }}%</span>
-                        {% endif %}
-                      {% endif %}
-                    </div>
-                    <hr class="my-2">
-                    <small class="text-muted">{{ parcelas_mes_atual.pagas }} pagas este mês
-                      {% if mom_pagas is not None %}
-                        {% if mom_pagas >= 0 %}
-                          <span class="text-success ms-1 fw-semibold">&#8593; +{{ mom_pagas }}%</span>
-                        {% else %}
-                          <span class="text-danger ms-1 fw-semibold">&#8595; {{ mom_pagas }}%</span>
-                        {% endif %}
-                      {% endif %}
-                    </small>
-                </div>
-            </div>
-        </div>
-        <div class="col-md-2">
-            <div class="card card-stats warning h-100">
-                <div class="card-body">
-                    <div class="stat-value text-warning" style="font-size:1.4rem;">{{ valor_a_receber|moeda }}</div>
-                    <div class="stat-label">Saldo Carteira</div>
-                    <hr class="my-2">
-                    <small class="text-muted">{{ parcelas_pendentes }} parcelas pendentes</small>
-                </div>
-            </div>
-        </div>
-        <div class="col-md-2">
-            <div class="card card-stats danger h-100">
-                <div class="card-body">
-                    <div class="stat-value text-danger" style="font-size:1.4rem;">{{ valor_em_atraso|moeda }}</div>
-                    <div class="stat-label">Em Atraso</div>
-                    <hr class="my-2">
-                    <small class="text-muted">{{ parcelas_vencidas }} vencidas</small>
-                </div>
-            </div>
-        </div>
-        <div class="col-md-2">
-            <div class="card h-100 {% if reajustes_pendentes > 0 %}border-warning{% else %}border-success{% endif %}">
-                <div class="card-body">
-                    <div class="stat-value {% if reajustes_pendentes > 0 %}text-warning{% else %}text-success{% endif %}">
-                        {{ reajustes_pendentes }}
-                    </div>
-                    <div class="stat-label">Reajustes Pendentes</div>
-                    <hr class="my-2">
-                    <small class="text-muted">
+    </section>
+
+    <!-- 2. Tarefas operacionais -->
+    <section class="painel-bloco" aria-labelledby="bloco-tarefas">
+        <h3 class="painel-bloco-titulo" id="bloco-tarefas"><i class="fas fa-list-check" aria-hidden="true"></i> Tarefas</h3>
+        <p class="painel-bloco-sub">O que pede ação agora: reajustes a aplicar, vencimentos dos próximos 7 dias e contratos com mais atraso.</p>
+        <div class="row g-3 mb-3">
+            <div class="col-12 col-md-4">
+                <div class="card h-100 {% if reajustes_pendentes > 0 %}border-warning{% else %}border-success{% endif %}">
+                    <div class="card-body">
+                        <div class="stat-value {% if reajustes_pendentes > 0 %}text-warning{% else %}text-success{% endif %}">{{ reajustes_pendentes }}</div>
+                        <div class="stat-label">Reajustes pendentes</div>
+                        <hr class="my-2">
                         {% if reajustes_pendentes > 0 %}
-                            <a href="{% url 'financeiro:aplicar_reajuste_lote' %}" class="text-warning">Ver reajustes</a>
+                            <a href="{% url 'financeiro:aplicar_reajuste_lote' %}" class="painel-link">Aplicar reajustes <i class="fas fa-arrow-right" aria-hidden="true"></i></a>
                         {% else %}
-                            Em dia
+                            <small class="text-muted">Nenhum reajuste pendente.</small>
                         {% endif %}
-                    </small>
+                    </div>
                 </div>
             </div>
-        </div>
-    </div>
-
-    <!-- Cards por Periodo -->
-    <div class="row mb-4">
-        <div class="col-md-3">
-            <div class="card periodo-card h-100">
-                <div class="card-header bg-primary text-white d-flex justify-content-between align-items-center">
-                    <span><i class="fas fa-calendar-day"></i> Mes Atual</span>
-                    {% if mom_recebido is not None %}
-                      {% if mom_recebido >= 0 %}
-                        <span class="badge bg-success" title="Arrecadação vs mês anterior">&#8593; +{{ mom_recebido }}%</span>
-                      {% else %}
-                        <span class="badge bg-danger" title="Arrecadação vs mês anterior">&#8595; {{ mom_recebido }}%</span>
-                      {% endif %}
-                    {% endif %}
+            <div class="col-12 col-md-4">
+                <div class="card h-100 border-danger">
+                    <div class="card-body">
+                        <div class="stat-value text-danger">{{ parcelas_vencidas }}</div>
+                        <div class="stat-label">Parcelas vencidas sem pagamento</div>
+                        <hr class="my-2">
+                        <a href="{{ indicadores.0.link }}" class="painel-link">Ver parcelas vencidas <i class="fas fa-arrow-right" aria-hidden="true"></i></a>
+                    </div>
                 </div>
-                <div class="card-body">
-                    <div class="d-flex justify-content-between mb-2">
-                        <span>Parcelas:</span>
-                        <strong>{{ parcelas_mes_atual.total }}</strong>
-                    </div>
-                    <div class="d-flex justify-content-between mb-2">
-                        <span class="text-success">Pagas:</span>
-                        <strong class="text-success">{{ parcelas_mes_atual.pagas }}</strong>
-                    </div>
-                    <div class="d-flex justify-content-between mb-2">
-                        <span class="text-danger">Vencidas:</span>
-                        <strong class="text-danger">{{ parcelas_mes_atual.vencidas }}</strong>
-                    </div>
-                    <hr>
-                    <div class="d-flex justify-content-between">
-                        <span>Recebido:</span>
-                        <strong class="text-success">{{ parcelas_mes_atual.valor_recebido|moeda }}</strong>
+            </div>
+            <div class="col-12 col-md-4">
+                <div class="card h-100 border-primary">
+                    <div class="card-body">
+                        <div class="stat-value text-primary">{{ parcelas_semana|length }}</div>
+                        <div class="stat-label">Vencem nos próximos 7 dias</div>
+                        <hr class="my-2">
+                        <a href="#tabela-semana" class="painel-link">Ver lista abaixo <i class="fas fa-arrow-down" aria-hidden="true"></i></a>
                     </div>
                 </div>
             </div>
         </div>
-        <div class="col-md-3">
-            <div class="card periodo-card h-100">
-                <div class="card-header bg-secondary text-white">
-                    <i class="fas fa-calendar-minus"></i> Mes Passado
-                </div>
-                <div class="card-body">
-                    <div class="d-flex justify-content-between mb-2">
-                        <span>Parcelas:</span>
-                        <strong>{{ parcelas_mes_passado.total }}</strong>
-                    </div>
-                    <div class="d-flex justify-content-between mb-2">
-                        <span class="text-success">Pagas:</span>
-                        <strong class="text-success">{{ parcelas_mes_passado.pagas }}</strong>
-                    </div>
-                    <div class="d-flex justify-content-between mb-2">
-                        <span class="text-danger">Vencidas:</span>
-                        <strong class="text-danger">{{ parcelas_mes_passado.vencidas }}</strong>
-                    </div>
-                    <hr>
-                    <div class="d-flex justify-content-between">
-                        <span>Recebido:</span>
-                        <strong class="text-success">{{ parcelas_mes_passado.valor_recebido|moeda }}</strong>
-                    </div>
-                </div>
-            </div>
-        </div>
-        <div class="col-md-3">
-            <div class="card periodo-card h-100">
-                <div class="card-header bg-info text-white">
-                    <i class="fas fa-calendar-alt"></i> Ultimos 6 Meses
-                </div>
-                <div class="card-body">
-                    <div class="d-flex justify-content-between mb-2">
-                        <span>Parcelas:</span>
-                        <strong>{{ parcelas_6_meses.total }}</strong>
-                    </div>
-                    <div class="d-flex justify-content-between mb-2">
-                        <span class="text-success">Pagas:</span>
-                        <strong class="text-success">{{ parcelas_6_meses.pagas }}</strong>
-                    </div>
-                    <div class="d-flex justify-content-between mb-2">
-                        <span class="text-danger">Vencidas:</span>
-                        <strong class="text-danger">{{ parcelas_6_meses.vencidas }}</strong>
-                    </div>
-                    <hr>
-                    <div class="d-flex justify-content-between">
-                        <span>Recebido:</span>
-                        <strong class="text-success">{{ parcelas_6_meses.valor_recebido|moeda }}</strong>
-                    </div>
-                </div>
-            </div>
-        </div>
-        <div class="col-md-3">
-            <div class="card periodo-card h-100">
-                <div class="card-header bg-dark text-white">
-                    <i class="fas fa-calendar-check"></i> Ano Atual
-                </div>
-                <div class="card-body">
-                    <div class="d-flex justify-content-between mb-2">
-                        <span>Parcelas:</span>
-                        <strong>{{ parcelas_ano.total }}</strong>
-                    </div>
-                    <div class="d-flex justify-content-between mb-2">
-                        <span class="text-success">Pagas:</span>
-                        <strong class="text-success">{{ parcelas_ano.pagas }}</strong>
-                    </div>
-                    <div class="d-flex justify-content-between mb-2">
-                        <span class="text-danger">Vencidas:</span>
-                        <strong class="text-danger">{{ parcelas_ano.vencidas }}</strong>
-                    </div>
-                    <hr>
-                    <div class="d-flex justify-content-between">
-                        <span>Recebido:</span>
-                        <strong class="text-success">{{ parcelas_ano.valor_recebido|moeda }}</strong>
-                    </div>
-                </div>
-            </div>
-        </div>
-    </div>
-
-    <!-- D-04: Parcelas vencendo esta semana + G-05: Top 5 Saldo Devedor -->
-    <div class="row mb-4">
-        <div class="col-md-7">
+        <div class="row mb-3" id="tabela-semana">
+        <div class="col-12">
             <div class="card h-100">
                 <div class="card-header bg-warning text-dark">
                     <i class="fas fa-calendar-week"></i>
@@ -342,7 +225,215 @@
                 </div>
             </div>
         </div>
-        <div class="col-md-5">
+        </div>
+    <!-- Tabela de Contratos em Atraso -->
+    <div class="row">
+        <div class="col-md-12">
+            <div class="card">
+                <div class="card-header bg-danger text-white">
+                    <i class="fas fa-exclamation-triangle"></i> Top 10 Contratos com Maior Atraso
+                </div>
+                <div class="card-body">
+                    {% if contratos_mais_atraso %}
+                    <div class="table-responsive">
+                        <table class="table table-hover table-atraso">
+                            <thead>
+                                <tr>
+                                    <th>Contrato</th>
+                                    <th>Comprador</th>
+                                    <th>Imovel</th>
+                                    <th class="text-center">Parcelas em Atraso</th>
+                                    <th class="text-center">Dias em Atraso</th>
+                                    <th class="text-end">Valor em Atraso</th>
+                                    <th class="text-center">Acoes</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for item in contratos_mais_atraso %}
+                                <tr>
+                                    <td>
+                                        <strong>{{ item.contrato.numero_contrato }}</strong>
+                                    </td>
+                                    <td>{{ item.contrato.comprador.nome }}</td>
+                                    <td>{{ item.contrato.imovel.identificacao }}</td>
+                                    <td class="text-center">
+                                        <span class="badge bg-warning text-dark badge-atraso">
+                                            {{ item.parcelas_atraso }} parcela(s)
+                                        </span>
+                                    </td>
+                                    <td class="text-center">
+                                        <span class="badge bg-danger badge-atraso">
+                                            {{ item.dias_atraso }} dias
+                                        </span>
+                                    </td>
+                                    <td class="text-end text-danger fw-bold">
+                                        {{ item.valor_atraso|moeda }}
+                                    </td>
+                                    <td class="text-center">
+                                        <a href="{% url 'contratos:detalhe' item.contrato.pk|hashid %}"
+                                           class="btn btn-sm btn-outline-primary"
+                                           title="Ver contrato" aria-label="Ver contrato {{ item.contrato.numero_contrato }}">
+                                            <i class="fas fa-eye"></i>
+                                        </a>
+                                    </td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                    {% else %}
+                    <div class="alert alert-success mb-0">
+                        <i class="fas fa-check-circle"></i> Nenhum contrato em atraso!
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+    </section>
+
+    <!-- 3. Tendências e carteira (gerencial) -->
+    <section class="painel-bloco" aria-labelledby="bloco-tendencias">
+        <h3 class="painel-bloco-titulo" id="bloco-tendencias"><i class="fas fa-chart-area" aria-hidden="true"></i> Tendências e carteira</h3>
+        <p class="painel-bloco-sub">Evolução por período de vencimento. "Recebido dos títulos" soma o valor pago das parcelas que vencem no período.</p>
+    <div class="row g-3 mb-3">
+        <div class="col-6 col-md-3">
+            <div class="card card-stats primary h-100">
+                <div class="card-body">
+                    <div class="stat-value text-primary">{{ contratos_ativos }}</div>
+                    <div class="stat-label">Contratos ativos</div>
+                    <hr class="my-2">
+                    <small class="text-muted">{{ total_contratos }} no total · {{ contratos_quitados }} quitados</small>
+                </div>
+            </div>
+        </div>
+        <div class="col-6 col-md-3">
+            <div class="card card-stats info h-100">
+                <div class="card-body">
+                    <div class="stat-value text-info">{{ total_lotes }}</div>
+                    <div class="stat-label">Lotes</div>
+                    <hr class="my-2">
+                    <small class="text-muted">{{ lotes_disponiveis }} disponíveis · {{ lotes_vendidos }} vendidos</small>
+                </div>
+            </div>
+        </div>
+    </div>
+    <!-- Cards por Periodo -->
+    <div class="row mb-4">
+        <div class="col-12 col-sm-6 col-lg-3 mb-3">
+            <div class="card periodo-card h-100">
+                <div class="card-header bg-primary text-white d-flex justify-content-between align-items-center">
+                    <span><i class="fas fa-calendar-day" aria-hidden="true"></i> Competência {{ competencia.texto }} <small class="d-block fw-normal">venc. {{ periodos.competencia.0|date:"d/m" }} a {{ periodos.competencia.1|date:"d/m/Y" }}</small></span>
+                    {% if mom_recebido is not None %}
+                      {% if mom_recebido >= 0 %}
+                        <span class="badge bg-success" title="Recebido dos títulos da competência, comparado com a competência anterior">&#8593; +{{ mom_recebido }}%</span>
+                      {% else %}
+                        <span class="badge bg-danger" title="Recebido dos títulos da competência, comparado com a competência anterior">&#8595; {{ mom_recebido }}%</span>
+                      {% endif %}
+                    {% endif %}
+                </div>
+                <div class="card-body">
+                    <div class="d-flex justify-content-between mb-2">
+                        <span>Parcelas:</span>
+                        <strong>{{ parcelas_mes_atual.total }}</strong>
+                    </div>
+                    <div class="d-flex justify-content-between mb-2">
+                        <span class="text-success">Pagas:</span>
+                        <strong class="text-success">{{ parcelas_mes_atual.pagas }}</strong>
+                    </div>
+                    <div class="d-flex justify-content-between mb-2">
+                        <span class="text-danger">Vencidas:</span>
+                        <strong class="text-danger">{{ parcelas_mes_atual.vencidas }}</strong>
+                    </div>
+                    <hr>
+                    <div class="d-flex justify-content-between">
+                        <span>Recebido dos títulos:</span>
+                        <strong class="text-success">{{ parcelas_mes_atual.valor_recebido|moeda }}</strong>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-12 col-sm-6 col-lg-3 mb-3">
+            <div class="card periodo-card h-100">
+                <div class="card-header bg-secondary text-white">
+                    <i class="fas fa-calendar-minus" aria-hidden="true"></i> Competência anterior <small class="d-block fw-normal">venc. {{ periodos.anterior.0|date:"d/m" }} a {{ periodos.anterior.1|date:"d/m/Y" }}</small>
+                </div>
+                <div class="card-body">
+                    <div class="d-flex justify-content-between mb-2">
+                        <span>Parcelas:</span>
+                        <strong>{{ parcelas_mes_passado.total }}</strong>
+                    </div>
+                    <div class="d-flex justify-content-between mb-2">
+                        <span class="text-success">Pagas:</span>
+                        <strong class="text-success">{{ parcelas_mes_passado.pagas }}</strong>
+                    </div>
+                    <div class="d-flex justify-content-between mb-2">
+                        <span class="text-danger">Vencidas:</span>
+                        <strong class="text-danger">{{ parcelas_mes_passado.vencidas }}</strong>
+                    </div>
+                    <hr>
+                    <div class="d-flex justify-content-between">
+                        <span>Recebido dos títulos:</span>
+                        <strong class="text-success">{{ parcelas_mes_passado.valor_recebido|moeda }}</strong>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-12 col-sm-6 col-lg-3 mb-3">
+            <div class="card periodo-card h-100">
+                <div class="card-header bg-info text-white">
+                    <i class="fas fa-calendar-alt" aria-hidden="true"></i> Últimos 6 meses <small class="d-block fw-normal">venc. {{ periodos.seis_meses.0|date:"d/m/Y" }} a {{ periodos.seis_meses.1|date:"d/m/Y" }}</small>
+                </div>
+                <div class="card-body">
+                    <div class="d-flex justify-content-between mb-2">
+                        <span>Parcelas:</span>
+                        <strong>{{ parcelas_6_meses.total }}</strong>
+                    </div>
+                    <div class="d-flex justify-content-between mb-2">
+                        <span class="text-success">Pagas:</span>
+                        <strong class="text-success">{{ parcelas_6_meses.pagas }}</strong>
+                    </div>
+                    <div class="d-flex justify-content-between mb-2">
+                        <span class="text-danger">Vencidas:</span>
+                        <strong class="text-danger">{{ parcelas_6_meses.vencidas }}</strong>
+                    </div>
+                    <hr>
+                    <div class="d-flex justify-content-between">
+                        <span>Recebido dos títulos:</span>
+                        <strong class="text-success">{{ parcelas_6_meses.valor_recebido|moeda }}</strong>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-12 col-sm-6 col-lg-3 mb-3">
+            <div class="card periodo-card h-100">
+                <div class="card-header bg-dark text-white">
+                    <i class="fas fa-calendar-check" aria-hidden="true"></i> Ano atual <small class="d-block fw-normal">venc. {{ periodos.ano.0|date:"d/m/Y" }} a {{ periodos.ano.1|date:"d/m/Y" }}</small>
+                </div>
+                <div class="card-body">
+                    <div class="d-flex justify-content-between mb-2">
+                        <span>Parcelas:</span>
+                        <strong>{{ parcelas_ano.total }}</strong>
+                    </div>
+                    <div class="d-flex justify-content-between mb-2">
+                        <span class="text-success">Pagas:</span>
+                        <strong class="text-success">{{ parcelas_ano.pagas }}</strong>
+                    </div>
+                    <div class="d-flex justify-content-between mb-2">
+                        <span class="text-danger">Vencidas:</span>
+                        <strong class="text-danger">{{ parcelas_ano.vencidas }}</strong>
+                    </div>
+                    <hr>
+                    <div class="d-flex justify-content-between">
+                        <span>Recebido dos títulos:</span>
+                        <strong class="text-success">{{ parcelas_ano.valor_recebido|moeda }}</strong>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="row mb-4">
+        <div class="col-12 col-lg-6">
             <div class="card h-100">
                 <div class="card-header bg-dark text-white">
                     <i class="fas fa-trophy"></i> Top 5 — Maior Saldo Devedor
@@ -384,7 +475,6 @@
             </div>
         </div>
     </div>
-
     <!-- Graficos -->
     <div class="row mb-4">
         <div class="col-md-6">
@@ -486,71 +576,7 @@
             </div>
         </div>
     </div>
-
-    <!-- Tabela de Contratos em Atraso -->
-    <div class="row">
-        <div class="col-md-12">
-            <div class="card">
-                <div class="card-header bg-danger text-white">
-                    <i class="fas fa-exclamation-triangle"></i> Top 10 Contratos com Maior Atraso
-                </div>
-                <div class="card-body">
-                    {% if contratos_mais_atraso %}
-                    <div class="table-responsive">
-                        <table class="table table-hover table-atraso">
-                            <thead>
-                                <tr>
-                                    <th>Contrato</th>
-                                    <th>Comprador</th>
-                                    <th>Imovel</th>
-                                    <th class="text-center">Parcelas em Atraso</th>
-                                    <th class="text-center">Dias em Atraso</th>
-                                    <th class="text-end">Valor em Atraso</th>
-                                    <th class="text-center">Acoes</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                {% for item in contratos_mais_atraso %}
-                                <tr>
-                                    <td>
-                                        <strong>{{ item.contrato.numero_contrato }}</strong>
-                                    </td>
-                                    <td>{{ item.contrato.comprador.nome }}</td>
-                                    <td>{{ item.contrato.imovel.identificacao }}</td>
-                                    <td class="text-center">
-                                        <span class="badge bg-warning text-dark badge-atraso">
-                                            {{ item.parcelas_atraso }} parcela(s)
-                                        </span>
-                                    </td>
-                                    <td class="text-center">
-                                        <span class="badge bg-danger badge-atraso">
-                                            {{ item.dias_atraso }} dias
-                                        </span>
-                                    </td>
-                                    <td class="text-end text-danger fw-bold">
-                                        {{ item.valor_atraso|moeda }}
-                                    </td>
-                                    <td class="text-center">
-                                        <a href="{% url 'contratos:detalhe' item.contrato.pk|hashid %}"
-                                           class="btn btn-sm btn-outline-primary"
-                                           title="Ver Contrato">
-                                            <i class="fas fa-eye"></i>
-                                        </a>
-                                    </td>
-                                </tr>
-                                {% endfor %}
-                            </tbody>
-                        </table>
-                    </div>
-                    {% else %}
-                    <div class="alert alert-success mb-0">
-                        <i class="fas fa-check-circle"></i> Nenhum contrato em atraso!
-                    </div>
-                    {% endif %}
-                </div>
-            </div>
-        </div>
-    </div>
+    </section>
 </div>
 {% endblock %}
 

@@ -274,6 +274,8 @@ def dashboard(request):
             'boletos_pendentes': boletos_pendentes,
             'boletos_gerados': boletos_gerados,
             'boletos_vencidos': boletos_vencidos,
+            # HU-18: momento do cálculo (os números ficam em cache por 5 min)
+            'calculado_em': timezone.now(),
         }
         cache.set(cache_key, stats, timeout=300)  # 5 minutos
 
@@ -302,6 +304,10 @@ def dashboard(request):
         **stats,
         'parcelas_vencidas_lista': parcelas_vencidas_lista,
         'proximas_parcelas': proximas_parcelas,
+        # HU-18: período explícito dos cards do mês
+        'inicio_mes': inicio_mes,
+        'fim_mes': fim_mes,
+        'hoje': hoje,
     }
     return render(request, 'core/dashboard.html', context)
 
@@ -2705,11 +2711,18 @@ def api_busca_global(request):
     if len(q) < 2:
         return JsonResponse({'results': [], 'q': q})
 
+    import re as _re
     from django.db.models import Q as _Q
+    from django.urls import reverse as _reverse
     from contratos.models import Contrato as _Contrato
+    from core.hashids_utils import encode_id as _encode_id
     from core.models import Comprador as _Comprador, Imovel as _Imovel
+    from core.navegacao import buscar_telas
+    from financeiro.models import Parcela as _Parcela
 
-    resultados = []
+    # HU-27 (revisão de UX): telas do menu primeiro, com o mesmo destino e a
+    # mesma regra de visibilidade do item do menu ("Cobrança do mês").
+    resultados = list(buscar_telas(request.user, q))
 
     # HU-27: só o escopo do usuário (staff/superuser veem tudo). D17: comprador
     # entra pelo vínculo cadastral com a imobiliária ou por contrato nela.
@@ -2718,10 +2731,12 @@ def api_busca_global(request):
     contratos_qs = _Contrato.objects.all()
     compradores_qs = _Comprador.objects.all()
     imoveis_qs = _Imovel.objects.all()
+    parcelas_qs = _Parcela.objects.all()
     if restrito:
         contratos_qs = contratos_qs.filter(imobiliaria__in=imobs)
         compradores_qs = compradores_visiveis(request.user, compradores_qs)
         imoveis_qs = imoveis_qs.filter(imobiliaria__in=imobs)
+        parcelas_qs = parcelas_qs.filter(contrato__imobiliaria__in=imobs)
 
     # Contratos
     contratos = contratos_qs.filter(
@@ -2741,8 +2756,35 @@ def api_busca_global(request):
             'titulo': c.numero_contrato,
             'subtitulo': f"{c.comprador.nome if c.comprador else '—'} · {imovel_label}",
             'status': c.get_status_display(),
-            'url': f'/contratos/{c.pk}/',
+            # Bug 50 (HU-27): a rota do contrato espera o hashid, não o pk.
+            'url': _reverse('contratos:detalhe', args=[_encode_id(c.pk)]),
         })
+
+    # Parcelas (HU-27): "<nº do contrato>/<nº da parcela>" (ou separado por
+    # espaço) e nosso número / linha digitável com 6 dígitos ou mais.
+    filtro_parcela = None
+    m = _re.match(r'^(.+?)\s*(?:/|\s)\s*(?:parcela\s*)?(\d{1,3})$', q, _re.IGNORECASE)
+    if m:
+        filtro_parcela = _Q(contrato__numero_contrato__icontains=m.group(1).strip(),
+                            numero_parcela=int(m.group(2)))
+    digitos = _re.sub(r'\D', '', q)
+    if len(digitos) >= 6 and len(digitos) == len(_re.sub(r'[\s.\-/]', '', q)):
+        por_numero = _Q(nosso_numero__icontains=digitos) | _Q(linha_digitavel__icontains=digitos)
+        filtro_parcela = por_numero if filtro_parcela is None else (filtro_parcela | por_numero)
+    if filtro_parcela is not None:
+        parcelas = parcelas_qs.filter(filtro_parcela).select_related(
+            'contrato').order_by('contrato__numero_contrato', 'numero_parcela')[:6]
+        for p in parcelas:
+            valor = f'{p.valor_atual:,.2f}'.replace(',', 'X').replace('.', ',').replace('X', '.')
+            resultados.append({
+                'tipo': 'parcela',
+                'icon': 'receipt',
+                'titulo': f'Parcela {p.numero_parcela}/{p.contrato.numero_parcelas} · {p.contrato.numero_contrato}',
+                'subtitulo': f'Vence em {p.data_vencimento:%d/%m/%Y} · R$ {valor}',
+                'status': 'Paga' if p.pago else (
+                    'Vencida' if p.data_vencimento < timezone.localdate() else 'Em aberto'),
+                'url': _reverse('financeiro:detalhe_parcela', args=[_encode_id(p.pk)]),
+            })
 
     # Compradores
     compradores = compradores_qs.filter(
@@ -2760,7 +2802,7 @@ def api_busca_global(request):
             'titulo': cp.nome,
             'subtitulo': doc,
             'status': cp.get_tipo_pessoa_display() if hasattr(cp, 'get_tipo_pessoa_display') else '',
-            'url': f'/compradores/{cp.pk}/editar/',
+            'url': _reverse('core:editar_comprador', args=[cp.pk]),
         })
 
     # Imóveis
@@ -2777,7 +2819,7 @@ def api_busca_global(request):
             'titulo': im.identificacao or im.loteamento or f'Imóvel #{im.pk}',
             'subtitulo': f"{im.cidade or ''}{'/' + im.estado if im.estado else ''}" if (im.cidade or im.estado) else '',
             'status': 'Disponível' if im.disponivel else 'Vendido',
-            'url': f'/imoveis/{im.pk}/editar/',
+            'url': _reverse('core:editar_imovel', args=[im.pk]),
         })
 
     return JsonResponse({'results': resultados, 'q': q, 'total': len(resultados)})

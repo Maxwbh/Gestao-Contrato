@@ -9,7 +9,8 @@
 <div class="row mb-4">
     <div class="col-12">
         <h1 class="mb-3"><i class="fas fa-tachometer-alt"></i> Dashboard</h1>
-        <p class="text-muted">Visão geral do sistema de gestão de contratos</p>
+        <p class="text-muted mb-1">Visão geral das imobiliárias que você acessa: tarefas de cobrança, valores do mês e carteira.</p>
+        {% if calculado_em %}<p class="small text-muted" id="dashboard-calculado-em"><i class="fas fa-clock" aria-hidden="true"></i> Números calculados em {{ calculado_em|date:"d/m/Y" }} às {{ calculado_em|date:"H:i" }} e atualizados a cada 5 minutos. Para filtrar por imobiliária e competência, use o <a href="{% url 'financeiro:dashboard' %}">Dashboard Financeiro</a>.</p>{% endif %}
     </div>
 </div>
 
@@ -40,13 +41,14 @@
                     <div>
                         <h2 class="mb-0">{{ parcelas_vencidas|default:0 }}</h2>
                         <p class="mb-0 opacity-75">Parcelas Vencidas</p>
+                        <small class="opacity-75">sem pagamento, vencimento antes de {{ hoje|date:"d/m/Y" }}</small>
                     </div>
                     <i class="fas fa-exclamation-triangle fa-3x opacity-50"></i>
                 </div>
             </div>
             <div class="card-footer bg-transparent border-0">
-                <a href="{% url 'financeiro:listar_parcelas' %}?status=vencidas" class="text-white text-decoration-none">
-                    Ver detalhes <i class="fas fa-arrow-right"></i>
+                <a href="{% url 'financeiro:listar_parcelas' %}?status=vencidas&amp;voltar={{ request.get_full_path|urlencode }}" class="text-white text-decoration-none">
+                    Ver as parcelas vencidas <i class="fas fa-arrow-right" aria-hidden="true"></i>
                 </a>
             </div>
         </div>
@@ -58,6 +60,7 @@
                     <div>
                         <h2 class="mb-0">{{ parcelas_mes|default:0 }}</h2>
                         <p class="mb-0 opacity-75">Vencem este Mês</p>
+                        <small class="opacity-75">sem pagamento, de {{ inicio_mes|date:"d/m" }} a {{ fim_mes|date:"d/m/Y" }}</small>
                     </div>
                     <i class="fas fa-calendar-alt fa-3x opacity-50"></i>
                 </div>
@@ -76,13 +79,14 @@
                     <div>
                         <h2 class="mb-0">R$ {{ valor_recebido_mes|default:"0,00" }}</h2>
                         <p class="mb-0 opacity-75">Recebido no Mês</p>
+                        <small class="opacity-75">valor pago com data de pagamento de {{ inicio_mes|date:"d/m" }} a {{ fim_mes|date:"d/m/Y" }}, de qualquer competência</small>
                     </div>
                     <i class="fas fa-money-bill-wave fa-3x opacity-50"></i>
                 </div>
             </div>
             <div class="card-footer bg-transparent border-0">
-                <a href="{% url 'financeiro:dashboard' %}" class="text-white text-decoration-none">
-                    Dashboard Financeiro <i class="fas fa-arrow-right"></i>
+                <a href="{% url 'financeiro:relatorio_prestacoes_pagas' %}?data_inicio={{ inicio_mes|date:'Y-m-d' }}&amp;data_fim={{ fim_mes|date:'Y-m-d' }}" class="text-white text-decoration-none">
+                    Conferir no relatório de pagas <i class="fas fa-arrow-right" aria-hidden="true"></i>
                 </a>
             </div>
         </div>

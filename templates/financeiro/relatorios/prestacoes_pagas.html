@@ -8,15 +8,16 @@
   <div class="row mb-3 align-items-center">
     <div class="col">
       <h4 class="mb-0"><i class="fas fa-check-circle me-2 text-success"></i>Prestações Pagas</h4>
-      <small class="text-muted">Parcelas quitadas no período selecionado</small>
+      <small class="text-muted">Parcelas quitadas no período selecionado (pela data de pagamento)</small>
+      {% if relatorio.data_geracao %}<small class="d-block text-muted" id="relatorio-gerado-em"><i class="fas fa-clock" aria-hidden="true"></i> Gerado em {{ relatorio.data_geracao|date:"d/m/Y" }} às {{ relatorio.data_geracao|date:"H:i" }}. A exportação usa os mesmos filtros desta tela.</small>{% endif %}
     </div>
     <div class="col-auto">
       <div class="btn-group">
-        <a href="{% url 'financeiro:exportar_relatorio' 'prestacoes_pagas' %}?formato=csv{% if filtros.contrato_id %}&contrato={{ filtros.contrato_id }}{% endif %}{% if filtros.imobiliaria_id %}&imobiliaria={{ filtros.imobiliaria_id }}{% endif %}{% if filtros.data_inicio %}&data_inicio={{ filtros.data_inicio }}{% endif %}{% if filtros.data_fim %}&data_fim={{ filtros.data_fim }}{% endif %}"
+        <a href="{% url 'financeiro:exportar_relatorio' 'prestacoes_pagas' %}?formato=csv{% if filtros_qs %}&{{ filtros_qs }}{% endif %}"
            class="btn btn-sm btn-outline-secondary"><i class="fas fa-file-csv me-1"></i>CSV</a>
-        <a href="{% url 'financeiro:exportar_relatorio' 'prestacoes_pagas' %}?formato=xlsx{% if filtros.contrato_id %}&contrato={{ filtros.contrato_id }}{% endif %}{% if filtros.imobiliaria_id %}&imobiliaria={{ filtros.imobiliaria_id }}{% endif %}{% if filtros.data_inicio %}&data_inicio={{ filtros.data_inicio }}{% endif %}{% if filtros.data_fim %}&data_fim={{ filtros.data_fim }}{% endif %}"
+        <a href="{% url 'financeiro:exportar_relatorio' 'prestacoes_pagas' %}?formato=xlsx{% if filtros_qs %}&{{ filtros_qs }}{% endif %}"
            class="btn btn-sm btn-outline-success"><i class="fas fa-file-excel me-1"></i>Excel</a>
-        <a href="{% url 'financeiro:exportar_relatorio' 'prestacoes_pagas' %}?formato=pdf{% if filtros.contrato_id %}&contrato={{ filtros.contrato_id }}{% endif %}{% if filtros.imobiliaria_id %}&imobiliaria={{ filtros.imobiliaria_id }}{% endif %}{% if filtros.data_inicio %}&data_inicio={{ filtros.data_inicio }}{% endif %}{% if filtros.data_fim %}&data_fim={{ filtros.data_fim }}{% endif %}"
+        <a href="{% url 'financeiro:exportar_relatorio' 'prestacoes_pagas' %}?formato=pdf{% if filtros_qs %}&{{ filtros_qs }}{% endif %}"
            class="btn btn-sm btn-outline-danger"><i class="fas fa-file-pdf me-1"></i>PDF</a>
       </div>
     </div>
@@ -60,7 +61,7 @@
   </div>
 
   {% if relatorio %}
-  {% with tot=relatorio.totalizadores %}
+  {% with tot=relatorio.totalizador %}
   <div class="row g-2 mb-3">
     <div class="col-6 col-md-3">
       <div class="card border-0 bg-success text-white text-center py-2">
@@ -70,8 +71,8 @@
     </div>
     <div class="col-6 col-md-3">
       <div class="card border-0 bg-primary text-white text-center py-2">
-        <div class="fs-5 fw-bold">{{ tot.valor_total|moeda }}</div>
-        <small>Total Recebido</small>
+        <div class="fs-5 fw-bold" id="tot-recebido">{{ tot.valor_total|moeda }}</div>
+        <small>Total recebido (soma do valor pago)</small>
       </div>
     </div>
     <div class="col-6 col-md-3">

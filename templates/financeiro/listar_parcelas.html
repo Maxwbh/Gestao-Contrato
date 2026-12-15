@@ -1,5 +1,6 @@
 {% extends 'base.html' %}
 {% load static hashid_tags %}
+{% load format_filters %}
 
 {% block title %}Parcelas{% endblock %}
 
@@ -46,6 +47,19 @@
             <p class="text-muted">Gerenciamento de parcelas dos contratos</p>
         </div>
     </div>
+
+    {% if voltar_painel %}
+    <!-- HU-18: detalhe aberto a partir de um indicador do painel -->
+    <div class="alert alert-info d-flex flex-wrap align-items-center gap-2 mb-3" role="status">
+        <i class="fas fa-filter" aria-hidden="true"></i>
+        <span class="flex-grow-1">Lista aberta pelo painel, com a mesma imobiliária, situação e período.
+            <strong>{{ total_parcelas }} parcela(s) · {{ valor_total|moeda }}</strong>
+            (soma do valor atual, sem juros e multa){% if filtro_status == 'pagas' %} · valor pago {{ valor_pago_total|moeda }}{% endif %}.</span>
+        <a href="{{ voltar_painel }}" class="btn btn-outline-primary btn-sm" style="min-height:44px;display:inline-flex;align-items:center;">
+            <i class="fas fa-arrow-left me-1" aria-hidden="true"></i> Voltar ao painel
+        </a>
+    </div>
+    {% endif %}
 
     <!-- Filtros Unificados -->
     <div class="card mb-3">
@@ -139,6 +153,7 @@
                 </div>
 
                 <input type="hidden" name="filtro_manual" value="1">
+                {% if voltar_painel %}<input type="hidden" name="voltar" value="{{ voltar_painel }}">{% endif %}
                 <!-- Atalhos de data + botões -->
                 <div class="mt-2 d-flex flex-wrap gap-1 align-items-center">
                     <small class="text-muted me-1">Atalhos:</small>
