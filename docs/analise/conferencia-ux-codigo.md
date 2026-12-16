@@ -55,7 +55,7 @@
 
 ## Bugs encontrados, por gravidade
 
-**Em andamento (UX entrega 4):** o bug está no caminho da entrega 4 da Revisão de UX (Comunicação e autonomia), registrada nas HUs 13, 18, 19, 20, 21, 22 e 27. A entrega é uma proposta de experiência de uso, sem mudança de regra de negócio; o bug só passa a "Corrigido" com a correção entregue em `hml`. Os bugs 21, 33 e 35, das mesmas HUs, seguem pendentes porque dependem de decisão funcional (origem dos dias da régua, prazo dos links públicos e CPF repetido entre imobiliárias).
+**Em andamento (UX entrega 4):** o bug está no caminho da entrega 4 da Revisão de UX (Comunicação e autonomia), registrada nas HUs 13, 18, 19, 20, 21, 22 e 27. A entrega é uma proposta de experiência de uso, sem mudança de regra de negócio; o bug só passa a "Corrigido" com a correção entregue em `hml`. Os bugs 33 e 35, das mesmas HUs, seguem pendentes porque dependem de decisão funcional (prazo dos links públicos e CPF repetido entre imobiliárias). O bug 21 entra na correção da régua: o envio usa os dias gravados na tela, com `settings` como padrão; a linha 21 da tabela passa a "Em andamento (UX entrega 4)" na integração com a entrega 2, que altera a linha 22. O bug 20 segue a decisão D27 (HU-20): a cobrança automática deixa de fora contrato cancelado, suspenso ou quitado.
 
 **Bug 42 (HU-18) e item da HU-27 do bug 50:** Em andamento (UX entrega 4). As linhas da tabela mantêm a marcação atual até a integração com as entregas 2 e 3 da Revisão de UX, que alteram a linha 43 e a própria linha 50; na integração, a linha 42 passa a "Em andamento (UX entrega 4)", e a linha 50 passa a indicar o item da HU-27 como "Em andamento (UX entrega 4)".
 
@@ -95,7 +95,7 @@ O detalhe e a evidência (`arquivo:linha`) de cada bug estão na seção da resp
 | 17 | 12 | A troca de titular é feita editando o comprador do contrato, sem histórico; pagamentos antigos passam a aparecer como do novo comprador | Pendente |
 | 18 | 17 | Na renegociação só de valor, juros e multa voltam no pagamento e na tarefa diária; o boleto fica com valor e vencimento antigos | Pendente |
 | 19 | 19 | O aviso interno de comprovante vai para o WhatsApp do próprio comprador, o comprovante some da fila e o arquivo não é gravado | Em andamento (UX entrega 4) |
-| 20 | 20, 21 | Contrato cancelado continua sendo cobrado por e-mail e aparece como atrasado no portal, com 2ª via | Em andamento (UX entrega 4) |
+| 20 | 20, 21 | Contrato cancelado continua sendo cobrado por e-mail e aparece como atrasado no portal, com 2ª via | Em andamento (D27) |
 | 21 | 20 | Os dias de aviso e de inadimplência editados na tela não têm efeito, porque o envio lê `settings` | Pendente |
 | 22 | 16 | Reprocessar retorno com ERRO não refaz os itens que falharam e marca PROCESSADO | Pendente |
 | 23 | 23 | Reimportar um `.ret` antigo rejeita de novo um boleto já reincluído (sem deduplicação entre arquivos) | Pendente |
