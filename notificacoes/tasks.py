@@ -10,11 +10,10 @@ from django.utils import timezone
 from datetime import timedelta
 import logging
 
-from contratos.models import StatusContrato
 from financeiro.models import Parcela
 from .models import (
-    ASSUNTO_COMPROVANTE_RECEBIDO, Notificacao, OrigemNotificacao, TemplateNotificacao,
-    TipoNotificacao, StatusNotificacao,
+    ASSUNTO_COMPROVANTE_RECEBIDO, STATUS_CONTRATO_SEM_COBRANCA, Notificacao,
+    OrigemNotificacao, TemplateNotificacao, TipoNotificacao, StatusNotificacao,
 )
 from .services import enviar_notificacao
 from .modo_teste import EnvioBloqueadoModoTeste
@@ -40,8 +39,8 @@ def enviar_notificacoes_vencimento():
         data_vencimento__lte=data_limite,
         data_vencimento__gte=timezone.now().date()
     ).exclude(
-        # Contrato cancelado não é cobrado (D09)
-        contrato__status=StatusContrato.CANCELADO,
+        # Contrato cancelado (D09), suspenso ou quitado não é cobrado
+        contrato__status__in=STATUS_CONTRATO_SEM_COBRANCA,
     ).select_related('contrato', 'contrato__comprador', 'contrato__imobiliaria')
 
     # Pre-fetch parcela IDs que já têm notificação pendente/enviada — 1 query

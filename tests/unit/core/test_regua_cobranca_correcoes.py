@@ -1,8 +1,8 @@
 """
 Correções da régua de cobrança (revisão de UX, entrega 4).
 
-1. Parcela de contrato CANCELADO não recebe cobrança (mesma regra da carteira
-   em aberto, D09), na régua configurada e nos padrões.
+1. Parcela de contrato CANCELADO (D09), SUSPENSO ou QUITADO não recebe
+   cobrança, na régua configurada, nos padrões e na task Celery.
 3. Os dias dos padrões (antes/depois do vencimento) vêm da configuração
    gravada na tela (ParametroSistema), com ``settings`` como padrão.
 4. Com o modo de teste (D01) sem destinatário, o envio bloqueado é registrado
@@ -116,14 +116,30 @@ class TestContratoCanceladoNaoCobrado:
         assert Notificacao.objects.filter(parcela=ativa).exists()
 
     @pytest.mark.parametrize('status', [StatusContrato.SUSPENSO, StatusContrato.QUITADO])
-    def test_demais_status_seguem_como_hoje(self, status):
-        """Só o cancelado sai da cobrança (D09); SUSPENSO/QUITADO não mudam."""
+    def test_suspenso_e_quitado_tambem_nao_sao_cobrados(self, status):
+        """Decisão do responsável: suspenso e quitado também saem da cobrança."""
         regra = RegraNotificacaoFactory(dias_offset=3)
-        parcela = _parcela(date.today() + timedelta(days=3), status)
+        venc = date.today() + timedelta(days=3)
+        parcela = _parcela(venc, status)
+        ativa = _parcela(venc)
 
         _rodar_regra(regra)
 
-        assert Notificacao.objects.filter(parcela=parcela).count() == 1
+        assert not Notificacao.objects.filter(parcela=parcela).exists()
+        assert Notificacao.objects.filter(parcela=ativa).count() == 1
+
+    @pytest.mark.parametrize('status', [StatusContrato.SUSPENSO, StatusContrato.QUITADO])
+    def test_task_celery_ignora_suspenso_e_quitado(self, status, settings, sem_parametros):
+        from notificacoes.tasks import enviar_notificacoes_vencimento
+        settings.NOTIFICACAO_DIAS_ANTECEDENCIA = 5
+        parcela = _parcela(date.today() + timedelta(days=2), status)
+
+        with pytest.MonkeyPatch.context() as mp:
+            mp.setattr('notificacoes.tasks.processar_notificacoes_pendentes.delay',
+                       lambda *a, **k: None)
+            enviar_notificacoes_vencimento()
+
+        assert not Notificacao.objects.filter(parcela=parcela).exists()
 
 
 # =============================================================================

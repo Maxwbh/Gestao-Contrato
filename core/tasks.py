@@ -351,11 +351,12 @@ def _parcelas_para_envio(data_alvo):
     estimativa de destinatários da tela da régua (HU-20).
     """
     from financeiro.models import Parcela, TipoParcela
+    from notificacoes.models import STATUS_CONTRATO_SEM_COBRANCA
     return Parcela.objects.filter(
         pago=False, tipo_parcela=TipoParcela.NORMAL, data_vencimento=data_alvo,
     ).exclude(
-        # Contrato cancelado não é cobrado (mesma regra da carteira em aberto, D09)
-        contrato__status='CANCELADO',
+        # Contrato cancelado (D09), suspenso ou quitado não é cobrado
+        contrato__status__in=STATUS_CONTRATO_SEM_COBRANCA,
     ).select_related('contrato', 'contrato__comprador', 'contrato__imobiliaria')
 
 

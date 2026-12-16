@@ -31,6 +31,10 @@ class StatusNotificacao(models.TextChoices):
 # ou cancelado; as filas de envio não o despacham.
 ASSUNTO_COMPROVANTE_RECEBIDO = 'Comprovante recebido'
 
+# Status de contrato (contratos.StatusContrato) que não recebem cobrança
+# automática da régua: cancelado (D09), suspenso e quitado.
+STATUS_CONTRATO_SEM_COBRANCA = ('CANCELADO', 'SUSPENSO', 'QUITADO')
+
 
 class OrigemNotificacao(models.TextChoices):
     """D18 (HU-20): de onde a notificação partiu — define quem pode vê-la."""
