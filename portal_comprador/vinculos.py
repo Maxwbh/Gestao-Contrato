@@ -290,13 +290,17 @@ def pedir_validacao_imobiliaria(acesso, comprador_id, usuario):
 
 
 def revogar(vinculo, usuario, motivo=''):
-    """Encerra o vínculo (pendente ou verificado), mantendo o histórico."""
+    """
+    Encerra o vínculo (pendente ou verificado), mantendo o histórico. Usada
+    direto pelo comprador no portal; a gestão passa por
+    ``revogar_pela_gestao`` (permissão, motivo obrigatório e auditoria).
+    """
     if vinculo.status not in _V.STATUS_ATIVOS:
         raise ErroVinculo('Este vínculo já está encerrado.')
     vinculo.status = _V.STATUS_REVOGADO
     vinculo.revogado_em = timezone.now()
     vinculo.revogado_por = usuario
-    vinculo.motivo = (motivo or '').strip()[:500]
+    vinculo.motivo = _motivo_limpo(motivo)
     vinculo.codigo_hash = ''
     vinculo.codigo_expira_em = None
     vinculo.save()
@@ -305,28 +309,133 @@ def revogar(vinculo, usuario, motivo=''):
 
 # =============================================================================
 # Lado da imobiliária (tratamento de divergências)
+#
+# D34 (rev. 2):
+# - Quem valida é o administrador (perfil ADMIN, acesso ativo) de uma
+#   imobiliária responsável pelo cadastro vinculado — a que tem o vínculo
+#   cadastral (D17) ou contrato com ele. Staff, por si só, não conta.
+# - O administrador global (superusuário) pode intervir em qualquer vínculo,
+#   sempre com justificativa; a intervenção fica marcada no registro e vai
+#   para o log de auditoria.
+# - Responsável, data/hora e motivo ficam no próprio vínculo, separados para
+#   a decisão (aprovação/recusa) e para a revogação.
 # =============================================================================
 
+PAPEL_LOCAL = 'LOCAL'
+PAPEL_GLOBAL = 'GLOBAL'
+MOTIVO_MAX = 500
+
+
+def eh_administrador_global(user):
+    """Administrador global para a D34: só o superusuário (staff não basta)."""
+    return bool(getattr(user, 'is_authenticated', False) and user.is_active
+                and user.is_superuser)
+
+
+def imobiliarias_administradas(user):
+    """
+    IDs das imobiliárias que o usuário administra localmente: perfil
+    administrador e acesso ativo à imobiliária (ativa). Não usa o "acesso a
+    todas" de staff/superusuário.
+    """
+    from core.models import AcessoUsuario, PerfilUsuario
+    if not getattr(user, 'is_authenticated', False) or not user.is_active:
+        return []
+    perfil = getattr(user, 'perfil', None)
+    if not (perfil and perfil.papel == PerfilUsuario.PAPEL_ADMIN):
+        return []
+    return list(
+        AcessoUsuario.objects.filter(usuario=user, ativo=True, imobiliaria__ativo=True)
+        .values_list('imobiliaria_id', flat=True).distinct()
+    )
+
+
+def _cadastros_das_imobiliarias(imob_ids):
+    """Cadastros pelos quais as imobiliárias respondem (vínculo D17 ou contrato)."""
+    return Comprador.objects.filter(
+        Q(vinculos_imobiliaria__imobiliaria_id__in=imob_ids)
+        | Q(contratos__imobiliaria_id__in=imob_ids)
+    ).values('pk')
+
+
+def vinculos_do_admin_local(user):
+    """Vínculos cujo cadastro vinculado é de uma imobiliária que o usuário administra."""
+    imob_ids = imobiliarias_administradas(user)
+    if not imob_ids:
+        return _V.objects.none()
+    return _V.objects.filter(comprador_id__in=_cadastros_das_imobiliarias(imob_ids))
+
+
 def pode_decidir_vinculos(user):
-    """Quem administra a imobiliária (perfil administrador ou staff)."""
-    from core.models import pode_gerenciar_usuarios
-    return pode_gerenciar_usuarios(user)
+    """Acessa a tela de vínculos: administrador local de alguma imobiliária ou global."""
+    return eh_administrador_global(user) or bool(imobiliarias_administradas(user))
 
 
 def vinculos_da_imobiliaria(user):
     """
-    Vínculos cujo cadastro vinculado está no escopo do usuário (D17). O
+    Vínculos que o usuário pode tratar: os do seu escopo de administrador
+    local e, para o administrador global, todos (como intervenção). O
     cadastro de origem da conta (de outra imobiliária) não entra no escopo.
     """
-    from core.models import compradores_visiveis
-    if not pode_decidir_vinculos(user):
-        return _V.objects.none()
-    visiveis = compradores_visiveis(user).values('pk')
-    return _V.objects.filter(comprador_id__in=visiveis).select_related('comprador')
+    if eh_administrador_global(user):
+        qs = _V.objects.all()
+    else:
+        qs = vinculos_do_admin_local(user)
+    return qs.select_related('comprador')
 
 
-def decidir(vinculo, usuario, confirmar, motivo=''):
-    """Confirma ou recusa um vínculo pendente de validação."""
+def papel_na_decisao(user, vinculo):
+    """LOCAL (administrador da imobiliária do cadastro), GLOBAL (intervenção) ou None."""
+    if vinculos_do_admin_local(user).filter(pk=vinculo.pk).exists():
+        return PAPEL_LOCAL
+    if eh_administrador_global(user):
+        return PAPEL_GLOBAL
+    return None
+
+
+def _motivo_limpo(motivo):
+    return (motivo or '').strip()[:MOTIVO_MAX]
+
+
+def _auditar(usuario, acao, vinculo, papel, motivo, request=None):
+    from core.models import registrar_auditoria
+    global_ = papel == PAPEL_GLOBAL
+    descricao = {
+        'VINCULO_PORTAL_APROVADO': 'Vínculo de cadastro no portal aprovado',
+        'VINCULO_PORTAL_RECUSADO': 'Vínculo de cadastro no portal recusado',
+        'VINCULO_PORTAL_REVOGADO': 'Vínculo de cadastro no portal revogado',
+    }[acao]
+    if global_:
+        descricao += ' (intervenção do administrador global)'
+    registrar_auditoria(
+        request or usuario, acao, entidade='VinculoCadastroPortal', entidade_pk=vinculo.pk,
+        descricao=f'{descricao}. Motivo: {motivo}' if motivo else descricao,
+        dados={
+            'vinculo_id': vinculo.pk,
+            'comprador_id': vinculo.comprador_id,
+            'intervencao_global': global_,
+            'motivo': motivo,
+            'imobiliarias_administradas': [] if global_ else imobiliarias_administradas(usuario),
+        },
+    )
+
+
+def decidir(vinculo, usuario, confirmar, motivo='', request=None):
+    """
+    Aprova ou recusa um vínculo pendente de validação.
+
+    - Administrador local: motivo obrigatório só na recusa.
+    - Administrador global: justificativa sempre obrigatória; a decisão fica
+      marcada como intervenção.
+    """
+    papel = papel_na_decisao(usuario, vinculo)
+    if papel is None:
+        raise ErroVinculo('Você não pode decidir este pedido.')
+    motivo = _motivo_limpo(motivo)
+    if papel == PAPEL_GLOBAL and not motivo:
+        raise ErroVinculo('Informe a justificativa da intervenção do administrador global.')
+    if not confirmar and not motivo:
+        raise ErroVinculo('Informe o motivo da recusa.')
     with transaction.atomic():
         vinculo = _V.objects.select_for_update().get(pk=vinculo.pk)
         if vinculo.status != _V.STATUS_AGUARDANDO_IMOBILIARIA:
@@ -334,6 +443,8 @@ def decidir(vinculo, usuario, confirmar, motivo=''):
         agora = timezone.now()
         vinculo.decidido_por = usuario
         vinculo.decidido_em = agora
+        vinculo.motivo_decisao = motivo
+        vinculo.decisao_intervencao_global = papel == PAPEL_GLOBAL
         if confirmar:
             q_doc = q_mesmo_documento(vinculo.acesso.comprador)
             if q_doc is None or not Comprador.objects.filter(q_doc, pk=vinculo.comprador_id).exists():
@@ -343,14 +454,68 @@ def decidir(vinculo, usuario, confirmar, motivo=''):
             vinculo.verificado_em = agora
         else:
             vinculo.status = _V.STATUS_RECUSADO
-            vinculo.motivo = (motivo or '').strip()[:500]
         vinculo.save()
+    _auditar(usuario, 'VINCULO_PORTAL_APROVADO' if confirmar else 'VINCULO_PORTAL_RECUSADO',
+             vinculo, papel, motivo, request)
     return vinculo
+
+
+def revogar_pela_gestao(vinculo, usuario, motivo, request=None):
+    """
+    Revogação pela gestão (vínculo pendente ou verificado), sempre com motivo.
+    Pelo administrador global, fica marcada como intervenção.
+    """
+    papel = papel_na_decisao(usuario, vinculo)
+    if papel is None:
+        raise ErroVinculo('Você não pode revogar este vínculo.')
+    motivo = _motivo_limpo(motivo)
+    if not motivo:
+        raise ErroVinculo(
+            'Informe a justificativa da intervenção do administrador global.'
+            if papel == PAPEL_GLOBAL else 'Informe o motivo da revogação.')
+    with transaction.atomic():
+        vinculo = _V.objects.select_for_update().get(pk=vinculo.pk)
+        vinculo.revogacao_intervencao_global = papel == PAPEL_GLOBAL
+        revogar(vinculo, usuario, motivo)
+    _auditar(usuario, 'VINCULO_PORTAL_REVOGADO', vinculo, papel, motivo, request)
+    return vinculo
+
+
+# =============================================================================
+# Indicadores da lista de compradores
+# =============================================================================
+
+def indicadores_compradores(user):
+    """
+    Indicadores da lista de compradores, no escopo do usuário (D17):
+
+    - ``cadastrados``: compradores ativos visíveis;
+    - ``com_acesso_portal``: desses, os que aparecem no portal — conta própria
+      ativa ou vínculo verificado com uma conta ativa;
+    - ``vinculos_pendentes``: pedidos aguardando aprovação que o usuário pode
+      decidir (``None`` para quem não acessa a tela de vínculos).
+    """
+    from core.models import compradores_visiveis
+    base = compradores_visiveis(user, Comprador.objects.filter(ativo=True))
+    com_acesso = base.filter(
+        Q(acesso_portal__ativo=True)
+        | Q(vinculos_portal__status=_V.STATUS_VERIFICADO, vinculos_portal__acesso__ativo=True)
+    ).values('pk').distinct().count()
+    pendentes = None
+    if pode_decidir_vinculos(user):
+        pendentes = vinculos_da_imobiliaria(user).filter(
+            status=_V.STATUS_AGUARDANDO_IMOBILIARIA).count()
+    return {
+        'cadastrados': base.count(),
+        'com_acesso_portal': com_acesso,
+        'vinculos_pendentes': pendentes,
+    }
 
 
 __all__ = [
     'AcessoComprador', 'ErroVinculo', 'cadastros_da_conta', 'candidatos',
     'contatos_mascarados', 'solicitar_codigo', 'confirmar_codigo',
     'pedir_validacao_imobiliaria', 'revogar', 'vinculos_da_imobiliaria', 'decidir',
-    'pode_decidir_vinculos',
+    'pode_decidir_vinculos', 'revogar_pela_gestao', 'papel_na_decisao',
+    'eh_administrador_global', 'imobiliarias_administradas', 'indicadores_compradores',
 ]

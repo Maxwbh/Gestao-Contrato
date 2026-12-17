@@ -434,7 +434,7 @@ class TestValidacaoPelaImobiliaria:
         client.post(reverse('portal_gestao:decidir_vinculo', args=[v.pk, 'recusar']),
                     {'motivo': 'Comprador não reconheceu o pedido'})
         v.refresh_from_db()
-        assert v.status == V.STATUS_RECUSADO and v.motivo
+        assert v.status == V.STATUS_RECUSADO and v.motivo_decisao
         assert svc.cadastros_da_conta(cenario['acesso']) == [cenario['a'].pk]
 
     def test_alfa_nao_ve_nem_decide_vinculo_do_cadastro_da_beta(self, client, cenario):

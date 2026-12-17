@@ -1175,10 +1175,12 @@ class CompradorListView(LoginRequiredMixin, PaginacaoMixin, ListView):
 
     def get_context_data(self, **kwargs):
         from core.breadcrumbs import bc, bc_dashboard
+        from portal_comprador.vinculos import indicadores_compradores
         context = super().get_context_data(**kwargs)
-        context['total_compradores'] = compradores_visiveis(
-            self.request.user, Comprador.objects.filter(ativo=True)
-        ).count()
+        # D34: indicadores no escopo do usuário (D17); o de vínculos só para
+        # quem pode tratá-los (atalho fica aqui, não no menu).
+        context['indicadores'] = indicadores_compradores(self.request.user)
+        context['total_compradores'] = context['indicadores']['cadastrados']
         context['search'] = self.request.GET.get('search', '')
         context['breadcrumb'] = [
             bc_dashboard(),
