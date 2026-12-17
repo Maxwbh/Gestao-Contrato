@@ -201,6 +201,26 @@ def test_antecipacao_invalida_link(cliente, contrato):
     assert p.token_publico != token
 
 
+@pytest.mark.django_db
+def test_antecipacao_liquida_cobranca_registrada(cliente, contrato):
+    from financeiro.models import EventoCobrancaApi, Parcela, StatusCobranca
+    hoje = timezone.localdate()
+    p = _com_boleto(contrato, hoje + timedelta(days=60), numero_parcela=1,
+                    status_cobranca=StatusCobranca.REGISTRADA, cobranca_id='cob-2')
+    url = reverse('financeiro:simulador_antecipacao', args=[contrato.pk])
+    previa = cliente.post(url, {'action': 'preview', 'parcelas': [p.pk],
+                                'desconto': '10'}).context['preview']
+    cliente.post(url, {
+        'action': 'aplicar', 'parcelas': [p.pk], 'desconto': str(previa['desconto_perc']),
+        'total_previsto': str(previa['total_antecipado']), 'qtd_prevista': previa['qtd'],
+        'data_simulacao': previa['data_simulacao'].isoformat(),
+    })
+    p = Parcela.objects.get(pk=p.pk)
+    assert p.pago is True
+    assert p.status_cobranca == StatusCobranca.LIQUIDADA
+    assert EventoCobrancaApi.objects.filter(parcela=p, event='conciliacao.manual').exists()
+
+
 # ---------------------------------------------------------------------------
 # 5. Desconto residual de pagamento estornado
 # ---------------------------------------------------------------------------

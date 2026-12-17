@@ -10901,6 +10901,10 @@ def simulador_antecipacao(request, contrato_id):
                          'token_publico'],
                     )
                     HistoricoPagamento.objects.bulk_create(historicos)
+                    # Cobrança registrada (Boleto-API) também vai a LIQUIDADA,
+                    # como na baixa manual (registrar_pagamento).
+                    for item in itens:
+                        item['parcela'].liquidar_cobranca_manual(item['valor_antecipado'])
                     # HU-09: antecipação que zera o saldo quita o contrato
                     contrato.sincronizar_quitacao()
 
