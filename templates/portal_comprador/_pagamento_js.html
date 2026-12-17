@@ -69,8 +69,43 @@
       });
   }
 
+  // D33: pede o link de pagamento (o mesmo, se ainda vale; um novo, se venceu) e copia.
+  function linkPublico(btn) {
+    var id = btn.getAttribute('data-link-publico');
+    var campo = document.getElementById('link-' + id);
+    var rotulo = btn.querySelector('span');
+    var original = rotulo.textContent;
+    btn.disabled = true;
+    rotulo.textContent = 'Preparando o link…';
+    fetch('{% url "portal_comprador:api_portal_link_publico" 0 %}'.replace('/0/', '/' + id + '/'), {
+      method: 'POST',
+      headers: {'X-CSRFToken': '{{ csrf_token }}'},
+    })
+      .then(function (r) { return r.json(); })
+      .then(function (data) {
+        btn.disabled = false; rotulo.textContent = original;
+        if (!data.sucesso) {
+          aviso(btn, 'Não foi possível obter o link: ' + (data.erro || 'tente novamente em instantes') + '.', 'erro');
+          return;
+        }
+        campo.value = data.link;
+        campo.hidden = false;
+        btn.setAttribute('data-copiar', campo.id);
+        btn.setAttribute('data-nome', 'Link de pagamento (válido até ' + data.valido_ate + ')');
+        btn.removeAttribute('data-link-publico');
+        rotulo.textContent = 'Copiar link de pagamento';
+        copiar(btn);
+      })
+      .catch(function () {
+        btn.disabled = false; rotulo.textContent = original;
+        aviso(btn, 'Sem conexão no momento. Verifique a internet e tente novamente.', 'erro');
+      });
+  }
+
   document.addEventListener('click', function (ev) {
-    var b = ev.target.closest('[data-copiar]');
+    var b = ev.target.closest('[data-link-publico]');
+    if (b) { linkPublico(b); return; }
+    b = ev.target.closest('[data-copiar]');
     if (b) { copiar(b); return; }
     b = ev.target.closest('[data-segunda-via]');
     if (b) { segundaVia(b); }

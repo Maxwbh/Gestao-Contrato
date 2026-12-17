@@ -68,6 +68,7 @@ urlpatterns = [
 
     # 4-P3: segunda via e linha digitável
     path('api/boletos/<int:parcela_id>/segunda-via/', views.api_portal_segunda_via, name='api_portal_segunda_via'),
+    path('api/boletos/<int:parcela_id>/link/', views.api_portal_link_publico, name='api_portal_link_publico'),
     path('api/boletos/<int:parcela_id>/linha-digitavel/', views.api_portal_linha_digitavel, name='api_portal_linha_digitavel'),
 
     # ==========================================================================

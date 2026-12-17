@@ -231,12 +231,21 @@
                             <i class="fas fa-download me-1"></i>Download PDF
                         </a>
                         {% endif %}
-                        <!-- Link público (sem autenticação) -->
-                        <button type="button" class="btn btn-outline-info"
+                        <!-- Link público (sem autenticação). D33: link vencido não é copiado. -->
+                        {% if link_publico_vencido %}
+                        <button type="button" class="btn btn-outline-warning" id="btnNovoLink"
+                                data-url="{% url 'financeiro:gerar_novo_link_publico' parcela.pk|hashid %}"
+                                onclick="gerarNovoLink(this)"
+                                title="O link anterior venceu. Gera um link novo, válido por mais 90 dias">
+                            <i class="fas fa-link me-1"></i>Gerar novo link
+                        </button>
+                        {% else %}
+                        <button type="button" class="btn btn-outline-info" id="btnCompartilharLink"
                                 onclick="compartilharLink('{{ link_publico }}')"
                                 title="Compartilhar link público (sem senha)">
                             <i class="fas fa-share-alt me-1"></i>Compartilhar
                         </button>
+                        {% endif %}
                         <button type="button" class="btn btn-outline-secondary"
                                 onclick="window.print()">
                             <i class="fas fa-print me-1"></i>Imprimir
@@ -375,12 +384,13 @@ document.addEventListener('DOMContentLoaded', function() {
     });
 });
 
-function compartilharLink(url) {
+function compartilharLink(url, ev) {
+    const btn = (ev || window.event || {}).currentTarget;
     if (navigator.share) {
         navigator.share({ title: 'Boleto', url: url }).catch(() => {});
     } else {
         navigator.clipboard.writeText(url).then(() => {
-            const btn = event.currentTarget;
+            if (!btn) return;
             const orig = btn.innerHTML;
             btn.innerHTML = '<i class="fas fa-check me-1"></i>Link copiado!';
             btn.classList.replace('btn-outline-info', 'btn-info');
@@ -390,6 +400,38 @@ function compartilharLink(url) {
             }, 2500);
         });
     }
+}
+
+// D33: link vencido — gera um novo (o anterior continua inválido) e passa a compartilhá-lo.
+function gerarNovoLink(btn) {
+    var original = btn.innerHTML;
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Gerando...';
+    fetch(btn.getAttribute('data-url'), {
+        method: 'POST',
+        headers: { 'X-CSRFToken': '{{ csrf_token }}' },
+    })
+        .then(function (r) { return r.json(); })
+        .then(function (data) {
+            if (!data.sucesso) {
+                btn.disabled = false;
+                btn.innerHTML = original;
+                alert('Não foi possível gerar o link: ' + (data.erro || 'tente novamente.'));
+                return;
+            }
+            var novo = document.createElement('button');
+            novo.type = 'button';
+            novo.className = 'btn btn-outline-info';
+            novo.title = 'Link válido até ' + data.valido_ate;
+            novo.innerHTML = '<i class="fas fa-share-alt me-1"></i>Compartilhar';
+            novo.addEventListener('click', function (ev) { compartilharLink(data.link, ev); });
+            btn.replaceWith(novo);
+        })
+        .catch(function () {
+            btn.disabled = false;
+            btn.innerHTML = original;
+            alert('Sem conexão no momento. Tente novamente.');
+        });
 }
 
 function copiarTexto(elementId) {

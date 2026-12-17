@@ -37,6 +37,13 @@
   {% else %}
     <p class="pg-nota"><strong>{{ s.titulo }}.</strong> {{ s.mensagem }}</p>
   {% endif %}
+  {% if s.codigo == 'VENCIDO' or s.codigo == 'EM_ABERTO' %}
+    {# D33: link para outra pessoa pagar; se o anterior venceu, um novo é gerado. #}
+    <button type="button" class="pg-btn" style="margin-top:8px;" data-link-publico="{{ parcela.pk }}">
+      <i class="fas fa-link" aria-hidden="true"></i><span>Copiar link de pagamento</span>
+    </button>
+    <textarea class="pg-codigo" id="link-{{ parcela.pk }}" rows="2" readonly hidden aria-label="Link de pagamento"></textarea>
+  {% endif %}
   <p class="pg-aviso" role="status" aria-live="polite"></p>
 </div>
 {% endwith %}

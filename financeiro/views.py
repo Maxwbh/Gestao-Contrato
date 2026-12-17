@@ -1927,12 +1927,49 @@ def visualizar_boleto(request, hid):
         'valores_hoje': valores_hoje,
         'popup': popup,
         'link_publico': link_publico,
+        # D33: link vencido não é oferecido para cópia; a tela mostra "Gerar novo link".
+        'link_publico_vencido': parcela.link_publico_vencido,
         'voltar_url': _voltar_url(
             request, reverse('financeiro:detalhe_parcela', args=[parcela.pk])
         ),
     }
 
     return render(request, 'financeiro/visualizar_boleto.html', context)
+
+
+@login_required
+@require_POST
+def gerar_novo_link_publico(request, hid):
+    """
+    D33 — novo link público quando o anterior venceu (2ª via simples).
+
+    Link no prazo é mantido (devolve o mesmo). Parcela paga/cancelada ou
+    contrato cancelado não ganham link. Exige acesso à imobiliária da parcela
+    (outra imobiliária → 404) e permissão de edição; registra quem pediu.
+    """
+    from core.models import usuario_pode_editar
+    from .services.boleto_publico import ORIGEM_EQUIPE, LinkNaoDisponivel, obter_link_publico
+
+    pk = _hid_to_pk(hid)
+    parcela = get_object_or_404(
+        Parcela.objects.select_related('contrato__imobiliaria'),
+        pk=pk, contrato__imobiliaria__in=_imobs_para_usuario(request.user))
+    if not usuario_pode_editar(request.user, parcela.contrato.imobiliaria):
+        return JsonResponse({'sucesso': False,
+                             'erro': 'Você não tem permissão para gerar links desta imobiliária.'},
+                            status=403)
+    try:
+        r = obter_link_publico(parcela, request, ORIGEM_EQUIPE)
+    except LinkNaoDisponivel as e:
+        return JsonResponse({'sucesso': False, 'erro': str(e)}, status=400)
+    expira = r['expira_em']
+    return JsonResponse({
+        'sucesso': True,
+        'renovado': r['renovado'],
+        'link': request.build_absolute_uri(r['caminho']),
+        'token_publico': str(r['parcela'].token_publico),
+        'valido_ate': timezone.localtime(expira).strftime('%d/%m/%Y') if expira else '',
+    })
 
 
 @login_required
@@ -9410,10 +9447,15 @@ def _telefone_para_envio(request, parcela):
 
 
 def _link_publico_boleto(parcela):
-    """Link público completo do boleto (SITE_URL + token), '' se indisponível."""
+    """Link público completo do boleto (SITE_URL + token), '' se indisponível.
+
+    D33: link vencido ou invalidado não vai na mensagem (levaria a uma página
+    indisponível); a equipe gera um novo pela tela da parcela.
+    """
     from django.conf import settings
+    from .services.boleto_publico import link_publico_valido
     base = getattr(settings, 'SITE_URL', '')
-    if base and parcela.tem_boleto:
+    if base and parcela.tem_boleto and link_publico_valido(parcela):
         return f"{base}{parcela.get_link_publico()}"
     return ''
 

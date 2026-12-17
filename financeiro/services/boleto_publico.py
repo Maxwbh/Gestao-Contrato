@@ -162,6 +162,94 @@ def invalidar_links_do_contrato(contrato) -> int:
     return len(parcelas)
 
 
+# -----------------------------------------------------------------------------
+# D33 — 2ª via simples: link válido é mantido; link expirado só é trocado por
+# um novo mediante solicitação autenticada (equipe ou comprador no portal).
+# -----------------------------------------------------------------------------
+
+ORIGEM_EQUIPE = 'equipe'
+ORIGEM_PORTAL = 'portal'
+
+
+class LinkNaoDisponivel(Exception):
+    """A parcela não pode ter link público (paga, cancelada, sem boleto...)."""
+
+
+def motivo_sem_link(parcela):
+    """
+    Motivo, em linguagem da tela, pelo qual a parcela não ganha link novo;
+    None quando pode ter link. Parcela paga, boleto cancelado/baixado e
+    contrato cancelado nunca ganham link novo (a invalidação é definitiva).
+    """
+    if parcela_esta_paga(parcela):
+        return 'Esta parcela já está paga; não há link de pagamento.'
+    if contrato_encerrado(parcela):
+        return 'O contrato foi cancelado; não há link de pagamento.'
+    if boleto_esta_cancelado(parcela):
+        return 'O boleto foi cancelado. Emita um boleto novo para gerar o link.'
+    if not parcela.tem_boleto:
+        return 'O boleto desta parcela ainda não foi emitido.'
+    return None
+
+
+def link_publico_vencido(parcela, agora=None) -> bool:
+    """True quando só o prazo do link venceu (a parcela ainda pode ter link)."""
+    from django.utils import timezone
+    if motivo_sem_link(parcela):
+        return False
+    expira = expiracao_efetiva_link(parcela)
+    return bool(expira and (agora or timezone.now()) > expira)
+
+
+def obter_link_publico(parcela, request, origem):
+    """
+    Link público da parcela para uma solicitação autenticada.
+
+    - Link no prazo: devolve o mesmo (a 2ª via simples não troca o link).
+    - Link vencido: gera token novo, com o prazo da regra contado a partir de
+      agora; o token anterior continua inválido. Registra quem pediu.
+    - Parcela paga/cancelada ou contrato cancelado: LinkNaoDisponivel.
+
+    Quem chama já validou o acesso do usuário à parcela (isolamento).
+    Retorna dict: renovado (bool), caminho (str), expira_em (datetime|None).
+    """
+    import uuid
+    from django.db import transaction
+    from django.utils import timezone
+    from financeiro.models import Parcela
+
+    with transaction.atomic():
+        parcela = (Parcela.objects.select_for_update()
+                   .select_related('contrato').get(pk=parcela.pk))
+        motivo = motivo_sem_link(parcela)
+        if motivo:
+            raise LinkNaoDisponivel(motivo)
+        if not link_publico_vencido(parcela):
+            return {'renovado': False, 'parcela': parcela,
+                    'caminho': parcela.get_link_publico(),
+                    'expira_em': expiracao_efetiva_link(parcela)}
+
+        expirava_em = expiracao_efetiva_link(parcela)
+        parcela.token_publico = uuid.uuid4()
+        parcela.token_expira_em = calcular_expiracao_link(parcela, timezone.now())
+        parcela.save(update_fields=['token_publico', 'token_expira_em'])
+
+    from core.models import registrar_auditoria
+    registrar_auditoria(
+        request, 'LINK_PUBLICO_RENOVADO', entidade='Parcela', entidade_pk=parcela.pk,
+        descricao=(f'Novo link público da parcela {parcela.numero_parcela} do contrato '
+                   f'{parcela.contrato.numero_contrato} (link anterior vencido), '
+                   f'solicitado pela {"equipe" if origem == ORIGEM_EQUIPE else "comprador no portal"}.'),
+        dados={'origem': origem,
+               'imobiliaria_id': parcela.contrato.imobiliaria_id,
+               'contrato_id': parcela.contrato_id,
+               'antes': {'link_valido_ate': expirava_em},
+               'depois': {'link_valido_ate': parcela.token_expira_em}},
+    )
+    return {'renovado': True, 'parcela': parcela, 'caminho': parcela.get_link_publico(),
+            'expira_em': parcela.token_expira_em}
+
+
 def situacao_publica(parcela, hoje=None) -> dict:
     """
     Situação do boleto para o comprador.
