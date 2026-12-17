@@ -1,0 +1,46 @@
+{% extends 'base.html' %}
+
+{% block title %}Atendimentos WhatsApp - Gestão de Contratos{% endblock %}
+
+{% block extra_css %}
+<style>
+    .atd-card .btn, .atd-card .form-select { min-height: 44px; }
+    .atd-card { overflow-wrap: anywhere; }
+    .atd-acoes { display: flex; flex-wrap: wrap; gap: .5rem; align-items: stretch; }
+    .atd-acoes form { display: flex; gap: .5rem; flex-wrap: wrap; flex: 1 1 auto; }
+    .atd-acoes .form-select { flex: 1 1 10rem; min-width: 0; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4 px-3">
+    <div class="mb-3">
+        <h2 class="mb-1"><i class="fab fa-whatsapp text-success me-2"></i>Atendimentos WhatsApp</h2>
+        <p class="text-muted mb-0">
+            Enquanto o comprador aguarda ou está em atendimento, as respostas automáticas ficam pausadas.
+            Sem interação por {{ prazo_horas }} h, o atendimento é encerrado automaticamente.
+        </p>
+    </div>
+
+    {% include 'notificacoes/_atendimentos_secao.html' with titulo='Aguardando atendente' lista=aguardando icone='fa-hourglass-half' cor='warning' vazio='Ninguém aguardando atendente.' %}
+    {% include 'notificacoes/_atendimentos_secao.html' with titulo='Em atendimento' lista=em_atendimento icone='fa-headset' cor='primary' vazio='Nenhum atendimento em andamento.' %}
+
+    <h5 class="mt-4"><i class="fas fa-check-circle text-success me-2"></i>Encerrados recentemente</h5>
+    {% if encerrados %}
+    <ul class="list-group">
+        {% for at in encerrados %}
+        <li class="list-group-item d-flex justify-content-between flex-wrap gap-2">
+            <span>
+                <strong>{% if at.comprador %}{{ at.comprador.nome }}{% else %}{{ at.numero_whatsapp }}{% endif %}</strong>
+                · {{ at.imobiliaria.nome }}
+                · {{ at.get_motivo_encerramento_display }} em {{ at.encerrado_em|date:"d/m/Y H:i" }}
+            </span>
+            <a href="{% url 'notificacoes:atendimento_detalhe' at.pk %}" class="btn btn-sm btn-outline-secondary" style="min-height:44px;display:inline-flex;align-items:center;">Histórico</a>
+        </li>
+        {% endfor %}
+    </ul>
+    {% else %}
+    <p class="text-muted">Nenhum atendimento encerrado.</p>
+    {% endif %}
+</div>
+{% endblock %}

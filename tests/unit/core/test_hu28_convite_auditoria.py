@@ -397,7 +397,7 @@ class TestEventosAuditados:
         assert log.dados['depois'] == {
             'usuario_id': alvo.pk, 'contabilidade_id': cenario['cont'].pk,
             'imobiliaria_id': cenario['im_b'].pk, 'pode_editar': True,
-            'pode_excluir': False, 'ativo': True}
+            'pode_excluir': False, 'pode_atender_whatsapp': False, 'ativo': True}
 
     def test_edicao_sem_mudanca_nao_registra(self, client, cenario):
         alvo = UserFactory()

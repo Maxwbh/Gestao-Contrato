@@ -2199,7 +2199,8 @@ def _snapshot_acesso(ac):
     return {
         'usuario_id': ac.usuario_id, 'contabilidade_id': ac.contabilidade_id,
         'imobiliaria_id': ac.imobiliaria_id, 'pode_editar': ac.pode_editar,
-        'pode_excluir': ac.pode_excluir, 'ativo': ac.ativo,
+        'pode_excluir': ac.pode_excluir,
+        'pode_atender_whatsapp': ac.pode_atender_whatsapp, 'ativo': ac.ativo,
     }
 
 

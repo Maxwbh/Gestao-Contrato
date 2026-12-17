@@ -4,7 +4,7 @@ URLs do app Notificacoes
 Desenvolvedor: Maxwell da Silva Oliveira
 """
 from django.urls import path
-from . import views
+from . import views, views_atendimento
 
 app_name = 'notificacoes'
 
@@ -43,6 +43,16 @@ urlpatterns = [
 
     # Webhook BSP Brasileiro (sem CSRF — validado por X-Hub-Signature-256 / hub.verify_token)
     path('webhook/bsp/', views.webhook_bsp, name='webhook_bsp'),
+
+    # D35 (HU-19): atendimento humano no WhatsApp
+    path('atendimentos/', views_atendimento.atendimentos_lista, name='atendimentos'),
+    path('atendimentos/<int:pk>/', views_atendimento.atendimento_detalhe, name='atendimento_detalhe'),
+    path('atendimentos/<int:pk>/assumir/', views_atendimento.atendimento_assumir,
+         name='atendimento_assumir'),
+    path('atendimentos/<int:pk>/transferir/', views_atendimento.atendimento_transferir,
+         name='atendimento_transferir'),
+    path('atendimentos/<int:pk>/encerrar/', views_atendimento.atendimento_encerrar,
+         name='atendimento_encerrar'),
 
     # CRUD Templates de Notificacao (Mensagens de Email)
     path('templates/', views.TemplateNotificacaoListView.as_view(), name='listar_templates'),

@@ -1240,6 +1240,8 @@ def painel_mensagens(request):
         'status_notificacao_choices': StatusNotificacao.choices,
         'status_entrega_choices': _STATUS_ENTREGA_CHOICES,
     }
+    from notificacoes.atendimento_whatsapp import imobiliarias_que_atende
+    context['pode_atender_whatsapp'] = imobiliarias_que_atende(request.user).exists()
     return render(request, 'notificacoes/painel_mensagens.html', context)
 
 
