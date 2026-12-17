@@ -74,20 +74,36 @@ def get_comprador_from_request(request):
         return None
 
 
+def _cadastros_da_conta(request):
+    """
+    D34: IDs dos cadastros de comprador que a conta enxerga — o cadastro com
+    que a conta foi criada e os cadastros de outras imobiliárias com vínculo
+    VERIFICADO. Pendente, recusado ou revogado não entra; a coincidência de
+    CPF/CNPJ sozinha não libera nada. Calculado uma vez por requisição.
+    """
+    ids = getattr(request, '_portal_cadastros', None)
+    if ids is None:
+        from .vinculos import cadastros_da_conta
+        acesso = getattr(request.user, 'acesso_comprador', None) if request.user.is_authenticated else None
+        ids = cadastros_da_conta(acesso)
+        request._portal_cadastros = ids
+    return ids
+
+
 # HU-21: parcela de contrato cancelado não é cobrada pela operação. No portal ela
 # não aparece como obrigação (atraso, a vencer) nem oferece meios de pagamento.
 _CONTRATO_ENCERRADO = Q(contrato__status=StatusContrato.CANCELADO)
 _EM_ABERTO = Q(pago=False) & ~_CONTRATO_ENCERRADO
 
 
-def _parcelas_do_comprador(comprador):
+def _parcelas_do_comprador(cadastros):
     """
     Parcelas de todos os contratos do comprador (e só dele). O PDF guardado no
     banco não é carregado: basta saber se existe.
     """
     from django.db.models import BooleanField, ExpressionWrapper
     return (
-        Parcela.objects.filter(contrato__comprador=comprador)
+        Parcela.objects.filter(contrato__comprador_id__in=cadastros)
         .select_related('contrato', 'contrato__imovel', 'contrato__imobiliaria')
         .defer('boleto_pdf_db')
         .annotate(tem_pdf_db=ExpressionWrapper(
@@ -283,7 +299,7 @@ def dashboard(request):
 
     # Contratos do comprador
     contratos = Contrato.objects.filter(
-        comprador=comprador,
+        comprador_id__in=_cadastros_da_conta(request),
         status=StatusContrato.ATIVO
     ).select_related('imovel', 'imobiliaria')
 
@@ -294,7 +310,7 @@ def dashboard(request):
     )
 
     # Todas as parcelas do comprador
-    parcelas = _parcelas_do_comprador(comprador)
+    parcelas = _parcelas_do_comprador(_cadastros_da_conta(request))
 
     # HU-21: pendentes e vencidas contam só contratos que continuam cobrados.
     stats_parcelas = parcelas.aggregate(
@@ -360,22 +376,49 @@ def dashboard(request):
 
 @login_required(login_url='portal_comprador:login')
 def meus_contratos(request):
-    """Lista todos os contratos do comprador"""
+    """
+    Lista os contratos da conta (D34): imobiliária, contrato, imóvel e
+    situação, com filtro por imobiliária. Entram o cadastro próprio e os
+    cadastros de outras imobiliárias já verificados.
+    """
     comprador = get_comprador_from_request(request)
     if not comprador:
         messages.error(request, 'Acesso não autorizado.')
         return redirect('portal_comprador:login')
 
-    contratos = Contrato.objects.filter(
-        comprador=comprador
-    ).select_related('imovel', 'imobiliaria').annotate(
+    todos = Contrato.objects.filter(
+        comprador_id__in=_cadastros_da_conta(request)
+    ).select_related('imovel', 'imobiliaria')
+
+    # Filtro por imobiliária: só aceita imobiliária de um contrato da conta;
+    # valor inválido ou de fora é ignorado (mostra todos).
+    imobiliarias = sorted(
+        {c.imobiliaria for c in todos if c.imobiliaria_id},
+        key=lambda i: (i.nome or '').lower(),
+    )
+    imobiliaria_id = None
+    try:
+        _iid = int(request.GET.get('imobiliaria') or 0)
+    except (TypeError, ValueError):
+        _iid = 0
+    if any(i.pk == _iid for i in imobiliarias):
+        imobiliaria_id = _iid
+
+    contratos = todos
+    if imobiliaria_id:
+        contratos = contratos.filter(imobiliaria_id=imobiliaria_id)
+    contratos = contratos.annotate(
         total_parcelas=Count('parcelas'),
         parcelas_pagas=Count('parcelas', filter=Q(parcelas__pago=True)),
-    ).order_by('-data_contrato')
+    ).order_by('imobiliaria__nome', '-data_contrato')
 
+    from .vinculos import candidatos
     context = {
         'comprador': comprador,
         'contratos': contratos,
+        'imobiliarias': imobiliarias,
+        'imobiliaria_id': imobiliaria_id,
+        'tem_cadastros_para_vincular': candidatos(request.user.acesso_comprador).exists(),
     }
     return render(request, 'portal_comprador/meus_contratos.html', context)
 
@@ -391,7 +434,7 @@ def detalhe_contrato(request, contrato_id):
     contrato = get_object_or_404(
         Contrato.objects.select_related('imovel', 'imobiliaria'),
         pk=contrato_id,
-        comprador=comprador
+        comprador_id__in=_cadastros_da_conta(request)
     )
 
     hoje = timezone.now().date()
@@ -458,7 +501,7 @@ def meus_boletos(request):
 
     # Lista de contratos para o filtro (só os do comprador)
     contratos = list(
-        Contrato.objects.filter(comprador=comprador)
+        Contrato.objects.filter(comprador_id__in=_cadastros_da_conta(request))
         .select_related('imovel').order_by('numero_contrato')
     )
     # HU-21: o filtro por contrato só aceita contrato do próprio comprador; um
@@ -475,7 +518,7 @@ def meus_boletos(request):
             break
 
     # Base queryset
-    base = _parcelas_do_comprador(comprador)
+    base = _parcelas_do_comprador(_cadastros_da_conta(request))
     if contrato_id:
         base = base.filter(contrato_id=contrato_id)
 
@@ -516,7 +559,7 @@ def meus_boletos(request):
     for comp in (
         ComprovantePagamentoUpload.objects
         .filter(parcela__in=[p.pk for p in page_obj.object_list],
-                parcela__contrato__comprador=comprador)
+                parcela__contrato__comprador_id__in=_cadastros_da_conta(request))
         .order_by('parcela_id', '-criado_em', '-pk')
     ):
         ultimos.setdefault(comp.parcela_id, comp)
@@ -554,7 +597,7 @@ def _servir_pdf_do_comprador(request, parcela_id, inline):
     parcela = get_object_or_404(
         Parcela.objects.select_related('contrato'),
         pk=parcela_id,
-        contrato__comprador=comprador
+        contrato__comprador_id__in=_cadastros_da_conta(request)
     )
 
     situacao = situacao_publica(parcela)
@@ -838,7 +881,7 @@ def api_parcelas_contrato(request, contrato_id):
     contrato = get_object_or_404(
         Contrato,
         pk=contrato_id,
-        comprador=comprador
+        comprador_id__in=_cadastros_da_conta(request)
     )
 
     hoje = timezone.now().date()
@@ -878,7 +921,7 @@ def api_resumo_financeiro(request):
 
     hoje = timezone.now().date()
 
-    parcelas = Parcela.objects.filter(contrato__comprador=comprador)
+    parcelas = Parcela.objects.filter(contrato__comprador_id__in=_cadastros_da_conta(request))
 
     stats = parcelas.aggregate(
         total=Count('id'),
@@ -922,8 +965,8 @@ def api_portal_vencimentos(request):
 
     hoje = timezone.now().date()
     qs = Parcela.objects.select_related(
-        'contrato', 'contrato__comprador', 'contrato__imovel'
-    ).filter(contrato__comprador=comprador)
+        'contrato', 'contrato__comprador', 'contrato__imovel', 'contrato__imobiliaria'
+    ).filter(contrato__comprador_id__in=_cadastros_da_conta(request))
 
     # Filtro por status
     status = request.GET.get('status', '')
@@ -979,6 +1022,7 @@ def api_portal_vencimentos(request):
                 'id': p.contrato.id,
                 'numero': p.contrato.numero_contrato,
                 'imovel': p.contrato.imovel.identificacao if p.contrato.imovel else '',
+                'imobiliaria': p.contrato.imobiliaria.nome if p.contrato.imobiliaria_id else '',
             },
             'numero_parcela': p.numero_parcela,
             'total_parcelas': p.contrato.numero_parcelas,
@@ -1020,9 +1064,9 @@ def api_portal_boletos(request):
         return JsonResponse({'erro': 'Acesso não autorizado'}, status=403)
 
     qs = Parcela.objects.select_related(
-        'contrato', 'contrato__imovel'
+        'contrato', 'contrato__imovel', 'contrato__imobiliaria'
     ).filter(
-        contrato__comprador=comprador
+        contrato__comprador_id__in=_cadastros_da_conta(request)
     ).exclude(status_boleto=StatusBoleto.NAO_GERADO)
 
     # Filtros
@@ -1054,6 +1098,7 @@ def api_portal_boletos(request):
                 'id': p.contrato.id,
                 'numero': p.contrato.numero_contrato,
                 'imovel': p.contrato.imovel.identificacao if p.contrato.imovel else '',
+                'imobiliaria': p.contrato.imobiliaria.nome if p.contrato.imobiliaria_id else '',
             },
             'numero_parcela': p.numero_parcela,
             'data_vencimento': p.data_vencimento.strftime('%Y-%m-%d'),
@@ -1095,7 +1140,7 @@ def _conta_da_segunda_via(parcela):
     return contrato.imobiliaria.contas_bancarias.filter(ativo=True).first()
 
 
-def _parcela_segunda_via_do_comprador(comprador, parcela_id):
+def _parcela_segunda_via_do_comprador(cadastros, parcela_id):
     """
     Busca a parcela do comprador e valida se cabe 2ª via.
     Retorna (parcela, conta, erro, status_http).
@@ -1104,7 +1149,7 @@ def _parcela_segunda_via_do_comprador(comprador, parcela_id):
         parcela = Parcela.objects.select_related(
             'contrato', 'contrato__comprador', 'contrato__imobiliaria',
             'conta_bancaria',
-        ).get(pk=parcela_id, contrato__comprador=comprador)
+        ).get(pk=parcela_id, contrato__comprador_id__in=cadastros)
     except Parcela.DoesNotExist:
         return None, None, 'Boleto não encontrado', 404
 
@@ -1140,7 +1185,8 @@ def api_portal_segunda_via(request, parcela_id):
             status=403
         )
 
-    parcela, _conta, erro, status = _parcela_segunda_via_do_comprador(comprador, parcela_id)
+    parcela, _conta, erro, status = _parcela_segunda_via_do_comprador(
+        _cadastros_da_conta(request), parcela_id)
     if erro:
         return JsonResponse({'sucesso': False, 'erro': erro}, status=status)
 
@@ -1172,7 +1218,8 @@ def download_segunda_via(request, parcela_id):
         messages.error(request, 'Acesso não autorizado.')
         return redirect('portal_comprador:login')
 
-    parcela, conta, erro, _status = _parcela_segunda_via_do_comprador(comprador, parcela_id)
+    parcela, conta, erro, _status = _parcela_segunda_via_do_comprador(
+        _cadastros_da_conta(request), parcela_id)
     if erro:
         messages.error(request, f'Não foi possível gerar a 2ª via: {erro}.')
         return redirect('portal_comprador:meus_boletos')
@@ -1222,7 +1269,7 @@ def api_portal_linha_digitavel(request, parcela_id):
     from financeiro.models import Parcela
     try:
         parcela = Parcela.objects.select_related('contrato').get(
-            pk=parcela_id, contrato__comprador=comprador
+            pk=parcela_id, contrato__comprador_id__in=_cadastros_da_conta(request)
         )
     except Parcela.DoesNotExist:
         return JsonResponse({'sucesso': False, 'erro': 'Boleto não encontrado'}, status=404)
@@ -1264,9 +1311,9 @@ def upload_comprovante(request, parcela_id):
         return redirect('portal_comprador:login')
 
     parcela = get_object_or_404(
-        Parcela.objects.select_related('contrato', 'contrato__imovel'),
+        Parcela.objects.select_related('contrato', 'contrato__imovel', 'contrato__imobiliaria'),
         pk=parcela_id,
-        contrato__comprador=comprador,
+        contrato__comprador_id__in=_cadastros_da_conta(request),
         pago=False,
     )
 
@@ -1322,21 +1369,22 @@ def historico_unificado(request):
 
     pagamentos = (
         HistoricoPagamento.objects
-        .filter(parcela__contrato__comprador=comprador)
-        .select_related('parcela', 'parcela__contrato', 'parcela__contrato__imovel')
+        .filter(parcela__contrato__comprador_id__in=_cadastros_da_conta(request))
+        .select_related('parcela', 'parcela__contrato', 'parcela__contrato__imovel',
+                        'parcela__contrato__imobiliaria')
         .order_by('-data_pagamento', '-criado_em')[:200]
     )
 
     comprovantes = (
         ComprovantePagamentoUpload.objects
-        .filter(parcela__contrato__comprador=comprador)
-        .select_related('parcela', 'parcela__contrato')
+        .filter(parcela__contrato__comprador_id__in=_cadastros_da_conta(request))
+        .select_related('parcela', 'parcela__contrato', 'parcela__contrato__imobiliaria')
         .order_by('-criado_em')[:50]
     )
 
     reajustes = (
         Reajuste.objects
-        .filter(contrato__comprador=comprador)
+        .filter(contrato__comprador_id__in=_cadastros_da_conta(request))
         .select_related('contrato')
         .order_by('-data_reajuste')[:50]
     )
@@ -1363,7 +1411,7 @@ def simulador_antecipacao_portal(request, contrato_id):
         messages.error(request, 'Acesso não autorizado.')
         return redirect('portal_comprador:login')
 
-    contrato = get_object_or_404(Contrato, pk=contrato_id, comprador=comprador)
+    contrato = get_object_or_404(Contrato, pk=contrato_id, comprador_id__in=_cadastros_da_conta(request))
 
     parcelas_disponiveis = (
         Parcela.objects.filter(
@@ -1592,7 +1640,7 @@ def portal_timeline(request, contrato_id):
         messages.error(request, 'Acesso não autorizado.')
         return redirect('portal_comprador:login')
 
-    contrato = get_object_or_404(Contrato, pk=contrato_id, comprador=comprador)
+    contrato = get_object_or_404(Contrato, pk=contrato_id, comprador_id__in=_cadastros_da_conta(request))
 
     eventos = []
 
@@ -1656,7 +1704,7 @@ def portal_timeline_pdf(request, contrato_id):
     if not comprador:
         return redirect('portal_comprador:login')
 
-    contrato = get_object_or_404(Contrato, pk=contrato_id, comprador=comprador)
+    contrato = get_object_or_404(Contrato, pk=contrato_id, comprador_id__in=_cadastros_da_conta(request))
 
     buf = io.BytesIO()
     doc = SimpleDocTemplate(buf, pagesize=A4, leftMargin=40, rightMargin=40, topMargin=50, bottomMargin=40)
@@ -1666,7 +1714,7 @@ def portal_timeline_pdf(request, contrato_id):
     imob = contrato.imobiliaria
     elementos.append(Paragraph(imob.nome if imob else 'Imobiliária', styles['Title']))
     elementos.append(Paragraph(f'Extrato do Contrato {contrato.numero_contrato}', styles['Heading2']))
-    elementos.append(Paragraph(f'Comprador: {comprador.nome}', styles['Normal']))
+    elementos.append(Paragraph(f'Comprador: {contrato.comprador.nome}', styles['Normal']))
     elementos.append(Spacer(1, 12))
 
     dados = [['Data', 'Tipo', 'Descrição', 'Valor / Detalhe']]

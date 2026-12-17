@@ -39,6 +39,7 @@
     </div>
     <div class="portal-card-body">
         <div class="bol-contrato">Contrato {{ p.contrato.numero_contrato }}</div>
+        <div class="bol-desc bol-imobiliaria">{{ p.contrato.imobiliaria.nome }}</div>
         <div class="bol-desc">{{ p.contrato.imovel.identificacao|default:p.contrato.imovel.loteamento|truncatechars:40 }} · Parcela {{ p.numero_parcela }} de {{ p.contrato.numero_parcelas }}</div>
         <div style="display:flex;justify-content:space-between;align-items:flex-end;gap:12px;margin-top:10px;flex-wrap:wrap;">
             <div>
@@ -96,7 +97,7 @@
         </div>
         <div class="parcela-info">
             <div class="contrato">{{ parcela.contrato.numero_contrato }} — {{ parcela.contrato.imovel.identificacao|default:parcela.contrato.imovel.loteamento|truncatechars:30 }}</div>
-            <div class="desc">Parcela {{ parcela.numero_parcela }}</div>
+            <div class="desc">Parcela {{ parcela.numero_parcela }} · {{ parcela.contrato.imobiliaria.nome }}</div>
             <div class="data" style="color:#B42318;">Venceu {{ parcela.data_vencimento|date:"d/m/Y" }}</div>
         </div>
         <div class="parcela-valor vencida">
@@ -120,7 +121,7 @@
         </div>
         <div class="parcela-info">
             <div class="contrato">{{ parcela.contrato.numero_contrato }} — {{ parcela.contrato.imovel.identificacao|default:parcela.contrato.imovel.loteamento|truncatechars:30 }}</div>
-            <div class="desc">Parcela {{ parcela.numero_parcela }}</div>
+            <div class="desc">Parcela {{ parcela.numero_parcela }} · {{ parcela.contrato.imobiliaria.nome }}</div>
             <div class="data">Vence {{ parcela.data_vencimento|date:"d/m/Y" }}</div>
         </div>
         <div class="parcela-valor">
@@ -151,7 +152,7 @@
         </div>
         <div class="parcela-info">
             <div class="contrato">{{ parcela.contrato.numero_contrato }}</div>
-            <div class="desc">Parcela {{ parcela.numero_parcela }}</div>
+            <div class="desc">Parcela {{ parcela.numero_parcela }} · {{ parcela.contrato.imobiliaria.nome }}</div>
             <div class="data">Pago em {{ parcela.data_pagamento|date:"d/m/Y"|default:"—" }}</div>
         </div>
         <div class="parcela-valor" style="color:#047857;">

@@ -27,7 +27,7 @@
             <i class="fas fa-check"></i>
         </div>
         <div class="parcela-info">
-            <div class="contrato">{{ p.parcela.contrato.numero_contrato }}</div>
+            <div class="contrato">{{ p.parcela.contrato.numero_contrato }} · {{ p.parcela.contrato.imobiliaria.nome }}</div>
             <div class="desc">Parcela {{ p.parcela.numero_parcela }}/{{ p.parcela.contrato.numero_parcelas }} · {{ p.get_forma_pagamento_display|default:p.forma_pagamento }}</div>
             <div class="data">Pago em {{ p.data_pagamento|date:"d/m/Y" }}</div>
         </div>
@@ -56,7 +56,7 @@
             {% else %}<i class="fas fa-times"></i>{% endif %}
         </div>
         <div class="parcela-info">
-            <div class="contrato">{{ c.parcela.contrato.numero_contrato }}</div>
+            <div class="contrato">{{ c.parcela.contrato.numero_contrato }} · {{ c.parcela.contrato.imobiliaria.nome }}</div>
             <div class="desc">Parcela {{ c.parcela.numero_parcela }}/{{ c.parcela.contrato.numero_parcelas }} · {{ c.get_forma_pagamento_display }}</div>
             <div class="data">
                 Enviado em {{ c.criado_em|date:"d/m/Y H:i" }} —

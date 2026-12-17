@@ -1,0 +1,80 @@
+{% extends 'base.html' %}
+
+{% block title %}Vínculos do portal - Gestão de Contratos{% endblock %}
+
+{% block content %}
+<div class="card">
+    <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+        <h4 class="mb-0"><i class="fas fa-link"></i> Vínculos de cadastro no portal do comprador</h4>
+    </div>
+    <div class="card-body">
+        <p class="text-muted small mb-3">
+            Pedidos de compradores para ver, no portal, os contratos dos cadastros da sua imobiliária.
+            Confirme somente depois de falar com o comprador pelos contatos do seu cadastro. Os dados
+            do seu cadastro não são alterados.
+        </p>
+        <div class="d-flex flex-wrap gap-2 mb-3" role="navigation" aria-label="Filtrar por situação">
+            <a class="btn btn-sm {% if filtro == 'pendentes' %}btn-primary{% else %}btn-outline-primary{% endif %}" href="?situacao=pendentes">Pendentes</a>
+            <a class="btn btn-sm {% if filtro == 'verificados' %}btn-primary{% else %}btn-outline-primary{% endif %}" href="?situacao=verificados">Verificados</a>
+            <a class="btn btn-sm {% if filtro == 'encerrados' %}btn-primary{% else %}btn-outline-primary{% endif %}" href="?situacao=encerrados">Recusados e revogados</a>
+            <a class="btn btn-sm {% if filtro == 'todos' %}btn-primary{% else %}btn-outline-primary{% endif %}" href="?situacao=todos">Todos</a>
+        </div>
+
+        {% if vinculos %}
+        <div class="table-responsive">
+        <table class="table table-sm align-middle">
+            <thead>
+                <tr>
+                    <th>Comprador (seu cadastro)</th>
+                    <th>Documento</th>
+                    <th>Situação</th>
+                    <th>Pedido em</th>
+                    <th>Verificação</th>
+                    <th class="text-end">Ações</th>
+                </tr>
+            </thead>
+            <tbody>
+            {% for v in vinculos %}
+                <tr>
+                    <td>{{ v.comprador.nome }}</td>
+                    <td><code>{{ v.documento_mascarado }}</code></td>
+                    <td>{{ v.get_status_display }}</td>
+                    <td>{{ v.solicitado_em|date:"d/m/Y H:i" }}</td>
+                    <td class="small">
+                        {% if v.verificado_em %}{{ v.get_metodo_display }} em {{ v.verificado_em|date:"d/m/Y H:i" }}{% if v.decidido_por %} por {{ v.decidido_por.get_full_name|default:v.decidido_por.username }}{% endif %}{% endif %}
+                        {% if v.status == v.STATUS_RECUSADO %}Recusado em {{ v.decidido_em|date:"d/m/Y H:i" }}{% if v.decidido_por %} por {{ v.decidido_por.get_full_name|default:v.decidido_por.username }}{% endif %}{% endif %}
+                        {% if v.revogado_em %}Revogado em {{ v.revogado_em|date:"d/m/Y H:i" }}{% endif %}
+                        {% if v.motivo %}<div class="text-muted">{{ v.motivo }}</div>{% endif %}
+                    </td>
+                    <td class="text-end">
+                        {% if v.status == v.STATUS_AGUARDANDO_IMOBILIARIA %}
+                        <form method="post" action="{% url 'portal_gestao:decidir_vinculo' v.pk 'confirmar' %}" class="d-inline"
+                              onsubmit="return confirm('Confirmar que este pedido é do comprador do seu cadastro?');">
+                            {% csrf_token %}
+                            <button class="btn btn-sm btn-success" type="submit">Confirmar</button>
+                        </form>
+                        <form method="post" action="{% url 'portal_gestao:decidir_vinculo' v.pk 'recusar' %}" class="d-inline-flex gap-1">
+                            {% csrf_token %}
+                            <input type="text" name="motivo" class="form-control form-control-sm" placeholder="Motivo" aria-label="Motivo da recusa" style="width:140px;">
+                            <button class="btn btn-sm btn-outline-danger" type="submit">Recusar</button>
+                        </form>
+                        {% elif v.status == v.STATUS_VERIFICADO or v.status == v.STATUS_AGUARDANDO_CODIGO %}
+                        <form method="post" action="{% url 'portal_gestao:decidir_vinculo' v.pk 'revogar' %}" class="d-inline-flex gap-1"
+                              onsubmit="return confirm('Revogar este vínculo? O comprador deixa de ver no portal os contratos deste cadastro.');">
+                            {% csrf_token %}
+                            <input type="text" name="motivo" class="form-control form-control-sm" placeholder="Motivo" aria-label="Motivo da revogação" style="width:140px;">
+                            <button class="btn btn-sm btn-outline-danger" type="submit">Revogar</button>
+                        </form>
+                        {% endif %}
+                    </td>
+                </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+        </div>
+        {% else %}
+        <p class="text-muted mb-0">Nenhum vínculo nesta situação.</p>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}
