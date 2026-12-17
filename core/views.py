@@ -1365,6 +1365,9 @@ class ImovelListView(LoginRequiredMixin, PaginacaoMixin, ListView):
         )
         context['todos_imoveis_mapa'] = todos_mapa
         context['imoveis_com_coordenadas'] = len(todos_mapa)
+        # D28: os mesmos dados servem à carga inicial (json_script) e à
+        # atualização sem recarregar a página (formato=json).
+        context['imoveis_mapa_dados'] = [_imovel_para_mapa(im) for im in todos_mapa]
 
         # M-13: dados de polígonos serializados para o mapa
         poligonos = {}
@@ -1398,7 +1401,7 @@ class ImovelListView(LoginRequiredMixin, PaginacaoMixin, ListView):
 
         # Mesmos filtros, sem página e sem visão: base para os links entre visões.
         params = self.request.GET.copy()
-        for chave in ('page', 'visao'):
+        for chave in ('page', 'visao', 'formato'):
             params.pop(chave, None)
         context['filtros_query'] = params.urlencode()
         sem_coord = params.copy()
@@ -1412,6 +1415,61 @@ class ImovelListView(LoginRequiredMixin, PaginacaoMixin, ListView):
             bc('Imóveis'),
         ]
         return context
+
+    def render_to_response(self, context, **response_kwargs):
+        # D28: `formato=json` devolve só os dados dos filtros (lista, resumo e
+        # mapa) para a página se atualizar sem recarregar — mantendo a posição
+        # e o zoom do mapa. A consulta é a mesma (escopo do usuário + filtros).
+        if self.request.GET.get('formato') == 'json':
+            return JsonResponse(self._dados_json(context))
+        return super().render_to_response(context, **response_kwargs)
+
+    def _dados_json(self, context):
+        from django.template.loader import render_to_string
+        form = context['filtro_form']
+        visao = context['visao']
+        query = context['filtros_query']
+
+        def _html(nome):
+            return render_to_string(f'core/{nome}.html', context, request=self.request)
+
+        return {
+            'ok': not form.errors,
+            'erros': {campo: [str(m) for m in msgs] for campo, msgs in form.errors.items()},
+            'total': context['total_imoveis'],
+            'disponiveis': context['imoveis_disponiveis'],
+            'vendidos': context['imoveis_vendidos'],
+            'com_coordenadas': context['imoveis_com_coordenadas'],
+            'sem_coordenadas': context['imoveis_sem_coordenadas'],
+            'filtros_ativos': context['filtros_ativos'],
+            'loteamento_selecionado': context['loteamento_selecionado'] or '',
+            'url': '?' + (f'{query}&' if query else '') + f'visao={visao}' + (
+                f'&page={page.number}' if (page := context.get('page_obj')) and page.number > 1 else ''),
+            'imoveis': context['imoveis_mapa_dados'],
+            'poligonos': json.loads(context['poligonos_json']),
+            'html_resumo': _html('_imoveis_resumo'),
+            'html_lista': _html('_imoveis_lista'),
+            'html_avisos_mapa': _html('_imoveis_mapa_avisos'),
+        }
+
+
+def _imovel_para_mapa(im):
+    """Dados de um imóvel para o marcador do mapa (HU-22/D28)."""
+    return {
+        'id': im.pk,
+        'lat': float(im.latitude),
+        'lng': float(im.longitude),
+        'nome': im.identificacao or '',
+        'loteamento': im.loteamento or '',
+        'tipo': im.get_tipo_display(),
+        'area': format(im.area, 'f') if im.area is not None else '',
+        'valor': format(im.valor, 'f') if im.valor is not None else '0',
+        'disponivel': bool(im.disponivel),
+        'cidade': im.cidade or '',
+        'estado': im.estado or '',
+        'editUrl': reverse('core:editar_imovel', args=[im.pk]),
+        'poligonoUrl': reverse('core:api_poligono_imovel', args=[im.pk]),
+    }
 
 
 class ImovelCreateView(LoginRequiredMixin, CreateView):

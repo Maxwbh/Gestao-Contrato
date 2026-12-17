@@ -1,0 +1,115 @@
+{% load format_filters %}{% load l10n %}{% load hashid_tags %}
+{# D28: aba Lista — também devolvida no formato=json #}
+                        {% if imoveis %}
+                            <ul class="row list-unstyled mb-0" style="list-style:none;padding-left:0;" aria-label="Imóveis encontrados">
+                                {% for imovel in imoveis %}
+                                    <li class="col-md-6 col-lg-4 mb-4" id="imovel-{{ imovel.pk }}">
+                                        <article class="card h-100 {% if not imovel.disponivel %}border-secondary{% else %}border-success{% endif %}" aria-labelledby="imovel-titulo-{{ imovel.pk }}">
+                                            <div class="card-header {% if not imovel.disponivel %}bg-secondary{% else %}bg-success{% endif %} text-white">
+                                                <div class="d-flex justify-content-between align-items-center gap-2">
+                                                    <span class="mb-0 fw-semibold">
+                                                        <i class="fas fa-{% if imovel.tipo == 'LOTE' %}map-marked-alt{% elif imovel.tipo == 'CASA' %}house-user{% elif imovel.tipo == 'APARTAMENTO' %}building{% else %}store{% endif %}" aria-hidden="true"></i>
+                                                        {{ imovel.get_tipo_display }}
+                                                    </span>
+                                                    <span class="badge {% if imovel.disponivel %}bg-light text-success{% else %}bg-dark{% endif %}">
+                                                        {% if imovel.disponivel %}
+                                                            <i class="fas fa-check" aria-hidden="true"></i> Disponível
+                                                        {% else %}
+                                                            <i class="fas fa-times" aria-hidden="true"></i> Vendido
+                                                        {% endif %}
+                                                    </span>
+                                                </div>
+                                            </div>
+                                            <div class="card-body">
+                                                <h3 class="card-title h5 text-break" id="imovel-titulo-{{ imovel.pk }}">{{ imovel.identificacao }}</h3>
+
+                                                <p class="card-text">
+                                                    <i class="fas fa-building text-primary" aria-hidden="true"></i>
+                                                    <strong>Imobiliária:</strong>
+                                                    {{ imovel.imobiliaria.nome }}<br>
+
+                                                    {% if imovel.loteamento %}
+                                                        <i class="fas fa-map text-success" aria-hidden="true"></i>
+                                                        <strong>Loteamento:</strong>
+                                                        <a href="{% url 'core:loteamento_detalhe' imovel.loteamento %}" class="text-decoration-none">{{ imovel.loteamento }}</a><br>
+                                                    {% endif %}
+
+                                                    {% if imovel.area %}
+                                                        <i class="fas fa-ruler-combined text-warning" aria-hidden="true"></i>
+                                                        <strong>Área:</strong>
+                                                        {{ imovel.area }} m²<br>
+                                                    {% endif %}
+
+                                                    {% if imovel.valor %}
+                                                        <i class="fas fa-dollar-sign text-success" aria-hidden="true"></i>
+                                                        <strong>Valor:</strong>
+                                                        {{ imovel.valor|moeda }}<br>
+                                                    {% endif %}
+
+                                                    {% if imovel.cidade %}
+                                                        <i class="fas fa-map-marker-alt text-danger" aria-hidden="true"></i>
+                                                        <strong>Local:</strong>
+                                                        {{ imovel.cidade }}/{{ imovel.estado }}
+                                                    {% endif %}
+                                                </p>
+
+                                                {% if imovel.tem_coordenadas %}
+                                                    <span class="badge bg-success">
+                                                        <i class="fas fa-map-marker-alt" aria-hidden="true"></i> No mapa
+                                                    </span>
+                                                {% else %}
+                                                    <span class="badge bg-warning text-dark" title="Cadastre latitude e longitude para o imóvel aparecer no mapa">
+                                                        <i class="fas fa-map-pin" aria-hidden="true"></i> Sem localização no mapa
+                                                    </span>
+                                                {% endif %}
+                                            </div>
+                                            <div class="card-footer bg-transparent">
+                                                <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+                                                    <small class="text-muted">
+                                                        <i class="fas fa-calendar" aria-hidden="true"></i>
+                                                        {{ imovel.criado_em|date:"d/m/Y" }}
+                                                    </small>
+                                                    <div class="btn-group btn-group-sm imovel-acoes" role="group" aria-label="Ações do imóvel {{ imovel.identificacao }}">
+                                                        {% if imovel.tem_coordenadas %}
+                                                        <button type="button" class="btn btn-outline-success" title="Ver no mapa"
+                                                                aria-label="Ver {{ imovel.identificacao }} no mapa"
+                                                                onclick="verNoMapa({{ imovel.pk }}, {{ imovel.latitude|unlocalize }}, {{ imovel.longitude|unlocalize }})">
+                                                            <i class="fas fa-map-marker-alt" aria-hidden="true"></i>
+                                                        </button>
+                                                        {% endif %}
+                                                        {% if not imovel.disponivel %}{% with contrato=imovel.contratos.first %}{% if contrato %}<a href="{% url 'contratos:detalhe' contrato.pk|hashid %}" class="btn btn-outline-secondary btn-sm" title="Ver contrato {{ contrato.numero_contrato }}" aria-label="Ver contrato {{ contrato.numero_contrato }}"><i class="fas fa-file-contract" aria-hidden="true"></i></a>{% endif %}{% endwith %}{% endif %}
+                                                        <a href="{% url 'core:editar_imovel' imovel.pk %}"
+                                                           class="btn btn-outline-primary"
+                                                           title="Editar" aria-label="Editar {{ imovel.identificacao }}">
+                                                            <i class="fas fa-edit" aria-hidden="true"></i>
+                                                        </a>
+                                                        <button type="button"
+                                                                class="btn btn-outline-danger"
+                                                                title="Excluir" aria-label="Excluir {{ imovel.identificacao }}"
+                                                                onclick="confirmarExclusao('{{ imovel.identificacao|escapejs }}', '{% url 'core:excluir_imovel' imovel.pk %}')">
+                                                            <i class="fas fa-trash" aria-hidden="true"></i>
+                                                        </button>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </article>
+                                    </li>
+                                {% endfor %}
+                            </ul>
+
+                            {% include "includes/pagination_perpage.html" %}
+                        {% else %}
+                            <div class="alert alert-info text-center">
+                                <i class="fas fa-info-circle fa-3x mb-3" aria-hidden="true"></i>
+                                <h5>Nenhum imóvel encontrado</h5>
+                                {% if filtros_ativos %}
+                                    <p>Nenhum imóvel atende aos filtros aplicados. Ajuste ou limpe os filtros.</p>
+                                    <a href="?visao=lista" class="btn btn-outline-secondary js-limpar-filtros">Limpar filtros</a>
+                                {% else %}
+                                    <p>Comece cadastrando um novo imóvel.</p>
+                                    <a href="{% url 'core:criar_imovel' %}" class="btn btn-primary">
+                                        <i class="fas fa-plus" aria-hidden="true"></i> Cadastrar Primeiro Imóvel
+                                    </a>
+                                {% endif %}
+                            </div>
+                        {% endif %}

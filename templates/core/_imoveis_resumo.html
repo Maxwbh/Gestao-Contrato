@@ -1,0 +1,15 @@
+{# D28: resumo dos filtros — também devolvido no formato=json #}
+                    <div class="d-flex flex-wrap align-items-center gap-1">
+                        <strong>{{ total_imoveis }}</strong> imóve{{ total_imoveis|pluralize:"l,is" }} encontrado{{ total_imoveis|pluralize }}:
+                        <span class="badge bg-success"><i class="fas fa-check" aria-hidden="true"></i> {{ imoveis_disponiveis }} disponíve{{ imoveis_disponiveis|pluralize:"l,is" }}</span>
+                        <span class="badge bg-danger"><i class="fas fa-times" aria-hidden="true"></i> {{ imoveis_vendidos }} vendido{{ imoveis_vendidos|pluralize }}</span>
+                        <span class="badge bg-primary"><i class="fas fa-map-marker-alt" aria-hidden="true"></i> {{ imoveis_com_coordenadas }} no mapa</span>
+                        {% if imoveis_sem_coordenadas %}
+                        <span class="badge bg-warning text-dark"><i class="fas fa-map-pin" aria-hidden="true"></i> {{ imoveis_sem_coordenadas }} sem localização</span>
+                        {% endif %}
+                    </div>
+                    {% if filtros_ativos %}
+                    <div class="small text-muted mt-1" style="clear:both;">
+                        <span class="fw-semibold">Filtros aplicados:</span> {{ filtros_ativos|join:" · " }}
+                    </div>
+                    {% endif %}

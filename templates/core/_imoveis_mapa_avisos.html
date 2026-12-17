@@ -1,0 +1,21 @@
+{# D28: avisos do mapa — também devolvidos no formato=json #}
+{% if imoveis_sem_coordenadas %}
+<div class="alert alert-warning py-2 d-flex flex-wrap align-items-center gap-2" id="avisoSemCoordenadas">
+    <i class="fas fa-map-pin" aria-hidden="true"></i>
+    <span>
+        {{ imoveis_sem_coordenadas }} imóve{{ imoveis_sem_coordenadas|pluralize:"l,is" }} deste filtro
+        não aparece{{ imoveis_sem_coordenadas|pluralize:",m" }} no mapa por estar{{ imoveis_sem_coordenadas|pluralize:",em" }} sem localização.
+    </span>
+    <a href="?{{ sem_coordenadas_query }}&amp;visao=lista" class="alert-link">Ver na lista</a>
+</div>
+{% endif %}
+{% if loteamento_selecionado %}
+<div class="mb-2">
+    <a href="{% url 'core:loteamento_detalhe' loteamento_selecionado %}{% if filtro_form.cleaned_data.disponivel %}?disponivel={{ filtro_form.cleaned_data.disponivel }}{% endif %}" class="btn btn-sm btn-outline-primary">
+        <i class="fas fa-external-link-alt me-1" aria-hidden="true"></i>Ver página do loteamento
+    </a>
+</div>
+{% endif %}
+{% if not imoveis_com_coordenadas %}
+<p class="text-muted small mb-2">Nenhum imóvel deste filtro tem localização para aparecer no mapa.</p>
+{% endif %}

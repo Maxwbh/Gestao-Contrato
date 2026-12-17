@@ -74,10 +74,10 @@
                         data-bs-toggle="collapse" data-bs-target="#filtrosImoveis"
                         aria-expanded="{% if f.errors %}true{% else %}false{% endif %}" aria-controls="filtrosImoveis">
                     <i class="fas fa-filter me-1" aria-hidden="true"></i>
-                    Filtros{% if filtros_ativos %} ({{ filtros_ativos|length }} aplicado{{ filtros_ativos|length|pluralize }}){% endif %}
+                    Filtros<span id="filtrosContagem">{% if filtros_ativos %} ({{ filtros_ativos|length }} aplicado{{ filtros_ativos|length|pluralize }}){% endif %}</span>
                 </button>
                 <div class="collapse d-md-block{% if f.errors %} show{% endif %}" id="filtrosImoveis">
-                <form method="get" id="formFiltrosImoveis" class="filtros-imoveis mb-3" aria-label="Filtros de imóveis">
+                <form method="get" id="formFiltrosImoveis" class="filtros-imoveis mb-3" aria-label="Filtros de imóveis" data-url-dados="{{ request.path }}">
                     <input type="hidden" name="visao" id="campoVisao" value="{{ visao }}">
                     {% if request.GET.per_page %}<input type="hidden" name="per_page" value="{{ request.GET.per_page }}">{% endif %}
                     {% if f.non_field_errors %}<div class="alert alert-danger py-2" role="alert">{{ f.non_field_errors|join:" " }}</div>{% endif %}
@@ -165,9 +165,7 @@
                             <button type="submit" class="btn btn-primary flex-fill">
                                 <i class="fas fa-filter me-1" aria-hidden="true"></i> Aplicar filtros
                             </button>
-                            {% if filtros_ativos or f.errors %}
-                            <a href="?visao={{ visao }}" id="linkLimparFiltros" class="btn btn-outline-secondary flex-fill">Limpar filtros</a>
-                            {% endif %}
+                            <a href="?visao={{ visao }}" id="linkLimparFiltros" class="btn btn-outline-secondary flex-fill js-limpar-filtros{% if not filtros_ativos and not f.errors %} d-none{% endif %}">Limpar filtros</a>
                         </div>
                     </div>
                     <div id="ajudaQuadraLote" class="form-text">
@@ -179,20 +177,7 @@
 
                 <!-- Resumo: as mesmas quantidades valem para a lista e para o mapa -->
                 <div class="resumo-imoveis border rounded p-2 mb-3" role="status" aria-live="polite" id="resumoImoveis">
-                    <div class="d-flex flex-wrap align-items-center gap-1">
-                        <strong>{{ total_imoveis }}</strong> imóve{{ total_imoveis|pluralize:"l,is" }} encontrado{{ total_imoveis|pluralize }}:
-                        <span class="badge bg-success"><i class="fas fa-check" aria-hidden="true"></i> {{ imoveis_disponiveis }} disponíve{{ imoveis_disponiveis|pluralize:"l,is" }}</span>
-                        <span class="badge bg-danger"><i class="fas fa-times" aria-hidden="true"></i> {{ imoveis_vendidos }} vendido{{ imoveis_vendidos|pluralize }}</span>
-                        <span class="badge bg-primary"><i class="fas fa-map-marker-alt" aria-hidden="true"></i> {{ imoveis_com_coordenadas }} no mapa</span>
-                        {% if imoveis_sem_coordenadas %}
-                        <span class="badge bg-warning text-dark"><i class="fas fa-map-pin" aria-hidden="true"></i> {{ imoveis_sem_coordenadas }} sem localização</span>
-                        {% endif %}
-                    </div>
-                    {% if filtros_ativos %}
-                    <div class="small text-muted mt-1" style="clear:both;">
-                        <span class="fw-semibold">Filtros aplicados:</span> {{ filtros_ativos|join:" · " }}
-                    </div>
-                    {% endif %}
+                    {% include "core/_imoveis_resumo.html" %}
                 </div>
 
                 <!-- Visões: Lista / Mapa (a visão aberta fica na URL) -->
@@ -200,13 +185,13 @@
                     <li class="nav-item" role="presentation">
                         <button class="nav-link{% if visao == 'lista' %} active{% endif %}" id="lista-tab" data-bs-toggle="tab" data-bs-target="#lista"
                                 type="button" role="tab" aria-controls="lista" aria-selected="{% if visao == 'lista' %}true{% else %}false{% endif %}" data-visao="lista">
-                            <i class="fas fa-th-large me-1" aria-hidden="true"></i> Lista ({{ total_imoveis }})
+                            <i class="fas fa-th-large me-1" aria-hidden="true"></i> Lista (<span id="contagemLista">{{ total_imoveis }}</span>)
                         </button>
                     </li>
                     <li class="nav-item" role="presentation">
                         <button class="nav-link{% if visao == 'mapa' %} active{% endif %}" id="mapa-tab" data-bs-toggle="tab" data-bs-target="#mapa"
                                 type="button" role="tab" aria-controls="mapa" aria-selected="{% if visao == 'mapa' %}true{% else %}false{% endif %}" data-visao="mapa">
-                            <i class="fas fa-map me-1" aria-hidden="true"></i> Mapa ({{ imoveis_com_coordenadas }})
+                            <i class="fas fa-map me-1" aria-hidden="true"></i> Mapa (<span id="contagemMapa">{{ imoveis_com_coordenadas }}</span>)
                         </button>
                     </li>
                 </ul>
@@ -214,142 +199,16 @@
                 <div class="tab-content" id="viewTabsContent">
                     <!-- Tab: Lista -->
                     <div class="tab-pane fade{% if visao == 'lista' %} show active{% endif %}" id="lista" role="tabpanel" aria-labelledby="lista-tab">
-                        {% if imoveis %}
-                            <ul class="row list-unstyled mb-0" style="list-style:none;padding-left:0;" aria-label="Imóveis encontrados">
-                                {% for imovel in imoveis %}
-                                    <li class="col-md-6 col-lg-4 mb-4" id="imovel-{{ imovel.pk }}">
-                                        <article class="card h-100 {% if not imovel.disponivel %}border-secondary{% else %}border-success{% endif %}" aria-labelledby="imovel-titulo-{{ imovel.pk }}">
-                                            <div class="card-header {% if not imovel.disponivel %}bg-secondary{% else %}bg-success{% endif %} text-white">
-                                                <div class="d-flex justify-content-between align-items-center gap-2">
-                                                    <span class="mb-0 fw-semibold">
-                                                        <i class="fas fa-{% if imovel.tipo == 'LOTE' %}map-marked-alt{% elif imovel.tipo == 'CASA' %}house-user{% elif imovel.tipo == 'APARTAMENTO' %}building{% else %}store{% endif %}" aria-hidden="true"></i>
-                                                        {{ imovel.get_tipo_display }}
-                                                    </span>
-                                                    <span class="badge {% if imovel.disponivel %}bg-light text-success{% else %}bg-dark{% endif %}">
-                                                        {% if imovel.disponivel %}
-                                                            <i class="fas fa-check" aria-hidden="true"></i> Disponível
-                                                        {% else %}
-                                                            <i class="fas fa-times" aria-hidden="true"></i> Vendido
-                                                        {% endif %}
-                                                    </span>
-                                                </div>
-                                            </div>
-                                            <div class="card-body">
-                                                <h3 class="card-title h5 text-break" id="imovel-titulo-{{ imovel.pk }}">{{ imovel.identificacao }}</h3>
-
-                                                <p class="card-text">
-                                                    <i class="fas fa-building text-primary" aria-hidden="true"></i>
-                                                    <strong>Imobiliária:</strong>
-                                                    {{ imovel.imobiliaria.nome }}<br>
-
-                                                    {% if imovel.loteamento %}
-                                                        <i class="fas fa-map text-success" aria-hidden="true"></i>
-                                                        <strong>Loteamento:</strong>
-                                                        <a href="{% url 'core:loteamento_detalhe' imovel.loteamento %}" class="text-decoration-none">{{ imovel.loteamento }}</a><br>
-                                                    {% endif %}
-
-                                                    {% if imovel.area %}
-                                                        <i class="fas fa-ruler-combined text-warning" aria-hidden="true"></i>
-                                                        <strong>Área:</strong>
-                                                        {{ imovel.area }} m²<br>
-                                                    {% endif %}
-
-                                                    {% if imovel.valor %}
-                                                        <i class="fas fa-dollar-sign text-success" aria-hidden="true"></i>
-                                                        <strong>Valor:</strong>
-                                                        {{ imovel.valor|moeda }}<br>
-                                                    {% endif %}
-
-                                                    {% if imovel.cidade %}
-                                                        <i class="fas fa-map-marker-alt text-danger" aria-hidden="true"></i>
-                                                        <strong>Local:</strong>
-                                                        {{ imovel.cidade }}/{{ imovel.estado }}
-                                                    {% endif %}
-                                                </p>
-
-                                                {% if imovel.tem_coordenadas %}
-                                                    <span class="badge bg-success">
-                                                        <i class="fas fa-map-marker-alt" aria-hidden="true"></i> No mapa
-                                                    </span>
-                                                {% else %}
-                                                    <span class="badge bg-warning text-dark" title="Cadastre latitude e longitude para o imóvel aparecer no mapa">
-                                                        <i class="fas fa-map-pin" aria-hidden="true"></i> Sem localização no mapa
-                                                    </span>
-                                                {% endif %}
-                                            </div>
-                                            <div class="card-footer bg-transparent">
-                                                <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
-                                                    <small class="text-muted">
-                                                        <i class="fas fa-calendar" aria-hidden="true"></i>
-                                                        {{ imovel.criado_em|date:"d/m/Y" }}
-                                                    </small>
-                                                    <div class="btn-group btn-group-sm imovel-acoes" role="group" aria-label="Ações do imóvel {{ imovel.identificacao }}">
-                                                        {% if imovel.tem_coordenadas %}
-                                                        <button type="button" class="btn btn-outline-success" title="Ver no mapa"
-                                                                aria-label="Ver {{ imovel.identificacao }} no mapa"
-                                                                onclick="verNoMapa({{ imovel.pk }}, {{ imovel.latitude|unlocalize }}, {{ imovel.longitude|unlocalize }})">
-                                                            <i class="fas fa-map-marker-alt" aria-hidden="true"></i>
-                                                        </button>
-                                                        {% endif %}
-                                                        {% if not imovel.disponivel %}{% with contrato=imovel.contratos.first %}{% if contrato %}<a href="{% url 'contratos:detalhe' contrato.pk|hashid %}" class="btn btn-outline-secondary btn-sm" title="Ver contrato {{ contrato.numero_contrato }}" aria-label="Ver contrato {{ contrato.numero_contrato }}"><i class="fas fa-file-contract" aria-hidden="true"></i></a>{% endif %}{% endwith %}{% endif %}
-                                                        <a href="{% url 'core:editar_imovel' imovel.pk %}"
-                                                           class="btn btn-outline-primary"
-                                                           title="Editar" aria-label="Editar {{ imovel.identificacao }}">
-                                                            <i class="fas fa-edit" aria-hidden="true"></i>
-                                                        </a>
-                                                        <button type="button"
-                                                                class="btn btn-outline-danger"
-                                                                title="Excluir" aria-label="Excluir {{ imovel.identificacao }}"
-                                                                onclick="confirmarExclusao('{{ imovel.identificacao|escapejs }}', '{% url 'core:excluir_imovel' imovel.pk %}')">
-                                                            <i class="fas fa-trash" aria-hidden="true"></i>
-                                                        </button>
-                                                    </div>
-                                                </div>
-                                            </div>
-                                        </article>
-                                    </li>
-                                {% endfor %}
-                            </ul>
-
-                            {% include "includes/pagination_perpage.html" %}
-                        {% else %}
-                            <div class="alert alert-info text-center">
-                                <i class="fas fa-info-circle fa-3x mb-3" aria-hidden="true"></i>
-                                <h5>Nenhum imóvel encontrado</h5>
-                                {% if filtros_ativos %}
-                                    <p>Nenhum imóvel atende aos filtros aplicados. Ajuste ou limpe os filtros.</p>
-                                    <a href="?visao=lista" class="btn btn-outline-secondary">Limpar filtros</a>
-                                {% else %}
-                                    <p>Comece cadastrando um novo imóvel.</p>
-                                    <a href="{% url 'core:criar_imovel' %}" class="btn btn-primary">
-                                        <i class="fas fa-plus" aria-hidden="true"></i> Cadastrar Primeiro Imóvel
-                                    </a>
-                                {% endif %}
-                            </div>
-                        {% endif %}
+                        <div id="listaConteudo">{% include "core/_imoveis_lista.html" %}</div>
                     </div>
 
                     <!-- Tab: Mapa -->
                     <div class="tab-pane fade{% if visao == 'mapa' %} show active{% endif %}" id="mapa" role="tabpanel" aria-labelledby="mapa-tab">
 
-                        {% if imoveis_sem_coordenadas %}
-                        <div class="alert alert-warning py-2 d-flex flex-wrap align-items-center gap-2" id="avisoSemCoordenadas">
-                            <i class="fas fa-map-pin" aria-hidden="true"></i>
-                            <span>
-                                {{ imoveis_sem_coordenadas }} imóve{{ imoveis_sem_coordenadas|pluralize:"l,is" }} deste filtro
-                                não aparece{{ imoveis_sem_coordenadas|pluralize:",m" }} no mapa por estar{{ imoveis_sem_coordenadas|pluralize:",em" }} sem localização.
-                            </span>
-                            <a href="?{{ sem_coordenadas_query }}&amp;visao=lista" class="alert-link">Ver na lista</a>
-                        </div>
-                        {% endif %}
+                        <div id="mapaAvisos">{% include "core/_imoveis_mapa_avisos.html" %}</div>
 
                         <!-- Barra de controles do mapa -->
                         <div class="mapa-toolbar d-flex flex-wrap gap-2 align-items-center">
-                            {% if loteamento_selecionado %}
-                            <a href="{% url 'core:loteamento_detalhe' loteamento_selecionado %}{% if filtro_form.cleaned_data.disponivel %}?disponivel={{ filtro_form.cleaned_data.disponivel }}{% endif %}" class="btn btn-sm btn-outline-primary">
-                                <i class="fas fa-external-link-alt me-1" aria-hidden="true"></i>Ver página do loteamento
-                            </a>
-                            {% endif %}
 
                             <!-- Tipo de mapa -->
                             <div class="btn-group btn-group-sm" id="btnTileGroup" role="group" aria-label="Tipo de mapa">
@@ -370,6 +229,11 @@
                                 <i class="fas fa-location-arrow me-1" aria-hidden="true"></i>Perto de mim
                             </button>
 
+                            <!-- D28: os filtros não mexem na posição/zoom; este botão reenquadra -->
+                            <button type="button" id="btnEnquadrar" class="btn btn-sm btn-outline-primary" onclick="enquadrarMapa()">
+                                <i class="fas fa-expand me-1" aria-hidden="true"></i>Enquadrar resultados
+                            </button>
+
                             <!-- Contador -->
                             <span id="mapaContador" class="badge bg-light text-dark border fs-6">
                                 {{ imoveis_com_coordenadas }} no mapa
@@ -377,10 +241,6 @@
                         </div>
                         <div id="geoMensagem" class="small mb-2" role="status" aria-live="polite"></div>
 
-                        <!-- Mapa principal -->
-                        {% if not imoveis_com_coordenadas %}
-                        <p class="text-muted small mb-2">Nenhum imóvel deste filtro tem localização para aparecer no mapa.</p>
-                        {% endif %}
                         <div id="mapa-imoveis" role="region" aria-label="Mapa com {{ imoveis_com_coordenadas }} imóve{{ imoveis_com_coordenadas|pluralize:'l,is' }}. A mesma relação está na aba Lista."></div>
 
                         <!-- Legenda textual (também fora do mapa, para leitores de tela e telas pequenas) -->
@@ -429,6 +289,7 @@
 {% endblock %}
 
 {% block extra_js %}
+{{ imoveis_mapa_dados|json_script:"imoveisMapaDados" }}
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"></script>
 <script>
@@ -440,28 +301,11 @@ function confirmarExclusao(nome, url) {
 }
 
 // ─── Imóveis filtrados com coordenadas (mesma consulta da lista, não paginado) ─
-const imoveisData = [
-    {% for imovel in todos_imoveis_mapa %}
-    {
-        id: {{ imovel.pk }},
-        lat: {{ imovel.latitude|unlocalize }},
-        lng: {{ imovel.longitude|unlocalize }},
-        nome: "{{ imovel.identificacao|escapejs }}",
-        loteamento: "{{ imovel.loteamento|default:''|escapejs }}",
-        tipo: "{{ imovel.get_tipo_display|escapejs }}",
-        area: "{{ imovel.area|stringformat:'f' }}",
-        valor: "{{ imovel.valor|default:'0'|stringformat:'f' }}",
-        disponivel: {{ imovel.disponivel|yesno:"true,false" }},
-        cidade: "{{ imovel.cidade|default:''|escapejs }}",
-        estado: "{{ imovel.estado|default:''|escapejs }}",
-        editUrl: "{% url 'core:editar_imovel' imovel.pk %}",
-        poligonoUrl: "{% url 'core:api_poligono_imovel' imovel.pk %}"
-    },
-    {% endfor %}
-];
+// D28: atualizados sem recarregar a página quando os filtros mudam.
+let imoveisData = JSON.parse(document.getElementById('imoveisMapaDados').textContent);
 
 // M-13: dados de polígonos (imovel_id → [{lat,lng}])
-const poligonosData = {{ poligonos_json|safe }};
+let poligonosData = {{ poligonos_json|safe }};
 
 // M-14: overlays de planta baixa por loteamento (nome → {url, bounds, opacidade})
 const overlaysData = {{ overlays_json|safe }};
@@ -485,7 +329,7 @@ const TILES = {
 
 let map, clusterGroup, tileAtivo = 'voyager';
 // HU-22: filtros aplicados no servidor; aqui só o loteamento para a planta baixa.
-const loteamentoSelecionado = "{{ loteamento_selecionado|default:''|escapejs }}";
+let loteamentoSelecionado = "{{ loteamento_selecionado|default:''|escapejs }}";
 const marcadoresPorId = {};
 let mapaEnquadrado = false;
 let poligonosLayer;     // LayerGroup para polígonos de lote
@@ -784,6 +628,119 @@ function enquadrarMapa() {
         map.fitBounds(clusterGroup.getBounds(), { padding: [30, 30], maxZoom: 17 });
         mapaEnquadrado = true;
     }
+}
+
+// ─── D28: filtros sem recarregar a página ────────────────────────────────────
+// Os filtros continuam aplicados no servidor (mesma consulta, escopo do usuário);
+// aqui a página só pede os dados (formato=json) e troca lista, resumo e marcadores.
+// O mapa NÃO é reenquadrado: posição e zoom ficam como o usuário deixou.
+// Sem fetch, com filtro inválido ou em erro, o formulário é enviado normalmente.
+const formFiltros = document.getElementById('formFiltrosImoveis');
+let filtroReq = 0;
+
+function _queryDoFormulario() {
+    const params = new URLSearchParams();
+    new FormData(formFiltros).forEach(function (v, k) {
+        if (String(v).trim() !== '') params.append(k, v);
+    });
+    return params;
+}
+
+function _envioNormal(params) {
+    params.delete('formato');
+    window.location.search = params.toString();
+}
+
+function _executarScripts(container) {
+    container.querySelectorAll('script').forEach(function (velho) {
+        const novo = document.createElement('script');
+        novo.textContent = velho.textContent;
+        velho.replaceWith(novo);
+    });
+}
+
+function carregarFiltros(params, opcoes) {
+    opcoes = opcoes || {};
+    const meu = ++filtroReq;
+    params.set('formato', 'json');
+    formFiltros.setAttribute('aria-busy', 'true');
+    return fetch(formFiltros.dataset.urlDados + '?' + params.toString(), {
+        headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+        credentials: 'same-origin'
+    }).then(function (r) {
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        return r.json();
+    }).then(function (d) {
+        if (meu !== filtroReq) return;           // chegou uma resposta mais nova
+        if (!d.ok) { _envioNormal(params); return; }  // a página mostra os erros
+        aplicarResultadoFiltros(d, opcoes);
+    }).catch(function () {
+        if (meu === filtroReq) _envioNormal(params);
+    }).finally(function () {
+        if (meu === filtroReq) formFiltros.removeAttribute('aria-busy');
+    });
+}
+
+function aplicarResultadoFiltros(d, opcoes) {
+    const url = new URL(d.url, window.location.href);
+    if (opcoes.historico !== false && url.toString() !== window.location.href) {
+        window.history.pushState({ filtrosImoveis: true }, '', url.toString());
+    }
+    document.getElementById('resumoImoveis').innerHTML = d.html_resumo;
+    const lista = document.getElementById('listaConteudo');
+    lista.innerHTML = d.html_lista;
+    _executarScripts(lista);   // paginação: monta os links a partir da URL já atualizada
+    document.getElementById('mapaAvisos').innerHTML = d.html_avisos_mapa;
+    document.getElementById('contagemLista').textContent = d.total;
+    document.getElementById('contagemMapa').textContent = d.com_coordenadas;
+    const n = d.filtros_ativos.length;
+    document.getElementById('filtrosContagem').textContent =
+        n ? ' (' + n + ' aplicado' + (n > 1 ? 's' : '') + ')' : '';
+    document.getElementById('linkLimparFiltros').classList.toggle('d-none', !n);
+    document.getElementById('mapa-imoveis').setAttribute('aria-label',
+        'Mapa com ' + d.com_coordenadas + (d.com_coordenadas === 1 ? ' imóvel' : ' imóveis') +
+        '. A mesma relação está na aba Lista.');
+
+    imoveisData = d.imoveis;
+    poligonosData = d.poligonos;
+    loteamentoSelecionado = d.loteamento_selecionado;
+    Object.keys(marcadoresPorId).forEach(function (k) { delete marcadoresPorId[k]; });
+    adicionarMarcadores(imoveisData);      // sem fitBounds: posição e zoom mantidos
+    renderizarPoligonos(imoveisData);
+    _atualizarOverlay(loteamentoSelecionado);
+    if (opcoes.rolar) document.getElementById('viewTabs').scrollIntoView({ block: 'start' });
+}
+
+if (window.fetch && window.URLSearchParams && window.history.pushState) {
+    formFiltros.addEventListener('submit', function (e) {
+        e.preventDefault();
+        carregarFiltros(_queryDoFormulario());
+    });
+    document.addEventListener('click', function (e) {
+        const limpar = e.target.closest('.js-limpar-filtros');
+        if (limpar) {
+            e.preventDefault();
+            formFiltros.querySelectorAll('input:not([type="hidden"]), select').forEach(function (el) {
+                el.value = '';
+                el.classList.remove('is-invalid');
+            });
+            carregarFiltros(_queryDoFormulario());
+            return;
+        }
+        const pagina = e.target.closest('#listaConteudo .pagination a.page-link');
+        if (pagina && pagina.getAttribute('href') && pagina.getAttribute('href') !== '#') {
+            e.preventDefault();
+            carregarFiltros(new URL(pagina.href, window.location.href).searchParams, { rolar: true });
+        }
+    });
+    // Voltar/avançar do navegador: refaz o filtro da URL, sem mexer no mapa.
+    window.addEventListener('popstate', function () {
+        const params = new URLSearchParams(window.location.search);
+        formFiltros.querySelectorAll('input[name]:not([type="hidden"]), select[name]').forEach(function (el) {
+            el.value = params.get(el.name) || '';
+        });
+        carregarFiltros(params, { historico: false });
+    });
 }
 
 // ─── Troca de tiles ──────────────────────────────────────────────────────────
