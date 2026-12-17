@@ -11,7 +11,9 @@ renderizado nas duas larguras.
 Visibilidade (igual às condições do base.html):
 - `todos`: qualquer usuário autenticado;
 - `gestor_usuarios`: `pode_gerenciar_usuarios` (perfil da HU-28);
-- `permissao_total`: superusuário (seção Administração — D30).
+- `permissao_total`: superusuário (seção Administração — D30);
+- `atendente_whatsapp`: permissão de atendimento no WhatsApp em alguma
+  imobiliária, ou superusuário (D35).
 """
 from __future__ import annotations
 
@@ -25,6 +27,7 @@ from core.models import pode_gerenciar_usuarios, usuario_tem_permissao_total
 TODOS = 'todos'
 GESTOR_USUARIOS = 'gestor_usuarios'
 PERMISSAO_TOTAL = 'permissao_total'
+ATENDENTE_WHATSAPP = 'atendente_whatsapp'
 
 
 @dataclass(frozen=True)
@@ -96,16 +99,20 @@ TELAS = (
          'usuarios equipe convite', visibilidade=GESTOR_USUARIOS, icone='fa-user-shield'),
     Tela('acessos', 'Acessos de Usuários', 'core:listar_acessos', 'Cadastros',
          'acessos usuarios vinculos imobiliaria revogar', visibilidade=GESTOR_USUARIOS, icone='fa-key'),
-    # Notificações
-    Tela('painel_mensagens', 'Painel de Mensagens', 'notificacoes:painel_mensagens', 'Notificações',
-         'mensagens whatsapp atendimento', icone='fa-comments'),
-    Tela('historico_envios', 'Histórico de Envios', 'notificacoes:listar', 'Notificações',
-         'historico envios notificacoes', icone='fa-history'),
-    Tela('templates_mensagens', 'Templates de Mensagens', 'notificacoes:listar_templates', 'Notificações',
+    # Comunicação (D35: Atendimentos WhatsApp, Notificações, Régua de cobrança —
+    # também em Cobrança — e Histórico de mensagens, mais as configurações)
+    Tela('atendimentos_whatsapp', 'Atendimentos WhatsApp', 'notificacoes:atendimentos', 'Comunicação',
+         'atendimentos whatsapp atendente conversa fila', visibilidade=ATENDENTE_WHATSAPP,
+         icone='fa-headset'),
+    Tela('painel_mensagens', 'Notificações', 'notificacoes:painel_mensagens', 'Comunicação',
+         'painel de mensagens notificacoes envio entrega whatsapp email sms', icone='fa-comments'),
+    Tela('historico_envios', 'Histórico de mensagens', 'notificacoes:listar', 'Comunicação',
+         'historico envios notificacoes enviadas', icone='fa-history'),
+    Tela('templates_mensagens', 'Templates de Mensagens', 'notificacoes:listar_templates', 'Comunicação',
          'templates modelos mensagens', icone='fa-file-alt'),
-    Tela('servidores_email', 'Servidores de E-mail', 'notificacoes:listar_config_email', 'Notificações',
+    Tela('servidores_email', 'Servidores de E-mail', 'notificacoes:listar_config_email', 'Comunicação',
          'email smtp servidor', icone='fa-envelope'),
-    Tela('whatsapp', 'WhatsApp', 'notificacoes:listar_config_whatsapp', 'Notificações',
+    Tela('whatsapp', 'WhatsApp', 'notificacoes:listar_config_whatsapp', 'Comunicação',
          'whatsapp configuracao', icone='fa-comment-dots'),
     # Administração (só superusuário — D30)
     Tela('configuracoes', 'Configurações do Sistema', 'core:configuracoes_sistema', 'Administração',
@@ -146,6 +153,9 @@ def pode_ver(user, tela: Tela) -> bool:
         return usuario_tem_permissao_total(user)
     if tela.visibilidade == GESTOR_USUARIOS:
         return pode_gerenciar_usuarios(user)
+    if tela.visibilidade == ATENDENTE_WHATSAPP:
+        from notificacoes.atendimento_whatsapp import pode_ver_atendimentos
+        return pode_ver_atendimentos(user)
     return True
 
 

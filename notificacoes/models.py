@@ -847,9 +847,42 @@ class SituacaoAtendimento(models.TextChoices):
 SITUACOES_ABERTAS = (SituacaoAtendimento.AGUARDANDO, SituacaoAtendimento.EM_ATENDIMENTO)
 
 
+class UltimaInteracaoAtendimento(models.TextChoices):
+    """
+    D35 (rev. 2): quem falou por último num atendimento aberto. Mensagem do
+    comprador → ``COMPRADOR`` (a equipe deve responder); resposta registrada
+    pela equipe na tela → ``EQUIPE`` (aguarda o comprador). Só "em atendimento,
+    aguardando o comprador" é encerrado por inatividade.
+    """
+    COMPRADOR = 'COMPRADOR', 'Comprador'
+    EQUIPE = 'EQUIPE', 'Equipe'
+
+
+class JustificativaEncerramento(models.TextChoices):
+    """D35 (rev. 2): motivo do encerramento manual (obrigatório para quem aguarda atendente)."""
+    SOLICITACAO_INDEVIDA = 'SOLICITACAO_INDEVIDA', 'Solicitação indevida'
+    RESOLVIDO_OUTRO_CANAL = 'RESOLVIDO_OUTRO_CANAL', 'Problema resolvido por outro canal'
+    DUPLICADO = 'DUPLICADO', 'Atendimento duplicado'
+    DESISTENCIA = 'DESISTENCIA', 'Desistência do comprador'
+    TESTE = 'TESTE', 'Mensagem de teste'
+    OUTROS = 'OUTROS', 'Outros'
+
+
 class AtendimentoWhatsAppQuerySet(models.QuerySet):
     def abertos(self):
         return self.filter(situacao__in=SITUACOES_ABERTAS)
+
+    def aguardando_resposta(self):
+        """D35 (rev. 2): aguardando atendente ou em atendimento aguardando a equipe."""
+        return self.filter(
+            models.Q(situacao=SituacaoAtendimento.AGUARDANDO)
+            | models.Q(situacao=SituacaoAtendimento.EM_ATENDIMENTO,
+                       ultima_interacao=UltimaInteracaoAtendimento.COMPRADOR))
+
+    def aguardando_comprador(self):
+        """D35 (rev. 2): em atendimento, a equipe falou por último."""
+        return self.filter(situacao=SituacaoAtendimento.EM_ATENDIMENTO,
+                           ultima_interacao=UltimaInteracaoAtendimento.EQUIPE)
 
 
 class AtendimentoWhatsApp(TimeStampedModel):
@@ -912,6 +945,19 @@ class AtendimentoWhatsApp(TimeStampedModel):
         default=timezone.now, db_index=True, verbose_name='Última atividade',
         help_text='Mensagem do comprador ou ação da equipe; base do encerramento por inatividade.',
     )
+    ultima_interacao = models.CharField(
+        max_length=10, choices=UltimaInteracaoAtendimento.choices,
+        default=UltimaInteracaoAtendimento.COMPRADOR, verbose_name='Última interação de',
+        help_text='Comprador: a equipe deve responder (não encerra por inatividade). '
+                  'Equipe: aguarda o comprador (encerra por inatividade).',
+    )
+    justificativa_encerramento = models.CharField(
+        max_length=30, choices=JustificativaEncerramento.choices, blank=True, default='',
+        verbose_name='Justificativa do encerramento',
+    )
+    justificativa_texto = models.CharField(
+        max_length=500, blank=True, default='', verbose_name='Detalhe da justificativa',
+    )
 
     objects = AtendimentoWhatsAppQuerySet.as_manager()
 
@@ -942,6 +988,20 @@ class AtendimentoWhatsApp(TimeStampedModel):
             return SituacaoAtendimento.AUTOMATICO
         return self.situacao
 
+    @property
+    def aguardando_comprador(self):
+        return (self.situacao == SituacaoAtendimento.EM_ATENDIMENTO
+                and self.ultima_interacao == UltimaInteracaoAtendimento.EQUIPE)
+
+    @property
+    def descricao_situacao(self):
+        """Situação com o lado que deve responder (em atendimento)."""
+        if self.situacao != SituacaoAtendimento.EM_ATENDIMENTO:
+            return self.get_situacao_display()
+        if self.aguardando_comprador:
+            return 'Em atendimento, aguardando o comprador'
+        return 'Em atendimento, aguardando a equipe'
+
 
 class EventoAtendimentoWhatsApp(models.Model):
     """D35: histórico de cada atendimento (quem, quando, de/para, responsável)."""
@@ -952,6 +1012,7 @@ class EventoAtendimentoWhatsApp(models.Model):
     ENCERRADO_MANUAL = 'ENCERRADO_MANUAL'
     ENCERRADO_INATIVIDADE = 'ENCERRADO_INATIVIDADE'
     RETOMADO_AUTOMATICO = 'RETOMADO_AUTOMATICO'
+    RESPOSTA_REGISTRADA = 'RESPOSTA_REGISTRADA'
     TIPOS = [
         (SOLICITADO, 'Atendimento solicitado pelo comprador'),
         (ASSUMIDO, 'Atendimento assumido'),
@@ -959,6 +1020,7 @@ class EventoAtendimentoWhatsApp(models.Model):
         (ENCERRADO_MANUAL, 'Encerrado pelo atendente'),
         (ENCERRADO_INATIVIDADE, 'Encerrado por inatividade'),
         (RETOMADO_AUTOMATICO, 'Atendimento automático retomado'),
+        (RESPOSTA_REGISTRADA, 'Resposta ao comprador registrada'),
     ]
 
     atendimento = models.ForeignKey(
@@ -984,6 +1046,13 @@ class EventoAtendimentoWhatsApp(models.Model):
     responsavel = models.ForeignKey(
         'auth.User', on_delete=models.SET_NULL, null=True, blank=True,
         related_name='+', verbose_name='Responsável',
+    )
+    justificativa = models.CharField(
+        max_length=30, choices=JustificativaEncerramento.choices, blank=True, default='',
+        verbose_name='Justificativa',
+    )
+    observacao = models.CharField(
+        max_length=500, blank=True, default='', verbose_name='Observação',
     )
     criado_em = models.DateTimeField(default=timezone.now, verbose_name='Quando')
 

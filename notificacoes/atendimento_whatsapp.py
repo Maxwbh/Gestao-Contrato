@@ -6,10 +6,20 @@ Situações do contato (por imobiliária + canal + telefone do comprador):
     atendimento automático → aguardando atendente      (comprador pede atendente)
     aguardando atendente   → em atendimento             (atendente assume)
     em atendimento         → em atendimento             (transferência de responsável)
-    em atendimento         → encerrado                  (atendente encerra)
-    aguardando atendente   → encerrado                  (inatividade)
-    em atendimento         → encerrado                  (inatividade)
+    em atendimento         → em atendimento             (resposta registrada pela equipe)
+    em atendimento         → encerrado                  (atendente encerra; justificativa opcional)
+    aguardando atendente   → encerrado                  (atendente encerra; justificativa obrigatória)
+    em atendimento         → encerrado                  (inatividade, só aguardando o comprador)
     encerrado              → atendimento automático     (robô retomado)
+
+Quem falou por último (``ultima_interacao``): mensagem do comprador → COMPRADOR
+(a equipe deve responder); resposta registrada pela equipe na tela → EQUIPE
+(aguarda o comprador). Assumir e transferir são ações internas e não contam como
+resposta ao comprador. Encerramento por inatividade (D35, rev. 2):
+
+    aguardando atendente                    → não
+    em atendimento, aguardando o comprador  → sim (prazo parametrizável, 24 h)
+    em atendimento, aguardando a equipe     → não
 
 Qualquer outra transição é recusada (``TransicaoInvalida``). Enquanto o contato
 está aguardando atendente ou em atendimento, o robô não responde; as mensagens
@@ -30,8 +40,10 @@ from notificacoes.models import (
     AtendimentoWhatsApp,
     ConfiguracaoWhatsApp,
     EventoAtendimentoWhatsApp as Evento,
+    JustificativaEncerramento,
     MensagemAtendimentoWhatsApp,
     SituacaoAtendimento as S,
+    UltimaInteracaoAtendimento as Ultima,
 )
 
 logger = logging.getLogger(__name__)
@@ -45,8 +57,9 @@ TRANSICOES = frozenset({
     (S.AUTOMATICO, S.AGUARDANDO, Evento.SOLICITADO),
     (S.AGUARDANDO, S.EM_ATENDIMENTO, Evento.ASSUMIDO),
     (S.EM_ATENDIMENTO, S.EM_ATENDIMENTO, Evento.TRANSFERIDO),
+    (S.EM_ATENDIMENTO, S.EM_ATENDIMENTO, Evento.RESPOSTA_REGISTRADA),
     (S.EM_ATENDIMENTO, S.ENCERRADO, Evento.ENCERRADO_MANUAL),
-    (S.AGUARDANDO, S.ENCERRADO, Evento.ENCERRADO_INATIVIDADE),
+    (S.AGUARDANDO, S.ENCERRADO, Evento.ENCERRADO_MANUAL),
     (S.EM_ATENDIMENTO, S.ENCERRADO, Evento.ENCERRADO_INATIVIDADE),
     (S.ENCERRADO, S.AUTOMATICO, Evento.RETOMADO_AUTOMATICO),
 })
@@ -60,13 +73,17 @@ class SemPermissaoAtendimento(PermissionDenied):
     """Usuário sem permissão de atendimento na imobiliária."""
 
 
+class JustificativaInvalida(ValueError):
+    """Encerramento sem a justificativa exigida (ou "Outros" sem texto)."""
+
+
 # -----------------------------------------------------------------------------
 # Permissões
 # -----------------------------------------------------------------------------
 
 def _admin_global(user):
-    from core.models import usuario_tem_permissao_total
-    return bool(user and user.is_authenticated and usuario_tem_permissao_total(user))
+    """Administração global do atendimento: só o superusuário (D35, rev. 2)."""
+    return bool(user and user.is_authenticated and user.is_superuser)
 
 
 def imobiliarias_que_atende(user):
@@ -81,6 +98,22 @@ def imobiliarias_que_atende(user):
         acessos_usuarios__ativo=True,
         acessos_usuarios__pode_atender_whatsapp=True,
     ).distinct()
+
+
+def pode_ver_atendimentos(user):
+    """Menu "Atendimentos WhatsApp": permissão de atendimento em alguma imobiliária."""
+    return imobiliarias_que_atende(user).exists()
+
+
+def contar_aguardando_resposta(user):
+    """
+    Contador do menu: aguardando atendente + em atendimento aguardando a equipe,
+    só nas imobiliárias em que o usuário atende.
+    """
+    if not user or not user.is_authenticated:
+        return 0
+    return AtendimentoWhatsApp.objects.aguardando_resposta().filter(
+        imobiliaria__in=imobiliarias_que_atende(user)).count()
 
 
 def pode_atender(user, imobiliaria_id):
@@ -115,7 +148,8 @@ def _exigir_permissao(user, atendimento):
 # Máquina de estados
 # -----------------------------------------------------------------------------
 
-def _transicionar(atendimento, para, tipo, usuario=None, responsavel=None, agora=None):
+def _transicionar(atendimento, para, tipo, usuario=None, responsavel=None, agora=None,
+                  justificativa='', observacao=''):
     """Aplica a transição (já com a linha travada) e grava o evento."""
     de = atendimento.situacao_contato
     if (de, para, tipo) not in TRANSICOES:
@@ -137,17 +171,25 @@ def _transicionar(atendimento, para, tipo, usuario=None, responsavel=None, agora
         if tipo == Evento.ASSUMIDO:
             atendimento.assumido_em = agora
             campos.append('assumido_em')
+    if tipo == Evento.RESPOSTA_REGISTRADA:
+        atendimento.ultima_interacao = Ultima.EQUIPE
+        atendimento.ultima_atividade_em = agora
+        campos += ['ultima_interacao', 'ultima_atividade_em']
     if para == S.ENCERRADO:
         atendimento.encerrado_em = agora
         atendimento.motivo_encerramento = (
             AtendimentoWhatsApp.MOTIVO_INATIVIDADE if tipo == Evento.ENCERRADO_INATIVIDADE
             else AtendimentoWhatsApp.MOTIVO_MANUAL)
-        campos += ['encerrado_em', 'motivo_encerramento']
+        atendimento.justificativa_encerramento = justificativa
+        atendimento.justificativa_texto = observacao
+        campos += ['encerrado_em', 'motivo_encerramento',
+                   'justificativa_encerramento', 'justificativa_texto']
     atendimento.save(update_fields=campos)
     Evento.objects.create(
         atendimento=atendimento, tipo=tipo, de_situacao=de, para_situacao=para,
         usuario=usuario, responsavel_anterior=anterior if tipo == Evento.TRANSFERIDO else None,
         responsavel=atendimento.responsavel, criado_em=agora,
+        justificativa=justificativa, observacao=observacao,
     )
     return atendimento
 
@@ -205,13 +247,18 @@ def solicitar(*, imobiliaria, config_wa, telefone, comprador=None, contrato=None
 
 
 def registrar_mensagem(atendimento, texto, tipo_msg='text'):
-    """Guarda a mensagem do comprador para o atendente e renova a atividade."""
+    """
+    Guarda a mensagem do comprador para o atendente e renova a atividade. O
+    comprador passa a ser quem falou por último: a equipe deve responder, e o
+    atendimento não é encerrado por inatividade enquanto isso.
+    """
     agora = timezone.now()
     MensagemAtendimentoWhatsApp.objects.create(
         atendimento=atendimento, tipo=(tipo_msg or 'text')[:10],
         texto=(texto or '')[:_TAMANHO_MAX_MENSAGEM], recebida_em=agora,
     )
-    AtendimentoWhatsApp.objects.filter(pk=atendimento.pk).update(ultima_atividade_em=agora)
+    AtendimentoWhatsApp.objects.filter(pk=atendimento.pk).update(
+        ultima_atividade_em=agora, ultima_interacao=Ultima.COMPRADOR)
 
 
 # -----------------------------------------------------------------------------
@@ -242,12 +289,52 @@ def transferir(atendimento, usuario, destino):
                              usuario=usuario, responsavel=destino)
 
 
-def encerrar(atendimento, usuario):
-    """Em atendimento → encerrado (manual) → atendimento automático."""
+def registrar_resposta(atendimento, usuario):
+    """
+    Em atendimento: a equipe registra que respondeu ao comprador (a resposta é
+    enviada pelo WhatsApp, fora do sistema). Passa a aguardar o comprador, e o
+    prazo de inatividade começa a contar.
+    """
     _exigir_permissao(usuario, atendimento)
     with transaction.atomic():
         at = _travar(atendimento)
-        _transicionar(at, S.ENCERRADO, Evento.ENCERRADO_MANUAL, usuario=usuario)
+        return _transicionar(at, S.EM_ATENDIMENTO, Evento.RESPOSTA_REGISTRADA, usuario=usuario)
+
+
+def validar_justificativa(situacao, justificativa, texto):
+    """
+    Devolve ``(justificativa, texto)`` normalizados ou levanta
+    ``JustificativaInvalida``. Obrigatória para quem aguarda atendente; opcional
+    em atendimento. "Outros" sempre exige o texto.
+    """
+    justificativa = (justificativa or '').strip()
+    texto = (texto or '').strip()[:500]
+    if justificativa and justificativa not in JustificativaEncerramento.values:
+        raise JustificativaInvalida('Escolha um motivo da lista para encerrar.')
+    if not justificativa and situacao == S.AGUARDANDO:
+        raise JustificativaInvalida(
+            'Para encerrar uma solicitação que aguarda atendente, informe o motivo.')
+    if justificativa == JustificativaEncerramento.OUTROS and not texto:
+        raise JustificativaInvalida('Com o motivo "Outros", descreva o motivo do encerramento.')
+    if not justificativa:
+        texto = ''
+    return justificativa, texto
+
+
+def encerrar(atendimento, usuario, justificativa='', texto=''):
+    """
+    Aguardando atendente ou em atendimento → encerrado (manual) → atendimento
+    automático. Para quem aguarda atendente, a justificativa é obrigatória.
+    """
+    _exigir_permissao(usuario, atendimento)
+    with transaction.atomic():
+        at = _travar(atendimento)
+        if at.situacao_contato not in (S.AGUARDANDO, S.EM_ATENDIMENTO):
+            raise TransicaoInvalida(
+                f'Transição não permitida: {S(at.situacao_contato).label} → {S.ENCERRADO.label}.')
+        justificativa, texto = validar_justificativa(at.situacao, justificativa, texto)
+        _transicionar(at, S.ENCERRADO, Evento.ENCERRADO_MANUAL, usuario=usuario,
+                      justificativa=justificativa, observacao=texto)
         _retomar_automatico(at)
     _avisar_comprador(
         at, '✅ Seu atendimento foi encerrado. Se precisar de algo, digite *menu* '
@@ -268,17 +355,22 @@ def prazo_inatividade():
 
 
 def encerrar_inativos(agora=None):
-    """Encerra os atendimentos abertos sem atividade dentro do prazo. Devolve quantos."""
+    """
+    Encerra só os atendimentos "em atendimento, aguardando o comprador" (a
+    equipe falou por último) sem resposta do comprador dentro do prazo. Quem
+    aguarda atendente ou aguarda a equipe nunca é encerrado automaticamente: o
+    comprador não perde a solicitação porque a equipe demorou. Devolve quantos.
+    """
     agora = agora or timezone.now()
     limite = agora - prazo_inatividade()
     total = 0
-    ids = list(AtendimentoWhatsApp.objects.abertos().filter(
+    ids = list(AtendimentoWhatsApp.objects.aguardando_comprador().filter(
         ultima_atividade_em__lt=limite).values_list('pk', flat=True))
     for pk in ids:
         with transaction.atomic():
             at = AtendimentoWhatsApp.objects.select_for_update().get(pk=pk)
             # Releitura travada: uma mensagem pode ter chegado nesse meio-tempo.
-            if not at.aberto or at.ultima_atividade_em >= limite:
+            if not at.aguardando_comprador or at.ultima_atividade_em >= limite:
                 continue
             _transicionar(at, S.ENCERRADO, Evento.ENCERRADO_INATIVIDADE, agora=agora)
             _retomar_automatico(at, agora=agora)

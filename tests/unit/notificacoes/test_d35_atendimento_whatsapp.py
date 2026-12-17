@@ -114,8 +114,8 @@ class TestTransicoes(Base):
         u1 = self.atendente(self.imob_a)
         u2 = self.atendente(self.imob_a)
         at = self.abrir()
-        # aguardando: não encerra manualmente nem transfere (precisa ser assumido)
-        with self.assertRaises(svc.TransicaoInvalida):
+        # aguardando: não transfere (precisa ser assumido); encerrar exige motivo (rev. 2)
+        with self.assertRaises(svc.JustificativaInvalida):
             svc.encerrar(at, u1)
         with self.assertRaises(svc.TransicaoInvalida):
             svc.transferir(at, u1, u2)
@@ -128,7 +128,7 @@ class TestTransicoes(Base):
             svc.transferir(at, u1, u1)
         svc.encerrar(at, u1)
         # encerrado/retomado: nada mais
-        for acao in (lambda: svc.assumir(at, u1), lambda: svc.encerrar(at, u1),
+        for acao in (lambda: svc.assumir(at, u1), lambda: svc.encerrar(at, u1, 'TESTE'),
                      lambda: svc.transferir(at, u1, u2)):
             with self.assertRaises(svc.TransicaoInvalida):
                 acao()
@@ -144,10 +144,10 @@ class TestTransicoes(Base):
             ('EM_ATENDIMENTO', 'ENCERRADO'), ('AGUARDANDO', 'ENCERRADO'),
             ('ENCERRADO', 'AUTOMATICO'),
         })
-        # aguardando → encerrado só por inatividade
+        # D35 rev. 2: aguardando → encerrado só manual (com motivo), nunca por inatividade
         self.assertEqual(
             {t for de, para, t in svc.TRANSICOES if (de, para) == ('AGUARDANDO', 'ENCERRADO')},
-            {'ENCERRADO_INATIVIDADE'})
+            {'ENCERRADO_MANUAL'})
 
 
 class TestPausaDoRobo(Base):
@@ -244,29 +244,34 @@ class TestInatividade(Base):
         AtendimentoWhatsApp.objects.filter(pk=at.pk).update(
             ultima_atividade_em=timezone.now() - datetime.timedelta(hours=horas))
 
+    def _aguardando_comprador(self, canal=None):
+        at = self.abrir(canal=canal)
+        u = self.atendente(self.imob_a)
+        svc.assumir(at, u)
+        svc.registrar_resposta(at, u)
+        return at
+
     def test_padrao_24_horas(self):
         self.assertEqual(svc.prazo_inatividade(), datetime.timedelta(hours=24))
-        recente = self.abrir()
-        antigo = self.abrir(canal=self.canal_b)
+        recente = self._aguardando_comprador()
+        antigo = self._aguardando_comprador(canal=self.canal_b)
         self._envelhecer(recente, 23)
         self._envelhecer(antigo, 25)
         self.assertEqual(svc.encerrar_inativos(), 1)
         recente.refresh_from_db()
         antigo.refresh_from_db()
-        self.assertEqual(recente.situacao, 'AGUARDANDO')
+        self.assertEqual(recente.situacao, 'EM_ATENDIMENTO')
         self.assertEqual((antigo.situacao, antigo.motivo_encerramento), ('ENCERRADO', 'INATIVIDADE'))
         self.assertEqual(
-            list(antigo.eventos.values_list('tipo', 'de_situacao', 'usuario')),
-            [('SOLICITADO', 'AUTOMATICO', None),
-             ('ENCERRADO_INATIVIDADE', 'AGUARDANDO', None),
+            list(antigo.eventos.values_list('tipo', 'de_situacao', 'usuario'))[-2:],
+            [('ENCERRADO_INATIVIDADE', 'EM_ATENDIMENTO', None),
              ('RETOMADO_AUTOMATICO', 'ENCERRADO', None)])
 
     def test_prazo_parametrizado(self):
         ParametroSistema.objects.update_or_create(
             chave=svc.PARAM_INATIVIDADE, defaults={'valor': '2', 'tipo': 'int', 'grupo': 'notificacao'})
         invalidar_cache()
-        at = self.abrir()
-        svc.assumir(at, self.atendente(self.imob_a))
+        at = self._aguardando_comprador()
         self._envelhecer(at, 3)
         self.assertEqual(svc.encerrar_inativos(), 1)
         at.refresh_from_db()
@@ -290,7 +295,7 @@ class TestInatividade(Base):
 
     @override_settings(TASK_TOKEN='tok-teste')
     def test_tarefa_http(self):
-        at = self.abrir()
+        at = self._aguardando_comprador()
         self._envelhecer(at, 48)
         resp = self.client.post(reverse('core:task_encerrar_atendimentos_whatsapp'),
                                 HTTP_X_TASK_TOKEN='tok-teste')
