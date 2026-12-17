@@ -165,7 +165,7 @@
                             {% for imovel in imoveis %}
                             <tr>
                                 <td class="fw-semibold text-break">
-                                    {{ imovel.identificacao }}
+                                    {{ imovel.descricao_lote }}
                                     {% if not imovel.tem_coordenadas %}
                                     <br><span class="badge bg-warning text-dark fw-normal"><i class="fas fa-map-pin" aria-hidden="true"></i> Sem localização</span>
                                     {% endif %}
@@ -237,7 +237,7 @@
             lat: {{ im.latitude|unlocalize }},
             lng: {{ im.longitude|unlocalize }},
             id: {{ im.id }},
-            label: "{{ im.identificacao|escapejs }}",
+            label: "{{ im.descricao_lote|escapejs }}",
             disponivel: {{ im.disponivel|yesno:"true,false" }},
             area: "{{ im.area|floatformat:0 }}",
             valor: "{% if im.valor %}R$ {{ im.valor|floatformat:0 }}{% else %}—{% endif %}"

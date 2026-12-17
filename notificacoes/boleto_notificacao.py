@@ -112,7 +112,7 @@ class BoletoNotificacaoService:
             'TOTALPARCELAS': str(contrato.numero_parcelas),
 
             # Dados do Imóvel
-            'IMOVEL': imovel.identificacao,
+            'IMOVEL': imovel.descricao_lote,  # D36: quadra/lote, senão a identificação
             'LOTEAMENTO': imovel.loteamento or '',
             'ENDERECOIMOVEL': imovel.endereco_formatado if hasattr(imovel, 'endereco_formatado') else '',
 

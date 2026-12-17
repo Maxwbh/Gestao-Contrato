@@ -208,7 +208,7 @@
                             Contrato {{ contrato.numero_contrato }}
                         </h3>
                         <p class="text-muted mb-0">
-                            {{ contrato.comprador.nome }} | {{ contrato.imovel.identificacao }}
+                            {{ contrato.comprador.nome }} | {{ contrato.imovel.descricao_lote }}
                         </p>
                     </div>
                     <div>
@@ -375,7 +375,7 @@
             <div class="card-body">
                 <div class="info-item">
                     <div class="info-label">Identificacao</div>
-                    <div class="info-value">{{ contrato.imovel.identificacao }}</div>
+                    <div class="info-value">{{ contrato.imovel.descricao_lote }}</div>
                 </div>
                 {% if contrato.imovel.loteamento %}
                 <div class="info-item">
