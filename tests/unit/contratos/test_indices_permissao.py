@@ -340,7 +340,11 @@ class TestRetificacao:
         c = logar(user)
         resp = c.get(self._url(indice_usado))
         assert resp.status_code == 200
-        assert len(resp.context['reajustes']) == 1
+        # Total é global; o detalhe só aparece para a imobiliária do usuário
+        # (este usuário não tem vínculo: o reajuste vira só contagem).
+        assert resp.context['total_reajustes'] == 1
+        assert (len(resp.context['reajustes'])
+                + resp.context['reajustes_outras_imobiliarias']) == 1
 
         resp = c.post(self._url(indice_usado), self._dados(), follow=True)
         indice_usado.refresh_from_db()

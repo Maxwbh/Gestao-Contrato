@@ -820,6 +820,31 @@ def _descrever_reajustes(reajustes, limite=10):
     return ', '.join(itens)
 
 
+def _separar_reajustes_visiveis(reajustes, user):
+    """D30: (reajustes das imobiliárias do usuário, nº dos demais).
+
+    A regra que bloqueia alterar/excluir índice utilizado é GLOBAL (conta
+    todos os reajustes); a exibição de contrato, ciclo, percentual e data
+    fica restrita às imobiliárias do usuário — o restante vira só contagem.
+    """
+    from core.models import get_imobiliarias_usuario
+    if not reajustes:
+        return [], 0
+    permitidas = set(get_imobiliarias_usuario(user).values_list('pk', flat=True))
+    visiveis = [r for r in reajustes if r.contrato.imobiliaria_id in permitidas]
+    return visiveis, len(reajustes) - len(visiveis)
+
+
+def _descrever_reajustes_para(reajustes, user):
+    """`_descrever_reajustes` só com os contratos visíveis ao usuário; os de
+    outras imobiliárias aparecem apenas como contagem."""
+    visiveis, outros = _separar_reajustes_visiveis(reajustes, user)
+    partes = [_descrever_reajustes(visiveis)] if visiveis else []
+    if outros:
+        partes.append(f'{"e " if visiveis else ""}{outros} contrato(s) de outras imobiliárias')
+    return ' '.join(partes)
+
+
 class BloqueioIndiceUtilizadoMixin:
     """D14: índice já utilizado em reajuste aplicado não pode ser alterado nem
     excluído pelo caminho comum. Redireciona à lista com a explicação."""
@@ -831,7 +856,8 @@ class BloqueioIndiceUtilizadoMixin:
         if reajustes:
             msg = (
                 f'O índice {indice.tipo_indice} {indice.periodo} já foi utilizado em '
-                f'{len(reajustes)} reajuste(s) aplicado(s) ({_descrever_reajustes(reajustes)}) '
+                f'{len(reajustes)} reajuste(s) aplicado(s) '
+                f'({_descrever_reajustes_para(reajustes, request.user)}) '
                 f'e não pode ser {self.acao_bloqueada} por aqui, para não perder o histórico '
                 f'do valor usado.'
             )
@@ -939,7 +965,9 @@ class IndiceReajusteRetificarView(LoginRequiredMixin, PermissaoIndiceMixin, Hash
 
     def get_context_data(self, **kwargs):
         ctx = super().get_context_data(**kwargs)
-        ctx['reajustes'] = self.reajustes
+        ctx['reajustes'], ctx['reajustes_outras_imobiliarias'] = _separar_reajustes_visiveis(
+            self.reajustes, self.request.user)
+        ctx['total_reajustes'] = len(self.reajustes)
         ctx['historico'] = self.object.retificacoes.select_related('usuario')
         return ctx
 
@@ -981,7 +1009,8 @@ class IndiceReajusteRetificarView(LoginRequiredMixin, PermissaoIndiceMixin, Hash
         messages.warning(
             self.request,
             f'As parcelas NÃO foram recalculadas. {len(self.reajustes)} reajuste(s) aplicado(s) '
-            f'usaram o valor anterior ({_descrever_reajustes(self.reajustes)}). Para refletir o '
+            f'usaram o valor anterior ({_descrever_reajustes_para(self.reajustes, self.request.user)}). '
+            f'Para refletir o '
             f'novo valor, desfaça e reaplique o reajuste ou altere o percentual dele na tela '
             f'de reajustes do contrato.')
         return redirect(_url_lista_indices_do_tipo(self.object.tipo_indice))
@@ -1719,6 +1748,13 @@ def _buscar_tr_bcb(ano_inicio, mes_inicio):
 # ==============================================================
 
 
+def _formas_pagamento_choices():
+    """Choices de `HistoricoPagamento.forma_pagamento` (fonte única para o
+    modal de pagamento de intermediária e a validação no servidor)."""
+    from financeiro.models import HistoricoPagamento
+    return HistoricoPagamento._meta.get_field('forma_pagamento').choices
+
+
 class IntermediariasListView(LoginRequiredMixin, PaginacaoMixin, ListView):
     """Lista todas as prestações intermediárias de um contrato"""
     model = PrestacaoIntermediaria
@@ -1756,6 +1792,7 @@ class IntermediariasListView(LoginRequiredMixin, PaginacaoMixin, ListView):
         context['valor_total'] = agg['valor_total'] or Decimal('0.00')
         context['valor_pago'] = agg['valor_pago'] or Decimal('0.00')
         context['valor_pendente'] = agg['valor_pendente'] or Decimal('0.00')
+        context['formas_pagamento'] = _formas_pagamento_choices()
 
         return context
 
@@ -1916,6 +1953,9 @@ def _erro_validacao(e):
     return '; '.join(e.messages)
 
 
+LIMITE_INTERMEDIARIAS = 30
+
+
 @login_required
 @require_http_methods(["POST"])
 def criar_intermediaria(request, contrato_hid):
@@ -1938,19 +1978,32 @@ def criar_intermediaria(request, contrato_hid):
         mes_inicial = int(data.get('mes_vencimento', 12))
         valor = Decimal(str(data.get('valor', 0)))
         intervalo = int(data.get('intervalo_meses') or 0)
+        if intervalo < 0:
+            return JsonResponse({'sucesso': False,
+                                 'erro': 'O intervalo entre as prestações deve ser um número '
+                                         'inteiro positivo de meses.'}, status=400)
         ocorrencias = int(data.get('ocorrencias') or 1) if intervalo > 0 else 1
         if ocorrencias < 1:
             return JsonResponse({'sucesso': False, 'erro': 'Informe ao menos 1 ocorrência.'}, status=400)
-        meses = [mes_inicial + i * intervalo for i in range(ocorrencias)]
 
-        # Validar quantidade máxima de intermediárias
-        qtd_atual = contrato.intermediarias.count() if hasattr(contrato, 'intermediarias') else 0
-        if qtd_atual + len(meses) > 30:  # Limite absoluto
+        # Validar quantidade máxima de intermediárias ANTES de montar a lista
+        # de meses (evita laço/memória com `ocorrencias` arbitrariamente grande).
+        qtd_atual = contrato.intermediarias.count()
+        disponiveis = max(LIMITE_INTERMEDIARIAS - qtd_atual, 0)
+        if ocorrencias > disponiveis:
+            if not disponiveis:
+                return JsonResponse({
+                    'sucesso': False,
+                    'erro': f'Limite máximo de {LIMITE_INTERMEDIARIAS} prestações intermediárias '
+                            f'atingido (o contrato já tem {qtd_atual}).'
+                }, status=400)
             return JsonResponse({
                 'sucesso': False,
-                'erro': 'Limite máximo de 30 prestações intermediárias atingido'
-                        + (f' (o contrato já tem {qtd_atual}).' if qtd_atual else '')
+                'erro': (f'Quantidade de ocorrências ({ocorrencias}) acima do disponível: '
+                         f'o limite é {LIMITE_INTERMEDIARIAS} prestações intermediárias por '
+                         f'contrato e o contrato já tem {qtd_atual}, restando {disponiveis}.')
             }, status=400)
+        meses = [mes_inicial + i * intervalo for i in range(ocorrencias)]
 
         # Determinar próximo número sequencial
         ultimo_numero = contrato.intermediarias.aggregate(
@@ -2027,7 +2080,10 @@ def atualizar_intermediaria(request, hid):
     if pk is None:
         from django.http import Http404
         raise Http404
-    intermediaria = get_object_or_404(PrestacaoIntermediaria, pk=pk)
+    intermediaria = get_object_or_404(
+        PrestacaoIntermediaria.objects.select_related('contrato__imobiliaria'), pk=pk
+    )
+    verificar_acesso_tenant(request, intermediaria.contrato.imobiliaria)
 
     if intermediaria.paga:
         return JsonResponse({
@@ -2100,7 +2156,10 @@ def excluir_intermediaria(request, hid):
     if pk is None:
         from django.http import Http404
         raise Http404
-    intermediaria = get_object_or_404(PrestacaoIntermediaria, pk=pk)
+    intermediaria = get_object_or_404(
+        PrestacaoIntermediaria.objects.select_related('contrato__imobiliaria'), pk=pk
+    )
+    verificar_acesso_tenant(request, intermediaria.contrato.imobiliaria)
 
     if intermediaria.paga:
         return JsonResponse({
@@ -2194,12 +2253,20 @@ def pagar_intermediaria(request, hid):
         else:
             data_pagamento = timezone.localdate()
 
-        forma_pagamento = data.get('forma_pagamento') or 'DINHEIRO'
-        formas_validas = dict(HistoricoPagamento._meta.get_field('forma_pagamento').choices)
+        # Forma de pagamento obrigatória: sem padrão silencioso (antes todo
+        # pagamento ficava como DINHEIRO porque a tela não enviava o campo).
+        forma_pagamento = (data.get('forma_pagamento') or '').strip()
+        formas_validas = dict(_formas_pagamento_choices())
+        if not forma_pagamento:
+            return JsonResponse({
+                'sucesso': False,
+                'erro': 'Informe a forma de pagamento.'
+            }, status=400)
         if forma_pagamento not in formas_validas:
             return JsonResponse({
                 'sucesso': False,
-                'erro': f'Forma de pagamento inválida: {forma_pagamento}'
+                'erro': f'Forma de pagamento inválida: {forma_pagamento}. '
+                        f'Opções: {", ".join(formas_validas.values())}.'
             }, status=400)
 
         observacoes = data.get('observacoes', '')

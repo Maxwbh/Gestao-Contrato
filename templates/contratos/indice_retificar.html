@@ -16,7 +16,7 @@
             <div class="card-body">
                 <div class="alert alert-warning">
                     <i class="fas fa-exclamation-triangle me-1"></i>
-                    Este índice já foi utilizado em {{ reajustes|length }} reajuste(s) aplicado(s).
+                    Este índice já foi utilizado em {{ total_reajustes }} reajuste(s) aplicado(s).
                     A retificação corrige o valor e registra no histórico o valor anterior, o novo,
                     quem retificou e quando.
                     <strong>As parcelas não são recalculadas automaticamente.</strong>
@@ -33,6 +33,11 @@
                         (referência {{ r.periodo_referencia_inicio|date:"m/Y" }} a {{ r.periodo_referencia_fim|date:"m/Y" }})
                     </li>
                     {% endfor %}
+                    {% if reajustes_outras_imobiliarias %}
+                    <li class="text-muted">
+                        {% if reajustes %}e {% endif %}{{ reajustes_outras_imobiliarias }} contrato(s) de outras imobiliárias
+                    </li>
+                    {% endif %}
                 </ul>
 
                 <p class="mb-3">

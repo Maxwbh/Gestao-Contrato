@@ -125,7 +125,7 @@ class TestIntermediariaIsolamento:
     def test_pagar_intermediaria_do_proprio_escopo(self, client_a, cenario):
         inter = cenario['inter_a']
         url = reverse('contratos:intermediarias_pagar', kwargs={'hid': encode_id(inter.pk)})
-        resp = client_a.post(url, {'valor_pago': '5000'})
+        resp = client_a.post(url, {'valor_pago': '5000', 'forma_pagamento': 'PIX'})
         assert resp.status_code == 200
         inter.refresh_from_db()
         assert inter.paga is True
