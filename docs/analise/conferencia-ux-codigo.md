@@ -55,7 +55,7 @@
 
 ## Bugs encontrados, por gravidade
 
-**Em andamento (UX entrega 4):** o bug está no caminho da entrega 4 da Revisão de UX (Comunicação e autonomia), registrada nas HUs 13, 18, 19, 20, 21, 22 e 27. A entrega é uma proposta de experiência de uso, sem mudança de regra de negócio; o bug só passa a "Corrigido" com a correção entregue em `hml`. Os bugs 33 e 35, das mesmas HUs, seguem pendentes porque dependem de decisão funcional (prazo dos links públicos e CPF repetido entre imobiliárias). O bug 21 entra na correção da régua: o envio usa os dias gravados na tela, com `settings` como padrão; a linha 21 da tabela passa a "Em andamento (UX entrega 4)" na integração com a entrega 2, que altera a linha 22. O bug 20 segue a decisão D27 (HU-20): a cobrança automática deixa de fora contrato cancelado, suspenso ou quitado.
+**Em andamento (UX entrega 4):** o bug está no caminho da entrega 4 da Revisão de UX (Comunicação e autonomia), registrada nas HUs 13, 18, 19, 20, 21, 22 e 27. A entrega é uma proposta de experiência de uso, sem mudança de regra de negócio; o bug só passa a "Corrigido" com a correção entregue em `hml`. Os bugs 33, 34 e 35 seguem as decisões de 17/12/2026: o bug 33 segue a D33 (HU-13, prazo e invalidação dos links públicos), o bug 34 a D35 (HU-19, atendimento humano no WhatsApp) e o bug 35 a D34 (HU-21, CPF repetido entre imobiliárias, com vínculo verificado no portal). As linhas 34 e 35 da tabela passam a "Em andamento (D35)" e "Em andamento (D34)"; a linha 33 mantém "Pendente" até a integração com a entrega 3, que altera a linha vizinha (bug 32), e passa então a "Em andamento (D33)". O bug 21 entra na correção da régua: o envio usa os dias gravados na tela, com `settings` como padrão; a linha 21 da tabela passa a "Em andamento (UX entrega 4)" na integração com a entrega 2, que altera a linha 22. O bug 20 segue a decisão D27 (HU-20): a cobrança automática deixa de fora contrato cancelado, suspenso ou quitado.
 
 **Bug 42 (HU-18) e item da HU-27 do bug 50:** Em andamento (UX entrega 4). As linhas da tabela mantêm a marcação atual até a integração com as entregas 2 e 3 da Revisão de UX, que alteram a linha 43 e a própria linha 50; na integração, a linha 42 passa a "Em andamento (UX entrega 4)", e a linha 50 passa a indicar o item da HU-27 como "Em andamento (UX entrega 4)".
 
@@ -109,8 +109,8 @@ O detalhe e a evidência (`arquivo:linha`) de cada bug estão na seção da resp
 | 31 | 15 | API oficial indisponível é informada como "já estão atualizados" | Em andamento (D14) |
 | 32 | 12 | A data de referência da cessão é ignorada no saldo (CT-03) | Pendente |
 | 33 | 13 | Só a geração individual renova o token público e aplica os 90 dias; nas outras origens o link fica permanente | Pendente |
-| 34 | 19 | Pedir atendente não pausa o bot nem evita solicitação repetida | Em andamento (UX entrega 4) |
-| 35 | 21 | CPF repetido em dois cadastros faz o portal mostrar só os contratos de um deles | Pendente |
+| 34 | 19 | Pedir atendente não pausa o bot nem evita solicitação repetida | Em andamento (D35) |
+| 35 | 21 | CPF repetido em dois cadastros faz o portal mostrar só os contratos de um deles | Em andamento (D34) |
 | 36 | 09 | O recibo padrão de antecipação mistura operações diferentes | Pendente |
 | 37 | 10 | A opção de simulação do OFX não simula (só lê o arquivo) | Em andamento (D04/D05) |
 | 38 | 01 | Reenviar o passo 1 apaga as intermediárias. As manuais se perdem ao voltar. O duplo envio mostra o erro cru | Pendente |
