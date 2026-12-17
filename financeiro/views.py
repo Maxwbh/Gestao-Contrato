@@ -1303,7 +1303,8 @@ def dashboard_imobiliaria(request, imobiliaria_id):
     - Prestações intermediárias
     - Top 10 compradores com mais atraso
     """
-    imobiliaria = get_object_or_404(Imobiliaria, pk=imobiliaria_id, ativo=True)
+    # Isolamento: só imobiliárias acessíveis ao usuário (as demais respondem 404)
+    imobiliaria = get_object_or_404(_imobs_para_usuario(request.user), pk=imobiliaria_id, ativo=True)
     hoje = timezone.now().date()
 
     # Período do mês atual
@@ -4424,7 +4425,10 @@ def api_calcular_encargos(request, hid):
     Retorna juros, multa e valor total calculados para uma parcela em uma data de pagamento.
     GET /financeiro/parcelas/<hid>/calcular-encargos/?data=YYYY-MM-DD
     """
-    parcela = get_object_or_404(Parcela, pk=_hid_to_pk(hid))
+    # Isolamento: só parcelas de contratos das imobiliárias do usuário
+    parcela = get_object_or_404(
+        Parcela, pk=_hid_to_pk(hid), contrato__in=_contratos_do_usuario(request.user),
+    )
     data_str = request.GET.get('data', '')
     try:
         from datetime import date as _date
