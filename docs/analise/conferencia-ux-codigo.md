@@ -61,6 +61,7 @@ A coluna **Correção** indica:
 - **Pendente:** nenhuma correção prevista ainda;
 - **Parcialmente corrigido:** parte da correção já está em `hml`; o bug continua aberto até o restante ser entregue;
 - **Corrigido:** correção já entregue em `hml`.
+- **Em andamento (UX entrega 2):** o bug está no caminho da entrega 2 da Revisão de UX (Rotina da contadora), registrada nas HUs 16, 23, 24, 25 e 26. As decisões D20 a D26 dessa entrega usam a mesma marcação "Em andamento (Dxx)".
 
 O detalhe e a evidência (`arquivo:linha`) de cada bug estão na seção da respectiva HU, mais abaixo.
 
@@ -94,12 +95,12 @@ O detalhe e a evidência (`arquivo:linha`) de cada bug estão na seção da resp
 | 19 | 19 | O aviso interno de comprovante vai para o WhatsApp do próprio comprador, o comprovante some da fila e o arquivo não é gravado | Pendente |
 | 20 | 20, 21 | Contrato cancelado continua sendo cobrado por e-mail e aparece como atrasado no portal, com 2ª via | Pendente |
 | 21 | 20 | Os dias de aviso e de inadimplência editados na tela não têm efeito, porque o envio lê `settings` | Pendente |
-| 22 | 16 | Reprocessar retorno com ERRO não refaz os itens que falharam e marca PROCESSADO | Pendente |
-| 23 | 23 | Reimportar um `.ret` antigo rejeita de novo um boleto já reincluído (sem deduplicação entre arquivos) | Pendente |
-| 24 | 23, 25 | A remessa nunca chega a PROCESSADO; o passo 3 do hub fica pendente para sempre | Pendente (avaliado em D08) |
+| 22 | 16 | Reprocessar retorno com ERRO não refaz os itens que falharam e marca PROCESSADO | Em andamento (UX entrega 2) |
+| 23 | 23 | Reimportar um `.ret` antigo rejeita de novo um boleto já reincluído (sem deduplicação entre arquivos) | Em andamento (UX entrega 2) |
+| 24 | 23, 25 | A remessa nunca chega a PROCESSADO; o passo 3 do hub fica pendente para sempre | Em andamento (UX entrega 2) |
 | 25 | 24, 25 | O hub ignora a competência no passo 1 e no botão encadeado | Em andamento (D08) |
 | 26 | 25 | "Remessa concluída" aparece com remessa ainda não enviada e ignora os filtros | Em andamento (D08) |
-| 27 | 24 | A geração em massa usa sempre a conta principal, contra a RN-11 | Pendente (avaliado em D06–D09) |
+| 27 | 24 | A geração em massa usa sempre a conta principal, contra a RN-11 | Em andamento (D20) |
 | 28 | 28 | Revogar acesso pela interface dá erro 500; criar ou editar acesso não gera auditoria | Em andamento (D11/D13) |
 | 29 | 28 | Reenviar convite não invalida o link anterior | Em andamento (D10) |
 | 30 | 14 | Editar intermediária burla o limite de 80% | Pendente |
@@ -120,7 +121,7 @@ O detalhe e a evidência (`arquivo:linha`) de cada bug estão na seção da resp
 | # | HU | Bug | Correção |
 |---|---|---|---|
 | 42 | 18 | Totais de "A pagar" e "Pagas" vazios (`totalizadores` × `totalizador`) | Pendente |
-| 43 | 16, 18 | "Boletos Liquidados" e a taxa de sucesso contam rejeições. Painel, relatório e exportação divergem | Pendente |
+| 43 | 16, 18 | "Boletos Liquidados" e a taxa de sucesso contam rejeições. Painel, relatório e exportação divergem | Em andamento (UX entrega 2) |
 | 44 | 07 | O modal do carnê esconde os erros, a resposta não diz por que cada parcela falhou e o ZIP repete o carnê inteiro | Em andamento (D19) |
 | 45 | 26 | O contador da faixa de atraso é maior que as linhas mostradas | Em andamento (D09) |
 | 46 | 09 | Os totais do simulador perdem os centavos; desconto acima de 100% é aceito sem aviso | Em andamento (UX entrega 1) |
