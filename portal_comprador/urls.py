@@ -3,6 +3,7 @@ URLs do Portal do Comprador
 """
 from django.urls import path
 from . import views
+from . import views_vinculos
 
 app_name = 'portal_comprador'
 
@@ -32,6 +33,14 @@ urlpatterns = [
     # ==========================================================================
     path('contratos/', views.meus_contratos, name='meus_contratos'),
     path('contratos/<int:contrato_id>/', views.detalhe_contrato, name='detalhe_contrato'),
+
+    # D34: cadastros de outras imobiliárias com o mesmo CPF/CNPJ (vínculo verificado)
+    path('cadastros/', views_vinculos.meus_cadastros, name='meus_cadastros'),
+    path('cadastros/solicitar/', views_vinculos.solicitar_vinculo, name='solicitar_vinculo'),
+    path('cadastros/<int:vinculo_id>/confirmar/', views_vinculos.confirmar_vinculo,
+         name='confirmar_vinculo'),
+    path('cadastros/<int:vinculo_id>/revogar/', views_vinculos.revogar_vinculo,
+         name='revogar_vinculo'),
 
     # ==========================================================================
     # BOLETOS

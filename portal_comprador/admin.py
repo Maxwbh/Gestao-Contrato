@@ -97,3 +97,30 @@ class ComprovantePagamentoUploadAdmin(admin.ModelAdmin):
                 count += 1
         self.message_user(request, f'{count} comprovante(s) rejeitado(s).', messages.SUCCESS)
     rejeitar_selecionados.short_description = 'Rejeitar comprovantes selecionados'
+
+
+from .models import VinculoCadastroPortal  # noqa: E402
+
+
+@admin.register(VinculoCadastroPortal)
+class VinculoCadastroPortalAdmin(admin.ModelAdmin):
+    """D34: consulta (auditoria) dos vínculos; as decisões ficam na tela de gestão."""
+    list_display = ['pk', 'acesso', 'comprador', 'status', 'metodo', 'solicitado_em',
+                    'verificado_em', 'revogado_em']
+    list_select_related = ['acesso', 'acesso__comprador', 'acesso__usuario', 'comprador']
+    list_filter = ['status', 'metodo']
+    search_fields = ['comprador__nome', 'acesso__usuario__username']
+    raw_id_fields = ['acesso', 'comprador']
+    exclude = ['codigo_hash']
+    readonly_fields = [
+        'acesso', 'comprador', 'status', 'metodo', 'canal_codigo', 'destino_mascarado',
+        'codigo_expira_em', 'tentativas', 'envios_codigo', 'ultimo_envio_em', 'solicitado_em',
+        'solicitado_por', 'verificado_em', 'decidido_por', 'decidido_em', 'revogado_em',
+        'revogado_por', 'motivo',
+    ]
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False

@@ -270,3 +270,124 @@ class PushSubscriptionPortal(models.Model):
 
     def __str__(self):
         return f'Push #{self.pk} — {self.acesso_comprador.comprador.nome}'
+
+
+# =============================================================================
+# D34 (bug 35) — vínculo verificado entre a conta do portal e outro cadastro
+# de comprador com o mesmo CPF/CNPJ (em outra imobiliária)
+# =============================================================================
+
+class VinculoCadastroPortal(models.Model):
+    """
+    Liga a conta do portal (``AcessoComprador``) a outro cadastro de comprador
+    com o mesmo CPF/CNPJ, mantido por outra imobiliária.
+
+    - A conta continua presa ao cadastro com que foi criada
+      (``AcessoComprador.comprador``); cada imobiliária mantém o seu cadastro.
+    - A coincidência de documento nunca libera acesso: só o vínculo
+      ``VERIFICADO`` agrega os contratos daquele cadastro ao portal.
+    - Verificação: código enviado ao e-mail/telefone registrado no cadastro
+      da outra imobiliária (validade curta, tentativas limitadas) ou
+      confirmação da própria imobiliária daquele cadastro.
+    - O registro guarda quem pediu, quando e como foi verificado; revogar
+      mantém o histórico.
+    """
+    STATUS_AGUARDANDO_CODIGO = 'AGUARDANDO_CODIGO'
+    STATUS_AGUARDANDO_IMOBILIARIA = 'AGUARDANDO_IMOBILIARIA'
+    STATUS_VERIFICADO = 'VERIFICADO'
+    STATUS_RECUSADO = 'RECUSADO'
+    STATUS_REVOGADO = 'REVOGADO'
+    STATUS_CHOICES = [
+        (STATUS_AGUARDANDO_CODIGO, 'Aguardando código de confirmação'),
+        (STATUS_AGUARDANDO_IMOBILIARIA, 'Pendente de validação pela imobiliária'),
+        (STATUS_VERIFICADO, 'Verificado'),
+        (STATUS_RECUSADO, 'Recusado pela imobiliária'),
+        (STATUS_REVOGADO, 'Revogado'),
+    ]
+    STATUS_ATIVOS = (STATUS_AGUARDANDO_CODIGO, STATUS_AGUARDANDO_IMOBILIARIA, STATUS_VERIFICADO)
+
+    CANAL_EMAIL = 'EMAIL'
+    CANAL_WHATSAPP = 'WHATSAPP'
+    CANAL_CHOICES = [
+        (CANAL_EMAIL, 'E-mail'),
+        (CANAL_WHATSAPP, 'WhatsApp'),
+    ]
+
+    METODO_CODIGO_EMAIL = 'CODIGO_EMAIL'
+    METODO_CODIGO_WHATSAPP = 'CODIGO_WHATSAPP'
+    METODO_IMOBILIARIA = 'IMOBILIARIA'
+    METODO_CHOICES = [
+        (METODO_CODIGO_EMAIL, 'Código enviado ao e-mail do cadastro'),
+        (METODO_CODIGO_WHATSAPP, 'Código enviado ao WhatsApp do cadastro'),
+        (METODO_IMOBILIARIA, 'Confirmado pela imobiliária'),
+    ]
+
+    acesso = models.ForeignKey(
+        AcessoComprador, on_delete=models.CASCADE,
+        related_name='vinculos_cadastro', verbose_name='Conta do portal',
+    )
+    comprador = models.ForeignKey(
+        'core.Comprador', on_delete=models.CASCADE,
+        related_name='vinculos_portal', verbose_name='Cadastro vinculado',
+    )
+    status = models.CharField(max_length=24, choices=STATUS_CHOICES, verbose_name='Situação')
+    metodo = models.CharField(
+        max_length=20, choices=METODO_CHOICES, blank=True,
+        verbose_name='Como foi verificado',
+    )
+
+    # Código de confirmação (só o hash é guardado)
+    canal_codigo = models.CharField(max_length=10, choices=CANAL_CHOICES, blank=True,
+                                    verbose_name='Canal do código')
+    destino_mascarado = models.CharField(max_length=60, blank=True,
+                                         verbose_name='Destino do código (mascarado)')
+    codigo_hash = models.CharField(max_length=128, blank=True, verbose_name='Código (hash)')
+    codigo_expira_em = models.DateTimeField(null=True, blank=True, verbose_name='Código válido até')
+    tentativas = models.PositiveSmallIntegerField(default=0, verbose_name='Tentativas com o código atual')
+    envios_codigo = models.PositiveSmallIntegerField(default=0, verbose_name='Códigos enviados')
+    ultimo_envio_em = models.DateTimeField(null=True, blank=True, verbose_name='Último envio')
+
+    # Auditoria
+    solicitado_em = models.DateTimeField(auto_now_add=True, verbose_name='Solicitado em')
+    solicitado_por = models.ForeignKey(
+        User, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='+', verbose_name='Solicitado por',
+    )
+    verificado_em = models.DateTimeField(null=True, blank=True, verbose_name='Verificado em')
+    decidido_por = models.ForeignKey(
+        User, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='+', verbose_name='Confirmado/recusado por (imobiliária)',
+    )
+    decidido_em = models.DateTimeField(null=True, blank=True, verbose_name='Decidido em')
+    revogado_em = models.DateTimeField(null=True, blank=True, verbose_name='Revogado em')
+    revogado_por = models.ForeignKey(
+        User, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='+', verbose_name='Revogado por',
+    )
+    motivo = models.TextField(blank=True, verbose_name='Motivo (recusa/revogação)')
+
+    class Meta:
+        verbose_name = 'Vínculo de cadastro no portal'
+        verbose_name_plural = 'Vínculos de cadastro no portal'
+        ordering = ['-solicitado_em']
+        constraints = [
+            # Um cadastro só pode estar (ou ficar pendente) em uma conta por vez.
+            models.UniqueConstraint(
+                fields=['comprador'],
+                condition=models.Q(status__in=[
+                    'AGUARDANDO_CODIGO', 'AGUARDANDO_IMOBILIARIA', 'VERIFICADO',
+                ]),
+                name='uniq_vinculo_portal_ativo_por_cadastro',
+            ),
+        ]
+        indexes = [
+            models.Index(fields=['acesso', 'status']),
+            models.Index(fields=['status', '-solicitado_em']),
+        ]
+
+    def __str__(self):
+        return f'Vínculo #{self.pk} ({self.get_status_display()})'
+
+    @property
+    def verificado(self):
+        return self.status == self.STATUS_VERIFICADO

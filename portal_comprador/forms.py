@@ -95,37 +95,42 @@ class AutoCadastroForm(forms.Form):
         email = cleaned_data.get('email')
 
         if documento:
-            # Verificar se existe um comprador com esse documento
-            comprador = None
+            # D34 (bug 35): o mesmo CPF/CNPJ pode ter um cadastro em cada
+            # imobiliária. A conta (uma por documento) é criada com o cadastro
+            # cujo e-mail confere; os demais só entram depois de verificados.
             if len(documento) == 11:
-                # Buscar por CPF (com ou sem formatação)
                 cpf_formatado = f'{documento[:3]}.{documento[3:6]}.{documento[6:9]}-{documento[9:]}'
-                comprador = Comprador.objects.filter(
+                cadastros = Comprador.objects.filter(
                     models.Q(cpf=documento) | models.Q(cpf=cpf_formatado)
-                ).first()
+                )
             else:
-                # Buscar por CNPJ (com ou sem formatação)
                 cnpj_formatado = f'{documento[:2]}.{documento[2:5]}.{documento[5:8]}/{documento[8:12]}-{documento[12:]}'
-                comprador = Comprador.objects.filter(
+                cadastros = Comprador.objects.filter(
                     models.Q(cnpj=documento) | models.Q(cnpj=cnpj_formatado)
-                ).first()
+                )
+            cadastros = list(cadastros.order_by('pk'))
 
-            if not comprador:
+            if not cadastros:
                 raise ValidationError('Nenhum contrato encontrado para este documento')
 
-            # Verificar se o e-mail confere
             # HU-21 RN-02: sem e-mail no cadastro não há como provar a identidade —
             # antes a checagem era pulada e bastava saber o CPF para abrir a conta.
-            if not (comprador.email or '').strip():
+            com_email = [c for c in cadastros if (c.email or '').strip()]
+            if not com_email:
                 raise ValidationError(
                     'Seu cadastro não possui e-mail. Procure a imobiliária para '
                     'atualizar seus dados antes de criar o acesso.'
                 )
-            if not email or comprador.email.strip().lower() != email.strip().lower():
+            informado = (email or '').strip().lower()
+            comprador = next(
+                (c for c in com_email if informado and c.email.strip().lower() == informado),
+                None,
+            )
+            if comprador is None:
                 raise ValidationError('E-mail não confere com o cadastro')
 
-            # Verificar se já tem acesso
-            if hasattr(comprador, 'acesso_portal'):
+            # Verificar se já tem acesso (a conta é uma por documento)
+            if any(hasattr(c, 'acesso_portal') for c in cadastros):
                 raise ValidationError('Já existe uma conta para este documento. Use a opção de login.')
 
             cleaned_data['comprador'] = comprador
