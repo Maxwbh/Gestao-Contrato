@@ -291,6 +291,11 @@ class VinculoCadastroPortal(models.Model):
       confirmação da própria imobiliária daquele cadastro.
     - O registro guarda quem pediu, quando e como foi verificado; revogar
       mantém o histórico.
+    - D34 (rev. 2): quem aprova ou recusa é o administrador da imobiliária
+      responsável pelo cadastro vinculado; o administrador global
+      (superusuário) só intervém com justificativa, e a intervenção fica
+      marcada no registro (``decisao_intervencao_global`` /
+      ``revogacao_intervencao_global``) e no log de auditoria.
     """
     STATUS_AGUARDANDO_CODIGO = 'AGUARDANDO_CODIGO'
     STATUS_AGUARDANDO_IMOBILIARIA = 'AGUARDANDO_IMOBILIARIA'
@@ -359,12 +364,22 @@ class VinculoCadastroPortal(models.Model):
         related_name='+', verbose_name='Confirmado/recusado por (imobiliária)',
     )
     decidido_em = models.DateTimeField(null=True, blank=True, verbose_name='Decidido em')
+    motivo_decisao = models.TextField(
+        blank=True, verbose_name='Motivo da aprovação/recusa',
+        help_text='Obrigatório na recusa e na intervenção do administrador global.',
+    )
+    decisao_intervencao_global = models.BooleanField(
+        default=False, verbose_name='Decisão por intervenção do administrador global',
+    )
     revogado_em = models.DateTimeField(null=True, blank=True, verbose_name='Revogado em')
     revogado_por = models.ForeignKey(
         User, on_delete=models.SET_NULL, null=True, blank=True,
         related_name='+', verbose_name='Revogado por',
     )
-    motivo = models.TextField(blank=True, verbose_name='Motivo (recusa/revogação)')
+    motivo = models.TextField(blank=True, verbose_name='Motivo da revogação')
+    revogacao_intervencao_global = models.BooleanField(
+        default=False, verbose_name='Revogação por intervenção do administrador global',
+    )
 
     class Meta:
         verbose_name = 'Vínculo de cadastro no portal'

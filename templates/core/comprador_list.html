@@ -34,7 +34,7 @@
                             onclick="window.compradoresGridApi && window.compradoresGridApi.exportDataAsCsv({fileName:'compradores.csv', processCellCallback: cleanCsvCell})">
                         <i class="fas fa-file-csv me-1"></i>CSV
                     </button>
-                    {% if user.is_superuser or user.perfil.is_admin %}
+                    {% if indicadores.vinculos_pendentes is not None %}
                     <a href="{% url 'portal_gestao:vinculos' %}" class="btn btn-outline-primary btn-sm"
                        title="Pedidos de compradores para ver no portal os contratos dos seus cadastros">
                         <i class="fas fa-link"></i> Vínculos do portal
@@ -46,6 +46,27 @@
                 </div>
             </div>
             <div class="card-body p-0">
+                <div class="px-3 pt-3 d-flex flex-wrap gap-2" aria-label="Indicadores de compradores">
+                    <div class="border rounded px-3 py-2 flex-fill" style="min-width:140px;">
+                        <div class="small text-muted">Compradores cadastrados</div>
+                        <div class="fs-5 fw-semibold" data-indicador="cadastrados">{{ indicadores.cadastrados }}</div>
+                    </div>
+                    <div class="border rounded px-3 py-2 flex-fill" style="min-width:140px;">
+                        <div class="small text-muted">Com acesso ao portal</div>
+                        <div class="fs-5 fw-semibold" data-indicador="com_acesso_portal">{{ indicadores.com_acesso_portal }}</div>
+                    </div>
+                    {% if indicadores.vinculos_pendentes is not None %}
+                    <a href="{% url 'portal_gestao:vinculos' %}?situacao=pendentes"
+                       class="border rounded px-3 py-2 flex-fill text-decoration-none {% if indicadores.vinculos_pendentes %}border-warning bg-warning-subtle text-dark{% else %}text-body{% endif %}"
+                       style="min-width:140px; min-height:44px;" data-indicador="vinculos_pendentes"
+                       title="Abrir os vínculos do portal aguardando aprovação">
+                        <div class="small {% if indicadores.vinculos_pendentes %}fw-semibold{% else %}text-muted{% endif %}">
+                            {% if indicadores.vinculos_pendentes %}<i class="fas fa-exclamation-circle"></i> {% endif %}Vínculos aguardando aprovação
+                        </div>
+                        <div class="fs-5 fw-semibold">{{ indicadores.vinculos_pendentes }} <i class="fas fa-arrow-right small"></i></div>
+                    </a>
+                    {% endif %}
+                </div>
                 <!-- Barra de Busca server-side (para busca em todas as páginas) -->
                 <div class="px-3 pt-3 pb-2 border-bottom bg-light d-flex align-items-center gap-2 flex-wrap">
                     <form method="get" class="d-flex gap-2 align-items-center">

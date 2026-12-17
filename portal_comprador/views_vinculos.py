@@ -4,9 +4,11 @@ cadastros de comprador com o mesmo CPF/CNPJ em outras imobiliárias.
 
 - Portal (comprador): ver os cadastros vinculados, pedir código, confirmar,
   pedir validação à imobiliária e revogar.
-- Gestão (imobiliária): validar ou recusar pedidos pendentes e revogar
-  vínculos dos cadastros do próprio escopo. Nada da conta de origem (nem a
-  outra imobiliária, nem o outro cadastro) aparece para ela.
+- Gestão (imobiliária): o administrador da imobiliária responsável pelo
+  cadastro valida ou recusa pedidos pendentes e revoga vínculos; o
+  administrador global (superusuário) só intervém com justificativa. Nada da
+  conta de origem (nem a outra imobiliária, nem o outro cadastro) aparece
+  para o administrador local.
 """
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
@@ -184,11 +186,18 @@ def gestao_vinculos(request):
     if filtro != 'todos':
         qs = qs.filter(status__in=_FILTROS_GESTAO[filtro])
     vinculos = list(qs.select_related('decidido_por', 'revogado_por').order_by('-solicitado_em')[:200])
+    locais = set(
+        svc.vinculos_do_admin_local(request.user)
+        .filter(pk__in=[v.pk for v in vinculos]).values_list('pk', flat=True)
+    )
     for v in vinculos:
         v.documento_mascarado = _mascarar_documento(v.comprador.documento)
+        # Fora do escopo local, só o administrador global chega aqui: intervenção.
+        v.intervencao_global = v.pk not in locais
     return render(request, 'portal_comprador/gestao_vinculos.html', {
         'vinculos': vinculos,
         'filtro': filtro,
+        'administrador_global': svc.eh_administrador_global(request.user),
     })
 
 
@@ -202,16 +211,16 @@ def _vinculo_da_gestao(request, vinculo_id):
 @require_POST
 def gestao_decidir_vinculo(request, vinculo_id, acao):
     vinculo = _vinculo_da_gestao(request, vinculo_id)
+    motivo = request.POST.get('motivo', '')
     try:
         if acao == 'confirmar':
-            svc.decidir(vinculo, request.user, confirmar=True)
+            svc.decidir(vinculo, request.user, confirmar=True, motivo=motivo, request=request)
             messages.success(request, 'Vínculo confirmado.')
         elif acao == 'recusar':
-            svc.decidir(vinculo, request.user, confirmar=False,
-                        motivo=request.POST.get('motivo', ''))
+            svc.decidir(vinculo, request.user, confirmar=False, motivo=motivo, request=request)
             messages.success(request, 'Pedido recusado.')
         elif acao == 'revogar':
-            svc.revogar(vinculo, request.user, request.POST.get('motivo', ''))
+            svc.revogar_pela_gestao(vinculo, request.user, motivo, request=request)
             messages.success(request, 'Vínculo revogado.')
         else:
             raise Http404
