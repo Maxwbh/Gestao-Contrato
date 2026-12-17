@@ -3,25 +3,33 @@
 {% load hashid_tags %}
 {% load format_filters %}
 
-{% block title %}Cálculo de Rescisão — Contrato {{ contrato.numero_contrato }}{% endblock %}
+{% block title %}Simulação de rescisão — Contrato {{ contrato.numero_contrato }}{% endblock %}
+
+{% block extra_css %}{% include 'contratos/_simulacao_estilos.html' %}{% endblock %}
 
 {% block content %}
 <div class="row">
   <div class="col-12 col-lg-9 mx-auto">
 
     <!-- Cabeçalho -->
-    <div class="d-flex justify-content-between align-items-center mb-3">
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
       <h4 class="mb-0">
-        <i class="fas fa-file-contract me-2 text-danger"></i>
-        Cálculo de Rescisão
+        <i class="fas fa-file-contract me-2 text-danger" aria-hidden="true"></i>
+        Simulação de rescisão <span class="sim-selo text-danger">Simulação</span>
       </h4>
-      <a href="{% url 'contratos:detalhe' contrato.pk|hashid %}" class="btn btn-outline-secondary btn-sm">
-        <i class="fas fa-arrow-left me-1"></i> Voltar ao Contrato
+      <a href="{% url 'contratos:detalhe' contrato.pk|hashid %}" class="btn btn-outline-secondary btn-sm no-print">
+        <i class="fas fa-arrow-left me-1" aria-hidden="true"></i> Voltar ao contrato
       </a>
     </div>
 
+    {% if contrato_nao_ativo %}
+      {% include 'contratos/_simulacao_aviso.html' with titulo="Simulação de rescisão — o contrato não muda de status" detalhe="Esta tela calcula valores para conversa com o comprador; não rescinde o contrato, não cancela parcelas nem boletos." %}
+    {% else %}
+      {% include 'contratos/_simulacao_aviso.html' with titulo="Simulação de rescisão — contrato permanece ativo" detalhe="Esta tela calcula valores para conversa com o comprador; não rescinde o contrato, não cancela parcelas nem boletos." %}
+    {% endif %}
+
     <!-- Info do contrato -->
-    <div class="card mb-3">
+    <div class="card mb-3 no-print">
       <div class="card-body py-2">
         <div class="row g-2 small text-muted">
           <div class="col-auto"><strong>Contrato:</strong> {{ contrato.numero_contrato }}</div>
@@ -33,22 +41,27 @@
     </div>
 
     <!-- Formulário -->
-    <div class="card mb-3">
+    <div class="card mb-3 no-print">
       <div class="card-header py-2">
-        <i class="fas fa-calendar-alt me-2"></i><strong>Data de Referência</strong>
+        <i class="fas fa-calendar-alt me-2" aria-hidden="true"></i><strong>Data de referência</strong>
       </div>
       <div class="card-body">
-        <form method="post" class="row g-3 align-items-end">
+        <form method="post" class="row g-3 align-items-end sim-form">
           {% csrf_token %}
-          <div class="col-md-4">
-            <label class="form-label">Data da Rescisão</label>
-            <input type="date" name="data_rescisao" class="form-control"
-                   value="{{ data_rescisao|date:'Y-m-d' }}" required>
+          <div class="col-12 col-md-5">
+            <label class="form-label" for="id_data_rescisao">Data de referência da rescisão</label>
+            <input type="date" id="id_data_rescisao" name="data_rescisao" class="form-control"
+                   value="{{ data_rescisao|date:'Y-m-d' }}" required aria-describedby="ajuda_data_rescisao">
           </div>
           <div class="col-auto">
             <button type="submit" class="btn btn-danger no-confirm">
-              <i class="fas fa-calculator me-1"></i> Calcular
+              <i class="fas fa-calculator me-1" aria-hidden="true"></i> Simular rescisão
             </button>
+          </div>
+          <div class="col-12">
+            <small id="ajuda_data_rescisao" class="text-muted">
+              A data conta os meses de fruição. Pagamentos e saldo devedor são os registrados no momento da simulação.
+            </small>
           </div>
         </form>
       </div>
@@ -56,16 +69,21 @@
 
     <!-- Resultado -->
     {% if resultado %}
-    <div class="card border-danger">
+    <div class="card border-danger" id="resultado-simulacao">
       <div class="card-header bg-danger text-white py-2">
-        <i class="fas fa-chart-bar me-2"></i><strong>Resultado do Cálculo</strong>
-        <small class="ms-2">Referência: {{ resultado.data_rescisao|date:"d/m/Y" }}</small>
+        <i class="fas fa-chart-bar me-2" aria-hidden="true"></i>
+        <strong>{% if contrato_nao_ativo %}Simulação de rescisão — nada foi alterado no contrato{% else %}Simulação de rescisão — contrato permanece ativo{% endif %}</strong>
       </div>
       <div class="card-body">
 
+        <ul class="list-unstyled small mb-3" aria-label="Base da simulação">
+          <li><strong>Data de referência:</strong> {{ resultado.data_rescisao|date:"d/m/Y" }} ({{ resultado.meses_ocupados }} mes{{ resultado.meses_ocupados|pluralize:"es" }} desde o contrato, em {{ contrato.data_contrato|date:"d/m/Y" }})</li>
+          <li><strong>Pagamentos considerados até:</strong> {{ calculado_em|date:"d/m/Y H:i" }} ({{ situacao_parcelas.pagas }} parcela{{ situacao_parcelas.pagas|pluralize }} paga{{ situacao_parcelas.pagas|pluralize }})</li>
+        </ul>
+
         <!-- Valores pagos -->
-        <h6 class="text-success">Valores Pagos pelo Comprador</h6>
-        <table class="table table-sm mb-3">
+        <h6 class="text-success">Valores pagos pelo comprador</h6>
+        <table class="table table-sm mb-3 sim-tabela">
           <tr>
             <td>Entrada paga</td>
             <td class="text-end fw-bold">{{ resultado.valor_entrada|moeda }}</td>
@@ -76,7 +94,7 @@
           </tr>
           {% if resultado.valor_pago_intermediarias %}
           <tr>
-            <td>Intermediárias pagas</td>
+            <td>Parcelas adicionais (intermediárias) pagas</td>
             <td class="text-end fw-bold">{{ resultado.valor_pago_intermediarias|moeda }}</td>
           </tr>
           {% endif %}
@@ -87,48 +105,66 @@
         </table>
 
         <!-- Retenções -->
-        <h6 class="text-danger">Retenções (sobre saldo devedor de {{ resultado.saldo_devedor|moeda }})</h6>
-        <table class="table table-sm mb-3">
+        <h6 class="text-danger">Retenções</h6>
+        <table class="table table-sm mb-3 sim-tabela">
           <tr>
             <td>
-              Fruição ({{ resultado.percentual_fruicao }}%/mês × {{ resultado.meses_ocupados }} meses)
+              Saldo devedor (base das retenções)
+              <small class="text-muted d-block">{{ situacao_parcelas.abertas_normais }} parcela{{ situacao_parcelas.abertas_normais|pluralize }} mensa{{ situacao_parcelas.abertas_normais|pluralize:"l,is" }} em aberto</small>
+            </td>
+            <td class="text-end">{{ resultado.saldo_devedor|moeda }}</td>
+          </tr>
+          <tr>
+            <td>
+              Fruição ({{ resultado.percentual_fruicao|numero_br:2 }}% ao mês × {{ resultado.meses_ocupados }} mes{{ resultado.meses_ocupados|pluralize:"es" }})
               <small class="text-muted d-block">Uso do imóvel pelo comprador</small>
             </td>
             <td class="text-end text-danger fw-bold">− {{ resultado.fruicao|moeda }}</td>
           </tr>
           <tr>
             <td>
-              Multa Penal ({{ resultado.percentual_multa_penal }}%)
+              Multa penal ({{ resultado.percentual_multa_penal|numero_br:2 }}% do saldo)
               <small class="text-muted d-block">Cláusula penal contratual</small>
             </td>
             <td class="text-end text-danger fw-bold">− {{ resultado.multa_penal|moeda }}</td>
           </tr>
           <tr>
             <td>
-              Despesas Administrativas ({{ resultado.percentual_desp_adm }}%)
+              Despesas administrativas ({{ resultado.percentual_desp_adm|numero_br:2 }}% do saldo)
               <small class="text-muted d-block">Custos administrativos de rescisão</small>
             </td>
             <td class="text-end text-danger fw-bold">− {{ resultado.desp_adm|moeda }}</td>
           </tr>
           <tr class="table-danger">
-            <td><strong>Total de Retenções</strong></td>
+            <td><strong>Total de retenções</strong></td>
             <td class="text-end fw-bold">{{ resultado.total_retencoes|moeda }}</td>
           </tr>
         </table>
 
         <!-- Devolução -->
-        <div class="alert {% if resultado.devolucao > 0 %}alert-success{% else %}alert-warning{% endif %} d-flex justify-content-between align-items-center">
+        <h6>Devolução</h6>
+        <table class="table table-sm mb-2 sim-tabela" aria-label="Cálculo da devolução">
+          <tr>
+            <td>Total pago</td>
+            <td class="text-end">{{ resultado.valor_pago_total|moeda }}</td>
+          </tr>
+          <tr>
+            <td>Total de retenções</td>
+            <td class="text-end text-danger">− {{ resultado.total_retencoes|moeda }}</td>
+          </tr>
+        </table>
+        <div class="alert {% if resultado.devolucao > 0 %}alert-success{% else %}alert-warning{% endif %} d-flex justify-content-between align-items-center flex-wrap gap-2">
           <div>
-            <i class="fas {% if resultado.devolucao > 0 %}fa-check-circle{% else %}fa-exclamation-circle{% endif %} me-2"></i>
-            <strong>Valor a Devolver ao Comprador</strong>
-            <small class="d-block text-muted">Total Pago − Total Retenções</small>
+            <i class="fas {% if resultado.devolucao > 0 %}fa-check-circle{% else %}fa-exclamation-circle{% endif %} me-2" aria-hidden="true"></i>
+            <strong>Valor a devolver ao comprador (simulado)</strong>
+            <small class="d-block text-muted">Total pago − total de retenções, nunca negativo</small>
           </div>
           <span class="fs-4 fw-bold">{{ resultado.devolucao|moeda }}</span>
         </div>
 
         {% if resultado.devolucao == 0 %}
         <div class="alert alert-warning small">
-          <i class="fas fa-info-circle me-1"></i>
+          <i class="fas fa-info-circle me-1" aria-hidden="true"></i>
           As retenções superam ou igualam o valor pago. Não há valor a devolver.
         </div>
         {% endif %}
@@ -136,7 +172,7 @@
         <!-- Verificação Lei 13.786/2018 art. 67-A §2° -->
         {% if resultado.alerta_limite_legal %}
         <div class="alert alert-danger mt-2">
-          <i class="fas fa-balance-scale me-2"></i>
+          <i class="fas fa-balance-scale me-2" aria-hidden="true"></i>
           <strong>Atenção — Lei 13.786/2018 (art. 67-A, §2°)</strong>
           <p class="mb-1 mt-1 small">
             A pena convencional calculada
@@ -154,18 +190,31 @@
         </div>
         {% else %}
         <div class="alert alert-success mt-2 small py-2">
-          <i class="fas fa-check-circle me-1"></i>
+          <i class="fas fa-check-circle me-1" aria-hidden="true"></i>
           <strong>Conforme Lei 13.786/2018:</strong>
           A pena convencional ({{ resultado.pena_convencional|moeda }}) está dentro
           do limite de 25% do valor pago ({{ resultado.retencao_penal_maxima_legal|moeda }}).
         </div>
         {% endif %}
 
-        <p class="text-muted small mt-2 mb-0">
-          <i class="fas fa-info-circle me-1"></i>
+        <div class="alert alert-info small mt-3 mb-2" role="note">
+          <i class="fas fa-redo me-1" aria-hidden="true"></i>
+          <strong>Os valores valem para a posição de {{ calculado_em|date:"d/m/Y H:i" }}.</strong>
+          Se um pagamento for registrado ou alterado depois disso, simule novamente antes de usar estes valores.
+          A rescisão do contrato não é feita por esta tela.
+        </div>
+
+        <p class="text-muted small mt-2 mb-3 no-print">
+          <i class="fas fa-info-circle me-1" aria-hidden="true"></i>
           Cálculo baseado nas cláusulas contratuais. Percentuais configuráveis em
           <a href="{% url 'contratos:editar' contrato.pk|hashid %}">Editar Contrato</a>.
         </p>
+
+        <div class="d-flex flex-wrap gap-2 sim-acoes no-print">
+          <button type="button" class="btn btn-outline-secondary no-confirm" onclick="window.print()">
+            <i class="fas fa-print me-1" aria-hidden="true"></i> Imprimir simulação
+          </button>
+        </div>
       </div>
     </div>
     {% endif %}

@@ -1,35 +1,18 @@
 {% extends 'base.html' %}
 {% load format_filters %}
 
-{% block title %}Wizard — Etapa 4: Confirmar{% endblock %}
+{% block title %}Novo contrato — Etapa 4: Revisar e criar{% endblock %}
 
 {% block content %}
 <div class="row">
   <div class="col-12 col-lg-10 mx-auto">
 
-    <!-- Progress bar -->
-    <div class="card mb-3">
-      <div class="card-body py-2">
-        <div class="d-flex justify-content-between align-items-center mb-1">
-          <small class="text-muted">Etapa {{ step_num }} de 4</small>
-          <small class="text-muted">Confirmação</small>
-        </div>
-        <div class="progress" style="height: 8px;">
-          <div class="progress-bar bg-success" style="width: 100%;"></div>
-        </div>
-        <div class="d-flex justify-content-between mt-2">
-          <span class="badge bg-success">1. Dados Básicos</span>
-          <span class="badge bg-success">2. Juros</span>
-          <span class="badge bg-success">3. Intermediárias</span>
-          <span class="badge bg-primary">4. Confirmar</span>
-        </div>
-      </div>
-    </div>
+    {% include 'contratos/wizard/_progresso.html' %}
 
     <div class="card">
       <div class="card-header bg-success bg-opacity-10">
         <h5 class="mb-0">
-          <i class="fas fa-check-circle me-2 text-success"></i>Etapa 4: Revisar e Confirmar
+          <i class="fas fa-check-circle me-2 text-success" aria-hidden="true"></i>Etapa 4: Revisar e criar
         </h5>
       </div>
       <div class="card-body">
@@ -232,20 +215,23 @@
         <!-- Dados básicos resumo -->
         <div class="card mb-3">
           <div class="card-header d-flex justify-content-between align-items-center">
-            <span><i class="fas fa-file-alt me-2"></i><strong>Dados Básicos</strong></span>
+            <span><i class="fas fa-file-alt me-2" aria-hidden="true"></i><strong>Cliente, imóvel e valores</strong></span>
             <a href="{% url 'contratos:wizard' step='basico' %}" class="btn btn-sm btn-outline-secondary">
-              <i class="fas fa-edit me-1"></i>Editar
+              <i class="fas fa-edit me-1" aria-hidden="true"></i>Corrigir cliente, imóvel ou valores
             </a>
           </div>
           <div class="card-body">
             <div class="row">
+              <div class="col-md-4 mb-2"><small class="text-muted">Comprador:</small><br><strong>{{ partes.comprador.nome|default:"—" }}</strong></div>
+              <div class="col-md-4 mb-2"><small class="text-muted">Imóvel:</small><br><strong>{{ partes.imovel|default:"—" }}</strong></div>
+              <div class="col-md-4 mb-2"><small class="text-muted">Imobiliária:</small><br>{{ partes.imobiliaria.nome|default:"—" }}</div>
               <div class="col-md-4"><small class="text-muted">Contrato:</small><br><strong>{{ resumo.basico.numero_contrato }}</strong></div>
               <div class="col-md-4"><small class="text-muted">Data:</small><br>{{ resumo.basico.data_contrato }}</div>
               <div class="col-md-4"><small class="text-muted">1º Vencimento:</small><br>{{ resumo.basico.data_primeiro_vencimento }}</div>
               <div class="col-md-4 mt-2"><small class="text-muted">Tipo Correção:</small><br>{{ resumo.basico.tipo_correcao }}</div>
               <div class="col-md-4 mt-2"><small class="text-muted">Prazo Reajuste:</small><br>{{ resumo.basico.prazo_reajuste_meses }} meses</div>
               <div class="col-md-4 mt-2">
-                <small class="text-muted">Intermediárias reduzem PMT:</small><br>
+                <small class="text-muted">Reforços reduzem a prestação mensal:</small><br>
                 {% if resumo.reduzem_pmt %}<span class="badge bg-warning text-dark">Sim</span>{% else %}<span class="badge bg-secondary">Não</span>{% endif %}
                 &nbsp;
                 <small class="text-muted">Reajustadas:</small>
@@ -352,15 +338,18 @@
         </div>
 
         <!-- Action buttons -->
-        <div class="d-flex justify-content-between">
+        <div class="d-flex flex-wrap justify-content-between align-items-start gap-2">
           <a href="{% url 'contratos:wizard' step='intermediarias' %}" class="btn btn-outline-secondary">
-            <i class="fas fa-arrow-left me-2"></i>Voltar
+            <i class="fas fa-arrow-left me-2" aria-hidden="true"></i>Voltar: Parcelas adicionais
           </a>
-          <form method="post" action="{% url 'contratos:wizard' step='salvar' %}" id="formCriarContrato">
+          <form method="post" action="{% url 'contratos:wizard' step='salvar' %}" id="formCriarContrato" class="text-end">
             {% csrf_token %}
-            <button type="submit" class="btn btn-success btn-lg px-5" id="btnCriarContrato">
-              <i class="fas fa-save me-2"></i>Criar Contrato
+            {# HU-01: identifica o envio; reenviar leva ao contrato já criado #}
+            <input type="hidden" name="token_envio" value="{{ token_envio }}">
+            <button type="submit" class="btn btn-success btn-lg px-4" id="btnCriarContrato">
+              <i class="fas fa-save me-2" aria-hidden="true"></i>Criar contrato e gerar {{ resumo.numero_parcelas }} parcelas
             </button>
+            <div class="form-text">O contrato é criado uma única vez, mesmo que o botão seja clicado de novo.</div>
           </form>
         </div>
 

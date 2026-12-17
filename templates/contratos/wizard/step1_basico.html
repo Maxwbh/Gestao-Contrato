@@ -1,34 +1,17 @@
 {% extends 'base.html' %}
 
-{% block title %}Wizard — Etapa 1: Dados Básicos{% endblock %}
+{% block title %}Novo contrato — Etapa 1: Cliente e imóvel{% endblock %}
 
 {% block content %}
 <div class="row">
   <div class="col-12 col-lg-10 mx-auto">
 
-    <!-- Progress bar -->
-    <div class="card mb-3">
-      <div class="card-body py-2">
-        <div class="d-flex justify-content-between align-items-center mb-1">
-          <small class="text-muted">Etapa {{ step_num }} de 4</small>
-          <small class="text-muted">Dados Básicos</small>
-        </div>
-        <div class="progress" style="height: 8px;">
-          <div class="progress-bar bg-primary" style="width: 25%;"></div>
-        </div>
-        <div class="d-flex justify-content-between mt-2">
-          <span class="badge bg-primary">1. Dados Básicos</span>
-          <span class="badge bg-secondary">2. Juros</span>
-          <span class="badge bg-secondary">3. Intermediárias</span>
-          <span class="badge bg-secondary">4. Confirmar</span>
-        </div>
-      </div>
-    </div>
+    {% include 'contratos/wizard/_progresso.html' %}
 
     <div class="card">
       <div class="card-header">
         <h5 class="mb-0">
-          <i class="fas fa-file-contract me-2"></i>Novo Contrato — Etapa 1: Dados Básicos
+          <i class="fas fa-file-contract me-2" aria-hidden="true"></i>Novo contrato — Etapa 1: Cliente e imóvel
         </h5>
       </div>
       <div class="card-body">
@@ -83,10 +66,26 @@
           </div>
         </div>
 
+        {% if em_andamento %}
+        <!-- HU-01: contrato em preenchimento nesta sessão -->
+        <div class="alert alert-info alert-permanent mb-3" id="banner-em-andamento">
+          <i class="fas fa-history me-2" aria-hidden="true"></i>
+          <strong>Contrato em preenchimento.</strong>
+          Os dados abaixo foram guardados{% if wizard_salvo_em %} às {{ wizard_salvo_em|date:"H:i" }} de {{ wizard_salvo_em|date:"d/m/Y" }}{% endif %}.
+          Corrija o que precisar e avance: as condições de pagamento e as parcelas adicionais já informadas são mantidas.
+          <form method="post" action="{% url 'contratos:wizard' step='descartar' %}" class="mt-2">
+            {% csrf_token %}
+            <button type="submit" class="btn btn-sm btn-outline-secondary">
+              <i class="fas fa-eraser me-1" aria-hidden="true"></i>Descartar e começar outro contrato
+            </button>
+          </form>
+        </div>
+        {% endif %}
+
         <!-- F2-03: Banner de rascunho salvo automaticamente -->
         <div id="draft-banner" class="alert alert-info alert-permanent d-none mb-3" role="alert">
           <i class="fas fa-save me-2"></i>
-          <strong>Rascunho encontrado</strong> — você começou a preencher este formulário anteriormente.
+          <strong>Rascunho encontrado</strong><span id="draft-hora"></span> — você começou a preencher este formulário anteriormente.
           <button type="button" class="btn btn-sm btn-info ms-2" onclick="resumeDraft()">
             <i class="fas fa-play me-1"></i>Retomar
           </button>
@@ -117,9 +116,14 @@
                   {% if form.imobiliaria.errors %}<div class="text-danger small">{{ form.imobiliaria.errors }}</div>{% endif %}
                 </div>
                 <div class="col-md-4 mb-2">
-                  <label class="form-label">{{ form.comprador.label }} *</label>
+                  <label class="form-label" for="{{ form.comprador.id_for_label }}">{{ form.comprador.label }} *</label>
                   {{ form.comprador }}
                   {% if form.comprador.errors %}<div class="text-danger small">{{ form.comprador.errors }}</div>{% endif %}
+                  {# HU-01: cadastro rápido sem sair do contrato #}
+                  <button type="button" class="btn btn-link btn-sm px-0" id="btnCompradorRapido"
+                          data-bs-toggle="modal" data-bs-target="#modalCompradorRapido">
+                    <i class="fas fa-user-plus me-1" aria-hidden="true"></i>Cadastrar novo comprador
+                  </button>
                 </div>
                 <div class="col-md-4 mb-2">
                   <label class="form-label">{{ form.imovel.label }} *</label>
@@ -221,7 +225,7 @@
               </div>
               <!-- Painel explicativo do sistema de amortização -->
               <div id="amort_price_info" class="alert alert-info alert-permanent py-2 mt-1 d-none" role="alert">
-                <strong>Tabela Price:</strong> PMT (prestação) constante a cada ciclo de reajuste.
+                <strong>Tabela Price:</strong> prestação constante a cada ciclo de reajuste.
                 Juros decrescentes e amortização crescente a cada período.
                 Carga de juros maior no início.
               </div>
@@ -358,7 +362,7 @@
               <i class="fas fa-times me-2"></i>Cancelar
             </a>
             <button type="submit" class="btn btn-primary">
-              Próximo: Tabela de Juros <i class="fas fa-arrow-right ms-2"></i>
+              Próximo: Condições de pagamento <i class="fas fa-arrow-right ms-2" aria-hidden="true"></i>
             </button>
           </div>
         </form>
@@ -370,6 +374,162 @@
 {% endblock %}
 
 {% block extra_js %}
+{# HU-01: cadastro rápido do comprador (fora do formulário da etapa) #}
+<div class="modal fade" id="modalCompradorRapido" tabindex="-1" aria-labelledby="tituloCompradorRapido" aria-hidden="true">
+  <div class="modal-dialog">
+    <form class="modal-content" id="formCompradorRapido" novalidate>
+      <div class="modal-header">
+        <h5 class="modal-title fs-6" id="tituloCompradorRapido">Cadastrar novo comprador</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fechar"></button>
+      </div>
+      <div class="modal-body">
+        <p class="small text-muted">
+          Só o essencial para criar o contrato. Endereço e demais dados podem ser completados depois no cadastro do comprador.
+          O que já foi preenchido no contrato continua na tela.
+        </p>
+        <div id="cr-erro-geral" class="alert alert-danger d-none" role="alert"></div>
+        <fieldset class="mb-3">
+          <legend class="form-label fs-6 mb-1">Tipo de pessoa *</legend>
+          <div class="form-check form-check-inline">
+            <input class="form-check-input" type="radio" name="tipo_pessoa" id="cr-pf" value="PF" checked>
+            <label class="form-check-label" for="cr-pf">Pessoa física</label>
+          </div>
+          <div class="form-check form-check-inline">
+            <input class="form-check-input" type="radio" name="tipo_pessoa" id="cr-pj" value="PJ">
+            <label class="form-check-label" for="cr-pj">Pessoa jurídica</label>
+          </div>
+        </fieldset>
+        <div class="mb-3">
+          <label class="form-label" for="cr-nome" id="cr-nome-label">Nome completo *</label>
+          <input type="text" class="form-control" id="cr-nome" name="nome" maxlength="200" autocomplete="off" required>
+          <div class="invalid-feedback" id="cr-erro-nome" data-erro="nome"></div>
+        </div>
+        <div class="mb-3" id="cr-bloco-cpf">
+          <label class="form-label" for="cr-cpf">CPF *</label>
+          <input type="text" class="form-control mask-cpf" id="cr-cpf" name="cpf" maxlength="14" inputmode="numeric" placeholder="000.000.000-00">
+          <div class="invalid-feedback" id="cr-erro-cpf" data-erro="cpf"></div>
+        </div>
+        <div class="mb-3 d-none" id="cr-bloco-cnpj">
+          <label class="form-label" for="cr-cnpj">CNPJ *</label>
+          <input type="text" class="form-control mask-cnpj" id="cr-cnpj" name="cnpj" maxlength="18" placeholder="00.000.000/0000-00">
+          <div class="invalid-feedback" id="cr-erro-cnpj" data-erro="cnpj"></div>
+        </div>
+        <div class="row">
+          <div class="col-sm-6 mb-3">
+            <label class="form-label" for="cr-celular">Celular</label>
+            <input type="tel" class="form-control mask-phone" id="cr-celular" name="celular" placeholder="(00) 00000-0000">
+            <div class="invalid-feedback" id="cr-erro-celular" data-erro="celular"></div>
+          </div>
+          <div class="col-sm-6 mb-3">
+            <label class="form-label" for="cr-email">E-mail</label>
+            <input type="email" class="form-control" id="cr-email" name="email" placeholder="email@exemplo.com">
+            <div class="invalid-feedback" id="cr-erro-email" data-erro="email"></div>
+          </div>
+        </div>
+        <div class="invalid-feedback d-block" data-erro="imobiliarias_vinculo"></div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Voltar ao contrato sem cadastrar</button>
+        <button type="submit" class="btn btn-primary" id="cr-salvar">
+          <i class="fas fa-user-plus me-1" aria-hidden="true"></i>Cadastrar e selecionar comprador
+        </button>
+      </div>
+    </form>
+  </div>
+</div>
+<script>
+(function () {
+  var URL_CADASTRO = '{% url "contratos:wizard_comprador_rapido" %}';
+  var form = document.getElementById('formCompradorRapido');
+  var selComprador = document.getElementById('{{ form.comprador.id_for_label }}');
+  var selImob = document.getElementById('{{ form.imobiliaria.id_for_label }}');
+  var csrf = document.querySelector('#wizard-step1-form [name=csrfmiddlewaretoken]');
+  var btn = document.getElementById('cr-salvar');
+  var erroGeral = document.getElementById('cr-erro-geral');
+
+  function tipo() { return form.querySelector('input[name="tipo_pessoa"]:checked').value; }
+  function aplicarTipo() {
+    var pj = tipo() === 'PJ';
+    document.getElementById('cr-bloco-cpf').classList.toggle('d-none', pj);
+    document.getElementById('cr-bloco-cnpj').classList.toggle('d-none', !pj);
+    document.getElementById('cr-nome-label').textContent = pj ? 'Razão social *' : 'Nome completo *';
+  }
+  form.querySelectorAll('input[name="tipo_pessoa"]').forEach(function (r) { r.addEventListener('change', aplicarTipo); });
+
+  function limparErros() {
+    erroGeral.classList.add('d-none');
+    erroGeral.textContent = '';
+    form.querySelectorAll('.is-invalid').forEach(function (e) { e.classList.remove('is-invalid'); });
+    form.querySelectorAll('[data-erro]').forEach(function (e) { e.textContent = ''; });
+  }
+
+  function mostrarErros(erros) {
+    var primeiro = null, gerais = [];
+    Object.keys(erros || {}).forEach(function (campo) {
+      var texto = erros[campo].join(' ');
+      if (campo === 'imobiliarias_vinculo') {
+        gerais.push('Escolha a imobiliária do contrato (no campo Imobiliária) antes de cadastrar o comprador.');
+        return;
+      }
+      var alvo = form.querySelector('[data-erro="' + campo + '"]');
+      var input = form.querySelector('[name="' + campo + '"]');
+      if (alvo && input) {
+        alvo.textContent = texto;
+        input.classList.add('is-invalid');
+        input.setAttribute('aria-describedby', alvo.id || '');
+        if (!primeiro) primeiro = input;
+      } else {
+        gerais.push(texto);
+      }
+    });
+    if (gerais.length) {
+      erroGeral.textContent = gerais.join(' ');
+      erroGeral.classList.remove('d-none');
+    }
+    (primeiro || erroGeral).focus && (primeiro || erroGeral).focus();
+  }
+
+  form.addEventListener('submit', function (e) {
+    e.preventDefault();
+    limparErros();
+    var dados = new URLSearchParams();
+    dados.set('tipo_pessoa', tipo());
+    ['nome', 'celular', 'email'].forEach(function (n) { dados.set(n, form.elements[n].value.trim()); });
+    if (tipo() === 'PJ') dados.set('cnpj', form.elements.cnpj.value.trim());
+    else dados.set('cpf', form.elements.cpf.value.trim());
+    if (selImob && selImob.value) dados.set('imobiliarias_vinculo', selImob.value);
+
+    btn.disabled = true;
+    var html = btn.innerHTML;
+    btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>Cadastrando...';
+    fetch(URL_CADASTRO, {
+      method: 'POST', body: dados, credentials: 'same-origin',
+      headers: {'X-CSRFToken': csrf ? csrf.value : ''}
+    })
+      .then(function (r) { return r.json(); })
+      .then(function (d) {
+        btn.disabled = false;
+        btn.innerHTML = html;
+        if (!d.sucesso) { mostrarErros(d.erros); return; }
+        var opt = new Option(d.comprador.texto, d.comprador.id, true, true);
+        selComprador.appendChild(opt);
+        selComprador.value = String(d.comprador.id);
+        selComprador.dispatchEvent(new Event('change', {bubbles: true}));
+        bootstrap.Modal.getOrCreateInstance(document.getElementById('modalCompradorRapido')).hide();
+        form.reset();
+        aplicarTipo();
+        if (window.showToast) window.showToast(d.mensagem, 'success', 4000);
+        selComprador.focus();
+      })
+      .catch(function () {
+        btn.disabled = false;
+        btn.innerHTML = html;
+        erroGeral.textContent = 'Não foi possível cadastrar agora. Os dados do contrato continuam na tela; tente de novo.';
+        erroGeral.classList.remove('d-none');
+      });
+  });
+})();
+</script>
 <script>
 (function () {
   var IMOVEIS_URL = '{% url "contratos:wizard_imoveis" %}';
@@ -752,6 +912,11 @@
       if (raw) {
         var saved = JSON.parse(raw);
         if (Date.now() - saved.ts < DRAFT_TTL) {
+          // HU-01: mostra quando o rascunho foi guardado neste navegador
+          var quando = new Date(saved.ts);
+          document.getElementById('draft-hora').textContent = ' (guardado neste navegador às ' +
+            quando.toLocaleTimeString('pt-BR', {hour: '2-digit', minute: '2-digit'}) + ' de ' +
+            quando.toLocaleDateString('pt-BR') + ')';
           document.getElementById('draft-banner').classList.remove('d-none');
         } else {
           localStorage.removeItem(DRAFT_KEY);

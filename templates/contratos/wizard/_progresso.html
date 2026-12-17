@@ -1,0 +1,33 @@
+{% comment %}
+HU-01: etapas do assistente do contrato e hora em que os dados foram guardados.
+Contexto: step_num (1–4) e wizard_salvo_em (datetime ou None).
+{% endcomment %}
+<nav class="card mb-3" aria-label="Etapas do cadastro do contrato">
+  <div class="card-body py-2">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-1 mb-1">
+      <small class="text-muted">Etapa {{ step_num }} de 4</small>
+      <small class="text-muted" id="wizard-salvo-em">
+        {% if wizard_salvo_em %}
+          <i class="fas fa-check-circle text-success me-1" aria-hidden="true"></i>Dados guardados às {{ wizard_salvo_em|date:"H:i" }} de {{ wizard_salvo_em|date:"d/m/Y" }}
+        {% else %}
+          <i class="fas fa-info-circle me-1" aria-hidden="true"></i>Nada guardado ainda: os dados são guardados ao avançar de etapa
+        {% endif %}
+      </small>
+    </div>
+    <div class="progress" style="height: 8px;" role="progressbar" aria-label="Progresso do cadastro"
+         aria-valuenow="{{ step_num }}" aria-valuemin="1" aria-valuemax="4">
+      <div class="progress-bar {% if step_num == 4 %}bg-success{% else %}bg-primary{% endif %}" style="width: {% widthratio step_num 4 100 %}%;"></div>
+    </div>
+    <ol class="list-unstyled d-flex flex-wrap justify-content-between gap-1 mt-2 mb-1">
+      <li><span class="badge {% if step_num == 1 %}bg-primary{% else %}bg-success{% endif %}"{% if step_num == 1 %} aria-current="step"{% endif %}>{% if step_num > 1 %}<i class="fas fa-check me-1" aria-hidden="true"></i>{% endif %}1. Cliente e imóvel</span></li>
+      <li><span class="badge {% if step_num == 2 %}bg-primary{% elif step_num > 2 %}bg-success{% else %}bg-secondary{% endif %}"{% if step_num == 2 %} aria-current="step"{% endif %}>{% if step_num > 2 %}<i class="fas fa-check me-1" aria-hidden="true"></i>{% endif %}2. Condições de pagamento</span></li>
+      <li><span class="badge {% if step_num == 3 %}bg-primary{% elif step_num > 3 %}bg-success{% else %}bg-secondary{% endif %}"{% if step_num == 3 %} aria-current="step"{% endif %}>{% if step_num > 3 %}<i class="fas fa-check me-1" aria-hidden="true"></i>{% endif %}3. Parcelas adicionais</span></li>
+      <li><span class="badge {% if step_num == 4 %}bg-primary{% else %}bg-secondary{% endif %}"{% if step_num == 4 %} aria-current="step"{% endif %}>4. Revisar e criar</span></li>
+    </ol>
+    {% if wizard_salvo_em %}
+    <p class="small text-muted mb-0">
+      Para continuar depois, volte a este assistente neste mesmo navegador, sem sair do sistema.
+    </p>
+    {% endif %}
+  </div>
+</nav>

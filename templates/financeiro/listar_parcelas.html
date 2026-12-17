@@ -226,6 +226,25 @@
     <!-- Resultado da geração em massa -->
     <div id="bulkResultado" class="d-none mb-3"></div>
 
+    <!-- HU-06: parcelas desta página bloqueadas por reajuste pendente -->
+    {% if orientacoes_bloqueio %}
+    <div class="alert alert-warning mb-3" id="alertBloqueiosReajuste" role="status">
+        <div class="d-flex align-items-start">
+            <i class="fas fa-lock me-2 mt-1" aria-hidden="true"></i>
+            <div class="flex-grow-1">
+                <strong>Boletos bloqueados por reajuste pendente nesta página.</strong>
+                As parcelas marcadas com <span class="badge bg-warning text-dark">Bloqueada</span> só terão boleto depois que o reajuste do ciclo for aplicado.
+                <ul class="list-unstyled mb-1 mt-2">
+                    {% for o in orientacoes_bloqueio %}
+                    <li class="mb-2">{% include "financeiro/_orientacao_bloqueio_reajuste.html" with o=o compacto=True %}</li>
+                    {% endfor %}
+                </ul>
+                <span class="small text-body-secondary">Continuam disponíveis para essas parcelas: {{ orientacoes_bloqueio.0.acoes_disponiveis|join:"; " }}.</span>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+
     <!-- Tabela de Parcelas -->
     <div class="card">
         <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
@@ -522,6 +541,7 @@
 {% block extra_js %}
 <script src="{% static 'vendor/flatpickr/js/flatpickr.min.js' %}"></script>
 <script src="{% static 'vendor/flatpickr/js/flatpickr-pt.js' %}"></script>
+<script src="{% static 'js/carne-resultado.js' %}"></script>
 <script>
 const CSRF_TOKEN = '{{ csrf_token }}';
 let parcelaAtualId = null;
@@ -627,6 +647,8 @@ const parcelasRowData = [
     data_pagamento: "{{ parcela.data_pagamento|date:'d/m/Y'|default:'' }}",
     juros: parseFloat("{{ parcela.juros_dinamico|default:0|stringformat:'.2f' }}") || 0,
     multa: parseFloat("{{ parcela.multa_dinamico|default:0|stringformat:'.2f' }}") || 0,
+    bloqueio_ciclo: {% if parcela.orientacao_bloqueio %}{{ parcela.orientacao_bloqueio.ciclo }}{% else %}null{% endif %},
+    bloqueio_desde: "{{ parcela.orientacao_bloqueio.desde|date:'d/m/Y'|default:'' }}",
 },
 {% endfor %}
 ];
@@ -646,6 +668,11 @@ function statusRenderer(params) {
 
 function boletoRenderer(params) {
     const s = params.value;
+    // HU-06: sem boleto e com ciclo de reajuste pendente → mostra o bloqueio já na lista
+    const d = params.data || {};
+    if (!d.pago && d.bloqueio_ciclo && (!s || s === 'NAO_GERADO')) {
+        return `<span class="badge bg-warning text-dark" title="Reajuste do ciclo ${d.bloqueio_ciclo} pendente desde ${d.bloqueio_desde}. Veja a orientação acima da lista."><i class="fas fa-lock me-1" aria-hidden="true"></i>Bloqueada · ciclo ${d.bloqueio_ciclo}</span>`;
+    }
     if (s === 'GERADO')     return '<span class="badge badge-boleto-gerado">Gerado</span>';
     if (s === 'REGISTRADO') return '<span class="badge bg-info">Registrado</span>';
     if (s === 'PAGO')       return '<span class="badge bg-success">Pago</span>';
@@ -663,7 +690,8 @@ function acoesRenderer(params) {
     html += `<button class="btn btn-sm btn-outline-secondary" title="Quick-view" onclick="${sp}abrirQuickview('${d.hid}')"><i class="fas fa-eye"></i></button>`;
     html += `<a href="/contratos/${d.contrato_hid}/" class="btn btn-sm btn-outline-info" title="Ver contrato" onclick="${sp}"><i class="fas fa-file-contract"></i></a>`;
     if (!d.pago) {
-        html += `<button class="btn btn-sm btn-outline-primary" title="Gerar boleto" onclick="${sp}abrirModalBoleto('${d.hid}', '${d.contrato.replace(/'/g,"\\'")}', ${d.numero_parcela})"><i class="fas fa-barcode"></i></button>`;
+        const tituloBoleto = d.bloqueio_ciclo ? `Boleto bloqueado: reajuste do ciclo ${d.bloqueio_ciclo} pendente` : 'Gerar boleto';
+        html += `<button class="btn btn-sm btn-outline-primary" title="${tituloBoleto}" aria-label="${tituloBoleto}" onclick="${sp}abrirModalBoleto('${d.hid}', '${d.contrato.replace(/'/g,"\\'")}', ${d.numero_parcela})"><i class="fas fa-barcode"></i></button>`;
         html += `<button class="btn btn-sm btn-outline-success" title="Registrar pagamento" onclick="${sp}abrirModalPagar('${d.hid}', '${d.contrato.replace(/'/g,"\\'")}', ${d.numero_parcela}, '${d.vencimento_fmt}', ${d.valor_original})"><i class="fas fa-dollar-sign"></i></button>`;
     }
     html += '</div>';
@@ -881,9 +909,9 @@ async function gerarBoletosSelecionados(force) {
         restoreBtn();
         let cls = data.erros > 0 ? 'alert-warning' : 'alert-success';
         let msg = `<strong><i class="fas fa-check-circle me-1"></i>${data.gerados} gerado(s)</strong>`;
-        // HU-06: bloqueio por reajuste com deep-link para a tela de resolução
+        // HU-06: bloqueio por reajuste — a orientação (ciclo, quem libera) está no aviso da página
         if (data.bloqueados) msg += ` &nbsp; <span class="text-warning">${data.bloqueados} bloqueado(s) por reajuste</span>` +
-            ' — <a href="{% url "financeiro:reajustes_pendentes" %}" class="alert-link">Resolver reajustes pendentes →</a>';
+            ' — O aviso acima da lista indica o ciclo pendente e quem pode liberá-lo (recarregue a página se ele não aparecer).';
         if (data.erros) msg += ` &nbsp; <span class="text-danger">${data.erros} erro(s)</span>`;
         resultado.className = 'alert ' + cls;
         resultado.innerHTML = msg + '<br><small class="text-muted">Recarregue a página para ver os status atualizados.</small>' +
@@ -942,10 +970,10 @@ async function confirmarGerarBoleto() {
             document.getElementById('modalBoletoForm').classList.add('d-none');
             btn.classList.add('d-none');
         } else if (data.bloqueado_reajuste) {
-            // HU-06: bloqueio por reajuste → deep-link para a tela de resolução
+            // HU-06: bloqueio por reajuste — a orientação (ciclo, quem libera) está no aviso da página
             res.className = 'alert alert-warning';
             res.innerHTML = '<i class="fas fa-lock me-1"></i> ' + (data.erro || 'Boleto bloqueado por reajuste pendente.') +
-                '<br><a href="{% url "financeiro:reajustes_pendentes" %}" class="alert-link">Resolver reajuste pendente →</a>';
+                '<br>O aviso acima da lista indica o ciclo pendente e quem pode liberá-lo (recarregue a página se ele não aparecer).';
         } else {
             res.className = 'alert alert-danger';
             res.innerHTML = '<i class="fas fa-exclamation-triangle me-1"></i> ' + (data.erro || 'Erro ao gerar boleto.');
@@ -1103,42 +1131,50 @@ function gerarCarneSelecionados() {
     const ids = naoPagas.map(r => r.pk);
     const resultado = document.getElementById('bulkResultado');
 
+    // HU-07: antes de gerar, a prévia do servidor mostra intervalo, quantidade e valor
+    resultado.className = 'alert alert-info';
+    resultado.innerHTML = '<i class="fas fa-spinner fa-spin me-1"></i> Calculando a prévia do carnê (' + ids.length + ' parcela(s))...';
+    resultado.classList.remove('d-none');
+
+    GCCarne.previa(contratoId, ids, CSRF_TOKEN).then(prev => {
+        resultado.className = 'alert alert-light border';
+        let html = GCCarne.htmlPrevia(prev);
+        html += '<div class="d-flex flex-wrap gap-2 mt-2">';
+        if (prev.sucesso && prev.quantidade > 0) {
+            html += '<button type="button" class="btn btn-sm btn-primary" id="btnConfirmarCarne">' +
+                '<i class="fas fa-barcode me-1" aria-hidden="true"></i>Gerar ' + prev.quantidade + ' boleto(s) de ' +
+                GCCarne.esc(prev.valor_total_formatado) + '</button>';
+        }
+        html += '<button type="button" class="btn btn-sm btn-outline-secondary" id="btnCancelarCarne">Cancelar</button></div>';
+        resultado.innerHTML = html;
+        document.getElementById('btnCancelarCarne').onclick = () => resultado.classList.add('d-none');
+        const conf = document.getElementById('btnConfirmarCarne');
+        if (conf) conf.onclick = () => executarCarne(contratoId, ids);
+    }).catch(err => {
+        resultado.className = 'alert alert-danger';
+        resultado.innerHTML = '<i class="fas fa-exclamation-triangle me-1"></i> Erro: ' + GCCarne.esc(err.message);
+    });
+}
+
+function executarCarne(contratoId, ids) {
+    const resultado = document.getElementById('bulkResultado');
     resultado.className = 'alert alert-info';
     resultado.innerHTML = '<i class="fas fa-spinner fa-spin me-1"></i> Gerando carnê (' + ids.length + ' parcela(s))...';
     resultado.classList.remove('d-none');
 
-    fetch('/financeiro/contrato/' + contratoId + '/gerar-carne/', {
-        method: 'POST',
-        headers: {'Content-Type': 'application/json', 'X-CSRFToken': CSRF_TOKEN},
-        body: JSON.stringify({parcelas: ids, force: false}),
-    })
-    .then(r => r.json())
-    .then(data => {
-        if (data.sucesso || data.gerados >= 0) {
-            const gerados = data.gerados || 0;
-            const bloqueados = data.bloqueados || 0;
-            const erros = data.erros || 0;
-            let cls = erros > 0 ? 'alert-warning' : 'alert-success';
-            let msg = '<strong><i class="fas fa-book me-1"></i>' + gerados + ' boleto(s) do carnê gerado(s)</strong>';
-            // HU-06: bloqueio por reajuste com deep-link para a resolução
-            if (bloqueados) msg += ' &nbsp; <span class="text-warning">' + bloqueados + ' bloqueado(s)</span>' +
-                ' — <a href="{% url "financeiro:reajustes_pendentes" %}" class="alert-link">Resolver reajustes pendentes →</a>';
-            if (erros) msg += ' &nbsp; <span class="text-danger">' + erros + ' erro(s)</span>';
-            resultado.className = 'alert ' + cls;
-            let btnPdf = gerados > 0
-                ? ' <button class="btn btn-sm btn-outline-primary ms-2" onclick="baixarCarnePdf(' + contratoId + ',[' + ids.join(',') + '])"><i class="fas fa-file-pdf me-1"></i>Baixar Carnê PDF</button>'
-                : '';
-            resultado.innerHTML = msg + '<br><small class="text-muted">Recarregue para ver os status atualizados.</small>' +
-                ' <button class="btn btn-sm btn-outline-secondary ms-2" onclick="location.reload()">Recarregar</button>' + btnPdf;
-        } else {
-            resultado.className = 'alert alert-danger';
-            resultado.innerHTML = '<i class="fas fa-exclamation-triangle me-1"></i> ' + (data.erro || 'Erro ao gerar carnê.');
-        }
-        window.parcelasGridApi.deselectAll();
-    })
-    .catch(err => {
+    GCCarne.gerar(contratoId, ids, CSRF_TOKEN).then(data => {
+        // HU-07: resultado separado por situação, com "Baixar carnê",
+        // "Ver detalhes" e "Repetir falhas" (só as parcelas com erro)
+        resultado.className = '';
+        GCCarne.renderResultado(resultado, data, {
+            baixar: idsComBoleto => baixarCarnePdf(contratoId, idsComBoleto),
+            repetir: idsFalha => executarCarne(contratoId, idsFalha),
+            atualizar: () => location.reload(),
+        });
+        if (window.parcelasGridApi) window.parcelasGridApi.deselectAll();
+    }).catch(err => {
         resultado.className = 'alert alert-danger';
-        resultado.innerHTML = '<i class="fas fa-exclamation-triangle me-1"></i> Erro: ' + err.message;
+        resultado.innerHTML = '<i class="fas fa-exclamation-triangle me-1"></i> Erro: ' + GCCarne.esc(err.message);
     });
 }
 
