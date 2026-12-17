@@ -1511,6 +1511,23 @@ class AcessoUsuarioForm(forms.ModelForm):
             usuarios = usuarios_elegiveis_para_acesso(cadastrador)
         else:
             usuarios = User.objects.filter(is_active=True, acesso_comprador__isnull=True)
+        # Edição de um acesso existente: o próprio usuário do acesso continua
+        # válido mesmo desativado (só ele; as demais restrições — escopo,
+        # comprador, D30 — seguem valendo).
+        usuario_atual_id = self.instance.usuario_id if self.instance.pk else None
+        if usuario_atual_id and not usuarios.filter(pk=usuario_atual_id).exists():
+            from django.db.models import Q
+            permitido = User.objects.filter(pk=usuario_atual_id, acesso_comprador__isnull=True)
+            if cadastrador is not None and not usuario_tem_permissao_total(cadastrador):
+                # D30: administrador local nunca alcança staff/superusuário, e
+                # só edita acesso de imobiliária do próprio escopo.
+                permitido = permitido.filter(is_superuser=False, is_staff=False)
+                if not get_imobiliarias_usuario(cadastrador).filter(
+                        pk=self.instance.imobiliaria_id).exists():
+                    permitido = permitido.none()
+            if permitido.exists():
+                usuarios = User.objects.filter(
+                    Q(pk__in=usuarios.values('pk')) | Q(pk=usuario_atual_id))
         self.fields['usuario'].queryset = usuarios.order_by('username')
         self.fields['usuario'].label_from_instance = self._rotulo_usuario
         if cadastrador is not None and not usuario_tem_permissao_total(cadastrador):
