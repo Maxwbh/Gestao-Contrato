@@ -1,7 +1,7 @@
 {% extends 'base.html' %}
 {% load static hashid_tags %}
 
-{% block title %}Envio de Remessa — CNAB{% endblock %}
+{% block title %}Arquivo para enviar ao banco{% endblock %}
 
 {% block extra_css %}
 <style>
@@ -29,19 +29,20 @@
     <!-- Cabeçalho + Ações -->
     <div class="d-flex flex-wrap justify-content-between align-items-end mb-4 gap-2">
         <div>
-            <div class="small text-muted mb-1">Financeiro / <a href="{% url 'financeiro:cobranca_hub' %}?imobiliaria={{ filtro_imobiliaria|default:''|urlencode }}&mes={{ filtro_mes|default:''|urlencode }}&ano={{ filtro_ano|default:''|urlencode }}">Cobrança do Mês</a> / <span class="fw-bold text-dark">Arquivos Remessa</span></div>
-            <h2 class="mb-1"><i class="fas fa-file-export me-2"></i>Envio de Remessa Bancária</h2>
-            <p class="text-muted mb-0">Gere e controle os arquivos CNAB de cobrança — 1 arquivo por conta bancária.</p>
+            <div class="small text-muted mb-1">Financeiro / <a href="{% url 'financeiro:cobranca_hub' %}?imobiliaria={{ filtro_imobiliaria|default:''|urlencode }}&mes={{ filtro_mes|default:''|urlencode }}&ano={{ filtro_ano|default:''|urlencode }}">Cobrança do Mês</a> / <span class="fw-bold text-dark">Arquivo para enviar ao banco</span></div>
+            <h2 class="mb-1"><i class="fas fa-file-export me-2" aria-hidden="true"></i>Arquivo para enviar ao banco</h2>
+            <p class="text-muted mb-0">Gere, baixe e envie ao banco um arquivo por conta bancária (arquivo de remessa CNAB).</p>
         </div>
-        <div class="d-flex gap-2">
+        <div class="d-flex flex-wrap gap-2">
             <a href="{% url 'financeiro:retorno_painel' %}?imobiliaria={{ filtro_imobiliaria|default:''|urlencode }}&mes={{ filtro_mes|default:''|urlencode }}&ano={{ filtro_ano|default:''|urlencode }}" class="btn btn-outline-success">
-                <i class="fas fa-file-import me-1"></i> Receber Retorno
+                <i class="fas fa-file-import me-1" aria-hidden="true"></i> Resposta do banco
             </a>
             <a href="{% url 'financeiro:listar_remessas' %}" class="btn btn-outline-secondary">
-                <i class="fas fa-clock-rotate-left me-1"></i> Histórico completo
+                <i class="fas fa-clock-rotate-left me-1" aria-hidden="true"></i> Histórico completo
             </a>
             <button class="btn btn-primary" id="btnGerarTodos" {% if not grupos %}disabled{% endif %}>
-                <i class="fas fa-bolt me-1"></i> Gerar Todos os Arquivos
+                <i class="fas fa-bolt me-1" aria-hidden="true"></i>
+                {% if grupos %}Gerar {{ grupos|length }} arquivo{{ grupos|length|pluralize }} ({{ kpi_total_pendente }} boleto{{ kpi_total_pendente|pluralize }}){% else %}Nenhum arquivo a gerar{% endif %}
             </button>
         </div>
     </div>
@@ -182,20 +183,70 @@
     </div>
     {% endif %}
 
+    <!-- HU-23: localizar contas (nome, banco ou imobiliária) -->
+    {% if contas_situacao|length > 2 or grupos|length > 2 %}
+    <div class="mb-3" style="max-width:420px">
+        <label for="buscaConta" class="form-label small fw-bold mb-1">Localizar conta</label>
+        <input type="search" id="buscaConta" class="form-control form-control-sm"
+               placeholder="Nome da conta, banco ou imobiliária" autocomplete="off"
+               aria-describedby="buscaContaAjuda">
+        <div id="buscaContaAjuda" class="form-text">Filtra a situação por conta e os arquivos a gerar.</div>
+        <div id="buscaContaVazia" class="small text-muted mt-1 d-none" role="status">Nenhuma conta encontrada para esta busca.</div>
+    </div>
+    {% endif %}
+
+    <!-- HU-23: situação por conta na competência (pendências agrupadas) -->
+    {% if contas_situacao %}
+    <div class="card mb-4">
+        <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-1">
+            <strong>Situação por conta em {{ competencia_aviso|date:'m/Y' }}</strong>
+            <span class="small text-muted">{{ contas_situacao|length }} conta{{ contas_situacao|length|pluralize }} com movimento{% if contas_sem_movimento %} · {{ contas_sem_movimento }} sem boletos no mês{% endif %}</span>
+        </div>
+        <ul class="list-group list-group-flush">
+            {% for c in contas_situacao %}
+            <li class="list-group-item conta-busca" id="conta-{{ c.conta.pk }}"
+                data-busca="{{ c.conta.descricao }} {{ c.banco_nome }} {{ c.conta.banco }} {{ c.imobiliaria }}">
+                <div class="d-flex flex-wrap justify-content-between align-items-start gap-2">
+                    <div>
+                        <div class="fw-bold">{{ c.banco_nome }} <span class="text-muted fw-normal small">({{ c.conta.banco }}) · ag. {{ c.conta.agencia }} · c/c {{ c.conta.conta }}</span></div>
+                        <div class="small text-muted">{{ c.conta.descricao }} · {{ c.imobiliaria }}</div>
+                    </div>
+                    <div class="text-end">
+                        {% if c.tipo == 'api' %}<span class="badge bg-info text-dark">Integrada por API</span>
+                        {% else %}<span class="badge bg-secondary text-white">Envio por arquivo</span>{% endif %}
+                        {% if c.concluida %}<span class="badge bg-success text-white">Concluída</span>{% endif %}
+                    </div>
+                </div>
+                <div class="small mt-1"><strong>Etapa:</strong> {{ c.etapa }}</div>
+                {% if c.pendencias %}
+                <ul class="small mb-0 mt-1 ps-3">
+                    {% for p in c.pendencias %}<li>{{ p }}</li>{% endfor %}
+                </ul>
+                {% endif %}
+                {% if c.recusados %}
+                <a href="{% url 'financeiro:listar_remessas' %}?conta={{ c.conta.pk }}" class="small">Ver os arquivos desta conta e os títulos recusados →</a>
+                {% endif %}
+            </li>
+            {% endfor %}
+        </ul>
+    </div>
+    {% endif %}
+
     <!-- Conferência: Arquivos por Instituição -->
-    <div class="d-flex justify-content-between align-items-center mb-2">
-        <h5 class="mb-0">Arquivos por Instituição</h5>
-        <span class="small text-muted">Somente boletos não enviados com vencimento ≥ hoje</span>
+    <div class="d-flex flex-wrap justify-content-between align-items-center mb-2 gap-1">
+        <h5 class="mb-0">Arquivos a gerar por conta</h5>
+        <span class="small text-muted">Somente boletos ainda fora de arquivo, com vencimento a partir de hoje</span>
     </div>
 
     {% if grupos %}
     <div class="row g-3 mb-4">
         {% for g in grupos %}
-        <div class="col-md-6">
+        <div class="col-md-6 conta-busca" data-busca="{{ g.conta.descricao }} {{ g.banco_nome }} {{ g.banco }} {{ g.imobiliaria.nome }}">
             <div class="banco-card h-100">
                 <div class="card-head px-3 py-2 d-flex justify-content-between align-items-center">
                     <div>
-                        <div class="fw-bold">{{ g.banco_nome }}</div>
+                        <div class="fw-bold">{{ g.banco_nome }} <span class="small text-muted fw-normal">(banco {{ g.banco }})</span></div>
+                        <div class="small text-muted">ag. {{ g.conta.agencia }} · c/c {{ g.conta.conta }} · {{ g.conta.descricao }}</div>
                         <div class="small text-muted text-uppercase">{{ g.imobiliaria.nome }} · <span class="badge bg-secondary badge-layout">{{ g.layout }}</span></div>
                     </div>
                     <span class="badge bg-primary rounded-pill">{{ g.quantidade }} boleto{{ g.quantidade|pluralize }}</span>
@@ -207,7 +258,7 @@
                         {% if g.vencimento_proximo %}<div class="small text-danger"><i class="fas fa-triangle-exclamation me-1"></i>{{ g.vencimento_proximo }} com vencimento muito próximo</div>{% endif %}
                     </div>
                     <button class="btn btn-primary btn-gerar-conta" data-conta="{{ g.conta.id }}">
-                        <i class="fas fa-download me-1"></i> Gerar e Baixar
+                        <i class="fas fa-download me-1" aria-hidden="true"></i> Gerar e baixar o arquivo
                     </button>
                 </div>
             </div>
@@ -258,23 +309,24 @@
                         <td class="text-end fw-semibold">R$ {{ arq.valor_total|floatformat:2 }}</td>
                         <td>
                             {% with est=arq.estado_ui %}
-                            {% if est == 'PROCESSADO' %}<span class="badge bg-success text-white">Processado</span>
-                            {% elif est == 'ENVIADO' %}<span class="badge bg-success text-white">Enviado ao Banco</span>
-                            {% elif est == 'BAIXADO' %}<span class="badge bg-primary text-white">Baixado</span>
+                            {% if est == 'PROCESSADO' %}<span class="badge bg-success text-white"><i class="fas fa-check-double me-1" aria-hidden="true"></i>Confirmado pelo banco</span>
+                            {% elif est == 'PARCIAL' %}{% with c=arq.confirmacao %}<span class="badge bg-warning text-dark">Parcialmente confirmado ({{ c.0 }} de {{ c.1 }})</span>{% endwith %}
+                            {% elif est == 'ENVIADO' %}<span class="badge bg-info text-dark">Enviado, aguardando resposta</span>
+                            {% elif est == 'BAIXADO' %}<span class="badge bg-primary text-white">Baixado, não enviado</span>
                             {% elif est == 'ERRO' %}<span class="badge bg-danger text-white">Erro</span>
-                            {% else %}<span class="badge bg-secondary text-white">Gerado</span>
+                            {% else %}<span class="badge bg-secondary text-white">Gerado, não baixado</span>
                             {% endif %}
                             {% endwith %}
                         </td>
-                        <td class="text-end">
-                            <a href="{% url 'financeiro:download_remessa' hid=arq.id|hashid %}" class="btn btn-sm btn-outline-secondary" title="Baixar"><i class="fas fa-download"></i></a>
-                            <a href="{% url 'financeiro:detalhe_remessa' hid=arq.id|hashid %}" class="btn btn-sm btn-outline-secondary" title="Detalhes"><i class="fas fa-eye"></i></a>
+                        <td class="text-end text-nowrap">
+                            <a href="{% url 'financeiro:download_remessa' hid=arq.id|hashid %}" class="btn btn-sm btn-outline-secondary" title="Baixar" aria-label="Baixar o arquivo {{ arq.nome_arquivo }}"><i class="fas fa-download" aria-hidden="true"></i></a>
+                            <a href="{% url 'financeiro:detalhe_remessa' hid=arq.id|hashid %}" class="btn btn-sm btn-outline-secondary" title="Detalhes" aria-label="Detalhes do arquivo {{ arq.nome_arquivo }}"><i class="fas fa-eye" aria-hidden="true"></i></a>
                             {% if arq.estado_ui == 'BAIXADO' %}
-                            <button class="btn btn-sm btn-outline-success btn-marcar-enviada" data-hid="{{ arq.id|hashid }}" title="Marcar como enviada"><i class="fas fa-paper-plane"></i></button>
+                            <button class="btn btn-sm btn-outline-success btn-marcar-enviada" data-hid="{{ arq.id|hashid }}" data-nome="{{ arq.nome_arquivo }}"><i class="fas fa-paper-plane me-1" aria-hidden="true"></i>Marquei como enviado ao banco</button>
                             {% endif %}
                             {% if arq.pode_reenviar %}
-                            <button class="btn btn-sm btn-outline-secondary btn-regenerar" data-hid="{{ arq.id|hashid }}" title="Regenerar arquivo"><i class="fas fa-rotate"></i></button>
-                            <button class="btn btn-sm btn-outline-danger btn-excluir" data-hid="{{ arq.id|hashid }}" title="Excluir remessa"><i class="fas fa-trash"></i></button>
+                            <button class="btn btn-sm btn-outline-secondary btn-regenerar" data-hid="{{ arq.id|hashid }}" title="Regenerar arquivo" aria-label="Regenerar o arquivo {{ arq.nome_arquivo }}"><i class="fas fa-rotate" aria-hidden="true"></i></button>
+                            <button class="btn btn-sm btn-outline-danger btn-excluir" data-hid="{{ arq.id|hashid }}" title="Excluir arquivo" aria-label="Excluir o arquivo {{ arq.nome_arquivo }}"><i class="fas fa-trash" aria-hidden="true"></i></button>
                             {% endif %}
                         </td>
                     </tr>
@@ -360,8 +412,8 @@
                 baixou = true;
             }
             // Resumo persistente: exibido após o reload, sem cortar a leitura
-            let resumo = '<strong>' + data.total_gerados + ' arquivo(s) de remessa gerado(s).</strong>' +
-                ' Baixe, envie ao banco e use <em>Marcar como enviada</em> para liberar o retorno.';
+            let resumo = '<strong>' + data.total_gerados + ' arquivo(s) para enviar ao banco gerado(s) e baixado(s).</strong>' +
+                ' Envie cada arquivo pelo canal do banco e depois clique em <em>Marquei como enviado ao banco</em>.';
             let tipo = 'success';
             if (data.erros && data.erros.length) {
                 tipo = 'warning';
@@ -417,16 +469,34 @@
 
     const URL_RETORNO = "{% url 'financeiro:retorno_painel' %}";
 
+    // HU-23: localizar conta por nome, banco ou imobiliária (só filtra a vista)
+    const busca = document.getElementById('buscaConta');
+    if (busca) {
+        const norm = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+        busca.addEventListener('input', () => {
+            const termo = norm(busca.value.trim());
+            let visiveis = 0;
+            document.querySelectorAll('.conta-busca').forEach(el => {
+                const ok = !termo || norm(el.dataset.busca).includes(termo);
+                el.classList.toggle('d-none', !ok);
+                if (ok) visiveis++;
+            });
+            document.getElementById('buscaContaVazia').classList.toggle('d-none', visiveis > 0);
+        });
+    }
+
     document.querySelectorAll('.btn-marcar-enviada').forEach(btn => {
         btn.addEventListener('click', () => {
+            if (!confirm('Confirmar que o arquivo ' + (btn.dataset.nome || '') + ' já foi enviado ao banco?\n' +
+                         'A marcação fica registrada em seu nome e libera a etapa de resposta do banco.')) return;
             lockBtn(btn, '');
             post(URL_MARCAR_BASE + btn.dataset.hid + '/marcar-enviada/', {}).then(({ ok, data }) => {
                 if (ok && data.sucesso) {
-                    // Próximo passo do ciclo: receber o retorno deste banco
+                    // Próximo passo do ciclo: importar a resposta deste banco
                     flashAposReload(
-                        '<strong>Remessa marcada como enviada ao banco.</strong> ' +
-                        'Quando o banco disponibilizar o arquivo de retorno, processe a baixa: ' +
-                        '<a href="' + URL_RETORNO + window.location.search + '" class="alert-link">Receber Retorno →</a>',
+                        '<strong>Arquivo marcado como enviado ao banco.</strong> ' +
+                        'Quando o banco disponibilizar a resposta (arquivo de retorno), importe-a: ' +
+                        '<a href="' + URL_RETORNO + window.location.search + '" class="alert-link">Resposta do banco →</a>',
                         'success'
                     );
                     window.location.reload();

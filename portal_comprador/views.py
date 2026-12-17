@@ -994,13 +994,10 @@ def _conta_da_segunda_via(parcela):
     conta do contrato, a principal ativa e, por fim, qualquer conta ativa da
     imobiliária. Mesma ordem da 2ª via interna (financeiro).
     """
-    if parcela.conta_bancaria_id:
-        return parcela.conta_bancaria
-    contrato = parcela.contrato
-    conta = contrato.get_conta_bancaria()
+    conta = parcela.conta_efetiva()   # RN-11: parcela → contrato
     if conta:
         return conta
-    return contrato.imobiliaria.contas_bancarias.filter(ativo=True).first()
+    return parcela.contrato.imobiliaria.contas_bancarias.filter(ativo=True).first()
 
 
 def _parcela_segunda_via_do_comprador(comprador, parcela_id):

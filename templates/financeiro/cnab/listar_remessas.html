@@ -1,7 +1,7 @@
 {% extends 'base.html' %}
 {% load static hashid_tags %}
 
-{% block title %}Arquivos de Remessa - CNAB{% endblock %}
+{% block title %}Arquivos para enviar ao banco{% endblock %}
 
 {% block extra_css %}
 <style>
@@ -20,8 +20,8 @@
 <div class="container-fluid py-4">
     <div class="d-flex justify-content-between align-items-center mb-4">
         <div>
-            <h2><i class="fas fa-file-export me-2"></i>Arquivos de Remessa</h2>
-            <p class="text-muted mb-0">CNAB — arquivos de cobrança enviados ao banco</p>
+            <h2><i class="fas fa-file-export me-2" aria-hidden="true"></i>Arquivos para enviar ao banco</h2>
+            <p class="text-muted mb-0">Arquivos de remessa (CNAB) com os boletos a registrar no banco</p>
         </div>
         <div class="d-flex gap-2">
             <a href="{% url 'financeiro:remessa_painel' %}" class="btn btn-success">
@@ -31,7 +31,7 @@
                 {% endif %}
             </a>
             <a href="{% url 'financeiro:gerar_remessa' %}" class="btn btn-primary">
-                <i class="fas fa-plus me-1"></i> Gerar Nova Remessa
+                <i class="fas fa-plus me-1" aria-hidden="true"></i> Gerar arquivo para enviar ao banco
             </a>
         </div>
     </div>
@@ -40,7 +40,7 @@
     <div class="card">
         <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
             <div>
-                <strong>Remessas CNAB</strong>
+                <strong>Arquivos para enviar ao banco</strong>
                 <span class="badge bg-secondary ms-2">{{ arquivos|length }} registro(s)</span>
             </div>
             <div class="d-flex align-items-center gap-2">
@@ -108,7 +108,7 @@ document.addEventListener('DOMContentLoaded', function() {
         document.getElementById('remessasGrid'),
         {
             columnDefs: [
-                { headerName: 'Remessa', field: 'numero_remessa', filter: 'agTextColumnFilter', minWidth: 120,
+                { headerName: 'Nº do arquivo', field: 'numero_remessa', filter: 'agTextColumnFilter', minWidth: 120,
                   cellRenderer: p => `<a href="/financeiro/cnab/remessa/${p.data.hid}/"><strong>${p.value}</strong></a><br><small class="text-muted">${p.data.nome_arquivo}</small>` },
                 { headerName: 'Conta / Imobiliária', field: 'conta', filter: 'agTextColumnFilter', minWidth: 180,
                   cellRenderer: p => `${p.value}<br><small class="text-muted">${p.data.imobiliaria}</small>` },

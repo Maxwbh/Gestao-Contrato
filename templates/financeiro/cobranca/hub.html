@@ -39,15 +39,29 @@
     <div>
       <div class="small text-muted mb-1">Financeiro / <span class="fw-bold text-dark">Cobrança do Mês</span></div>
       <h2 class="h4 fw-bold mb-0"><i class="fas fa-route me-2"></i>Cobrança do Mês</h2>
-      <p class="text-muted small mb-0 mt-1">Gere os boletos, envie a remessa e concilie o retorno — tudo em um fluxo guiado.</p>
+      <p class="text-muted small mb-0 mt-1">Gere os boletos, envie o arquivo ao banco e confira a resposta do banco, em um fluxo guiado.</p>
     </div>
-    {% if not competencia_erro %}
-    <button class="btn btn-primary" id="btnEncadear">
-      <i class="fas fa-bolt me-1"></i> Gerar boletos de {{ filtro_mes|stringformat:'02d' }}/{{ filtro_ano }} e preparar remessa
-      <i class="fas fa-arrow-right ms-1"></i>
-    </button>
-    {% endif %}
   </div>
+
+  {% if not competencia_erro %}
+  <!-- HU-25: ação principal — retoma a etapa pendente da competência -->
+  <div class="card border-primary mb-4" id="continuarCobranca">
+    <div class="card-body d-flex flex-wrap justify-content-between align-items-center gap-3">
+      <div>
+        <div class="small text-muted text-uppercase fw-bold">Próxima tarefa · competência {{ filtro_mes|stringformat:'02d' }}/{{ filtro_ano }}</div>
+        <div class="fw-semibold" role="status">
+          {% if estado.proximo == 4 %}Passo 4{% else %}Passo {{ estado.proximo }}{% endif %}: {{ estado.proxima_tarefa }}
+        </div>
+        {% if estado.contas_exigem_resposta %}
+        <div class="small text-muted mt-1">{{ estado.contas_exigem_resposta }} conta{{ estado.contas_exigem_resposta|pluralize }} por arquivo ainda aguarda{{ estado.contas_exigem_resposta|pluralize:"m" }} a resposta do banco.</div>
+        {% endif %}
+      </div>
+      <a href="{{ proximo_url }}" class="btn btn-primary" id="btnContinuar">
+        Continuar cobrança do mês <i class="fas fa-arrow-right ms-1" aria-hidden="true"></i>
+      </a>
+    </div>
+  </div>
+  {% endif %}
 
   <!-- Filtros compartilhados -->
   <form method="get" class="card card-body mb-4">
@@ -82,7 +96,7 @@
 
   {% if estado.ciclo_concluido %}
   <div class="alert alert-success d-flex align-items-center"><i class="fas fa-check-circle fa-lg me-2"></i>
-    <div><strong>Ciclo de {{ filtro_mes }}/{{ filtro_ano }} concluído</strong> — boletos gerados, remessas enviadas e retornos conciliados.</div>
+    <div><strong>Ciclo de {{ filtro_mes }}/{{ filtro_ano }} concluído</strong> — boletos gerados, arquivos enviados e confirmados pelo banco.</div>
   </div>
   {% endif %}
 
@@ -90,7 +104,7 @@
   <div class="row g-3 mb-4">
     <div class="col-6 col-lg-3"><div class="kpi-card p-3 h-100 d-flex justify-content-between align-items-start"><div><span class="kpi-label">A Gerar</span><div class="kpi-value">{{ estado.a_gerar }}</div><div class="small text-muted">boletos elegíveis</div></div><span class="kpi-ico"><i class="fas fa-bolt"></i></span></div></div>
     <div class="col-6 col-lg-3"><div class="kpi-card p-3 h-100 d-flex justify-content-between align-items-start"><div><span class="kpi-label">A Enviar</span><div class="kpi-value">{{ estado.a_enviar_contas }}</div><div class="small text-muted">contas / arquivos</div></div><span class="kpi-ico"><i class="fas fa-paper-plane"></i></span></div></div>
-    <div class="col-6 col-lg-3"><div class="kpi-card p-3 h-100 d-flex justify-content-between align-items-start"><div><span class="kpi-label">A Conciliar</span><div class="kpi-value">{{ estado.a_conciliar_boletos }}</div><div class="small text-muted">boletos enviados{% if estado.a_conciliar_api %} <span style="color:#a5842e">· +{{ estado.a_conciliar_api }} via API</span>{% endif %}</div></div><span class="kpi-ico"><i class="fas fa-university"></i></span></div></div>
+    <div class="col-6 col-lg-3"><div class="kpi-card p-3 h-100 d-flex justify-content-between align-items-start"><div><span class="kpi-label">A Conciliar</span><div class="kpi-value">{{ estado.a_conciliar_boletos }}</div><div class="small text-muted">boletos aguardando pagamento{% if estado.a_conciliar_api %} <span style="color:#7a5f14">· +{{ estado.a_conciliar_api }} via API</span>{% endif %}</div></div><span class="kpi-ico"><i class="fas fa-university"></i></span></div></div>
     <div class="col-6 col-lg-3"><div class="kpi-card p-3 h-100" style="background:rgba(29, 78, 216,.06);border-color:rgba(29, 78, 216,.3)"><span class="kpi-label" style="color:#1D4ED8">Ciclo Concluído</span><div class="kpi-value" style="color:#1D4ED8">{{ estado.percentual }}%</div><div class="progress mt-2" style="height:6px"><div class="progress-bar" style="width:{{ estado.percentual }}%"></div></div></div></div>
   </div>
 
@@ -110,26 +124,26 @@
       </a>
       <div class="step-line {% if estado.passo1 == 'concluido' %}done{% endif %}"></div>
       {% comment %}Passo 2{% endcomment %}
-      <a href="{% url 'financeiro:remessa_painel' %}{{ q }}&mes={{ filtro_mes }}&ano={{ filtro_ano }}" class="step" title="Abrir Geração de Remessa">
+      <a href="{% url 'financeiro:remessa_painel' %}{{ q }}&mes={{ filtro_mes }}&ano={{ filtro_ano }}" class="step" title="Abrir arquivo para enviar ao banco">
         <div class="step-circle {% if estado.passo2 == 'concluido' %}bg-success text-white{% elif estado.recomendado == 2 %}bg-primary text-white{% else %}bg-light text-muted border{% endif %}"><i class="fas fa-paper-plane"></i></div>
-        <div class="step-title">2. Gerar Remessa</div>
+        <div class="step-title">2. Arquivo para o banco</div>
         {% if estado.passo2 == 'concluido' %}<span class="badge bg-success badge-estado">CONCLUÍDO</span>
         {% elif estado.recomendado == 2 %}<span class="badge bg-warning text-dark badge-estado">EM ANDAMENTO</span>
         {% elif estado.passo2 == 'aguardando' %}<span class="badge bg-light text-dark border badge-estado">AGUARDANDO</span>
         {% else %}<span class="badge bg-secondary badge-estado">PENDENTE</span>{% endif %}
-        <div class="step-count">{{ estado.a_enviar_contas }} contas</div>
+        <div class="step-count">{{ estado.a_enviar_contas }} a gerar{% if estado.remessas_nao_enviadas %} · {{ estado.remessas_nao_enviadas }} a enviar{% endif %}</div>
       </a>
       <div class="step-line {% if estado.passo2 == 'concluido' %}done{% endif %}"></div>
       {% comment %}Passo 3{% endcomment %}
-      <a href="{% url 'financeiro:retorno_painel' %}{{ q }}&mes={{ filtro_mes }}&ano={{ filtro_ano }}" class="step" title="Abrir Recebimento de Retorno">
+      <a href="{% url 'financeiro:retorno_painel' %}{{ q }}&mes={{ filtro_mes }}&ano={{ filtro_ano }}" class="step" title="Abrir resposta do banco">
         <div class="step-circle {% if estado.passo3 == 'concluido' %}bg-success text-white{% elif estado.recomendado == 3 %}bg-primary text-white{% else %}bg-light text-muted border{% endif %}"><i class="fas fa-university"></i></div>
-        <div class="step-title">3. Receber Retorno</div>
+        <div class="step-title">3. Resposta do banco</div>
         {% if estado.passo3 == 'concluido' %}<span class="badge bg-success badge-estado">CONCLUÍDO</span>
         {% elif estado.recomendado == 3 %}<span class="badge bg-warning text-dark badge-estado">EM ANDAMENTO</span>
         {% elif estado.passo3 == 'aguardando' %}<span class="badge bg-light text-dark border badge-estado">AGUARDANDO</span>
         {% else %}<span class="badge bg-secondary badge-estado">PENDENTE</span>{% endif %}
-        <div class="step-count">{{ estado.a_conciliar_boletos }} a conciliar</div>
-        {% if estado.a_conciliar_api %}<div class="step-count-api" title="Cobrança registrada C6/Sicoob — concilia por webhook, sem arquivo de retorno"><i class="fas fa-bolt me-1"></i>{{ estado.a_conciliar_api }} via Boleto-API</div>{% endif %}
+        <div class="step-count">{{ estado.a_conciliar_arquivos }} arquivo{{ estado.a_conciliar_arquivos|pluralize }} sem resposta</div>
+        {% if estado.a_conciliar_api %}<div class="step-count-api" title="Contas integradas por API (C6/Sicoob): confirmação automática, sem arquivo"><i class="fas fa-bolt me-1" aria-hidden="true"></i>{{ estado.a_conciliar_api }} via API (automático)</div>{% endif %}
       </a>
       <div class="step-line {% if estado.passo3 == 'concluido' %}done{% endif %}"></div>
       {% comment %}Passo 4 — fechamento do ciclo (HU-26){% endcomment %}
@@ -160,18 +174,18 @@
     <div class="col-lg-3">
       <div class="card h-100 {% if estado.recomendado == 2 %}border-primary{% endif %}">
         <div class="card-body d-flex flex-column">
-          <h6 class="fw-bold"><i class="fas fa-paper-plane text-primary me-1"></i> Passo 2 — Gerar Remessa</h6>
-          <p class="small text-muted flex-grow-1">Agrupe por banco/layout, gere e baixe os arquivos de remessa e marque como enviados ao banco.</p>
-          <a href="{% url 'financeiro:remessa_painel' %}{{ q }}&mes={{ filtro_mes }}&ano={{ filtro_ano }}" class="btn btn-sm {% if estado.recomendado == 2 %}btn-primary{% else %}btn-outline-primary{% endif %}">Abrir Geração de Remessa</a>
+          <h6 class="fw-bold"><i class="fas fa-paper-plane text-primary me-1" aria-hidden="true"></i> Passo 2 — Arquivo para enviar ao banco</h6>
+          <p class="small text-muted flex-grow-1">Só para contas por arquivo. Gere e baixe um arquivo por conta, envie ao banco e marque como enviado. Contas integradas por API não passam por aqui.</p>
+          <a href="{% url 'financeiro:remessa_painel' %}{{ q }}&mes={{ filtro_mes }}&ano={{ filtro_ano }}" class="btn btn-sm {% if estado.recomendado == 2 %}btn-primary{% else %}btn-outline-primary{% endif %}">Abrir arquivo para enviar ao banco</a>
         </div>
       </div>
     </div>
     <div class="col-lg-3">
       <div class="card h-100 {% if estado.recomendado == 3 %}border-primary{% endif %}">
         <div class="card-body d-flex flex-column">
-          <h6 class="fw-bold"><i class="fas fa-university text-primary me-1"></i> Passo 3 — Receber Retorno</h6>
-          <p class="small text-muted flex-grow-1">Faça o upload do arquivo de retorno (.ret) — a baixa é processada automaticamente.</p>
-          <a href="{% url 'financeiro:retorno_painel' %}{{ q }}&mes={{ filtro_mes }}&ano={{ filtro_ano }}" class="btn btn-sm {% if estado.recomendado == 3 %}btn-primary{% else %}btn-outline-primary{% endif %}">Abrir Recebimento de Retorno</a>
+          <h6 class="fw-bold"><i class="fas fa-university text-primary me-1" aria-hidden="true"></i> Passo 3 — Resposta do banco</h6>
+          <p class="small text-muted flex-grow-1">Só para contas por arquivo. Importe a resposta do banco (arquivo de retorno .ret): o pagamento recebido é registrado automaticamente. O passo conclui quando o banco confirma ou recusa todos os títulos enviados.</p>
+          <a href="{% url 'financeiro:retorno_painel' %}{{ q }}&mes={{ filtro_mes }}&ano={{ filtro_ano }}" class="btn btn-sm {% if estado.recomendado == 3 %}btn-primary{% else %}btn-outline-primary{% endif %}">Abrir resposta do banco</a>
         </div>
       </div>
     </div>
@@ -179,64 +193,55 @@
       <div class="card h-100">
         <div class="card-body d-flex flex-column">
           <h6 class="fw-bold"><i class="fas fa-heart-pulse text-primary me-1"></i> Passo 4 — Conciliar &amp; Fechar</h6>
-          <p class="small text-muted flex-grow-1">Confira o que entrou (CNAB/PIX/OFX/manual), o aging do que falta e reinclua rejeitados.</p>
+          <p class="small text-muted flex-grow-1">Confira os pagamentos recebidos (arquivo, Pix, extrato ou manual), o tempo de atraso do que falta e reinclua os recusados.</p>
           <a href="{% url 'financeiro:painel_conciliacao_saude' %}{{ q }}&mes={{ filtro_mes }}&ano={{ filtro_ano }}" class="btn btn-sm btn-outline-primary">Abrir Conciliação &amp; Saúde</a>
         </div>
       </div>
     </div>
   </div>
+
+  <!-- HU-25: progresso por conta (etapa e pendências; API x arquivo) -->
+  <div class="card mt-4" id="progressoContas">
+    <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-1">
+      <strong>Progresso por conta em {{ filtro_mes|stringformat:'02d' }}/{{ filtro_ano }}</strong>
+      <span class="small text-muted">Contas integradas por API têm confirmação automática; só as contas por arquivo passam pelos passos 2 e 3.</span>
+    </div>
+    {% if estado.contas %}
+    <ul class="list-group list-group-flush">
+      {% for c in estado.contas %}
+      <li class="list-group-item">
+        <div class="d-flex flex-wrap justify-content-between align-items-start gap-2">
+          <div>
+            <div class="fw-bold">{{ c.banco_nome }} <span class="small text-muted fw-normal">· {{ c.conta.descricao }}</span></div>
+            <div class="small text-muted">{{ c.imobiliaria }} · {{ c.boletos_mes }} boleto{{ c.boletos_mes|pluralize }} no mês{% if c.pagos %}, {{ c.pagos }} pago{{ c.pagos|pluralize }}{% endif %}</div>
+          </div>
+          <div class="text-end">
+            {% if c.tipo == 'api' %}<span class="badge bg-info text-dark">Integrada por API</span>
+            {% else %}<span class="badge bg-secondary text-white">Envio por arquivo</span>{% endif %}
+            {% if c.concluida %}<span class="badge bg-success text-white">Concluída</span>{% endif %}
+          </div>
+        </div>
+        <div class="small mt-1">
+          <strong>Etapa:</strong>
+          {% if c.passo == 2 %}<a href="{% url 'financeiro:remessa_painel' %}?imobiliaria={{ c.conta.imobiliaria_id }}&mes={{ filtro_mes }}&ano={{ filtro_ano }}#conta-{{ c.conta.pk }}">{{ c.etapa }}</a>
+          {% elif c.passo == 3 %}<a href="{% url 'financeiro:retorno_painel' %}?imobiliaria={{ c.conta.imobiliaria_id }}&mes={{ filtro_mes }}&ano={{ filtro_ano }}">{{ c.etapa }}</a>
+          {% else %}{{ c.etapa }}{% endif %}
+        </div>
+        {% if c.pendencias %}
+        <ul class="small mb-0 mt-1 ps-3">{% for p in c.pendencias %}<li>{{ p }}</li>{% endfor %}</ul>
+        {% endif %}
+      </li>
+      {% endfor %}
+    </ul>
+    {% else %}
+    <div class="card-body small text-muted">Nenhuma conta com boletos nesta competência.</div>
+    {% endif %}
+    {% if estado.contas_sem_movimento %}
+    <div class="card-footer small text-muted">{{ estado.contas_sem_movimento }} outra{{ estado.contas_sem_movimento|pluralize }} conta{{ estado.contas_sem_movimento|pluralize }} sem boletos nesta competência.</div>
+    {% endif %}
+  </div>
   {% endwith %}
   {% endif %}
 </div>
 
-{% if not competencia_erro %}
-<script>
-(function () {
-  const CSRF = '{{ csrf_token }}';
-  const URL_GERAR = "{% url 'financeiro:boletos_painel_gerar' %}";
-  const URL_REMESSA = "{% url 'financeiro:remessa_painel' %}";
-  const imob = "{{ filtro_imobiliaria|escapejs }}";
-  // D08: a competência do hub vale também para o botão encadeado.
-  const MES = "{{ filtro_mes|escapejs }}";
-  const ANO = "{{ filtro_ano|escapejs }}";
-  const btn = document.getElementById('btnEncadear');
-
-  function notify(msg, type) { if (window.showToast) window.showToast(msg, type || 'info'); else if (type==='error') alert(msg); }
-
-  btn.addEventListener('click', async () => {
-    const body = { escopo: imob ? 'imobiliaria' : 'todos', quantidade: 1, tipo: 'folha',
-                   incluir_intermediarias: true, mes: MES, ano: ANO };
-    if (imob) body.imobiliaria_id = imob;
-    btn.disabled = true;
-    const original = btn.innerHTML;
-    btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Verificando API...';
-    try {
-      if (window.GestaoContratos && GestaoContratos.BrcobrancaQueue) {
-        await GestaoContratos.BrcobrancaQueue.prepararApi(btn);
-      }
-      btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Gerando boletos...';
-      const r = await fetch(URL_GERAR, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-CSRFToken': CSRF }, body: JSON.stringify(body) });
-      const data = await r.json();
-      if (!data.sucesso) { btn.disabled = false; btn.innerHTML = original; notify(data.erro || 'Falha na geração.', 'error'); return; }
-      // Limite da operadora atingido: NÃO avança à remessa — ainda há boletos por gerar
-      if (data.rate_limit_abort) {
-        btn.disabled = false; btn.innerHTML = original;
-        notify(`${data.total_gerados} boleto(s) gerado(s). Limite da operadora atingido — aguarde alguns instantes e clique novamente para gerar o restante.`, 'warning');
-        return;
-      }
-      let msg = `${data.total_gerados} boleto(s) gerado(s)`;
-      if (data.total_bloqueados) msg += ` · ${data.total_bloqueados} bloqueado(s)`;
-      if (data.total_erros) msg += ` · ${data.total_erros} erro(s)`;
-      notify(msg, data.total_erros ? 'warning' : 'success');
-      // Avança ao Passo 2 (remessa) preservando filtros
-      const qs = new URLSearchParams({ imobiliaria: imob, mes: MES, ano: ANO });
-      setTimeout(() => { window.location.href = `${URL_REMESSA}?${qs}`; }, 1200);
-    } catch (e) {
-      btn.disabled = false; btn.innerHTML = original;
-      notify((e && e.message) || 'Serviço de boletos indisponível. Tente novamente.', 'error');
-    }
-  });
-})();
-</script>
-{% endif %}
 {% endblock %}

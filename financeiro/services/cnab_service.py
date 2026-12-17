@@ -67,6 +67,48 @@ OCORRENCIAS_CNAB = {
 }
 
 
+# Decisão 5 (UX 2): banco informado no cabeçalho do arquivo de retorno.
+# Posições (1-based) do código do banco no registro header, as mesmas que o
+# BRCobrança usa para escolher a classe do banco (Retorno::Cnab400::Base e
+# Retorno::Cnab240::Base, `codigo_banco_do_arquivo`; Brcobranca.detectar_banco):
+#   CNAB 400 → posições 77 a 79; CNAB 240 → posições 1 a 3.
+# Códigos que o BRCobrança trata como o mesmo banco (Santander: 033 e 353).
+BANCOS_EQUIVALENTES_RETORNO = {'353': '033'}
+
+
+def codigo_banco_do_cabecalho(primeira_linha: str, layout: str) -> str | None:
+    """Código do banco no header do retorno, ou None se não for identificável."""
+    linha = primeira_linha or ''
+    codigo = linha[0:3] if layout == 'CNAB_240' else linha[76:79]
+    # '000' não é código de banco (campo zerado): trata como não identificado.
+    if not re.fullmatch(r'\d{3}', codigo or '') or codigo == '000':
+        return None
+    return codigo
+
+
+def _mesmo_banco(cod_a: str, cod_b: str) -> bool:
+    def norm(c):
+        c = (c or '').strip()
+        return BANCOS_EQUIVALENTES_RETORNO.get(c, c)
+    return norm(cod_a) == norm(cod_b)
+
+
+def mensagem_banco_divergente(codigo_arquivo: str, codigo_conta: str) -> str:
+    from . import bancos as _bancos
+
+    def rotulo(c):
+        nome = _bancos.nome(c)
+        return f'{c} — {nome}' if nome and nome != c else (c or '(vazio)')
+    return (f'Este arquivo é do banco {rotulo(codigo_arquivo)}, mas a conta selecionada é do banco '
+            f'{rotulo(codigo_conta)}. Nenhum registro foi processado.')
+
+
+MSG_BANCO_NAO_IDENTIFICADO = (
+    'Não foi possível identificar o banco no cabeçalho do arquivo. '
+    'Confira se o arquivo é mesmo da conta selecionada.'
+)
+
+
 class CNABService:
     """
     Servico para geracao de arquivos de remessa e processamento de retorno.
@@ -992,18 +1034,23 @@ class CNABService:
         Não existe parsing local — todo processamento é delegado à API.
         """
         from financeiro.models import ItemRetorno, StatusArquivoRetorno
+        from .retorno_situacao import normalizar_motivos
 
         try:
             arquivo_retorno.arquivo.seek(0)
             conteudo = arquivo_retorno.arquivo.read()
 
-            # Detectar layout pelo comprimento da primeira linha
+            # Detectar layout pelo comprimento da primeira linha. Só o fim de
+            # linha é removido: o header CNAB 240 termina em brancos (posições
+            # 232 a 240) e as posições do código do banco não podem se deslocar.
             try:
-                primeira_linha = conteudo.decode('latin-1').split('\n')[0].strip()
+                primeira_linha = conteudo.decode('latin-1').split('\n')[0].rstrip('\r')
             except Exception:
-                primeira_linha = conteudo.split(b'\n')[0].decode('latin-1', errors='replace').strip()
+                primeira_linha = conteudo.split(b'\n')[0].decode('latin-1', errors='replace').rstrip('\r')
 
-            layout_detectado = 'CNAB_240' if len(primeira_linha) == 240 else 'CNAB_400'
+            layout_detectado = (
+                'CNAB_240' if 240 in (len(primeira_linha), len(primeira_linha.strip())) else 'CNAB_400'
+            )
             formato_api = 'cnab240' if layout_detectado == 'CNAB_240' else 'cnab400'
 
             conta = arquivo_retorno.conta_bancaria
@@ -1012,6 +1059,23 @@ class CNABService:
 
             from . import bancos as _bancos
             _cod = getattr(conta, 'banco', '') or ''
+
+            # Decisão 5: arquivo de outro banco é recusado antes de qualquer registro.
+            aviso = ''
+            banco_arquivo = codigo_banco_do_cabecalho(primeira_linha, layout_detectado)
+            if banco_arquivo is None:
+                aviso = MSG_BANCO_NAO_IDENTIFICADO
+                logger.warning(
+                    "[Retorno] banco não identificado no cabeçalho — arquivo pk=%s conta=%s",
+                    arquivo_retorno.pk, descricao_conta,
+                )
+            elif not _mesmo_banco(banco_arquivo, _cod):
+                msg = mensagem_banco_divergente(banco_arquivo, _cod)
+                arquivo_retorno.status = StatusArquivoRetorno.ERRO
+                arquivo_retorno.erro_mensagem = msg
+                arquivo_retorno.save()
+                return {'sucesso': False, 'erro': msg}
+
             _lidos = _bancos.layouts_retorno(_cod)
             if not banco or layout_detectado not in _lidos:
                 if not banco:
@@ -1090,9 +1154,6 @@ class CNABService:
             arquivo_retorno.layout = layout_detectado
 
             total_registros = 0
-            registros_processados = 0
-            registros_erro = 0
-            valor_total_pago = Decimal('0.00')
 
             indice_nn = self._indice_nosso_numero(conta)
             # Um arquivo pode trazer várias ocorrências do mesmo título (ex.: entrada
@@ -1134,6 +1195,9 @@ class CNABService:
                         descricao = ''
                         if codigo_ocorrencia in OCORRENCIAS_CNAB:
                             tipo_ocorrencia, descricao = OCORRENCIAS_CNAB[codigo_ocorrencia]
+                        # Decisão 8: o BRCobrança entrega o motivo só em `motivo_ocorrencia`
+                        # (lista de códigos; ver docs/integracao/brcobranca-retorno.md).
+                        motivo_ocorrencia = normalizar_motivos(reg.get('motivo_ocorrencia'))
 
                         parcela, candidatas = self._identificar_parcela(
                             nosso_numero, conta, indice=indice_nn, registro=reg,
@@ -1151,6 +1215,18 @@ class CNABService:
                         )
                         if ordem < len(existentes):
                             item = existentes[ordem]
+                            if item.processado or item.aguardando_conciliacao:
+                                # Já aplicado (não gera baixa nova) ou aguardando a
+                                # escolha manual do boleto (D16): nada a refazer.
+                                continue
+                            # Falhou no processamento anterior: refaz com a
+                            # identificação atual do boleto.
+                            item.parcela = parcela
+                            item.erro_processamento = ''
+                            item.motivo_ocorrencia = motivo_ocorrencia
+                            item.save(update_fields=[
+                                'parcela', 'erro_processamento', 'motivo_ocorrencia', 'atualizado_em',
+                            ])
                         else:
                             item = ItemRetorno.objects.create(
                                 arquivo_retorno=arquivo_retorno,
@@ -1159,17 +1235,13 @@ class CNABService:
                                 parcela=parcela,
                                 codigo_ocorrencia=codigo_ocorrencia,
                                 descricao_ocorrencia=descricao,
+                                motivo_ocorrencia=motivo_ocorrencia,
                                 tipo_ocorrencia=tipo_ocorrencia,
                                 valor_titulo=valor_titulo,
                                 valor_pago=valor_pago if valor_pago > 0 else None,
                                 data_ocorrencia=data_ocorrencia,
                                 data_credito=data_credito,
                             )
-                        if ordem < len(existentes):
-                            registros_processados += (1 if item.processado else 0)
-                            registros_erro += (1 if item.aguardando_conciliacao else 0)
-                            continue
-
                         if candidatas:
                             # D16: nosso número ambíguo — nada é baixado; o item
                             # aguarda o operador escolher o boleto.
@@ -1181,36 +1253,19 @@ class CNABService:
                                 'aguardando_conciliacao', 'erro_processamento', 'atualizado_em',
                             ])
                             item.parcelas_candidatas.set(candidatas)
-                            registros_erro += 1
                             continue
 
-                        if item.processar_baixa():
-                            registros_processados += 1
-                            if tipo_ocorrencia == 'LIQUIDACAO':
-                                valor_total_pago += valor_pago or valor_titulo
-                        else:
-                            if item.erro_processamento:
-                                registros_erro += 1
+                        item.processar_baixa()
 
                     except Exception as e:
-                        registros_erro += 1
                         logger.exception("[Retorno] Erro ao processar registro: %s", e)
 
-                arquivo_retorno.total_registros = total_registros
-                arquivo_retorno.registros_processados = registros_processados
-                arquivo_retorno.registros_erro = registros_erro
-                arquivo_retorno.valor_total_pago = valor_total_pago
                 arquivo_retorno.data_processamento = timezone.now()
                 arquivo_retorno.processado_por = user
-
-                if registros_erro == 0:
-                    arquivo_retorno.status = StatusArquivoRetorno.PROCESSADO
-                elif registros_processados > 0:
-                    arquivo_retorno.status = StatusArquivoRetorno.PROCESSADO_PARCIAL
-                else:
-                    arquivo_retorno.status = StatusArquivoRetorno.ERRO
-
-                arquivo_retorno.save()
+                totais = atualizar_totais_retorno(arquivo_retorno, total_registros=total_registros)
+                registros_processados = totais['registros_processados']
+                registros_erro = totais['registros_erro']
+                valor_total_pago = totais['valor_total_pago']
 
             logger.info(
                 "[Retorno] %d/%d registros processados, R$ %.2f pagos",
@@ -1223,6 +1278,7 @@ class CNABService:
                 'registros_processados': registros_processados,
                 'registros_erro': registros_erro,
                 'valor_total_pago': valor_total_pago,
+                'aviso': aviso,
             }
 
         except Exception as e:
@@ -1688,6 +1744,44 @@ class CNABService:
 # D16 — conciliação manual de registro de retorno com nosso número ambíguo
 # ---------------------------------------------------------------------------
 
+def atualizar_totais_retorno(arquivo, *, total_registros=None) -> dict:
+    """
+    Recalcula, pelos registros gravados, os totais e o status do arquivo de
+    retorno com a mesma contagem do painel e da lista (retorno_situacao).
+
+    - processados: ocorrências aplicadas aos boletos;
+    - erro: registros não aplicados (boleto não encontrado, falha, aguardando
+      escolha do boleto) e registros do arquivo que nem viraram item;
+    - registros já aplicados antes (repetidos ou anteriores à situação do
+      boleto) não contam como erro;
+    - status: PROCESSADO sem erro, PROCESSADO_PARCIAL com erro e algo
+      processado, ERRO sem nada processado.
+    """
+    from financeiro.models import StatusArquivoRetorno
+    from .retorno_situacao import contar_situacoes
+
+    c = contar_situacoes(arquivo.itens.all())
+    if total_registros is not None:
+        arquivo.total_registros = total_registros
+    arquivo.registros_processados = c['aplicados']
+    registros_sem_item = max(0, arquivo.total_registros - c['total'])
+    arquivo.registros_erro = c['erros'] + registros_sem_item
+    arquivo.valor_total_pago = c['valor_recebido']
+    if arquivo.registros_erro == 0:
+        arquivo.status = StatusArquivoRetorno.PROCESSADO
+    elif arquivo.registros_processados > 0:
+        arquivo.status = StatusArquivoRetorno.PROCESSADO_PARCIAL
+    else:
+        arquivo.status = StatusArquivoRetorno.ERRO
+    arquivo.save()
+    return {
+        'registros_processados': arquivo.registros_processados,
+        'registros_erro': arquivo.registros_erro,
+        'valor_total_pago': arquivo.valor_total_pago,
+        'status': arquivo.status,
+    }
+
+
 class ConciliacaoRetornoErro(Exception):
     """A escolha manual do boleto não pôde ser aplicada (nada foi gravado)."""
 
@@ -1736,17 +1830,7 @@ def conciliar_item_retorno_manual(*, item_id: int, parcela_id: int, usuario, ip=
                 f'Não foi possível aplicar a ocorrência ao boleto escolhido: '
                 f'{item.erro_processamento or "erro desconhecido"}. Nada foi alterado.')
 
-        arquivo.registros_processados += 1
-        arquivo.registros_erro = max(0, arquivo.registros_erro - 1)
-        if item.tipo_ocorrencia == 'LIQUIDACAO':
-            arquivo.valor_total_pago += item.valor_pago or item.valor_titulo or Decimal('0.00')
-        if arquivo.registros_erro == 0:
-            arquivo.status = StatusArquivoRetorno.PROCESSADO
-        elif arquivo.status == StatusArquivoRetorno.ERRO:
-            arquivo.status = StatusArquivoRetorno.PROCESSADO_PARCIAL
-        arquivo.save(update_fields=[
-            'registros_processados', 'registros_erro', 'valor_total_pago', 'status', 'atualizado_em',
-        ])
+        atualizar_totais_retorno(arquivo)
 
         contrato = parcela.contrato
         LogAuditoria.objects.create(

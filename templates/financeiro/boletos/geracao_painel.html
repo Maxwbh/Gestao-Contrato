@@ -32,10 +32,10 @@
         </div>
         <div class="d-flex gap-2">
             <a href="{% url 'financeiro:remessa_painel' %}?imobiliaria={{ filtro_imobiliaria|default:''|urlencode }}&mes={{ filtro_mes|urlencode }}&ano={{ filtro_ano|urlencode }}" class="btn btn-outline-secondary">
-                <i class="fas fa-paper-plane me-1"></i> Gerar Remessa
+                <i class="fas fa-paper-plane me-1" aria-hidden="true"></i> Arquivo para enviar ao banco
             </a>
             <button class="btn btn-primary" id="btnAbrirModal" {% if not kpis.a_gerar and not kpis.intermediarias %}disabled{% endif %}>
-                <i class="fas fa-bolt me-1"></i> Gerar Boletos
+                <i class="fas fa-bolt me-1" aria-hidden="true"></i> Revisar e gerar boletos do mês
             </button>
         </div>
     </div>
@@ -60,11 +60,16 @@
                 <label class="form-label small fw-bold text-muted">ANO</label>
                 <input type="number" name="ano" value="{{ filtro_ano }}" class="form-control form-control-sm">
             </div>
-            <div style="width:160px">
-                <label class="form-label small fw-bold text-muted">QTDE. POR CONTRATO</label>
-                <input type="number" name="quantidade" min="1" value="{{ filtro_quantidade }}" class="form-control form-control-sm">
-            </div>
-            <button type="submit" class="btn btn-sm btn-outline-secondary"><i class="fas fa-filter me-1"></i>Filtrar</button>
+            <button type="submit" class="btn btn-sm btn-outline-secondary"><i class="fas fa-filter me-1" aria-hidden="true"></i>Filtrar</button>
+            <!-- HU-24: opções fora da rotina mensal ficam recolhidas -->
+            <details class="w-100" {% if filtro_quantidade != 1 %}open{% endif %}>
+                <summary class="small fw-bold text-muted">Opções avançadas</summary>
+                <div class="mt-2" style="max-width:220px">
+                    <label for="filtroQuantidade" class="form-label small fw-bold text-muted">Boletos por contrato</label>
+                    <input type="number" id="filtroQuantidade" name="quantidade" min="1" value="{{ filtro_quantidade }}" class="form-control form-control-sm" inputmode="numeric" aria-describedby="filtroQuantidadeAjuda">
+                    <div id="filtroQuantidadeAjuda" class="form-text">1 = só a parcela do mês. Mais de 1 adianta as próximas.</div>
+                </div>
+            </details>
         </div>
     </form>
 
@@ -114,7 +119,7 @@
             <strong>Cobrança registrada via Boleto-API:</strong>
             {% for cb in contas_boleto_api %}{{ cb.get_banco_display }} ({{ cb.imobiliaria.nome }}){% if not forloop.last %}, {% endif %}{% endfor %}.
             Boletos dessas contas são registrados online no banco no momento da geração e
-            <strong>não passam pelo Passo 2 (remessa CNAB)</strong> — a baixa chega automaticamente por evento do banco.
+            <strong>não passam pelo Passo 2 (arquivo para enviar ao banco)</strong>: a confirmação e o pagamento recebido chegam automaticamente do banco.
         </div>
     </div>
     {% endif %}
@@ -188,12 +193,12 @@
 </div>
 
 <!-- Modal: Configurar Geração de Lote -->
-<div class="modal fade" id="modalGerar" tabindex="-1">
+<div class="modal fade" id="modalGerar" tabindex="-1" aria-labelledby="modalGerarTitulo">
     <div class="modal-dialog">
         <div class="modal-content">
             <div class="modal-header">
-                <h5 class="modal-title fs-6"><i class="fas fa-bolt me-2 text-primary"></i>Configurar Geração de Lote</h5>
-                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                <h5 class="modal-title fs-6" id="modalGerarTitulo"><i class="fas fa-bolt me-2 text-primary" aria-hidden="true"></i>Revisar o lote antes de gerar</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fechar"></button>
             </div>
             <div class="modal-body">
                 <div id="resultadoGerar" class="d-none">
@@ -223,32 +228,79 @@
                 </div>
 
                 <div id="formGerar">
-                    <div class="mb-3">
-                        <label class="form-label fw-semibold">Quantidade de boletos por contrato</label>
-                        <input type="number" id="gQuantidade" min="1" value="{{ filtro_quantidade }}" class="form-control">
-                        <div class="form-text">Gerar só a do mês (1) ou adiantar as próximas X.</div>
-                    </div>
-                    <div class="mb-3">
-                        <label class="form-label fw-semibold">Tipo de Boleto</label>
-                        <select id="gTipo" class="form-select">
-                            <option value="folha">Folha (A4)</option>
-                            <option value="carne">Carnê (consolidado por contrato)</option>
+                    <!-- HU-24: imobiliária, competência e conta em destaque -->
+                    <dl class="row small mb-2">
+                        <dt class="col-5 text-muted">Imobiliária</dt><dd class="col-7 mb-1 fw-semibold" id="pvImobiliaria">—</dd>
+                        <dt class="col-5 text-muted">Competência</dt><dd class="col-7 mb-1 fw-semibold">{{ filtro_mes|stringformat:'02d' }}/{{ filtro_ano }}</dd>
+                    </dl>
+
+                    <!-- RN-11 / bug 27: cada parcela usa a sua conta (parcela → contrato) -->
+                    <div class="mb-2">
+                        <label class="form-label small fw-semibold mb-1" for="gConta">Conta bancária</label>
+                        <select id="gConta" class="form-select form-select-sm" aria-describedby="gContaAjuda">
+                            <option value="">Todas: cada parcela na sua conta</option>
+                            {% for cb in contas_geracao %}
+                            <option value="{{ cb.pk }}">{{ cb.banco_nome }} · ag. {{ cb.agencia }} · c/c {{ cb.conta }}{% if cb.descricao %} ({{ cb.descricao }}){% endif %}{% if contas_geracao|length > 1 and not filtro_imobiliaria %} · {{ cb.imobiliaria.nome }}{% endif %}</option>
+                            {% endfor %}
                         </select>
+                        <div class="form-text" id="gContaAjuda">Cada parcela é gerada na conta dela ou, se não tiver, na conta do contrato. Escolha uma conta para gerar só as parcelas dessa conta.</div>
                     </div>
-                    <div class="form-check form-switch">
-                        <input class="form-check-input" type="checkbox" id="gIntermediarias" checked>
-                        <label class="form-check-label" for="gIntermediarias">Incluir Intermediárias (prestações de reforço/anuais)</label>
+                    <div class="small mb-2">
+                        <div class="text-muted">Boletos por conta</div>
+                        <div id="pvContas">—</div>
                     </div>
+
+                    <div id="previaCarregando" class="small text-muted" role="status">
+                        <span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span> Calculando a prévia no servidor…
+                    </div>
+                    <div id="previaErro" class="alert alert-danger small d-none" role="alert"></div>
+                    <div id="previaDiferenca" class="alert alert-warning small d-none" role="alert" tabindex="-1"></div>
+
+                    <div id="previaConteudo" class="d-none" aria-live="polite">
+                        <div class="d-flex justify-content-between align-items-baseline border-top pt-2">
+                            <span>Boletos que serão gerados</span><strong class="fs-5" id="pvTotal">0</strong>
+                        </div>
+                        <div class="small text-muted text-end" id="pvComposicao"></div>
+                        <div class="d-flex justify-content-between align-items-baseline">
+                            <span>Valor total</span><strong id="pvValor">R$ 0,00</strong>
+                        </div>
+                        <div class="mt-2 small">
+                            <div class="fw-semibold" id="pvUniverso"></div>
+                            <ul class="mb-0 ps-3" id="pvExclusoes"></ul>
+                        </div>
+                    </div>
+
+                    <details class="mt-3" id="opcoesAvancadas">
+                        <summary class="small fw-semibold">Opções avançadas: boletos por contrato, carnê e intermediárias</summary>
+                        <div class="mt-2">
+                            <div class="mb-3">
+                                <label class="form-label fw-semibold" for="gQuantidade">Boletos por contrato</label>
+                                <input type="number" id="gQuantidade" min="1" value="{{ filtro_quantidade }}" class="form-control" inputmode="numeric" aria-describedby="gQuantidadeAjuda">
+                                <div class="form-text" id="gQuantidadeAjuda">1 = só a parcela do mês. Mais de 1 adianta as próximas.</div>
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label fw-semibold" for="gTipo">Formato</label>
+                                <select id="gTipo" class="form-select">
+                                    <option value="folha">Folha (A4)</option>
+                                    <option value="carne">Carnê (consolidado por contrato)</option>
+                                </select>
+                            </div>
+                            <div class="form-check form-switch">
+                                <input class="form-check-input" type="checkbox" id="gIntermediarias" checked>
+                                <label class="form-check-label" for="gIntermediarias">Incluir intermediárias (prestações de reforço/anuais)</label>
+                            </div>
+                        </div>
+                    </details>
                 </div>
             </div>
             <div class="modal-footer">
                 <button type="button" class="btn btn-secondary btn-sm" id="btnCancelarGerar" data-bs-dismiss="modal">Cancelar</button>
-                <button type="button" class="btn btn-primary btn-sm" id="btnConfirmarGerar">
-                    <i class="fas fa-check me-1"></i> Confirmar Geração
+                <button type="button" class="btn btn-primary btn-sm" id="btnConfirmarGerar" disabled>
+                    Calculando…
                 </button>
                 <!-- Mostrados só após a geração concluir -->
                 <a href="{% url 'financeiro:remessa_painel' %}?imobiliaria={{ filtro_imobiliaria|default:''|urlencode }}&mes={{ filtro_mes|urlencode }}&ano={{ filtro_ano|urlencode }}" class="btn btn-outline-primary btn-sm d-none" id="btnIrRemessa">
-                    <i class="fas fa-paper-plane me-1"></i> Gerar Remessa
+                    <i class="fas fa-paper-plane me-1" aria-hidden="true"></i> Arquivo para enviar ao banco
                 </a>
                 <button type="button" class="btn btn-success btn-sm d-none" id="btnConcluirGerar" data-bs-dismiss="modal">
                     <i class="fas fa-check me-1"></i> Concluir
@@ -283,27 +335,128 @@
     let escopoAtual = 'todos';
     let extraAtual = {};
 
-    // Estima quantos boletos a operação vai gerar (para o tempo previsto).
-    function estimarQtdBoletos(escopo, extra, incluirInter) {
-        let eleg = 0, inter = 0;
-        if (escopo === 'todos') {
-            eleg = TOTAL_A_GERAR; inter = TOTAL_INTERM;
-        } else if (escopo === 'imobiliaria') {
-            document.querySelectorAll(`.ctr-row[data-imob="${extra.imobiliaria_id}"]`).forEach(tr => {
-                eleg += parseInt(tr.dataset.elegiveis, 10) || 0;
-                inter += parseInt(tr.dataset.intermediarias, 10) || 0;
-            });
-        } else if (escopo === 'contratos') {
-            (extra.contrato_ids || []).forEach(id => {
-                const tr = document.querySelector(`.ctr-row[data-contrato="${id}"]`);
-                if (tr) {
-                    eleg += parseInt(tr.dataset.elegiveis, 10) || 0;
-                    inter += parseInt(tr.dataset.intermediarias, 10) || 0;
-                }
-            });
-        }
-        return eleg + (incluirInter ? inter : 0);
+    // HU-24: prévia calculada no servidor (mesma seleção da geração). O
+    // navegador só exibe; a confirmação devolve a prévia para revalidação.
+    let previaAtual = null;
+    const URL_REAJUSTES = "{% url 'financeiro:reajustes_pendentes' %}";
+    const brl = v => Number(v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+    function esc(s) {
+        return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
     }
+    const plural = (n, um, varios) => n + ' ' + (n === 1 ? um : varios);
+
+    function corpoBase() {
+        const body = Object.assign({
+            escopo: escopoAtual,
+            quantidade: parseInt(document.getElementById('gQuantidade').value, 10) || 1,
+            tipo: document.getElementById('gTipo').value,
+            incluir_intermediarias: document.getElementById('gIntermediarias').checked,
+        }, extraAtual);
+        const conta = document.getElementById('gConta');
+        if (conta && conta.value && escopoAtual !== 'parcela' && escopoAtual !== 'intermediaria') {
+            body.conta_id = conta.value;
+        }
+        if (FILTRO_MES && FILTRO_ANO) { body.mes = FILTRO_MES; body.ano = FILTRO_ANO; }
+        return body;
+    }
+
+    // Botão: total e, por conta, a contagem e o valor (RN-11 / bug 27)
+    function rotuloConfirmar(pv) {
+        const btn = document.getElementById('btnConfirmarGerar');
+        const n = pv ? pv.total_boletos : 0;
+        btn.disabled = !n;
+        if (!n) { btn.innerHTML = 'Nenhum boleto a gerar'; return; }
+        const contas = pv.contas || [];
+        let txt = 'Gerar ' + plural(n, 'boleto', 'boletos') + ' · ' + brl(pv.valor_total);
+        if (contas.length > 1) {
+            txt = 'Gerar ' + plural(n, 'boleto', 'boletos') + ' em ' + contas.length + ' contas (' +
+                contas.map(c => c.boletos + ' · ' + brl(c.valor)).join('; ') + ')';
+        } else if (contas.length === 1) {
+            txt += ' na conta ' + contas[0].conta;
+        }
+        btn.innerHTML = '<i class="fas fa-bolt me-1" aria-hidden="true"></i> ' + esc(txt);
+    }
+
+    function renderPrevia(pv) {
+        previaAtual = pv;
+        document.getElementById('previaCarregando').classList.add('d-none');
+        document.getElementById('previaConteudo').classList.remove('d-none');
+        document.getElementById('pvTotal').textContent = pv.total_boletos;
+        const comp = [];
+        if (pv.normais) comp.push(plural(pv.normais, 'parcela', 'parcelas'));
+        if (pv.intermediarias) comp.push(plural(pv.intermediarias, 'intermediária', 'intermediárias'));
+        document.getElementById('pvComposicao').textContent = comp.join(' + ');
+        document.getElementById('pvValor').textContent = brl(pv.valor_total);
+
+        const ex = pv.exclusoes || {};
+        document.getElementById('pvUniverso').textContent =
+            'De ' + plural(ex.parcelas_no_mes || 0, 'parcela', 'parcelas') + ' com vencimento em ' + pv.competencia + ', ficam de fora:';
+        const linhas = [];
+        if (ex.ja_geradas) linhas.push(esc(plural(ex.ja_geradas, 'já tem boleto', 'já têm boleto')));
+        if (ex.pagas) linhas.push(esc(plural(ex.pagas, 'já está paga', 'já estão pagas')));
+        if (ex.bloqueadas) linhas.push(esc(plural(ex.bloqueadas, 'bloqueada', 'bloqueadas')) +
+            ' por reajuste pendente (<a href="' + URL_REAJUSTES + '">ver reajustes</a>)');
+        if (ex.sem_conta) linhas.push(esc(plural(ex.sem_conta, 'boleto', 'boletos')) +
+            ' sem conta bancária na parcela nem no contrato (não serão gerados)');
+        if (ex.conta_inativa) linhas.push(esc(plural(ex.conta_inativa, 'boleto', 'boletos')) +
+            ' com conta bancária desativada na parcela ou no contrato (não serão gerados; reative a conta ou troque a conta do contrato)');
+        if (ex.outra_conta) linhas.push(esc(plural(ex.outra_conta, 'boleto', 'boletos')) +
+            ' de outra conta (escolha "Todas" para incluir)');
+        if (!linhas.length) linhas.push('nada');
+        const q = parseInt(document.getElementById('gQuantidade').value, 10) || 1;
+        if (q > 1) linhas.push(esc('Com ' + q + ' boletos por contrato, o lote também adianta parcelas dos meses seguintes.'));
+        document.getElementById('pvExclusoes').innerHTML = linhas.map(l => '<li>' + l + '</li>').join('');
+
+        // Imobiliária e boletos por conta efetiva (RN-11 / bug 27)
+        const contas = pv.contas || [];
+        const imobs = [...new Set(contas.map(c => c.imobiliaria))];
+        let imobTxt = imobs.join(', ');
+        if (!imobTxt) {
+            const sel = document.querySelector('select[name="imobiliaria"]');
+            imobTxt = sel && sel.value ? sel.options[sel.selectedIndex].text : 'Todas do seu acesso';
+        }
+        document.getElementById('pvImobiliaria').textContent = imobTxt;
+        document.getElementById('pvContas').innerHTML = contas.length
+            ? contas.map(c => esc(c.conta) + ' <span class="badge ' +
+                (c.tipo === 'api' ? 'bg-info text-dark">integrada por API' : 'bg-secondary text-white">envio por arquivo') +
+                '</span> <strong>' + esc(plural(c.boletos, 'boleto', 'boletos')) + ' · ' + esc(brl(c.valor)) +
+                '</strong>' + (imobs.length > 1 ? ' <span class="text-muted">(' + esc(c.imobiliaria) + ')</span>' : ''))
+                .join('<br>')
+            : '<span class="text-muted">—</span>';
+        rotuloConfirmar(pv);
+    }
+
+    async function carregarPrevia() {
+        previaAtual = null;
+        rotuloConfirmar(null);
+        document.getElementById('btnConfirmarGerar').textContent = 'Calculando…';
+        document.getElementById('previaCarregando').classList.remove('d-none');
+        document.getElementById('previaConteudo').classList.add('d-none');
+        document.getElementById('previaErro').classList.add('d-none');
+        try {
+            const r = await fetch(URL_GERAR, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'X-CSRFToken': CSRF },
+                body: JSON.stringify(Object.assign(corpoBase(), { modo: 'previa' })),
+            });
+            const data = await r.json();
+            if (!data.sucesso) throw new Error(data.erro || 'Não foi possível calcular a prévia.');
+            renderPrevia(data.previa);
+        } catch (e) {
+            document.getElementById('previaCarregando').classList.add('d-none');
+            const el = document.getElementById('previaErro');
+            el.textContent = (e && e.message) || 'Não foi possível calcular a prévia. Tente novamente.';
+            el.classList.remove('d-none');
+            document.getElementById('btnConfirmarGerar').textContent = 'Prévia indisponível';
+        }
+    }
+    ['gQuantidade', 'gTipo', 'gIntermediarias', 'gConta'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.addEventListener('change', () => {
+            document.getElementById('previaDiferenca').classList.add('d-none');
+            carregarPrevia();
+        });
+    });
 
     function fmtDur(seg) {
         seg = Math.max(0, Math.round(seg));
@@ -323,7 +476,9 @@
         document.getElementById('btnCancelarGerar').classList.remove('d-none');
         document.getElementById('btnConcluirGerar').classList.add('d-none');
         document.getElementById('btnIrRemessa').classList.add('d-none');
+        document.getElementById('previaDiferenca').classList.add('d-none');
         if (bsModal) bsModal.show();
+        carregarPrevia();
     }
 
     // Botão global → escopo todos/imobiliaria conforme filtro
@@ -394,14 +549,12 @@
 
     const btnConf = document.getElementById('btnConfirmarGerar');
     btnConf.addEventListener('click', async () => {
-        const incluirInter = document.getElementById('gIntermediarias').checked;
-        const body = Object.assign({
-            escopo: escopoAtual,
-            quantidade: parseInt(document.getElementById('gQuantidade').value, 10) || 1,
-            tipo: document.getElementById('gTipo').value,
-            incluir_intermediarias: incluirInter,
-        }, extraAtual);
-        if (FILTRO_MES && FILTRO_ANO) { body.mes = FILTRO_MES; body.ano = FILTRO_ANO; }
+        if (!previaAtual || !previaAtual.total_boletos) return;
+        // HU-24: o servidor revalida o lote contra esta prévia antes de gerar.
+        const body = Object.assign(corpoBase(), {
+            previa: { itens: previaAtual.itens, valor_total: previaAtual.valor_total,
+                      contas_itens: previaAtual.contas_itens || {} },
+        });
 
         // Verificar e aguardar API de boletos antes de gerar (cold start)
         try {
@@ -417,8 +570,7 @@
 
         // Inicia a barra de progresso e esconde o botão de confirmar
         btnConf.classList.add('d-none');
-        const qtdEst = estimarQtdBoletos(escopoAtual, extraAtual, incluirInter);
-        iniciarProgresso(qtdEst);
+        iniciarProgresso(previaAtual.total_boletos);
 
         try {
             const r = await fetch(URL_GERAR, {
@@ -427,6 +579,26 @@
                 body: JSON.stringify(body),
             });
             const data = await r.json();
+
+            if (data.lote_alterado) {
+                // Nada foi gerado: mostra a diferença e a nova prévia; o
+                // operador precisa confirmar de novo.
+                finalizarProgresso(false);
+                document.getElementById('progressoGerar').classList.add('d-none');
+                document.getElementById('formGerar').classList.remove('d-none');
+                btnConf.classList.remove('d-none');
+                const d = data.diferenca || {};
+                const box = document.getElementById('previaDiferenca');
+                box.innerHTML = '<strong>O lote mudou desde a prévia. Nada foi gerado.</strong>' +
+                    '<div>Antes: ' + esc(plural(d.total_antes || 0, 'boleto', 'boletos')) + ', ' + esc(brl(d.valor_antes)) +
+                    '. Agora: ' + esc(plural(d.total_agora || 0, 'boleto', 'boletos')) + ', ' + esc(brl(d.valor_agora)) + '.</div>' +
+                    ((d.detalhes || []).length ? '<ul class="mb-0 ps-3">' + d.detalhes.map(x => '<li>' + esc(x) + '</li>').join('') + '</ul>' : '') +
+                    '<div class="mt-1">Confira os números abaixo e confirme de novo.</div>';
+                box.classList.remove('d-none');
+                renderPrevia(data.previa);
+                box.focus();
+                return;
+            }
 
             if (!data.sucesso) {
                 finalizarProgresso(false);

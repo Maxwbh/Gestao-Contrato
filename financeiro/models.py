@@ -1174,6 +1174,17 @@ class Parcela(TimeStampedModel):
 
         return resultado
 
+    def conta_efetiva(self):
+        """
+        RN-11: conta bancária efetiva da parcela — a da própria parcela; se não
+        houver, a do contrato (`Contrato.get_conta_bancaria`: a padrão do
+        contrato ou a principal ativa da imobiliária). Regra única usada pela
+        geração em massa (HU-24) e pela 2ª via (HU-08). Pode ser None.
+        """
+        if self.conta_bancaria_id:
+            return self.conta_bancaria
+        return self.contrato.get_conta_bancaria()
+
     def gerar_boleto(self, conta_bancaria=None, force=False, enviar_email=True):
         """
         Gera o boleto para esta parcela.
@@ -2806,15 +2817,48 @@ class ArquivoRemessa(TimeStampedModel):
         return self.status in [StatusArquivoRemessa.GERADO, StatusArquivoRemessa.ERRO]
 
     @property
+    def confirmacao(self):
+        """
+        HU-23 (bug 24 da conferência): (respondidos, total) de títulos da
+        remessa. Respondido = item com resposta do banco processada (entrada
+        confirmada ou recusa). Usa as anotações `_n_itens`/`_n_respondidos`
+        quando a consulta já as trouxe (evita uma consulta por linha).
+        """
+        total = getattr(self, '_n_itens', None)
+        resp = getattr(self, '_n_respondidos', None)
+        if total is None or resp is None:
+            total = self.itens.count()
+            resp = self.itens.filter(processado=True).count()
+        return resp, total
+
+    @property
     def estado_ui(self):
         """
         HU-23: estado derivado para a interface. "BAIXADO" não é um valor do enum —
         é GERADO + data_download preenchido (mantém a semântica de conciliação).
-        Retorna: ERRO | PROCESSADO | ENVIADO | BAIXADO | GERADO.
+        "PARCIAL" é ENVIADO com parte dos títulos já respondida pelo banco.
+        Retorna: ERRO | PROCESSADO | PARCIAL | ENVIADO | BAIXADO | GERADO.
         """
         if self.status == StatusArquivoRemessa.GERADO and self.data_download:
             return 'BAIXADO'
+        if self.status == StatusArquivoRemessa.ENVIADO:
+            resp, total = self.confirmacao
+            if resp and total:
+                return 'PARCIAL'
         return self.status
+
+    def atualizar_confirmacao(self):
+        """
+        HU-23 (bug 24): a remessa ENVIADA passa a PROCESSADO ("confirmada")
+        quando todos os seus títulos têm resposta do banco processada
+        (entrada confirmada ou recusa). Retorna True se mudou de estado.
+        """
+        if self.status != StatusArquivoRemessa.ENVIADO:
+            return False
+        if not self.itens.exists() or self.itens.filter(processado=False).exists():
+            return False
+        self.marcar_processado()
+        return True
 
     def registrar_download(self):
         """HU-23: marca o 1º download (habilita o estado BAIXADO). Idempotente."""
@@ -2829,6 +2873,8 @@ class ArquivoRemessa(TimeStampedModel):
         if usuario is not None:
             self.enviado_por = usuario
         self.save()
+        # A resposta do banco pode ter sido importada antes da marcação manual.
+        self.atualizar_confirmacao()
 
     def cancelar_envio(self):
         """
@@ -2935,11 +2981,29 @@ class ItemRemessa(TimeStampedModel):
     def __str__(self):
         return f"Item {self.nosso_numero} - Remessa {self.arquivo_remessa.numero_remessa}"
 
-    def marcar_rejeitado(self, motivo=''):
-        """HU-23 RN-18: marca o item como rejeitado pelo banco."""
+    def marcar_rejeitado(self, motivo='', codigo=''):
+        """HU-23 RN-18: marca o item como rejeitado pelo banco (a recusa é uma resposta)."""
         self.status = ItemRemessa.Status.REJEITADO
         self.motivo_rejeicao = (motivo or '')[:255]
-        self.save(update_fields=['status', 'motivo_rejeicao', 'atualizado_em'])
+        self.registrar_resposta(codigo, motivo, salvar=False)
+        self.save(update_fields=[
+            'status', 'motivo_rejeicao', 'processado', 'codigo_ocorrencia',
+            'descricao_ocorrencia', 'atualizado_em',
+        ])
+
+    def registrar_resposta(self, codigo='', descricao='', salvar=True):
+        """
+        HU-23 (bug 24): registra que o banco respondeu por este título
+        (entrada confirmada ou recusa). Quem chama reavalia a confirmação
+        da remessa (`ArquivoRemessa.atualizar_confirmacao`).
+        """
+        self.processado = True
+        self.codigo_ocorrencia = (codigo or '')[:10]
+        self.descricao_ocorrencia = (descricao or '')[:255]
+        if salvar:
+            self.save(update_fields=[
+                'processado', 'codigo_ocorrencia', 'descricao_ocorrencia', 'atualizado_em',
+            ])
 
 
 class StatusArquivoRetorno(models.TextChoices):
@@ -3052,8 +3116,14 @@ class ArquivoRetorno(TimeStampedModel):
 
     @property
     def pode_reprocessar(self):
-        """Verifica se o arquivo pode ser reprocessado"""
-        return self.status in [StatusArquivoRetorno.PENDENTE, StatusArquivoRetorno.ERRO]
+        """
+        Verifica se o arquivo pode ser (re)processado. O reprocessamento só refaz
+        os registros que falharam; os já aplicados não geram baixa nova.
+        """
+        return self.status in [
+            StatusArquivoRetorno.PENDENTE, StatusArquivoRetorno.ERRO,
+            StatusArquivoRetorno.PROCESSADO_PARCIAL,
+        ]
 
 
 class ItemRetorno(TimeStampedModel):
@@ -3098,6 +3168,13 @@ class ItemRetorno(TimeStampedModel):
         max_length=255,
         blank=True,
         verbose_name='Descrição da Ocorrência'
+    )
+    motivo_ocorrencia = models.CharField(
+        max_length=60,
+        blank=True,
+        default='',
+        verbose_name='Motivo da Ocorrência',
+        help_text='Códigos de motivo enviados pelo banco (ex.: "46,48"), separados por vírgula.'
     )
     tipo_ocorrencia = models.CharField(
         max_length=20,
@@ -3208,6 +3285,47 @@ class ItemRetorno(TimeStampedModel):
     def __str__(self):
         return f"Retorno {self.nosso_numero} - {self.get_tipo_ocorrencia_display()}"
 
+    def _ocorrencia_superada(self):
+        """
+        Diz se a ocorrência não deve ser aplicada ao boleto por já estar superada.
+        Só decide com datas inequívocas; sem data de ocorrência, aplica como sempre.
+
+        - a mesma ocorrência (código e data) já foi aplicada ao boleto por outro arquivo;
+        - o boleto já recebeu, por retorno, uma ocorrência com data posterior;
+        - recusa com data anterior à geração do arquivo de remessa em que o boleto
+          está hoje (a recusa é de um envio anterior).
+        Liquidação segue a guarda própria (parcela já paga).
+        """
+        from financeiro.services.retorno_situacao import (
+            MSG_OCORRENCIA_ANTERIOR, MSG_OCORRENCIA_REPETIDA,
+        )
+        if self.tipo_ocorrencia == 'LIQUIDACAO' or not self.data_ocorrencia or not self.parcela_id:
+            return ''
+        aplicadas = (
+            ItemRetorno.objects
+            .filter(parcela_id=self.parcela_id, processado=True, erro_processamento='')
+            .exclude(pk=self.pk)
+            .exclude(arquivo_retorno_id=self.arquivo_retorno_id)
+        )
+        if aplicadas.filter(codigo_ocorrencia=self.codigo_ocorrencia,
+                            data_ocorrencia=self.data_ocorrencia).exists():
+            return MSG_OCORRENCIA_REPETIDA
+        if aplicadas.filter(data_ocorrencia__gt=self.data_ocorrencia).exists():
+            return MSG_OCORRENCIA_ANTERIOR
+        if self.tipo_ocorrencia == 'REJEICAO':
+            remessa_atual = (
+                self.parcela.itens_remessa
+                .filter(status=ItemRemessa.Status.ATIVO)
+                .order_by('-arquivo_remessa__data_geracao')
+                .values_list('arquivo_remessa__data_geracao', flat=True)
+                .first()
+            )
+            if remessa_atual and timezone.is_aware(remessa_atual):
+                remessa_atual = timezone.localtime(remessa_atual)
+            if remessa_atual and remessa_atual.date() > self.data_ocorrencia:
+                return MSG_OCORRENCIA_ANTERIOR
+        return ''
+
     def processar_baixa(self):
         """
         Processa a baixa do item no sistema.
@@ -3218,6 +3336,15 @@ class ItemRetorno(TimeStampedModel):
 
         if not self.parcela:
             self.erro_processamento = "Parcela não encontrada"
+            self.save()
+            return False
+
+        motivo_nao_aplicar = self._ocorrencia_superada()
+        if motivo_nao_aplicar:
+            # Não reaplica ocorrência repetida ou mais antiga que a situação atual
+            # do boleto (ex.: .ret antigo reimportado depois da reinclusão).
+            self.erro_processamento = motivo_nao_aplicar
+            self.processado = True
             self.save()
             return False
 
@@ -3271,6 +3398,19 @@ class ItemRetorno(TimeStampedModel):
                 self.parcela.status_boleto = StatusBoleto.REGISTRADO
                 self.parcela.data_registro_boleto = timezone.now()
                 self.parcela.save()
+                # HU-23 (bug 24): a entrada confirmada é a resposta do banco
+                # para o título da remessa (conta para a confirmação).
+                item_remessa = (
+                    self.parcela.itens_remessa
+                    .filter(status=ItemRemessa.Status.ATIVO, processado=False)
+                    .select_related('arquivo_remessa')
+                    .order_by('-arquivo_remessa__data_geracao')
+                    .first()
+                )
+                if item_remessa:
+                    item_remessa.registrar_resposta(
+                        self.codigo_ocorrencia, self.descricao_ocorrencia)
+                    item_remessa.arquivo_remessa.atualizar_confirmacao()
             elif self.tipo_ocorrencia == 'BAIXA':
                 self.parcela.status_boleto = StatusBoleto.BAIXADO
                 self.parcela.motivo_rejeicao = self.descricao_ocorrencia
@@ -3287,7 +3427,8 @@ class ItemRetorno(TimeStampedModel):
                     .first()
                 )
                 if item_remessa:
-                    item_remessa.marcar_rejeitado(motivo)
+                    item_remessa.marcar_rejeitado(motivo, codigo=self.codigo_ocorrencia)
+                    item_remessa.arquivo_remessa.atualizar_confirmacao()
                 self.parcela.status_boleto = StatusBoleto.GERADO
                 self.parcela.data_registro_boleto = None
                 self.parcela.motivo_rejeicao = motivo
