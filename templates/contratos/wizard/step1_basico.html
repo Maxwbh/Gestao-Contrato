@@ -315,67 +315,40 @@
             </div>
           </div>
 
-          <!-- U-03: Simulador Inline — Preview em tempo real -->
+          <!-- U-03 / HU-02: Simulador Inline — Price × SAC calculados no servidor -->
           <div class="card mb-3 border-info" id="simulador-inline-panel">
             <div class="card-header bg-info bg-opacity-10 d-flex justify-content-between align-items-center py-2"
-                 style="cursor:pointer;" onclick="toggleSimulador()">
-              <span><i class="fas fa-calculator me-2 text-info"></i><strong>Simulação Rápida</strong>
+                 style="cursor:pointer;" role="button" tabindex="0" aria-expanded="true"
+                 aria-controls="simulador-body" id="simulador-toggle" onclick="toggleSimulador()">
+              <span><i class="fas fa-calculator me-2 text-info" aria-hidden="true"></i><strong>Simulação rápida: Tabela Price × SAC</strong>
                 <small class="text-muted ms-2">(estimativa com a taxa abaixo)</small>
               </span>
-              <i class="fas fa-chevron-down text-info" id="simulador-chevron"></i>
+              <i class="fas fa-chevron-down text-info" id="simulador-chevron" aria-hidden="true"></i>
             </div>
             <div id="simulador-body" class="card-body">
               <div class="row align-items-end mb-3">
                 <div class="col-md-3 col-6 mb-2">
-                  <label class="form-label form-label-sm">Taxa Mensal (% a.m.)</label>
+                  <label class="form-label form-label-sm" for="sim_taxa">Taxa mensal (% a.m.)</label>
                   <div class="input-group input-group-sm">
-                    <input type="number" id="sim_taxa" value="0.70" min="0" max="5" step="0.01" class="form-control">
+                    <input type="number" id="sim_taxa" value="0.70" min="0" max="5" step="0.01"
+                           inputmode="decimal" class="form-control">
                     <span class="input-group-text">%</span>
                   </div>
                 </div>
                 <div class="col-md-3 col-6 mb-2">
-                  <label class="form-label form-label-sm">Sistema</label>
+                  <div class="form-label form-label-sm mb-0">Sistema escolhido</div>
                   <div id="sim_sistema" class="fw-bold text-info" style="padding:.3rem 0;">—</div>
                 </div>
               </div>
-              <div class="row g-3" id="sim-resultados">
-                <div class="col-6 col-md-3">
-                  <div class="card text-center border-0 bg-light h-100">
-                    <div class="card-body p-2">
-                      <div class="text-muted small">Financiado</div>
-                      <div class="fw-bold text-primary" id="sim_financiado">—</div>
-                    </div>
-                  </div>
-                </div>
-                <div class="col-6 col-md-3">
-                  <div class="card text-center border-0 bg-light h-100">
-                    <div class="card-body p-2">
-                      <div class="text-muted small" id="sim_pmt_label">1ª Prestação (est.)</div>
-                      <div class="fw-bold text-success" id="sim_pmt">—</div>
-                      <div class="small text-muted" id="sim_ultima_label" style="display:none;">Última: <span id="sim_ultima">—</span></div>
-                    </div>
-                  </div>
-                </div>
-                <div class="col-6 col-md-3">
-                  <div class="card text-center border-0 bg-light h-100">
-                    <div class="card-body p-2">
-                      <div class="text-muted small">Total Parcelas</div>
-                      <div class="fw-bold" id="sim_n">—</div>
-                    </div>
-                  </div>
-                </div>
-                <div class="col-6 col-md-3">
-                  <div class="card text-center border-0 bg-light h-100">
-                    <div class="card-body p-2">
-                      <div class="text-muted small">Total a Pagar (est.)</div>
-                      <div class="fw-bold text-warning" id="sim_total">—</div>
-                    </div>
-                  </div>
-                </div>
+              <div id="sim-resultados" aria-live="polite">
+                <p class="text-muted small mb-0" id="sim_vazio">
+                  Preencha valor total, entrada e número de parcelas para comparar.
+                </p>
               </div>
               <p class="text-muted small mb-0 mt-2">
-                <i class="fas fa-info-circle me-1"></i>
-                Estimativa sem reajustes. A projeção final com juros escalantes está disponível na Etapa 4.
+                <i class="fas fa-info-circle me-1" aria-hidden="true"></i>
+                Mesmo cálculo usado para gerar as parcelas, com uma única taxa e sem reajustes.
+                A prévia completa, com a evolução do saldo, está na Etapa 4.
               </p>
             </div>
           </div>
@@ -428,8 +401,9 @@
 
   function calcularFinanciado() {
     if (!elDisplay) return;
-    var total   = parseFloat(elTotal   ? elTotal.value   : 0) || 0;
-    var entrada = parseFloat(elEntrada ? elEntrada.value : 0) || 0;
+    // Campos com máscara de moeda ("R$ 350.000,00"): parseFloat daria NaN.
+    var total   = (elTotal   ? window.NumericMasks.paraNumero(elTotal.value)   : 0) || 0;
+    var entrada = (elEntrada ? window.NumericMasks.paraNumero(elEntrada.value) : 0) || 0;
     var fin = total - entrada;
     elDisplay.textContent = fin > 0
       ? 'R$ ' + fin.toLocaleString('pt-BR', {minimumFractionDigits: 2, maximumFractionDigits: 2})
@@ -450,8 +424,10 @@
       }
     }
   }
-  if (elTotal)   elTotal.addEventListener('input', calcularFinanciado);
-  if (elEntrada) elEntrada.addEventListener('input', calcularFinanciado);
+  // setTimeout: lê o valor depois que a máscara reformatar o campo.
+  function agendarFinanciado() { setTimeout(calcularFinanciado, 0); }
+  if (elTotal)   elTotal.addEventListener('input', agendarFinanciado);
+  if (elEntrada) elEntrada.addEventListener('input', agendarFinanciado);
   calcularFinanciado();
 
   // ── Número do contrato — máscara CTR-AAAA-NNNN ───────────────────────────
@@ -556,75 +532,159 @@
   }
 })();
 
-// ── U-03: Simulador Inline ────────────────────────────────────────────────────
+// ── U-03 / HU-02: Simulador Inline — Price × SAC ─────────────────────────────
+// Os valores vêm do servidor (api_preview_parcelas → comparativo), o mesmo
+// cálculo que gera as parcelas. Aqui só se lê os campos (com máscara de
+// moeda, via NumericMasks.paraNumero) e se mostra o resultado.
 (function () {
-  var fmtBRL = function(v) {
-    return v.toLocaleString('pt-BR', {minimumFractionDigits:2, maximumFractionDigits:2});
+  var URL_PREVIA = '{% url "contratos:wizard_preview_parcelas" %}';
+  var paraNumero = window.NumericMasks.paraNumero;
+  var ids = {
+    total: '{{ form.valor_total.id_for_label }}',
+    entrada: '{{ form.valor_entrada.id_for_label }}',
+    n: '{{ form.numero_parcelas.id_for_label }}',
+    amort: '{{ form.tipo_amortizacao.id_for_label }}'
   };
+  var resultados = document.getElementById('sim-resultados');
+  var timer = null, seq = 0;
 
-  function calcPMT(pv, i, n) {
-    if (i <= 0) return pv / n;
-    return pv * i / (1 - Math.pow(1 + i, -n));
-  }
-
-  function atualizarSimulador() {
-    var total   = parseFloat(document.getElementById('{{ form.valor_total.id_for_label }}')   ? document.getElementById('{{ form.valor_total.id_for_label }}').value   : 0) || 0;
-    var entrada = parseFloat(document.getElementById('{{ form.valor_entrada.id_for_label }}') ? document.getElementById('{{ form.valor_entrada.id_for_label }}').value : 0) || 0;
-    var n       = parseInt(document.getElementById('{{ form.numero_parcelas.id_for_label }}') ? document.getElementById('{{ form.numero_parcelas.id_for_label }}').value : 0) || 0;
-    var taxa    = parseFloat(document.getElementById('sim_taxa')  ? document.getElementById('sim_taxa').value  : 0) || 0;
-    var selAmort= document.getElementById('{{ form.tipo_amortizacao.id_for_label }}');
-    var sistema = selAmort ? selAmort.value : 'PRICE';
-
-    var pv = total - entrada;
-    var i  = taxa / 100;
-
-    document.getElementById('sim_sistema').textContent = sistema === 'SAC' ? 'SAC' : 'Tabela Price';
-    document.getElementById('sim_n').textContent = n > 0 ? n + 'x' : '—';
-
-    if (pv > 0 && n > 0) {
-      document.getElementById('sim_financiado').textContent = 'R$ ' + fmtBRL(pv);
-
-      if (sistema === 'SAC') {
-        var amort    = pv / n;
-        var primeira = amort + pv * i;
-        var ultima   = amort + amort * i;  // last period: saldo = amort
-        document.getElementById('sim_pmt_label').textContent   = '1ª Parcela SAC (est.)';
-        document.getElementById('sim_pmt').textContent         = 'R$ ' + fmtBRL(primeira);
-        document.getElementById('sim_ultima_label').style.display = '';
-        document.getElementById('sim_ultima').textContent      = 'R$ ' + fmtBRL(ultima);
-        var totalPagar = (primeira + ultima) / 2 * n;  // avg * n for trapezoidal estimate
-        document.getElementById('sim_total').textContent       = 'R$ ' + fmtBRL(totalPagar);
-      } else {
-        var pmt = calcPMT(pv, i, n);
-        document.getElementById('sim_pmt_label').textContent        = '1ª Prestação Price (est.)';
-        document.getElementById('sim_pmt').textContent              = 'R$ ' + fmtBRL(pmt);
-        document.getElementById('sim_ultima_label').style.display   = 'none';
-        document.getElementById('sim_total').textContent            = 'R$ ' + fmtBRL(pmt * n);
-      }
-    } else {
-      ['sim_financiado','sim_pmt','sim_total'].forEach(function(id){ var el=document.getElementById(id); if(el) el.textContent='—'; });
-      document.getElementById('sim_ultima_label').style.display = 'none';
-    }
-  }
-
-  // Hook inputs
-  ['{{ form.valor_total.id_for_label }}','{{ form.valor_entrada.id_for_label }}',
-   '{{ form.numero_parcelas.id_for_label }}','{{ form.tipo_amortizacao.id_for_label }}','sim_taxa'].forEach(function(id) {
+  function valor(id) {
     var el = document.getElementById(id);
-    if (el) el.addEventListener('input', atualizarSimulador);
-    if (el) el.addEventListener('change', atualizarSimulador);
+    return el ? paraNumero(el.value) : NaN;
+  }
+
+  function mensagem(texto, classe) {
+    resultados.innerHTML = '';
+    var p = document.createElement('p');
+    p.className = 'small mb-0 ' + (classe || 'text-muted');
+    p.textContent = texto;
+    resultados.appendChild(p);
+  }
+
+  function celula(tag, texto, classe) {
+    var el = document.createElement(tag);
+    if (classe) el.className = classe;
+    el.textContent = texto;
+    return el;
+  }
+
+  function renderizar(cmp) {
+    var linhas = [
+      ['Entrada', function () { return cmp.valor_entrada_fmt; }],
+      ['Principal das prestações', function (s) { return s.amortizacao_total_fmt; }],
+      ['1ª prestação', function (s) { return s.primeira_fmt; }],
+      ['Última prestação', function (s) {
+        return s.ultima_fmt + (Number(s.ajuste_final) !== 0 ? ' (inclui ajuste de ' + s.ajuste_final_fmt + ')' : '');
+      }],
+      ['Juros estimados', function (s) { return s.juros_total_fmt; }],
+      ['Total das prestações', function (s) { return s.total_prestacoes_fmt; }, 'fw-semibold'],
+      ['Desembolso total com entrada', function (s) { return s.desembolso_total_fmt; }, 'fw-bold table-light']
+    ];
+    if (Number(cmp.sistemas[0].total_intermediarias) > 0) {
+      linhas.splice(6, 0, ['Intermediárias', function (s) { return s.total_intermediarias_fmt; }]);
+    }
+    var wrap = document.createElement('div');
+    wrap.className = 'table-responsive';
+    var tabela = document.createElement('table');
+    tabela.className = 'table table-sm mb-0 align-middle';
+    var thead = tabela.createTHead().insertRow();
+    thead.appendChild(celula('th', 'Item'));
+    cmp.sistemas.forEach(function (s) {
+      var escolhido = s.sistema === cmp.sistema_escolhido;
+      var th = celula('th', s.nome + (escolhido ? ' (escolhido)' : ''),
+                      'text-end' + (escolhido ? ' table-primary' : ''));
+      th.scope = 'col';
+      thead.appendChild(th);
+    });
+    var tbody = tabela.createTBody();
+    linhas.forEach(function (l) {
+      var tr = tbody.insertRow();
+      if (l[2]) tr.className = l[2];
+      var th = celula('th', l[0], l[2] ? '' : 'fw-normal');
+      th.scope = 'row';
+      tr.appendChild(th);
+      cmp.sistemas.forEach(function (s) {
+        tr.appendChild(celula('td', l[1](s), 'text-end font-monospace'));
+      });
+    });
+    wrap.appendChild(tabela);
+    resultados.innerHTML = '';
+    resultados.appendChild(wrap);
+  }
+
+  function consultar() {
+    var total = valor(ids.total), entrada = valor(ids.entrada) || 0;
+    var n = Math.round(valor(ids.n));
+    var taxa = paraNumero(document.getElementById('sim_taxa').value) || 0;
+    var selAmort = document.getElementById(ids.amort);
+    var sistema = selAmort ? selAmort.value : 'PRICE';
+    document.getElementById('sim_sistema').textContent = sistema === 'SAC' ? 'SAC' : 'Tabela Price';
+
+    if (!(total > 0) || !(n > 0)) {
+      mensagem('Preencha valor total, entrada e número de parcelas para comparar.');
+      return;
+    }
+    if (entrada >= total) {
+      mensagem('A entrada deve ser menor que o valor total.', 'text-danger');
+      return;
+    }
+    var params = new URLSearchParams({
+      valor_total: total.toFixed(2),
+      valor_entrada: entrada.toFixed(2),
+      numero_parcelas: String(n),
+      tipo_amortizacao: sistema,
+      juros: JSON.stringify([{ciclo_inicio: 1, juros_mensal: String(taxa)}])
+    });
+    var meu = ++seq;
+    resultados.setAttribute('aria-busy', 'true');
+    fetch(URL_PREVIA + '?' + params.toString(), {credentials: 'same-origin'})
+      .then(function (r) { return r.json(); })
+      .then(function (dados) {
+        if (meu !== seq) return;
+        resultados.removeAttribute('aria-busy');
+        if (!dados.sucesso || !dados.comparativo) {
+          mensagem('Não foi possível calcular com esses valores. Confira os campos.', 'text-danger');
+          return;
+        }
+        renderizar(dados.comparativo);
+      })
+      .catch(function () {
+        if (meu !== seq) return;
+        resultados.removeAttribute('aria-busy');
+        mensagem('Não foi possível calcular agora. Tente de novo em instantes.', 'text-danger');
+      });
+  }
+
+  function agendar() {
+    clearTimeout(timer);
+    timer = setTimeout(consultar, 400);
+  }
+
+  [ids.total, ids.entrada, ids.n, ids.amort, 'sim_taxa'].forEach(function (id) {
+    var el = document.getElementById(id);
+    if (el) {
+      el.addEventListener('input', agendar);
+      el.addEventListener('change', agendar);
+    }
   });
 
-  atualizarSimulador();
+  consultar();
 
-  // Toggle visibility
-  window.toggleSimulador = function() {
-    var body   = document.getElementById('simulador-body');
-    var chev   = document.getElementById('simulador-chevron');
+  // Mostrar/ocultar (clique, Enter ou espaço)
+  var toggle = document.getElementById('simulador-toggle');
+  window.toggleSimulador = function () {
+    var body = document.getElementById('simulador-body');
+    var chev = document.getElementById('simulador-chevron');
     var hidden = body.style.display === 'none';
     body.style.display = hidden ? '' : 'none';
     chev.className = hidden ? 'fas fa-chevron-down text-info' : 'fas fa-chevron-right text-info';
+    if (toggle) toggle.setAttribute('aria-expanded', hidden ? 'true' : 'false');
   };
+  if (toggle) {
+    toggle.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); window.toggleSimulador(); }
+    });
+  }
 })();
 </script>
 

@@ -2410,6 +2410,15 @@ def api_preview_parcelas(request):
                 'juros_embutido': float(juros_k) if juros_k is not None else None,
             })
 
+        # HU-02: comparação Price × SAC com o mesmo cálculo da criação do
+        # contrato (simulador do passo 1 e prévia do passo 4).
+        from .services.comparativo_amortizacao import comparar_sistemas, comparativo_json
+        comparativo = comparativo_json(comparar_sistemas(
+            valor_financiado, valor_entrada, juros_ciclo1, numero_parcelas,
+            soma_intermediarias=soma_inter, reduzem_pmt=reduzem_pmt,
+            sistema_escolhido=tipo_amortizacao, incluir_tabela=False,
+        ))
+
         return JsonResponse({
             'sucesso': True,
             'tipo_amortizacao': tipo_amortizacao,
@@ -2419,6 +2428,7 @@ def api_preview_parcelas(request):
             'total_parcelas': numero_parcelas,
             'preview_count': preview_count,
             'parcelas': parcelas,
+            'comparativo': comparativo,
         })
 
     except Exception as e:
@@ -2728,11 +2738,6 @@ class ContratoWizardView(LoginRequiredMixin, View):
         reduzem_pmt = basico.get('intermediarias_reduzem_pmt', False)
         tipo_amortizacao = basico.get('tipo_amortizacao', 'PRICE')
 
-        if reduzem_pmt:
-            base_pmt = max(valor_financiado - soma_intermediarias, D('0.01'))
-        else:
-            base_pmt = valor_financiado
-
         # Usar taxa do ciclo 1 se definida
         taxa_ciclo1 = D('0')
         for row in juros_rows:
@@ -2740,21 +2745,27 @@ class ContratoWizardView(LoginRequiredMixin, View):
                 taxa_ciclo1 = to_dec(row.get('juros_mensal'), 0)
                 break
 
-        if numero_parcelas > 0:
-            from financeiro.models import Reajuste as _P
-            if tipo_amortizacao == TipoAmortizacao.SAC:
-                # PMT do primeiro período SAC (o maior)
-                tabela = _P._calcular_sac_tabela(base_pmt, taxa_ciclo1, numero_parcelas)
-                pmt_ciclo1 = tabela[0][0] if tabela else D('0')
-                pmt_ultimo = tabela[-1][0] if tabela else D('0')
-            else:
-                pmt_ciclo1 = _P._calcular_pmt(base_pmt, taxa_ciclo1, numero_parcelas)
-                pmt_ultimo = pmt_ciclo1  # Price: PMT constante por ciclo
-        else:
-            pmt_ciclo1 = pmt_ultimo = D('0')
+        # HU-02: Price × SAC com as mesmas tabelas que `_salvar_contrato` grava
+        # (recalcular_amortizacao com a taxa do ciclo 1). A última prestação
+        # já inclui o ajuste de centavos que zera o saldo.
+        from .services.comparativo_amortizacao import comparar_sistemas
+        comparativo = comparar_sistemas(
+            valor_financiado, valor_entrada, taxa_ciclo1, numero_parcelas,
+            soma_intermediarias=soma_intermediarias, reduzem_pmt=reduzem_pmt,
+            sistema_escolhido=tipo_amortizacao,
+        )
+        escolhido = comparativo['por_sistema'][comparativo['sistema_escolhido']] if comparativo else None
+        pmt_ciclo1 = escolhido['primeira'] if escolhido else D('0')
+        pmt_ultimo = escolhido['ultima'] if escolhido else D('0')
+        taxas_outros_ciclos = sorted({
+            to_dec(row.get('juros_mensal'), 0) for row in juros_rows
+            if int(row.get('ciclo_inicio') or 1) > 1
+        } - {taxa_ciclo1})
 
         intermediarias_preview = intermediarias[:12]
         return {
+            'comparativo': comparativo,
+            'taxas_outros_ciclos': taxas_outros_ciclos,
             'valor_total': valor_total,
             'valor_entrada': valor_entrada,
             'valor_financiado': valor_financiado,

@@ -158,8 +158,8 @@ function checkRenderer(params) {
 function acoesAcessoRenderer(params) {
     const d = params.data;
     return `<div class="ag-grid-actions">
-        <a href="${d.url_editar}" class="btn btn-sm btn-outline-primary" title="Editar"><i class="fas fa-edit"></i></a>
-        <a href="${d.url_excluir}" class="btn btn-sm btn-outline-danger" title="Revogar acesso"><i class="fas fa-user-minus"></i></a>
+        <a href="${d.url_editar}" class="btn btn-sm btn-outline-primary" title="Editar acesso" aria-label="Editar acesso"><i class="fas fa-edit" aria-hidden="true"></i></a>
+        <a href="${d.url_excluir}" class="btn btn-sm btn-outline-danger" title="Revogar acesso a esta imobiliária (a conta continua ativa)" aria-label="Revogar acesso a esta imobiliária"><i class="fas fa-user-minus" aria-hidden="true"></i></a>
     </div>`;
 }
 
