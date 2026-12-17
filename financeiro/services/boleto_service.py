@@ -982,13 +982,14 @@ class BoletoService:
             if data_referencia is None:
                 data_referencia = timezone.localdate()
 
-            # Calcular juros e multa atualizados
-            valor_juros = Decimal('0.00')
-            valor_multa = Decimal('0.00')
-            if data_referencia > parcela.data_vencimento:
-                valor_juros, valor_multa = parcela.calcular_juros_multa(data_referencia)
-
-            valor_total = parcela.valor_atual + valor_juros + valor_multa
+            # D32: juros, multa e total pelo cálculo compartilhado (centavos por
+            # componente), o mesmo valor do painel, do portal e do WhatsApp.
+            from financeiro.services.valor_atualizado import valor_atualizado_parcela
+            if parcela.pago:
+                # Sem saldo em aberto: o cálculo daria zero; não há 2ª via.
+                return {'sucesso': False, 'erro': 'Esta parcela já está paga.'}
+            va = valor_atualizado_parcela(parcela, data_referencia)
+            valor_juros, valor_multa, valor_total = va.juros, va.multa, va.total
 
             # HU-08: 2ª via é do boleto já emitido — mesmo nosso número, sem
             # consumir sequencial da conta.

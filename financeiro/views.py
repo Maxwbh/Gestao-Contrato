@@ -132,6 +132,13 @@ def _voltar_interno(request, url):
     return url
 
 
+# D32: a regra da seleção em texto, para os indicadores do painel.
+_TEXTO_SELECAO_D32 = (
+    ' Entram as parcelas não pagas de contratos não cancelados, com ou sem '
+    'boleto (cancelado ou ainda não emitido); cada parcela conta uma vez.'
+)
+
+
 class DashboardFinanceiroView(LoginRequiredMixin, TemplateView):
     """Dashboard Financeiro por Imobiliária"""
     template_name = 'financeiro/dashboard.html'
@@ -211,15 +218,20 @@ class DashboardFinanceiroView(LoginRequiredMixin, TemplateView):
         context['contratos_cancelados'] = contrato_agg['cancelados']
         context['valor_total_contratos'] = contrato_agg['valor_total'] or Decimal('0.00')
 
-        # Estatísticas de Parcelas — 1 aggregate em vez de 7 queries
+        # Estatísticas de Parcelas — 1 aggregate em vez de 7 queries.
+        # D32: pendentes/vencidas pela seleção compartilhada do saldo em aberto
+        # (parcela não paga de contrato não cancelado; o boleto não importa).
+        from .services.valor_atualizado import q_saldo_em_aberto, q_vencidas_em_aberto
+        em_aberto_q = q_saldo_em_aberto()
+        vencidas_q = q_vencidas_em_aberto(hoje)
         parcela_agg = parcelas_qs.aggregate(
             total=Count('id'),
             pagas=Count('id', filter=Q(pago=True)),
-            pendentes=Count('id', filter=Q(pago=False)),
-            vencidas=Count('id', filter=Q(pago=False, data_vencimento__lt=hoje)),
+            pendentes=Count('id', filter=em_aberto_q),
+            vencidas=Count('id', filter=vencidas_q),
             valor_recebido=Sum('valor_pago', filter=Q(pago=True)),
-            valor_a_receber=Sum('valor_atual', filter=Q(pago=False)),
-            valor_em_atraso=Sum('valor_atual', filter=Q(pago=False, data_vencimento__lt=hoje)),
+            valor_a_receber=Sum('valor_atual', filter=em_aberto_q),
+            valor_em_atraso=Sum('valor_atual', filter=vencidas_q),
         )
         context['total_parcelas'] = parcela_agg['total']
         context['parcelas_pagas'] = parcela_agg['pagas']
@@ -253,13 +265,14 @@ class DashboardFinanceiroView(LoginRequiredMixin, TemplateView):
 
         # D32: vencido atualizado (principal + multa + juros até hoje), pelo
         # cálculo compartilhado com a listagem, o portal e a carteira.
+        # A seleção é a mesma da listagem, do portal e do relatório (D32).
         from .services.valor_atualizado import (
-            ValorAtualizado, parcelas_para_calculo, valor_atualizado_parcela,
+            ValorAtualizado, parcelas_para_calculo, parcelas_vencidas_em_aberto,
+            valor_atualizado_parcela,
         )
         venc_carteira = ValorAtualizado(data_referencia=hoje)
         venc_competencia = ValorAtualizado(data_referencia=hoje)
-        vencidas_qs = parcelas_para_calculo(
-            parcelas_qs.filter(pago=False, data_vencimento__lt=hoje))
+        vencidas_qs = parcelas_para_calculo(parcelas_vencidas_em_aberto(parcelas_qs, hoje))
         for p in vencidas_qs.iterator(chunk_size=2000):
             v = valor_atualizado_parcela(p, hoje)
             venc_carteira += v
@@ -305,8 +318,9 @@ class DashboardFinanceiroView(LoginRequiredMixin, TemplateView):
         context['mom_pagas'] = _mom_pct(pag_atual, pag_passado)
 
         # Top 10 contratos com mais atraso
+        # D32: pelo total atualizado, com a mesma seleção e cálculo dos cards.
         context['contratos_mais_atraso'] = self._get_contratos_mais_atraso(
-            contratos_qs, limite=10
+            parcelas_qs, hoje, limite=10
         )
 
         # D-04: Parcelas vencendo esta semana
@@ -393,7 +407,8 @@ class DashboardFinanceiroView(LoginRequiredMixin, TemplateView):
                 'detalhe': f"{ctx['parcelas_vencidas']} parcela(s) vencida(s) sem pagamento",
                 'corte': f'Vencimento antes de {hoje_txt}',
                 'formula': 'Valor atualizado: principal em aberto das parcelas não pagas '
-                           f'com vencimento antes de hoje, mais multa e juros até {hoje_txt}.',
+                           f'com vencimento antes de hoje, mais multa e juros até {hoje_txt}.'
+                           + _TEXTO_SELECAO_D32,
                 'link': link(status='vencidas'),
             },
             {
@@ -405,7 +420,7 @@ class DashboardFinanceiroView(LoginRequiredMixin, TemplateView):
                 'corte': f'Vencimento de {inicio:%d/%m/%Y} a {fim:%d/%m/%Y} e antes de {hoje_txt}',
                 'formula': 'Valor atualizado: principal em aberto das parcelas não pagas '
                            'da competência já vencidas, mais multa e juros até '
-                           f'{hoje_txt}.',
+                           f'{hoje_txt}.' + _TEXTO_SELECAO_D32,
                 'link': link(status='vencidas', **periodo),
             },
             {
@@ -436,13 +451,14 @@ class DashboardFinanceiroView(LoginRequiredMixin, TemplateView):
                 'detalhe': f"{ctx['parcelas_pendentes']} parcela(s) sem pagamento",
                 'corte': f'Situação em {hoje_txt}',
                 'formula': 'Soma do valor atual de todas as parcelas não pagas, '
-                           'vencidas ou a vencer.',
+                           'vencidas ou a vencer.' + _TEXTO_SELECAO_D32,
                 'link': link(status='pendentes'),
             },
         ]
 
     def _get_estatisticas_periodo(self, parcelas_qs, data_inicio, data_fim):
         """Retorna estatísticas de parcelas em um período — 1 aggregate em vez de 6 queries"""
+        from .services.valor_atualizado import q_saldo_em_aberto, q_vencidas_em_aberto
         hoje = timezone.localdate()
         resultado = parcelas_qs.filter(
             data_vencimento__gte=data_inicio,
@@ -450,11 +466,12 @@ class DashboardFinanceiroView(LoginRequiredMixin, TemplateView):
         ).aggregate(
             total=Count('id'),
             pagas=Count('id', filter=Q(pago=True)),
-            pendentes=Count('id', filter=Q(pago=False)),
-            vencidas=Count('id', filter=Q(pago=False, data_vencimento__lt=hoje)),
+            # D32: em aberto e vencidas pela seleção compartilhada.
+            pendentes=Count('id', filter=q_saldo_em_aberto()),
+            vencidas=Count('id', filter=q_vencidas_em_aberto(hoje)),
             valor_esperado=Sum('valor_atual'),
             valor_recebido=Sum('valor_pago', filter=Q(pago=True)),
-            valor_vencido=Sum('valor_atual', filter=Q(pago=False, data_vencimento__lt=hoje)),
+            valor_vencido=Sum('valor_atual', filter=q_vencidas_em_aberto(hoje)),
         )
         return {
             'total': resultado['total'],
@@ -466,37 +483,14 @@ class DashboardFinanceiroView(LoginRequiredMixin, TemplateView):
             'valor_vencido': resultado['valor_vencido'] or Decimal('0.00'),
         }
 
-    def _get_contratos_mais_atraso(self, contratos_qs, limite=10):
-        """Retorna contratos com mais parcelas em atraso.
-
-        Usa annotate para calcular tudo em 1 query em vez de N+1.
+    def _get_contratos_mais_atraso(self, parcelas_qs, hoje, limite=10):
         """
-        hoje = timezone.now().date()
-        filtro_atraso = Q(parcelas__pago=False, parcelas__data_vencimento__lt=hoje)
-
-        qs = (
-            contratos_qs
-            .filter(status=StatusContrato.ATIVO)
-            .filter(filtro_atraso)
-            .annotate(
-                parcelas_atraso_count=Count('parcelas', filter=filtro_atraso),
-                valor_atraso_total=Sum('parcelas__valor_atual', filter=filtro_atraso),
-                primeira_vencida=Min('parcelas__data_vencimento', filter=filtro_atraso),
-            )
-            .filter(parcelas_atraso_count__gt=0)
-            .select_related('comprador', 'imovel')
-            .order_by('-valor_atraso_total')[:limite]
-        )
-
-        result = []
-        for contrato in qs:
-            result.append({
-                'contrato': contrato,
-                'parcelas_atraso': contrato.parcelas_atraso_count,
-                'valor_atraso': contrato.valor_atraso_total or Decimal('0.00'),
-                'dias_atraso': (hoje - contrato.primeira_vencida).days,
-            })
-        return result
+        Contratos com maior atraso (D32): total atualizado das parcelas
+        vencidas (principal + multa + juros em `hoje`), pela seleção e pelo
+        cálculo compartilhados (`services.valor_atualizado`).
+        """
+        from .services.valor_atualizado import contratos_com_maior_atraso
+        return contratos_com_maior_atraso(parcelas_qs, hoje, limite=limite)
 
 
 @login_required
@@ -731,15 +725,19 @@ def listar_parcelas(request):
     hoje = timezone.localdate()
 
     # Filtro por Status de Pagamento
+    # D32: "pendentes" e "vencidas" são o saldo em aberto — mesma seleção do
+    # painel, do portal e do relatório (contrato cancelado fica de fora; o
+    # estado do boleto não tira a parcela).
+    from .services.valor_atualizado import q_saldo_em_aberto, q_vencidas_em_aberto
     status = request.GET.get('status', '')
     if status == 'pagas':
         parcelas = parcelas.filter(pago=True)
     elif status == 'pendentes':
-        parcelas = parcelas.filter(pago=False)
+        parcelas = parcelas.filter(q_saldo_em_aberto())
     elif status == 'vencidas':
-        parcelas = parcelas.filter(pago=False, data_vencimento__lt=hoje)
+        parcelas = parcelas.filter(q_vencidas_em_aberto(hoje))
     elif status == 'a_vencer':
-        parcelas = parcelas.filter(pago=False, data_vencimento__gte=hoje)
+        parcelas = parcelas.filter(q_saldo_em_aberto(), data_vencimento__gte=hoje)
 
     # Filtro por Status do Boleto
     status_boleto_filtro = request.GET.get('status_boleto', '')
@@ -810,7 +808,7 @@ def listar_parcelas(request):
     parcela_stats = parcelas.aggregate(
         total=Count('id'),
         valor_total=Sum('valor_atual'),
-        vencidas=Count('id', filter=Q(pago=False, data_vencimento__lt=hoje)),
+        vencidas=Count('id', filter=q_vencidas_em_aberto(hoje)),
         valor_pago=Sum('valor_pago', filter=Q(pago=True)),
     )
     total_parcelas = parcela_stats['total']
@@ -1848,12 +1846,11 @@ def segunda_via_boleto(request, hid):
         messages.info(request, f'Parcela {parcela.numero_parcela} já foi paga em {parcela.data_pagamento}.')
         return redirect('financeiro:detalhe_parcela', hid=_encode_id(pk))
 
-    # Calcular juros/multa atualizados
-    valor_juros = Decimal('0.00')
-    valor_multa = Decimal('0.00')
-    if hoje > parcela.data_vencimento:
-        valor_juros, valor_multa = parcela.calcular_juros_multa(hoje)
-    valor_total = parcela.valor_atual + valor_juros + valor_multa
+    # D32: juros, multa e total pelo cálculo compartilhado (o mesmo do PDF da
+    # 2ª via, do painel, do portal e do WhatsApp), na data local de hoje.
+    from .services.valor_atualizado import valor_atualizado_parcela
+    va = valor_atualizado_parcela(parcela, hoje)
+    valor_juros, valor_multa, valor_total = va.juros, va.multa, va.total
 
     if request.GET.get('download') == '1':
         # Obter conta bancária — a que EMITIU o boleto vem primeiro (a 2ª via

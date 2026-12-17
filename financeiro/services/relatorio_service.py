@@ -20,11 +20,6 @@ from django.utils import timezone
 logger = logging.getLogger(__name__)
 
 
-def _centavos(valor) -> Decimal:
-    from decimal import ROUND_HALF_UP
-    return Decimal(str(valor or 0)).quantize(Decimal('0.01'), rounding=ROUND_HALF_UP)
-
-
 class TipoRelatorio(Enum):
     """Tipos de relatório disponíveis"""
     PRESTACOES_A_PAGAR = 'prestacoes_a_pagar'
@@ -131,33 +126,43 @@ class RelatorioService:
 
         logger.info(f"Gerando relatório de prestações a pagar com filtros: {filtro}")
 
-        # Query base: parcelas não pagas
-        queryset = Parcela.objects.filter(pago=False).select_related(
+        from financeiro.services.valor_atualizado import (
+            parcelas_em_aberto, valor_atualizado_parcela,
+        )
+
+        # D32: data de referência única — a data local de hoje, a mesma do
+        # painel, da listagem, do portal e da 2ª via (antes: date.today(), a
+        # data do servidor). Usada no filtro de situação e no cálculo.
+        hoje = timezone.localdate()
+
+        # Query base: o saldo em aberto pela seleção compartilhada (parcela não
+        # paga de contrato não cancelado; o estado do boleto não importa).
+        queryset = parcelas_em_aberto(Parcela.objects.all()).select_related(
             'contrato',
             'contrato__comprador',
             'contrato__imobiliaria'
         )
 
         # Aplicar filtros
-        queryset = self._aplicar_filtros_parcela(queryset, filtro, pago=False)
+        queryset = self._aplicar_filtros_parcela(queryset, filtro, pago=False, hoje=hoje)
 
         # Ordenar por data de vencimento
         queryset = queryset.order_by('data_vencimento', 'contrato__numero_contrato')
 
         # Construir itens do relatório
-        hoje = date.today()
         itens = []
         totalizador = TotalizadorPrestacoes()
 
         for parcela in queryset:
-            # Calcular juros e multa atualizados
-            juros, multa = parcela.calcular_juros_multa(hoje)
-            # HU-18: centavos (meio para cima), como aparecem na tela e na
-            # exportação; o total é a soma dos valores arredondados.
-            juros = _centavos(juros)
-            multa = _centavos(multa)
+            # D32: principal, multa, juros e total pelo cálculo compartilhado
+            # (centavos por componente; o total é a soma dos arredondados).
+            va = valor_atualizado_parcela(parcela, hoje)
+            juros, multa = va.juros, va.multa
             dias_atraso = (hoje - parcela.data_vencimento).days if hoje > parcela.data_vencimento else 0
-            valor_total = parcela.valor_atual + juros + multa - parcela.valor_desconto
+            # Desconto não entra no saldo em aberto: `valor_desconto` só é
+            # gravado na baixa; numa parcela não paga é resíduo de pagamento
+            # estornado (`cancelar_pagamento` não o zera).
+            valor_total = va.total
 
             item = ItemRelatorioPrestacao(
                 contrato_numero=parcela.contrato.numero_contrato,
@@ -170,7 +175,7 @@ class RelatorioService:
                 valor_atual=parcela.valor_atual,
                 valor_juros=juros,
                 valor_multa=multa,
-                valor_desconto=parcela.valor_desconto,
+                valor_desconto=Decimal('0.00'),
                 valor_total=valor_total,
                 dias_atraso=dias_atraso,
                 status_boleto=parcela.status_boleto,
@@ -181,10 +186,9 @@ class RelatorioService:
             # Atualizar totalizadores
             totalizador.total_parcelas += 1
             totalizador.valor_total += valor_total
-            totalizador.valor_principal += parcela.valor_atual
+            totalizador.valor_principal += va.principal
             totalizador.valor_juros += juros
             totalizador.valor_multa += multa
-            totalizador.valor_desconto += parcela.valor_desconto
 
             if dias_atraso > 0:
                 totalizador.parcelas_vencidas += 1
@@ -198,6 +202,7 @@ class RelatorioService:
         return {
             'tipo': TipoRelatorio.PRESTACOES_A_PAGAR.value,
             'data_geracao': timezone.now(),
+            'data_referencia': hoje,
             'filtros_aplicados': self._filtros_para_dict(filtro),
             'itens': itens,
             'totalizador': totalizador,
@@ -529,9 +534,14 @@ class RelatorioService:
         self,
         queryset,
         filtro: FiltroRelatorio,
-        pago: bool
+        pago: bool,
+        hoje: Optional[date] = None,
     ):
-        """Aplica filtros comuns ao queryset de parcelas"""
+        """Aplica filtros comuns ao queryset de parcelas.
+
+        `hoje`: data de referência da situação (vencidas / a vencer); sem ela,
+        a data local de hoje (D32 — nunca a data do servidor).
+        """
         from financeiro.models import TipoParcela
 
         if filtro.contrato_id:
@@ -561,7 +571,7 @@ class RelatorioService:
 
         # Filtro de status (apenas para a pagar)
         if not pago and filtro.status != StatusParcela.TODAS:
-            hoje = date.today()
+            hoje = hoje or timezone.localdate()
             if filtro.status == StatusParcela.VENCIDAS:
                 queryset = queryset.filter(data_vencimento__lt=hoje)
             elif filtro.status == StatusParcela.A_VENCER:

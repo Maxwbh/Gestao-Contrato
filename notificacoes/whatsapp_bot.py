@@ -547,10 +547,13 @@ class WhatsAppBotService:
         linhas = [f'📋 *Boletos disponíveis para 2ª via*{self._sufixo_contrato(contrato)}\n']
         ids = []
         hoje = _hoje()
+        from financeiro.services.valor_atualizado import valor_atualizado_parcela
         for i, p in enumerate(parcelas, 1):
             venc = p.data_vencimento.strftime('%d/%m/%Y')
             icone = '⚠️' if p.data_vencimento < hoje else '📅'
-            linhas.append(f'{i}. {icone} Parcela {p.numero_parcela} — Venc. {venc} — {_fmt_brl(p.valor_atual)}')
+            # D32: vencida informa o total de hoje (principal + multa + juros).
+            valor = valor_atualizado_parcela(p, hoje).total
+            linhas.append(f'{i}. {icone} Parcela {p.numero_parcela} — Venc. {venc} — {_fmt_brl(valor)}')
             ids.append(p.pk)
 
         linhas.append('\nQual parcela deseja? Responda com o *número*. (*0* para voltar)')
@@ -573,15 +576,16 @@ class WhatsAppBotService:
         linhas = [f'⚠️ *Boletos em Atraso*{self._sufixo_contrato(contrato)}\n']
         ids = []
         hoje = _hoje()
+        from financeiro.services.valor_atualizado import valor_atualizado_parcela
         for i, p in enumerate(parcelas, 1):
-            juros, multa = p.calcular_juros_multa(hoje)
-            total = p.valor_atual + juros + multa
+            # D32: mesmo cálculo (e centavos) do painel, do portal e da 2ª via.
+            va = valor_atualizado_parcela(p, hoje)
             venc = p.data_vencimento.strftime('%d/%m/%Y')
             linhas.append(
                 f'{i}. Parcela {p.numero_parcela} — Venc. {venc}\n'
-                f'   Principal: {_fmt_brl(p.valor_atual)}\n'
-                f'   Juros + Multa: {_fmt_brl(juros + multa)}\n'
-                f'   *Total hoje: {_fmt_brl(total)}*\n'
+                f'   Principal: {_fmt_brl(va.principal)}\n'
+                f'   Juros + Multa: {_fmt_brl(va.encargos)}\n'
+                f'   *Total hoje: {_fmt_brl(va.total)}*\n'
             )
             ids.append(p.pk)
 
@@ -645,7 +649,7 @@ class WhatsAppBotService:
             )
             return
 
-        resultado = BoletoService().gerar_segunda_via(parcela, conta)
+        resultado = BoletoService().gerar_segunda_via(parcela, conta, data_referencia=_hoje())
         if not resultado.get('sucesso'):
             self._responder(
                 sessao.numero_whatsapp,
@@ -654,9 +658,10 @@ class WhatsAppBotService:
             )
             return
 
-        hoje = _hoje()
-        juros, multa = parcela.calcular_juros_multa(hoje)
-        total = resultado.get('valor_total') or (parcela.valor_atual + juros + multa)
+        # D32: o valor informado é o do cálculo compartilhado (o mesmo do PDF
+        # da 2ª via, que usa a mesma data de referência).
+        from financeiro.services.valor_atualizado import valor_atualizado_parcela
+        total = valor_atualizado_parcela(parcela, _hoje()).total
         linha = parcela.linha_digitavel or '(não disponível)'
         venc = parcela.data_vencimento.strftime('%d/%m/%Y')
 
@@ -1152,15 +1157,22 @@ class WhatsAppBotService:
             return None
 
     def _parcelas_abertas(self, comprador, vencidas_only=False, contrato=None):
+        """
+        D32: parcelas do saldo em aberto pela seleção compartilhada com o
+        painel, o portal e o relatório — parcela não paga de contrato não
+        cancelado; boleto cancelado ou não emitido não tira a parcela.
+        """
         from financeiro.models import Parcela
-        qs = Parcela.objects.filter(
+        from financeiro.services.valor_atualizado import (
+            parcelas_em_aberto, parcelas_vencidas_em_aberto,
+        )
+        qs = parcelas_em_aberto(Parcela.objects.filter(
             contrato__comprador=comprador,
-            pago=False,
-        ).select_related('contrato').order_by('data_vencimento')
+        )).select_related('contrato').order_by('data_vencimento')
         if contrato is not None:
             qs = qs.filter(contrato=contrato)
         if vencidas_only:
-            qs = qs.filter(data_vencimento__lt=_hoje())
+            qs = parcelas_vencidas_em_aberto(qs, _hoje())
         return list(qs[:5])
 
     # -------------------------------------------------------------------------

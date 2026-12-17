@@ -31,6 +31,10 @@ import logging
 from contratos.models import Contrato, StatusContrato
 from core.permissions import portal_rate_limit
 from financeiro.models import Parcela, StatusBoleto
+from financeiro.services.valor_atualizado import (
+    compoe_saldo_em_aberto, q_saldo_em_aberto, q_vencidas_em_aberto,
+    valor_atualizado, valor_atualizado_parcela,
+)
 
 from .models import AcessoComprador, LogAcessoComprador
 from .forms import (
@@ -92,8 +96,10 @@ def _cadastros_da_conta(request):
 
 # HU-21: parcela de contrato cancelado não é cobrada pela operação. No portal ela
 # não aparece como obrigação (atraso, a vencer) nem oferece meios de pagamento.
-_CONTRATO_ENCERRADO = Q(contrato__status=StatusContrato.CANCELADO)
-_EM_ABERTO = Q(pago=False) & ~_CONTRATO_ENCERRADO
+# D32: é a seleção compartilhada do saldo em aberto (painel, listagem,
+# relatório, WhatsApp): parcela não paga de contrato não cancelado; o estado
+# do boleto não tira a parcela.
+_EM_ABERTO = q_saldo_em_aberto()
 
 
 def _parcelas_do_comprador(cadastros):
@@ -118,14 +124,16 @@ def _preparar_pagamento(parcelas, hoje):
     PDF para baixar.
 
     D32: o valor de hoje da vencida (principal + multa + juros) vem do cálculo
-    compartilhado com o painel, a listagem e a carteira, na data `hoje`.
+    compartilhado com o painel, a listagem e a carteira, na data `hoje`. Vale
+    para toda parcela vencida do saldo em aberto, também quando o boleto foi
+    cancelado ou ainda não foi emitido (o boleto não muda o que é devido).
     """
     from financeiro.services.boleto_publico import situacao_publica
-    from financeiro.services.valor_atualizado import valor_atualizado_parcela
     for p in parcelas:
         p.situacao = situacao_publica(p, hoje)
         p.valor_atualizado = (
-            valor_atualizado_parcela(p, hoje) if p.situacao['codigo'] == 'VENCIDO' else None
+            valor_atualizado_parcela(p, hoje)
+            if compoe_saldo_em_aberto(p) and p.data_vencimento < hoje else None
         )
         p.tem_pdf = bool(getattr(p, 'tem_pdf_db', False)) or bool(p.boleto_pdf)
     return parcelas
@@ -326,6 +334,13 @@ def dashboard(request):
 
     abertas = parcelas.filter(_EM_ABERTO)
 
+    # D32: total em atraso para pagar hoje (principal + multa + juros), com a
+    # mesma seleção e o mesmo cálculo do painel da imobiliária.
+    from financeiro.services.valor_atualizado import parcelas_para_calculo
+    vencido_atualizado = valor_atualizado(
+        parcelas_para_calculo(parcelas.filter(q_vencidas_em_aberto(hoje))).iterator(),
+        hoje)
+
     # Próximas parcelas a vencer (próximos 30 dias)
     proximas_parcelas = list(abertas.filter(
         data_vencimento__gte=hoje,
@@ -363,6 +378,7 @@ def dashboard(request):
         'stats_parcelas': stats_parcelas,
         'proximas_parcelas': proximas_parcelas,
         'parcelas_atrasadas': parcelas_atrasadas,
+        'vencido_atualizado': vencido_atualizado,
         'proxima_obrigacao': proxima_obrigacao,
         'ultimos_pagamentos': ultimos_pagamentos,
         'hoje': hoje,
@@ -437,18 +453,19 @@ def detalhe_contrato(request, contrato_id):
         comprador_id__in=_cadastros_da_conta(request)
     )
 
-    hoje = timezone.now().date()
+    hoje = timezone.localdate()  # D32: mesma data de referência das outras telas
 
     # Parcelas do contrato
     parcelas = contrato.parcelas.all().order_by('numero_parcela')
 
+    # D32: pendentes e vencidas pela seleção compartilhada do saldo em aberto.
     stats_parcelas = parcelas.aggregate(
         total=Count('id'),
         pagas=Count('id', filter=Q(pago=True)),
-        pendentes=Count('id', filter=Q(pago=False)),
-        vencidas=Count('id', filter=Q(pago=False, data_vencimento__lt=hoje)),
+        pendentes=Count('id', filter=_EM_ABERTO),
+        vencidas=Count('id', filter=q_vencidas_em_aberto(hoje)),
         valor_pago=Sum('valor_pago', filter=Q(pago=True)),
-        valor_pendente=Sum('valor_atual', filter=Q(pago=False)),
+        valor_pendente=Sum('valor_atual', filter=_EM_ABERTO),
     )
 
     # Intermediárias (se existirem)
@@ -884,7 +901,7 @@ def api_parcelas_contrato(request, contrato_id):
         comprador_id__in=_cadastros_da_conta(request)
     )
 
-    hoje = timezone.now().date()
+    hoje = timezone.localdate()  # D32: mesma data de referência das telas
     parcelas = contrato.parcelas.all().order_by('numero_parcela')
 
     data = []
@@ -919,20 +936,31 @@ def api_resumo_financeiro(request):
     if not comprador:
         return JsonResponse({'erro': 'Acesso não autorizado'}, status=403)
 
-    hoje = timezone.now().date()
+    hoje = timezone.localdate()  # D32: mesma data de referência das telas
 
     parcelas = Parcela.objects.filter(contrato__comprador_id__in=_cadastros_da_conta(request))
 
+    # D32: em aberto e vencidas pela seleção compartilhada do saldo em aberto.
+    vencidas_q = q_vencidas_em_aberto(hoje)
     stats = parcelas.aggregate(
         total=Count('id'),
         pagas=Count('id', filter=Q(pago=True)),
-        pendentes=Count('id', filter=Q(pago=False)),
-        vencidas=Count('id', filter=Q(pago=False, data_vencimento__lt=hoje)),
+        pendentes=Count('id', filter=_EM_ABERTO),
+        vencidas=Count('id', filter=vencidas_q),
         valor_total=Sum('valor_atual'),
         valor_pago=Sum('valor_pago', filter=Q(pago=True)),
-        valor_pendente=Sum('valor_atual', filter=Q(pago=False)),
-        valor_vencido=Sum('valor_atual', filter=Q(pago=False, data_vencimento__lt=hoje)),
+        valor_pendente=Sum('valor_atual', filter=_EM_ABERTO),
+        valor_vencido=Sum('valor_atual', filter=vencidas_q),
     )
+    # D32: vencido atualizado (principal + multa + juros em `hoje`), o mesmo
+    # total do painel da imobiliária e da tela inicial do portal.
+    from financeiro.services.valor_atualizado import parcelas_para_calculo
+    va = valor_atualizado(parcelas_para_calculo(parcelas.filter(vencidas_q)).iterator(), hoje)
+    stats.update({
+        'vencido_principal': va.principal, 'vencido_multa': va.multa,
+        'vencido_juros': va.juros, 'vencido_atualizado': va.total,
+        'data_referencia': hoje.isoformat(),
+    })
 
     # Converter Decimal para float
     for key, value in stats.items():
@@ -963,24 +991,23 @@ def api_portal_vencimentos(request):
     if not comprador:
         return JsonResponse({'erro': 'Acesso não autorizado'}, status=403)
 
-    hoje = timezone.now().date()
+    hoje = timezone.localdate()  # D32: mesma data de referência das telas
     qs = Parcela.objects.select_related(
         'contrato', 'contrato__comprador', 'contrato__imovel', 'contrato__imobiliaria'
     ).filter(contrato__comprador_id__in=_cadastros_da_conta(request))
 
-    # Filtro por status
+    # Filtro por status — D32: pendente/vencido/a vencer pela seleção
+    # compartilhada do saldo em aberto (contrato cancelado fica de fora).
     status = request.GET.get('status', '')
-    if status == 'pendente':
-        qs = qs.filter(pago=False)
-    elif status == 'vencido':
-        qs = qs.filter(pago=False, data_vencimento__lt=hoje)
+    if status == 'vencido':
+        qs = qs.filter(q_vencidas_em_aberto(hoje))
     elif status == 'a_vencer':
-        qs = qs.filter(pago=False, data_vencimento__gte=hoje)
+        qs = qs.filter(_EM_ABERTO, data_vencimento__gte=hoje)
     elif status == 'pago':
         qs = qs.filter(pago=True)
     else:
-        # Default: apenas pendentes (não pagas)
-        qs = qs.filter(pago=False)
+        # 'pendente' e o padrão: o saldo em aberto
+        qs = qs.filter(_EM_ABERTO)
 
     # Filtros de período
     data_inicio = request.GET.get('data_inicio', '')
@@ -1007,7 +1034,7 @@ def api_portal_vencimentos(request):
     totais = qs.aggregate(
         total=Count('id'),
         valor_total=Sum('valor_atual'),
-        vencidas=Count('id', filter=Q(pago=False, data_vencimento__lt=hoje)),
+        vencidas=Count('id', filter=q_vencidas_em_aberto(hoje)),
     )
     total = totais['total'] or 0
     offset = (page - 1) * per_page
@@ -1016,7 +1043,13 @@ def api_portal_vencimentos(request):
     parcelas_data = []
     for p in parcelas_page:
         dias_atraso = max(0, (hoje - p.data_vencimento).days) if not p.pago and p.data_vencimento < hoje else 0
+        # D32: valor para pagar hoje da vencida, pelo cálculo compartilhado.
+        va = (valor_atualizado_parcela(p, hoje)
+              if compoe_saldo_em_aberto(p) and p.data_vencimento < hoje else None)
         parcelas_data.append({
+            'valor_atualizado': float(va.total) if va else None,
+            'valor_multa': float(va.multa) if va else None,
+            'valor_juros': float(va.juros) if va else None,
             'id': p.id,
             'contrato': {
                 'id': p.contrato.id,
@@ -1046,6 +1079,7 @@ def api_portal_vencimentos(request):
             'valor_total': float(totais['valor_total'] or 0),
             'quantidade_vencidas': totais['vencidas'] or 0,
         },
+        'data_referencia': hoje.isoformat(),
     })
 
 
