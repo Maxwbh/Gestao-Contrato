@@ -1207,6 +1207,45 @@ def api_portal_segunda_via(request, parcela_id):
 
 @login_required(login_url='portal_comprador:login')
 @portal_rate_limit
+@require_POST
+def api_portal_link_publico(request, parcela_id):
+    """
+    D33 — link de pagamento da parcela para o comprador compartilhar.
+
+    Link no prazo: devolve o mesmo. Link vencido: gera um novo (registra o
+    pedido). Só parcelas dos cadastros do comprador; parcela paga/cancelada ou
+    contrato cancelado não ganham link.
+
+    POST /portal/api/boletos/<parcela_id>/link/
+    """
+    from financeiro.services.boleto_publico import (
+        ORIGEM_PORTAL, LinkNaoDisponivel, obter_link_publico)
+
+    comprador = get_comprador_from_request(request)
+    if not comprador:
+        return JsonResponse({'sucesso': False, 'erro': 'Acesso não autorizado'}, status=403)
+    parcela = Parcela.objects.select_related('contrato').filter(
+        pk=parcela_id, contrato__comprador_id__in=_cadastros_da_conta(request)).first()
+    if parcela is None:
+        return JsonResponse({'sucesso': False, 'erro': 'Boleto não encontrado'}, status=404)
+    try:
+        r = obter_link_publico(parcela, request, ORIGEM_PORTAL)
+    except LinkNaoDisponivel as e:
+        return JsonResponse({'sucesso': False, 'erro': str(e)}, status=400)
+    if hasattr(request.user, 'acesso_comprador'):
+        registrar_log_acesso(request, request.user.acesso_comprador,
+                             f'link_publico_{parcela_id}' + ('_novo' if r['renovado'] else ''))
+    expira = r['expira_em']
+    return JsonResponse({
+        'sucesso': True,
+        'renovado': r['renovado'],
+        'link': request.build_absolute_uri(r['caminho']),
+        'valido_ate': timezone.localtime(expira).strftime('%d/%m/%Y') if expira else '',
+    })
+
+
+@login_required(login_url='portal_comprador:login')
+@portal_rate_limit
 def download_segunda_via(request, parcela_id):
     """
     Gera e baixa o PDF da 2ª via com juros/multa recalculados para hoje.

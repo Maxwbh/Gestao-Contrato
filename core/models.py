@@ -2238,6 +2238,7 @@ class LogAuditoria(models.Model):
         ('CONVITE_ENVIADO',     'Convite enviado'),
         ('CONVITE_REENVIADO',   'Convite reenviado'),
         ('ACESSO_NEGADO_ESCOPO', 'Acesso negado (fora do escopo)'),
+        ('LINK_PUBLICO_RENOVADO', 'Novo link de boleto gerado'),
     ]
 
     usuario = models.ForeignKey(

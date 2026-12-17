@@ -55,6 +55,8 @@ urlpatterns = [
     path('parcelas/<str:hid>/boleto/segunda-via/', views.segunda_via_boleto, name='segunda_via_boleto'),
     path('parcelas/<str:hid>/boleto/visualizar/', views.visualizar_boleto, name='visualizar_boleto'),
     path('parcelas/<str:hid>/boleto/cancelar/', views.cancelar_boleto, name='cancelar_boleto'),
+    path('parcelas/<str:hid>/boleto/novo-link/', views.gerar_novo_link_publico,
+         name='gerar_novo_link_publico'),
     path('parcelas/<str:hid>/boleto/status/', views.api_status_boleto, name='api_status_boleto'),
     path('parcelas/<str:hid>/boleto/whatsapp/', views.enviar_boleto_whatsapp, name='boleto_whatsapp'),
     path('parcelas/<str:hid>/boleto/sms/', views.enviar_boleto_sms, name='boleto_sms'),

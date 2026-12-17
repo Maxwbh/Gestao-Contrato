@@ -758,6 +758,12 @@ class Parcela(TimeStampedModel):
         expira = expiracao_efetiva_link(self)
         return bool(expira and timezone.now() > expira)
 
+    @property
+    def link_publico_vencido(self) -> bool:
+        """D33: o prazo do link venceu, mas a parcela ainda pode ganhar link novo."""
+        from financeiro.services.boleto_publico import link_publico_vencido
+        return link_publico_vencido(self)
+
     def renovar_token(self, dias: int | None = None) -> None:
         """
         Gera novo token (o link anterior deixa de valer) e aplica o prazo da

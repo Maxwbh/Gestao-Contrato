@@ -772,9 +772,11 @@
                                                         onclick="abrirModalBoleto('{{ parcela.pk|hashid }}')" title="Ver Boleto">
                                                     <i class="fas fa-eye"></i>
                                                 </button>
+                                                {% with link_vencido=parcela.link_publico_vencido %}
                                                 <button type="button" class="btn btn-outline-info"
-                                                        onclick="abrirModalCompartilhar('{{ parcela.pk|hashid }}', '{{ parcela.linha_digitavel|escapejs }}', {{ parcela.numero_parcela }}, '{{ parcela.data_vencimento|date:"d/m/Y" }}', '{{ parcela.valor_atual|stringformat:"f" }}', '{{ parcela.token_publico }}')"
+                                                        onclick="abrirModalCompartilhar('{{ parcela.pk|hashid }}', '{{ parcela.linha_digitavel|escapejs }}', {{ parcela.numero_parcela }}, '{{ parcela.data_vencimento|date:"d/m/Y" }}', '{{ parcela.valor_atual|stringformat:"f" }}', '{% if not link_vencido %}{{ parcela.token_publico }}{% endif %}', {{ link_vencido|yesno:'true,false' }})"
                                                         title="Compartilhar Boleto">
+                                                {% endwith %}
                                                     <i class="fas fa-share-alt"></i>
                                                 </button>
                                                 <button type="button" class="btn btn-outline-warning"
@@ -1384,8 +1386,21 @@
                     <small class="text-muted mt-1 d-block" id="infoEmail"></small>
                 </div>
 
+                <!-- D33: link vencido — oferece gerar um novo em vez de copiar o inválido -->
+                <div class="mt-3 pt-3 border-top d-none" id="compartilharLinkVencido">
+                    <label class="form-label fw-bold">Link do Boleto</label>
+                    <p class="small text-muted mb-2">
+                        O link anterior deste boleto venceu e não abre mais. Gere um link novo para enviar ao comprador.
+                    </p>
+                    <button type="button" class="btn btn-warning w-100" id="btnGerarNovoLink"
+                            style="min-height:44px" onclick="gerarNovoLinkCompartilhar(this)">
+                        <i class="fas fa-link me-2"></i>Gerar novo link
+                    </button>
+                    <small class="d-block mt-1" id="infoNovoLink" role="status" aria-live="polite"></small>
+                </div>
+
                 <!-- Link do Boleto -->
-                <div class="mt-3 pt-3 border-top">
+                <div class="mt-3 pt-3 border-top" id="compartilharLinkValido">
                     <label class="form-label fw-bold">Link do Boleto</label>
                     <div class="input-group">
                         <input type="text" class="form-control" id="compartilharLinkBoleto" readonly>
@@ -1933,12 +1948,14 @@ function abrirModalBoleto(parcelaId) {
 
 var _compartilharDados = {};
 
-function abrirModalCompartilhar(parcelaId, linhaDigitavel, numeroParcela, vencimento, valor, tokenPublico) {
+function abrirModalCompartilhar(parcelaId, linhaDigitavel, numeroParcela, vencimento, valor, tokenPublico, linkVencido) {
     var baseUrl = window.location.origin;
-    // Usar link público (sem autenticação) quando disponível — mesmo padrão do visualizar_boleto.html
-    var urlBoleto = tokenPublico
+    // Usar link público (sem autenticação) quando disponível — mesmo padrão do visualizar_boleto.html.
+    // D33: link vencido não é copiado nem enviado; o modal oferece gerar um novo.
+    var urlBoleto = linkVencido ? '' : (tokenPublico
         ? (baseUrl + '/b/' + tokenPublico + '/')
-        : (baseUrl + '/financeiro/parcelas/' + parcelaId + '/boleto/visualizar/?popup=true');
+        : (baseUrl + '/financeiro/parcelas/' + parcelaId + '/boleto/visualizar/?popup=true'));
+    _compartilharDados.args = [parcelaId, linhaDigitavel, numeroParcela, vencimento, valor];
     var compradorEmail = '{{ contrato.comprador.email|escapejs }}';
     var compradorCelular = '{{ contrato.comprador.celular|escapejs }}';
     var compradorNome = '{{ contrato.comprador.nome|escapejs }}';
@@ -1958,7 +1975,9 @@ function abrirModalCompartilhar(parcelaId, linhaDigitavel, numeroParcela, vencim
     if (linhaDigitavel) {
         mensagem += 'Linha Digitável: ' + linhaDigitavel + '\n';
     }
-    mensagem += '\nVisualizar boleto: ' + urlBoleto;
+    if (urlBoleto) {
+        mensagem += '\nVisualizar boleto: ' + urlBoleto;
+    }
 
     var assunto = 'Boleto - Contrato ' + numeroContrato + ' - Parcela ' + numeroParcela;
 
@@ -1970,7 +1989,10 @@ function abrirModalCompartilhar(parcelaId, linhaDigitavel, numeroParcela, vencim
     // Preencher campos
     document.getElementById('compartilharLinhaDigitavel').value = linhaDigitavel || '(não disponível)';
     document.getElementById('compartilharLinkBoleto').value = urlBoleto;
-    document.getElementById('btnAbrirBoleto').href = urlBoleto;
+    document.getElementById('btnAbrirBoleto').href = urlBoleto || '#';
+    document.getElementById('compartilharLinkValido').classList.toggle('d-none', !!linkVencido);
+    document.getElementById('compartilharLinkVencido').classList.toggle('d-none', !linkVencido);
+    document.getElementById('infoNovoLink').textContent = '';
 
     // WhatsApp
     var celularLimpo = compradorCelular.replace(/\D/g, '');
@@ -1997,7 +2019,37 @@ function abrirModalCompartilhar(parcelaId, linhaDigitavel, numeroParcela, vencim
         : 'Comprador sem e-mail cadastrado.';
     document.getElementById('btnEmailComprador').disabled = !compradorEmail;
 
-    new bootstrap.Modal(document.getElementById('modalCompartilhar')).show();
+    bootstrap.Modal.getOrCreateInstance(document.getElementById('modalCompartilhar')).show();
+}
+
+// D33: gera um link novo para a parcela cujo link venceu e refaz as mensagens com ele.
+async function gerarNovoLinkCompartilhar(btn) {
+    var original = btn.innerHTML;
+    var info = document.getElementById('infoNovoLink');
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>Gerando...';
+    try {
+        var resp = await fetch('/financeiro/parcelas/' + _compartilharDados.parcelaId + '/boleto/novo-link/', {
+            method: 'POST',
+            headers: { 'X-CSRFToken': '{{ csrf_token }}' },
+        });
+        var data = await resp.json();
+        btn.disabled = false;
+        btn.innerHTML = original;
+        if (!data.sucesso) {
+            info.className = 'd-block mt-1 text-danger';
+            info.textContent = 'Não foi possível gerar o link: ' + (data.erro || 'tente novamente.');
+            return;
+        }
+        var a = _compartilharDados.args;
+        abrirModalCompartilhar(a[0], a[1], a[2], a[3], a[4], data.token_publico, false);
+        showToast('Novo link gerado, válido até ' + data.valido_ate + '.', 'success');
+    } catch (error) {
+        btn.disabled = false;
+        btn.innerHTML = original;
+        info.className = 'd-block mt-1 text-danger';
+        info.textContent = 'Sem conexão no momento. Tente novamente.';
+    }
 }
 
 async function enviarBoletoEmailServidor(btn) {
