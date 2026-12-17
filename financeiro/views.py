@@ -3649,17 +3649,16 @@ def _carteira_em_aberto(imobs, imobiliaria_id, hoje):
     """
     D09: obrigações em aberto da carteira, com ou sem boleto.
 
-    Entra toda parcela não paga, exceto boleto cancelado e contrato cancelado
-    (o que ficou em aberto deixou de ser cobrável — mesma regra do % da
-    competência). Entram também as intermediárias não pagas que ainda não
+    Entra toda parcela não paga, exceto de contrato cancelado (D32: a parcela
+    é a referência; boleto cancelado ou não emitido não tira a obrigação da
+    carteira). Entram também as intermediárias não pagas que ainda não
     viraram parcela, pelo vencimento efetivo.
     """
     from contratos.models import PrestacaoIntermediaria
-    parcelas = Parcela.objects.filter(
-        pago=False, contrato__imobiliaria__in=imobs,
-    ).exclude(status_boleto=StatusBoleto.CANCELADO).exclude(
-        contrato__status=StatusContrato.CANCELADO,
-    )
+    from .services.valor_atualizado import parcelas_em_aberto
+    parcelas = parcelas_em_aberto(Parcela.objects.filter(
+        contrato__imobiliaria__in=imobs,
+    ))
     inters = PrestacaoIntermediaria.objects.filter(
         paga=False, parcela_vinculada__isnull=True, contrato__imobiliaria__in=imobs,
     ).exclude(contrato__status=StatusContrato.CANCELADO).select_related(
@@ -4425,10 +4424,7 @@ def api_calcular_encargos(request, hid):
     Retorna juros, multa e valor total calculados para uma parcela em uma data de pagamento.
     GET /financeiro/parcelas/<hid>/calcular-encargos/?data=YYYY-MM-DD
     """
-    # Isolamento: só parcelas de contratos das imobiliárias do usuário
-    parcela = get_object_or_404(
-        Parcela, pk=_hid_to_pk(hid), contrato__in=_contratos_do_usuario(request.user),
-    )
+    parcela = get_object_or_404(Parcela, pk=_hid_to_pk(hid))
     data_str = request.GET.get('data', '')
     try:
         from datetime import date as _date
