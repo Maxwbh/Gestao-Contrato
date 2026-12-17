@@ -92,9 +92,9 @@
             <div class="bol-valor">
                 {% if parcela.pago %}
                     {{ parcela.valor_pago|default:parcela.valor_atual|moeda }}
-                {% elif parcela.valores_hoje %}
-                    <span style="color:#B42318;">{{ parcela.valores_hoje.valor_total_hoje|moeda }}</span>
-                    <small>hoje, com encargos</small>
+                {% elif parcela.valor_atualizado %}
+                    <span style="color:#B42318;">{{ parcela.valor_atualizado.total|moeda }}</span>
+                    <small>hoje, com multa e juros</small>
                 {% else %}
                     {{ parcela.valor_atual|moeda }}
                 {% endif %}
@@ -105,6 +105,7 @@
                 </div>
             </div>
         </div>
+        {% if parcela.valor_atualizado and not parcela.pago %}{% include 'portal_comprador/_composicao_valor.html' with va=parcela.valor_atualizado %}{% endif %}
 
         {% if comp %}
         <div class="bol-comprovante" role="status">

@@ -53,12 +53,33 @@
     <div class="alert alert-info d-flex flex-wrap align-items-center gap-2 mb-3" role="status">
         <i class="fas fa-filter" aria-hidden="true"></i>
         <span class="flex-grow-1">Lista aberta pelo painel, com a mesma imobiliária, situação e período.
+            {% if vencidas_atualizado %}
+            <strong>{{ total_parcelas }} parcela(s) · {{ vencidas_atualizado.total|moeda }}</strong>
+            (valor atualizado: principal + multa + juros até {{ vencidas_atualizado.data_referencia|date:"d/m/Y" }}).</span>
+            {% else %}
             <strong>{{ total_parcelas }} parcela(s) · {{ valor_total|moeda }}</strong>
-            (soma do valor atual, sem juros e multa){% if filtro_status == 'pagas' %} · valor pago {{ valor_pago_total|moeda }}{% endif %}.</span>
+            (soma do valor atual, sem multa e juros){% if filtro_status == 'pagas' %} · valor pago {{ valor_pago_total|moeda }}{% endif %}.</span>
+            {% endif %}
         <a href="{{ voltar_painel }}" class="btn btn-outline-primary btn-sm" style="min-height:44px;display:inline-flex;align-items:center;">
             <i class="fas fa-arrow-left me-1" aria-hidden="true"></i> Voltar ao painel
         </a>
     </div>
+    {% endif %}
+
+    {% if vencidas_atualizado %}
+    <!-- D32: composição do valor atualizado das vencidas filtradas (mesmo cálculo do painel) -->
+    <section class="card mb-3 border-danger" id="vencidas-atualizado" aria-labelledby="titulo-vencidas-atualizado">
+        <div class="card-body py-2">
+            <h3 class="h6 mb-2" id="titulo-vencidas-atualizado">Valor atualizado das parcelas vencidas
+                <small class="text-muted fw-normal">· calculado para {{ vencidas_atualizado.data_referencia|date:"d/m/Y" }}</small></h3>
+            <dl class="row mb-0 small">
+                <dt class="col-7 col-sm-3 fw-normal">Principal em aberto</dt><dd class="col-5 col-sm-3 text-end mb-1">{{ vencidas_atualizado.principal|moeda }}</dd>
+                <dt class="col-7 col-sm-3 fw-normal">Multa</dt><dd class="col-5 col-sm-3 text-end mb-1">{{ vencidas_atualizado.multa|moeda }}</dd>
+                <dt class="col-7 col-sm-3 fw-normal">Juros</dt><dd class="col-5 col-sm-3 text-end mb-1">{{ vencidas_atualizado.juros|moeda }}</dd>
+                <dt class="col-7 col-sm-3">Total atualizado</dt><dd class="col-5 col-sm-3 text-end mb-1 fw-bold text-danger">{{ vencidas_atualizado.total|moeda }}</dd>
+            </dl>
+        </div>
+    </section>
     {% endif %}
 
     <!-- Filtros Unificados -->
@@ -642,6 +663,7 @@ const parcelasRowData = [
     data_pagamento: "{{ parcela.data_pagamento|date:'d/m/Y'|default:'' }}",
     juros: parseFloat("{{ parcela.juros_dinamico|default:0|stringformat:'.2f' }}") || 0,
     multa: parseFloat("{{ parcela.multa_dinamico|default:0|stringformat:'.2f' }}") || 0,
+    {% if parcela.valor_atualizado %}valor_atualizado: parseFloat("{{ parcela.valor_atualizado.total|stringformat:'.2f' }}"),{% else %}valor_atualizado: null,{% endif %}
 },
 {% endfor %}
 ];
@@ -744,9 +766,22 @@ const parcelasColumnDefs = [
         headerName: 'Valor Atual',
         field: 'valor_atual',
         filter: 'agNumberColumnFilter',
-       
+
         minWidth: 120,
         type: 'numericColumn',
+        cellRenderer: params => formatBRL(params.value),
+    },
+    {
+        // D32: vencidas — principal + multa + juros de hoje (mesmo cálculo do painel)
+        headerName: 'Valor Atualizado',
+        field: 'valor_atualizado',
+        sortable: false,
+        filter: 'agNumberColumnFilter',
+        minWidth: 140,
+        type: 'numericColumn',
+        tooltipValueGetter: params => params.data.valor_atualizado == null ? null :
+            'Principal ' + formatBRL(params.data.valor_atual) + ' + multa ' + formatBRL(params.data.multa) +
+            ' + juros ' + formatBRL(params.data.juros),
         cellRenderer: params => formatBRL(params.value),
     },
     {

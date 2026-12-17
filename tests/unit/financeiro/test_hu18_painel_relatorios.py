@@ -87,8 +87,13 @@ class TestPainelCompetencia:
     def test_indicadores_da_imobiliaria_e_competencia(self, client_a, cenario):
         resp, ind = _painel(client_a, cenario)
         assert resp.context['competencia']['mes'] == cenario['comp'].month
-        assert ind['vencido_competencia']['valor'] == Decimal('3500.00')
-        assert ind['vencido_carteira']['valor'] == Decimal('4200.00')
+        # D32: vencidos pelo valor atualizado (principal + multa + juros de hoje)
+        for chave, principal in (('vencido_competencia', '3500.00'),
+                                 ('vencido_carteira', '4200.00')):
+            comp = ind[chave]['composicao']
+            assert comp.principal == Decimal(principal)
+            assert comp.multa > 0 and comp.juros > 0
+            assert ind[chave]['valor'] == comp.total == comp.principal + comp.multa + comp.juros
         assert ind['esperado_competencia']['valor'] == Decimal('4500.00')
         assert ind['recebido_competencia']['valor'] == Decimal('1100.00')
         # Período, fórmula e data do cálculo visíveis
@@ -100,7 +105,7 @@ class TestPainelCompetencia:
     def test_imobiliaria_de_outro_tenant_e_ignorada(self, client_a, cenario):
         resp, ind = _painel(client_a, cenario, imobiliaria=cenario['imob_b'])
         assert resp.context['imobiliaria_selecionada'] is None
-        assert ind['vencido_competencia']['valor'] == Decimal('3500.00')
+        assert ind['vencido_competencia']['composicao'].principal == Decimal('3500.00')
 
     def test_competencia_invalida_mostra_aviso_e_usa_a_atual(self, client_a, cenario):
         resp = client_a.get(reverse('financeiro:dashboard'), {'mes': '13', 'ano': '2026'})
@@ -115,7 +120,8 @@ class TestPainelCompetencia:
         lista = client_a.get(link)
         assert lista.status_code == 200
         assert lista.context['total_parcelas'] == 2
-        assert lista.context['valor_total'] == ind['vencido_competencia']['valor']
+        assert lista.context['valor_total'] == ind['vencido_competencia']['composicao'].principal
+        assert lista.context['vencidas_atualizado'].total == ind['vencido_competencia']['valor']
         voltar = lista.context['voltar_painel']
         assert voltar == resp.wsgi_request.get_full_path()
         q = parse_qs(urlparse(voltar).query)
@@ -132,6 +138,7 @@ class TestPainelCompetencia:
     def test_painel_relatorio_e_exportacao_batem(self, client_a, cenario):
         """Cenário: mesmos filtros → mesma soma no painel, no relatório e no CSV."""
         _, ind = _painel(client_a, cenario)
+        principal = ind['vencido_competencia']['composicao'].principal
         comp = cenario['comp']
         fim = comp + relativedelta(months=1) - timedelta(days=1)
         filtros = {'imobiliaria': cenario['imob_a'].pk, 'status': 'vencidas',
@@ -139,13 +146,13 @@ class TestPainelCompetencia:
         rel = client_a.get(reverse('financeiro:relatorio_prestacoes_a_pagar'), filtros)
         tot = rel.context['relatorio']['totalizador']
         assert tot.total_parcelas == 2
-        assert tot.valor_principal == ind['vencido_competencia']['valor']
+        assert tot.valor_principal == principal
 
         exp = client_a.get(reverse('financeiro:exportar_relatorio', args=['prestacoes_a_pagar']),
                            {**filtros, 'formato': 'csv'})
         linhas = list(csv.DictReader(io.StringIO(exp.content.decode())))
         assert len(linhas) == 2
-        assert sum(Decimal(r['Valor Atual']) for r in linhas) == ind['vencido_competencia']['valor']
+        assert sum(Decimal(r['Valor Atual']) for r in linhas) == principal
         # O link de exportação da tela leva exatamente os mesmos filtros
         assert 'status=vencidas' in rel.context['filtros_qs']
 

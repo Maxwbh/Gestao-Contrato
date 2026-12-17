@@ -65,6 +65,19 @@
 
     .obrigacao { border: 2px solid var(--portal-primary); }
     .obrigacao.atraso { border-color: #B42318; }
+    /* D32: composição do valor atualizado (vencida) */
+    .va-comp { font-size: .82rem; color: #344054; margin-top: 8px; text-align: left; white-space: normal; font-weight: 400; }
+    .va-comp summary, .bol-item .va-comp summary {
+        display: flex; align-items: center; justify-content: flex-start; min-height: 44px; cursor: pointer;
+        background: none; color: var(--portal-primary); font-weight: 600; font-size: .82rem; border-radius: 6px; list-style: revert;
+    }
+    .bol-item .va-comp[open] summary { background: none; color: var(--portal-primary); }
+    .va-comp summary:focus-visible { outline: 3px solid #1D4ED8; outline-offset: 2px; }
+    .va-comp dl { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; margin: 0; }
+    .va-comp dt { font-weight: 400; }
+    .va-comp dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
+    .va-comp .va-total { font-weight: 700; border-top: 1px solid #DDE5F2; padding-top: 2px; }
+    .va-comp .va-ref { font-size: .75rem; color: #5F6C88; margin: 4px 0 0; }
     .obrigacao .valor-grande { font-size: 1.6rem; font-weight: 700; color: #0B1533; line-height: 1.1; }
     .obrigacao.atraso .valor-grande { color: #B42318; }
 </style>
