@@ -4,26 +4,32 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="robots" content="noindex, nofollow">
-  <title>Link de boleto inválido</title>
+  <title>Link de boleto indisponível</title>
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css">
   <style>
     body { background: #F4F7FC; }
     .card-exp { max-width: 520px; margin: 2rem auto; }
+    .btn-alvo { min-height: 44px; display: inline-flex; align-items: center; justify-content: center; }
+    a:focus-visible { outline: 3px solid #1D4ED8; outline-offset: 2px; }
   </style>
 </head>
 <body>
-{# HU-13: link inexistente ou substituído por outro. Não mostra dados da parcela nem de quem é. #}
+{# HU-13/D33: mesma página para link inexistente, substituído, vencido ou invalidado #}
+{# (parcela paga, boleto cancelado, contrato cancelado). Não mostra dados da parcela, #}
+{# do comprador nem da imobiliária, e não diz se a parcela existe ou foi paga. #}
 <main class="card-exp px-3 px-md-0">
   <div class="card shadow-sm border-0 py-4 px-4">
-    <h1 class="h4 fw-bold mb-2">Este link de boleto não é válido</h1>
+    <h1 class="h4 fw-bold mb-2">Este link de boleto não está mais disponível</h1>
     <p class="mb-2">
-      O endereço pode estar incompleto ou ter sido substituído por um link novo.
-      Por segurança, um link substituído deixa de mostrar o boleto.
+      O link pode estar incompleto, ter passado do prazo ou ter sido substituído por um novo.
+      Por segurança, ele não mostra mais o boleto.
     </p>
-    <p class="mb-0">
+    <p class="mb-3">
       <strong>Não faça pagamentos com boletos de links antigos.</strong>
-      Use o link mais recente que você recebeu ou peça um novo à imobiliária.
+      Para consultar a sua parcela ou receber um boleto atualizado, fale com a imobiliária
+      ou acesse o Portal do Comprador.
     </p>
+    <a href="{% url 'portal_comprador:login' %}" class="btn btn-primary btn-alvo">Acessar o Portal do Comprador</a>
   </div>
 </main>
 </body>

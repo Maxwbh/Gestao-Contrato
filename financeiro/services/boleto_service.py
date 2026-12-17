@@ -1143,6 +1143,7 @@ class BoletoService:
         """
         from collections import defaultdict
         from financeiro.models import StatusBoleto, Parcela as ParcelaModel
+        from financeiro.services.boleto_publico import aplicar_prazo_link
 
         gerados = 0
         erros = []
@@ -1313,6 +1314,7 @@ class BoletoService:
                     nn_dv = info.get('nosso_numero_dv', '')
                     nn_fmt_api = info.get('nosso_numero_formatado', '') or nn_fmt
 
+                    havia_boleto = parcela.tem_boleto
                     parcela.conta_bancaria = conta
                     parcela.status_boleto = StatusBoleto.GERADO
                     parcela.nosso_numero = nn_fmt_api
@@ -1325,6 +1327,8 @@ class BoletoService:
                         parcela.codigo_barras = info['codigo_barras']
                     parcela.numero_documento = parcela.gerar_numero_documento()
                     parcela.data_geracao_boleto = agora
+                    # D33: prazo do link público por parcela; reemissão troca o token.
+                    aplicar_prazo_link(parcela, substituicao=havia_boleto, gerado_em=agora)
                     # PDF do lote — carnê compartilhado por todas as parcelas do lote
                     parcela.boleto_pdf_db = pdf_combinado
                     a_atualizar.append(parcela)
@@ -1336,6 +1340,7 @@ class BoletoService:
                         'nosso_numero', 'nosso_numero_formatado', 'nosso_numero_dv',
                         'linha_digitavel', 'codigo_barras',
                         'numero_documento', 'data_geracao_boleto', 'boleto_pdf_db',
+                        'token_publico', 'token_expira_em',
                     ],
                 )
                 gerados += len(a_atualizar)

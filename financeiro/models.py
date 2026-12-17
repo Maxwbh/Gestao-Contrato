@@ -687,6 +687,10 @@ class Parcela(TimeStampedModel):
             self.status_boleto = StatusBoleto.PAGO
             self.data_pagamento_boleto = timezone.now()
             self.valor_pago_boleto = valor_pago
+        # D33: parcela paga invalida o link público na hora (um estorno
+        # posterior não reativa o link antigo).
+        from financeiro.services.boleto_publico import invalidar_link
+        invalidar_link(self)
         self.save()
 
         # Cobrança registrada (Boleto-API): a baixa manual também transiciona o
@@ -748,23 +752,21 @@ class Parcela(TimeStampedModel):
         return reverse('boleto_publico:visualizar', kwargs={'token': self.token_publico})
 
     def token_esta_expirado(self) -> bool:
-        """Retorna True se o token público expirou."""
-        if not self.token_expira_em:
-            return False
+        """Retorna True se o prazo do link público (D33) já passou."""
         from django.utils import timezone
-        return timezone.now() > self.token_expira_em
+        from financeiro.services.boleto_publico import expiracao_efetiva_link
+        expira = expiracao_efetiva_link(self)
+        return bool(expira and timezone.now() > expira)
 
     def renovar_token(self, dias: int | None = None) -> None:
-        """Gera novo token e define nova expiração."""
-        import uuid as _uuid
-        from django.utils import timezone
-        from datetime import timedelta
-        if dias is None:
-            from core.parametros import get_param
-            dias = int(get_param('BOLETO_TOKEN_DIAS_VALIDADE', 90))
-        self.token_publico = _uuid.uuid4()
-        self.token_expira_em = timezone.now() + timedelta(days=dias)
-        self.save(update_fields=['token_publico', 'token_expira_em'])
+        """
+        Gera novo token (o link anterior deixa de valer) e aplica o prazo da
+        D33: max(hoje + N, vencimento + N). `dias` é mantido por compatibilidade
+        e ignorado — o prazo vem de BOLETO_TOKEN_DIAS_VALIDADE.
+        """
+        from financeiro.services.boleto_publico import aplicar_prazo_link
+        campos = aplicar_prazo_link(self, substituicao=True)
+        self.save(update_fields=campos)
 
     @property
     def boleto_pode_ser_pago(self):
@@ -1031,6 +1033,7 @@ class Parcela(TimeStampedModel):
         """
         from financeiro.services.boleto_api_client import BoletoApiClient
 
+        havia_boleto = self.tem_boleto
         tenant_id = getattr(conta_bancaria, 'tenant_id', '') or ''
         account_config = getattr(conta_bancaria, 'account_config', None) or {}
 
@@ -1113,6 +1116,9 @@ class Parcela(TimeStampedModel):
         # Status REGISTRADO indica cobrança confirmada no banco (acima de apenas GERADO)
         self.status_boleto = StatusBoleto.REGISTRADO
         self.data_geracao_boleto = timezone.now()
+        # D33: prazo do link público; reemissão troca o token.
+        from financeiro.services.boleto_publico import aplicar_prazo_link
+        aplicar_prazo_link(self, substituicao=havia_boleto, gerado_em=self.data_geracao_boleto)
         # Rastreio normalizado (Boleto-API): boleto registrado via gateway.
         self.registrar_emissao(
             provider=provider,
@@ -1199,6 +1205,7 @@ class Parcela(TimeStampedModel):
             return self._gerar_via_boleto_api(conta_bancaria, provider, force, enviar_email)
 
         # Usar o serviço de boleto (fluxo CNAB/BRCobrança existente)
+        havia_boleto = self.tem_boleto
         service = BoletoService()
         resultado = service.gerar_boleto(self, conta_bancaria)
 
@@ -1217,6 +1224,9 @@ class Parcela(TimeStampedModel):
             self.valor_boleto = resultado.get('valor', self.valor_atual)
             self.status_boleto = StatusBoleto.GERADO
             self.data_geracao_boleto = timezone.now()
+            # D33: prazo do link público; reemissão troca o token.
+            from financeiro.services.boleto_publico import aplicar_prazo_link
+            aplicar_prazo_link(self, substituicao=havia_boleto, gerado_em=self.data_geracao_boleto)
 
             # Salvar PDF se disponível
             if resultado.get('pdf_content'):
@@ -1289,6 +1299,9 @@ class Parcela(TimeStampedModel):
 
         self.status_boleto = StatusBoleto.CANCELADO
         self.motivo_rejeicao = motivo
+        # D33: boleto cancelado invalida o link público na hora.
+        from financeiro.services.boleto_publico import invalidar_link
+        invalidar_link(self)
         self.save()
         return True
 

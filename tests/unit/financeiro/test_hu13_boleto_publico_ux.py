@@ -3,9 +3,10 @@ HU-13 — link público do boleto (/b/<token>/), revisão de UX (entrega 4).
 
 - Boleto pagável: beneficiário, valor, vencimento e situação antes das opções
   de pagamento, nesta ordem: Pix, linha digitável e PDF.
-- Boleto que não deve ser pago: o motivo aparece em texto claro (pago,
-  cancelado, contrato encerrado, ainda não emitido), sem opções de pagamento e
-  com o contato da imobiliária.
+- Boleto ainda não emitido: o motivo aparece em texto claro, sem opções de
+  pagamento e com o contato da imobiliária.
+- D33: parcela paga, boleto cancelado, contrato cancelado e link fora do prazo
+  invalidam o link — a mesma página do link inexistente, sem dados.
 - Link substituído: o anterior deixa de mostrar o boleto; o novo respeita as
   restrições de dados (sem CPF, e-mail ou telefone do comprador).
 """
@@ -126,6 +127,16 @@ class TestBoletoQueNaoDeveSerPago:
         assert LINHA not in html
         assert PIX not in html
 
+    # D33: parcela paga, boleto cancelado e contrato cancelado invalidam o link
+    # na hora. A página é a mesma do link inexistente: não revela a situação.
+
+    def _link_indisponivel(self, resp, html, parcela):
+        assert resp.status_code == 404
+        assert 'Este link de boleto não está mais disponível' in html
+        assert parcela.contrato.comprador.nome not in html
+        assert 'Esta parcela já está paga' not in html
+        self._sem_opcoes(html)
+
     def test_pago(self, client, parcela):
         parcela.pago = True
         parcela.valor_pago = parcela.valor_atual
@@ -133,43 +144,34 @@ class TestBoletoQueNaoDeveSerPago:
         parcela.status_boleto = StatusBoleto.PAGO
         parcela.save()
         resp, html = _html(client, parcela)
-        assert resp.status_code == 200
-        assert 'Esta parcela já está paga' in html
-        assert 'Não é necessário pagar novamente' in html
-        assert 'Pagamento registrado em' in html
-        self._sem_opcoes(html)
-        assert 'href="tel:3133334444"' in html
+        self._link_indisponivel(resp, html, parcela)
 
     def test_pago_sem_boleto_nao_e_confundido_com_nao_emitido(self, client, parcela):
-        """Parcela quitada no caixa, sem boleto: antes caía em "não gerado ou cancelado"."""
+        """Parcela quitada no caixa, sem boleto: não aparece como "não emitido"."""
         parcela.pago = True
         parcela.valor_pago = parcela.valor_atual
         parcela.data_pagamento = timezone.localdate()
         parcela.nosso_numero = ''
         parcela.status_boleto = StatusBoleto.NAO_GERADO
         parcela.save()
-        _resp, html = _html(client, parcela)
-        assert 'Esta parcela já está paga' in html
+        resp, html = _html(client, parcela)
+        self._link_indisponivel(resp, html, parcela)
         assert 'ainda não foi emitido' not in html
 
     def test_cancelado(self, client, parcela):
         parcela.status_boleto = StatusBoleto.CANCELADO
         parcela.save()
-        _resp, html = _html(client, parcela)
-        assert 'Este boleto foi cancelado e não deve ser pago' in html
-        assert 'peça um boleto novo à imobiliária' in html
-        assert 'Esta parcela já está paga' not in html
-        self._sem_opcoes(html)
+        resp, html = _html(client, parcela)
+        self._link_indisponivel(resp, html, parcela)
 
     def test_contrato_encerrado(self, client, parcela):
         contrato = parcela.contrato
         contrato.status = StatusContrato.CANCELADO
         contrato.save(update_fields=['status'])
-        _resp, html = _html(client, parcela)
-        assert 'O contrato desta parcela foi encerrado' in html
-        self._sem_opcoes(html)
+        resp, html = _html(client, parcela)
+        self._link_indisponivel(resp, html, parcela)
         resp = client.get(f'/b/{parcela.token_publico}/download/')
-        assert resp.status_code == 410
+        assert resp.status_code == 404
 
     def test_nao_emitido(self, client, parcela):
         parcela.nosso_numero = ''
@@ -203,7 +205,7 @@ class TestLinkSubstituido:
         resp = client.get(antigo)
         assert resp.status_code == 404
         html = resp.content.decode()
-        assert 'Este link de boleto não é válido' in html
+        assert 'Este link de boleto não está mais disponível' in html
         assert LINHA not in html
         assert parcela.contrato.comprador.nome not in html
         assert parcela.contrato.imobiliaria.nome not in html
@@ -222,14 +224,17 @@ class TestLinkSubstituido:
 
 
 class TestLinkExpirado:
-    def test_expirado_mostra_contato_clicavel(self, client, parcela):
+    def test_expirado_mostra_a_mesma_pagina_do_link_invalido(self, client, parcela):
+        """D33: link fora do prazo responde igual a um link inexistente."""
+        parcela.data_vencimento = timezone.localdate() - timedelta(days=120)
         parcela.token_expira_em = timezone.now() - timedelta(days=1)
-        parcela.save(update_fields=['token_expira_em'])
+        parcela.save(update_fields=['data_vencimento', 'token_expira_em'])
         resp = client.get(parcela.get_link_publico())
-        assert resp.status_code == 410
+        assert resp.status_code == 404
         html = resp.content.decode()
-        assert 'Link do boleto expirado' in html
-        assert 'href="tel:3133334444"' in html
+        assert html == client.get(f'/b/{uuid.uuid4()}/').content.decode()
+        assert 'Portal do Comprador' in html
         assert 'bi bi-' not in html
         assert LINHA not in html
+        assert parcela.contrato.imobiliaria.nome not in html
         _sem_dados_pessoais(html)
