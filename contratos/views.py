@@ -531,6 +531,10 @@ class ContratoDeleteView(LoginRequiredMixin, HashidMixin, TenantMixin, DeleteVie
         self.object.status = StatusContrato.CANCELADO
         self.object.save()
 
+        # D33: contrato cancelado invalida na hora os links públicos de boleto.
+        from financeiro.services.boleto_publico import invalidar_links_do_contrato
+        invalidar_links_do_contrato(self.object)
+
         # Liberar o imóvel
         if self.object.imovel:
             self.object.imovel.disponivel = True

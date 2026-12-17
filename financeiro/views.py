@@ -1527,8 +1527,8 @@ def gerar_boleto_parcela(request, hid):
                     contrato.ultimo_mes_boleto_gerado = parcela.numero_parcela
                     contrato.save(update_fields=['ultimo_mes_boleto_gerado'])
 
-            # S-04 — renovar token e expiração a cada nova geração
-            parcela.renovar_token()
+            # D33: prazo do link (e troca do token na reemissão) é aplicado por
+            # Parcela.gerar_boleto, igual para todas as origens.
 
             registrar_auditoria(
                 request, 'BOLETO_GERADO', 'Parcela', parcela.pk,
@@ -3098,8 +3098,7 @@ def boletos_painel_gerar(request):
                     por_imob[imob_nome]['gerados'] += 1
                     geradas_contrato.append(parcela)
 
-                    # S-04 — renovar token e expiração a cada nova geração
-                    parcela.renovar_token()
+                    # D33: prazo do link aplicado por Parcela.gerar_boleto.
 
                     registrar_auditoria(
                         request, 'BOLETO_GERADO', 'Parcela', parcela.pk,
@@ -3170,7 +3169,7 @@ def boletos_painel_gerar(request):
             if parcela.status_boleto == StatusBoleto.GERADO:
                 total_gerados += 1
                 por_imob[imob_nome]['gerados'] += 1
-                parcela.renovar_token()
+                # D33: prazo do link aplicado por BoletoService.gerar_boletos_lote.
                 registrar_auditoria(
                     request, 'BOLETO_GERADO', 'Parcela', parcela.pk,
                     f'Nosso número: {parcela.nosso_numero} (lote multi)'
@@ -10049,6 +10048,19 @@ def api_imobiliaria_pendencias(request, imobiliaria_id):
 # URL: /b/<uuid:token>/
 # =============================================================================
 
+def _resposta_link_boleto_indisponivel(request):
+    """
+    D33 — resposta única para link de boleto que não mostra o boleto: token
+    inexistente, substituído, com prazo vencido ou invalidado (parcela paga,
+    boleto cancelado, contrato cancelado). Sem dados da parcela, do comprador
+    nem da imobiliária, para não revelar se a parcela existe ou foi paga.
+    """
+    response = render(request, 'financeiro/boleto_link_invalido.html', status=404)
+    response['X-Robots-Tag'] = 'noindex, nofollow'
+    response['Cache-Control'] = 'private, no-store'
+    return response
+
+
 def boleto_publico(request, token):
     """
     Exibe o boleto de uma parcela via token UUID público.
@@ -10082,21 +10094,12 @@ def boleto_publico(request, token):
         .filter(token_publico=token)
         .first()
     )
-    if parcela is None:
-        # HU-13: link inexistente ou substituído por um novo. Não diz de quem é
-        # nem se já existiu: só orienta a pedir o link atual.
-        response = render(request, 'financeiro/boleto_link_invalido.html', status=404)
-        response['X-Robots-Tag'] = 'noindex, nofollow'
-        response['Cache-Control'] = 'private, no-store'
-        return response
-
-    # S-01 — verificar expiração
-    if parcela.token_esta_expirado():
-        response = render(request, 'financeiro/boleto_expirado.html', {
-            'imobiliaria': parcela.contrato.imobiliaria,
-        }, status=410)
-        response['X-Robots-Tag'] = 'noindex, nofollow'
-        return response
+    # D33 — link inexistente, substituído, vencido ou invalidado (parcela paga,
+    # boleto cancelado, contrato cancelado): a mesma resposta para todos. Não diz
+    # de quem é, se a parcela existe nem se foi paga.
+    from .services.boleto_publico import link_publico_valido
+    if parcela is None or not link_publico_valido(parcela):
+        return _resposta_link_boleto_indisponivel(request)
 
     contrato = parcela.contrato
     imobiliaria = contrato.imobiliaria
@@ -10136,33 +10139,20 @@ def download_boleto_publico(request, token):
     Download do PDF do boleto via token público. Sem autenticação.
     S-01: verifica expiração. S-06: headers de segurança.
     """
-    parcela = get_object_or_404(
-        Parcela.objects.select_related('contrato__imobiliaria'),
-        token_publico=token
+    parcela = (
+        Parcela.objects.select_related('contrato__imobiliaria')
+        .filter(token_publico=token)
+        .first()
     )
-    # S-01 — verificar expiração
-    if parcela.token_esta_expirado():
-        return HttpResponse('Link do boleto expirado. Solicite nova segunda via.', status=410)
+    # D33 — mesma resposta da página para link inexistente, substituído,
+    # vencido ou invalidado (pago, cancelado, contrato cancelado): o link
+    # antigo não leva a um pagamento indevido nem revela a situação.
+    from .services.boleto_publico import link_publico_valido
+    if parcela is None or not link_publico_valido(parcela):
+        return _resposta_link_boleto_indisponivel(request)
 
     if not parcela.tem_boleto:
         return HttpResponse('Boleto não disponível.', status=404)
-
-    # HU-13: boleto pago ou cancelado não é servido — o link antigo não pode
-    # levar a um pagamento indevido.
-    from .services.boleto_publico import (
-        boleto_esta_cancelado, contrato_encerrado, parcela_esta_paga,
-    )
-    if parcela_esta_paga(parcela):
-        response = HttpResponse(
-            'Este boleto já foi pago. Não é necessário pagá-lo novamente.', status=410)
-        response['X-Robots-Tag'] = 'noindex, nofollow'
-        return response
-    if boleto_esta_cancelado(parcela) or contrato_encerrado(parcela):
-        response = HttpResponse(
-            'Este boleto foi cancelado e não deve ser pago. '
-            'Entre em contato com a imobiliária para obter um boleto válido.', status=410)
-        response['X-Robots-Tag'] = 'noindex, nofollow'
-        return response
 
     filename = f'boleto_parcela_{parcela.numero_parcela}.pdf'
 
