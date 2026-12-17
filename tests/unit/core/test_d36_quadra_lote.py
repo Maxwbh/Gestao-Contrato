@@ -115,12 +115,39 @@ class TestMigracaoDeDados:
         assert (im.quadra, im.lote) == ('7', '1')
 
 
+@pytest.mark.django_db
+class TestMigracaoComplementoDoLote:
+    """0038: adiciona complemento_lote vazio e recalcula a ordem sem o
+    complemento do endereço; não move nada do endereço para o lote."""
+
+    def _mod(self):
+        return importlib.import_module('core.migrations.0038_imovel_complemento_lote')
+
+    def test_nao_move_complemento_do_endereco_e_recalcula_ordem(self):
+        im = ImovelFactory(quadra='4', lote='12-A', complemento='Casa 02')
+        # Estado deixado pela 0037: ordem calculada com o complemento do endereço.
+        Imovel.objects.filter(pk=im.pk).update(ordem_lote=chave_ordem('4', '12-A', 'Casa 02'))
+        self._mod().ordem_pelo_complemento_do_lote(django_apps, None)
+        im.refresh_from_db()
+        assert (im.quadra, im.lote) == ('4', '12-A')  # sufixo segue no lote
+        assert im.complemento_lote == ''
+        assert im.complemento == 'Casa 02'
+        assert im.ordem_lote == chave_ordem('4', '12-A', '')
+
+    def test_reversao_volta_ao_calculo_anterior(self):
+        im = ImovelFactory(quadra='4', lote='12', complemento='Casa 02')
+        self._mod().ordem_pelo_complemento_do_endereco(django_apps, None)
+        im.refresh_from_db()
+        assert im.ordem_lote == chave_ordem('4', '12', 'Casa 02')
+
+
 # ─── Formulário: duplicidade e desmembramento ────────────────────────────────
 
 def _dados_form(imob, **extra):
     dados = {
         'imobiliaria': imob.pk, 'tipo': 'LOTE', 'identificacao': 'Lote novo',
-        'loteamento': 'Jardim Sul', 'quadra': 'A', 'lote': '09', 'complemento': '',
+        'loteamento': 'Jardim Sul', 'quadra': 'A', 'lote': '09', 'complemento_lote': '',
+        'complemento': '',
         'area': '300', 'disponivel': 'on',
     }
     dados.update(extra)
@@ -144,14 +171,56 @@ class TestDuplicidade:
         assert not form.is_valid()
         assert 'lote' in form.errors
 
-    def test_desmembramento_com_complemento_diferente_e_permitido(self):
+    def test_desmembramento_com_complemento_do_lote_diferente_e_permitido(self):
         imob = ImobiliariaFactory()
         ImovelFactory(imobiliaria=imob, loteamento='Jardim Sul', quadra='A', lote='09',
-                      complemento='parte A')
-        assert ImovelForm(data=_dados_form(imob, complemento='parte B')).is_valid()
-        # Mesmo complemento (sem diferenciar maiúsculas/espaços) é duplicado.
-        form = ImovelForm(data=_dados_form(imob, complemento='  PARTE   a '))
+                      complemento_lote='parte A')
+        assert ImovelForm(data=_dados_form(imob, complemento_lote='parte B')).is_valid()
+        # Mesmo complemento do lote (sem diferenciar maiúsculas/espaços) é duplicado.
+        form = ImovelForm(data=_dados_form(imob, complemento_lote='  PARTE   a '))
         assert not form.is_valid()
+        assert 'complemento do lote' in form.errors['lote'][0]
+
+    def test_complemento_do_endereco_nao_interfere_na_duplicidade(self):
+        """'Casa 02' é endereço: não separa nem junta lotes."""
+        imob = ImobiliariaFactory()
+        ImovelFactory(imobiliaria=imob, loteamento='Jardim Sul', quadra='C', lote='09',
+                      complemento_lote='A', complemento='Casa 01')
+        # Mesmo lote e complemento do lote, outro complemento de endereço: duplicado.
+        form = ImovelForm(data=_dados_form(imob, quadra='C', lote='09', complemento_lote='A',
+                                           complemento='Casa 02'))
+        assert not form.is_valid()
+        assert 'lote' in form.errors
+        # Complemento de endereço igual, complemento do lote diferente: permitido.
+        form = ImovelForm(data=_dados_form(imob, quadra='C', lote='09', complemento_lote='B',
+                                           complemento='Casa 01'))
+        assert form.is_valid(), form.errors
+        # O complemento do endereço não serve mais para diferenciar o desmembramento.
+        form = ImovelForm(data=_dados_form(imob, quadra='C', lote='09', complemento_lote='',
+                                           complemento='A'))
+        assert form.is_valid(), form.errors  # lote 09 sem complemento ainda não existe
+        form.save()
+        form = ImovelForm(data=_dados_form(imob, quadra='C', lote='09', complemento_lote='',
+                                           complemento='Casa 02'))
+        assert not form.is_valid()
+
+    def test_salvar_guarda_os_dois_complementos_separados(self):
+        imob = ImobiliariaFactory()
+        form = ImovelForm(data=_dados_form(imob, quadra='C', lote='09', complemento_lote=' A ',
+                                           complemento='Casa 02'))
+        assert form.is_valid(), form.errors
+        im = form.save()
+        im.refresh_from_db()
+        assert (im.complemento_lote, im.complemento) == ('A', 'Casa 02')
+        assert im.ordem_lote == chave_ordem('C', '09', 'A')
+
+    def test_formulario_separa_complemento_do_lote_e_do_endereco(self):
+        from crispy_forms.utils import render_crispy_form
+        html = render_crispy_form(ImovelForm())
+        assert 'Complemento do lote' in html
+        # O complemento do endereço volta para o card de endereço.
+        assert html.index('name="complemento_lote"') < html.index('name="cep"') \
+            < html.index('name="complemento"')
 
     def test_outro_loteamento_outra_imobiliaria_ou_inativo_nao_conflitam(self):
         imob = ImobiliariaFactory()
@@ -178,6 +247,10 @@ class TestDuplicidade:
         im.refresh_from_db()
         assert (im.quadra, im.lote) == ('03-B', '012-A')  # texto preservado
         assert im.ordem_lote == chave_ordem('03-B', '012-A', '')
+
+    def test_ordem_nao_usa_complemento_do_endereco(self):
+        im = ImovelFactory(quadra='1', lote='2', complemento='Casa 02')
+        assert im.ordem_lote == chave_ordem('1', '2', '')
 
 
 # ─── Lista/mapa: filtros, ordenação e isolamento ─────────────────────────────
@@ -241,6 +314,16 @@ class TestFiltrosEOrdenacao:
         assert _ids(_get(client, cenario, lote='12-A')) == {lt['l12a'].pk}
         assert _ids(_get(client, cenario, lote='12')) == {lt['l12'].pk}
 
+    def test_filtro_lote_com_sufixo_acha_complemento_do_lote(self, client, cenario):
+        lt = cenario['lotes']
+        imob = cenario['imob']
+        parte_a = ImovelFactory(imobiliaria=imob, loteamento='Jardim Sul', identificacao='Doze parte',
+                                quadra='A', lote='12', complemento_lote='a', complemento='Casa 02')
+        ids = _ids(_get(client, cenario, lote='12-A'))
+        assert ids == {lt['l12a'].pk, parte_a.pk}
+        # O complemento do endereço não é procurado como complemento do lote.
+        assert parte_a.pk not in _ids(_get(client, cenario, lote='12-Casa'))
+
     def test_filtro_a_revisar_so_lotes_e_terrenos_do_escopo(self, client, cenario):
         lt = cenario['lotes']
         resp = _get(client, cenario, quadra_lote='revisar')
@@ -289,11 +372,20 @@ class TestRelatorio:
 
 @pytest.mark.django_db
 class TestExibicao:
-    def test_descricao_lote_com_campos_e_complemento(self):
-        im = ImovelFactory(identificacao='Lt 9 qd A', quadra='A', lote='09', complemento='parte A',
-                           loteamento='Jardim Sul')
-        assert im.descricao_lote == 'Quadra A, Lote 09 - parte A'
-        assert str(im) == 'Jardim Sul - Quadra A, Lote 09 - parte A'
+    def test_descricao_lote_com_complemento_do_lote(self):
+        # Exemplo da decisão: identificação comercial "Quadra C — Lote 09-A".
+        im = ImovelFactory(identificacao='Lt 9 qd C', quadra='C', lote='09', complemento_lote='A',
+                           complemento='Casa 02', loteamento='Jardim das Palmeiras')
+        assert im.descricao_lote == 'Quadra C — Lote 09-A'
+        assert str(im) == 'Jardim das Palmeiras - Quadra C — Lote 09-A'
+
+    def test_descricao_lote_complemento_com_espaco(self):
+        im = ImovelFactory(quadra='A', lote='09', complemento_lote='parte A')
+        assert im.descricao_lote == 'Quadra A — Lote 09 parte A'
+
+    def test_complemento_do_endereco_nao_entra_na_descricao(self):
+        im = ImovelFactory(quadra='A', lote='09', complemento_lote='', complemento='Casa 02')
+        assert im.descricao_lote == 'Quadra A — Lote 09'
 
     def test_descricao_lote_cai_para_identificacao(self):
         im = ImovelFactory(identificacao='Terreno próximo à praça', quadra='', lote='',
@@ -309,7 +401,7 @@ class TestExibicao:
         parcela = Parcela.objects.filter(contrato=contrato).order_by('numero_parcela').first()
         assert parcela is not None
         ctx = BoletoNotificacaoService().montar_contexto(parcela)
-        assert ctx['IMOVEL'] == 'Quadra 3, Lote 12'
+        assert ctx['IMOVEL'] == 'Quadra 3 — Lote 12'
 
     def test_tag_de_notificacao_sem_campos_mantem_identificacao(self):
         from financeiro.models import Parcela
@@ -330,7 +422,7 @@ class TestExibicao:
         client.force_login(acesso.usuario)
         resp = client.get(reverse('contratos:listar'))
         assert resp.status_code == 200
-        assert 'Quadra C, Lote 09' in resp.content.decode()
+        assert 'Quadra C — Lote 09' in resp.content.decode()
         resp = client.get(reverse('contratos:detalhe', args=[hashid_filter(contrato.pk)]))
         assert resp.status_code == 200
-        assert 'Quadra C, Lote 09' in resp.content.decode()
+        assert 'Quadra C — Lote 09' in resp.content.decode()

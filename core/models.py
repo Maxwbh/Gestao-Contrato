@@ -1045,7 +1045,16 @@ class Imovel(TimeStampedModel):
         verbose_name='Lote',
         help_text='Ex.: 09, 12-A'
     )
-    # Chave de ordenação natural (quadra, lote, complemento), mantida em save().
+    # D36 (rev. 2): complemento do lote (desmembramento: "A", "B", "parte A").
+    # Não confundir com o complemento do endereço (casa, apartamento, bloco).
+    complemento_lote = models.CharField(
+        max_length=30,
+        blank=True,
+        default='',
+        verbose_name='Complemento do lote',
+        help_text='Opcional. Ex.: A, B, parte A (desmembramento)'
+    )
+    # Chave de ordenação natural (quadra, lote, complemento do lote), mantida em save().
     ordem_lote = models.CharField(
         max_length=120,
         blank=True,
@@ -1074,8 +1083,7 @@ class Imovel(TimeStampedModel):
     complemento = models.CharField(
         max_length=100,
         blank=True,
-        verbose_name='Complemento',
-        help_text='Ex.: parte A (desmembramento do lote), casa 2, sala 5'
+        verbose_name='Complemento'
     )
     bairro = models.CharField(
         max_length=100,
@@ -1182,28 +1190,36 @@ class Imovel(TimeStampedModel):
         from core.quadra_lote import chave_ordem
         self.quadra = (self.quadra or '').strip()
         self.lote = (self.lote or '').strip()
-        self.ordem_lote = chave_ordem(self.quadra, self.lote, self.complemento)
+        self.complemento_lote = (self.complemento_lote or '').strip()
+        self.ordem_lote = chave_ordem(self.quadra, self.lote, self.complemento_lote)
         update_fields = kwargs.get('update_fields')
-        if update_fields is not None and {'quadra', 'lote', 'complemento'} & set(update_fields):
+        if update_fields is not None and {'quadra', 'lote', 'complemento_lote'} & set(update_fields):
             kwargs['update_fields'] = set(update_fields) | {'ordem_lote'}
         super().save(*args, **kwargs)
 
     @property
+    def lote_com_complemento(self):
+        """Lote mais o complemento do lote: "09-A" (complemento curto, sem
+        espaço) ou "09 parte A". Vazio sem lote nem complemento do lote."""
+        lote, comp = self.lote, self.complemento_lote
+        if lote and comp:
+            return f'{lote}-{comp}' if ' ' not in comp else f'{lote} {comp}'
+        return lote or comp
+
+    @property
     def descricao_lote(self):
-        """D36: como o imóvel é identificado em contratos, relatórios, mapa e
-        notificações. Com quadra/lote preenchidos: "Quadra A, Lote 09" (mais o
-        complemento, se houver); sem eles, a identificação original."""
+        """D36: identificação comercial do imóvel em contratos, relatórios, mapa
+        e notificações. Com quadra/lote preenchidos: "Quadra C — Lote 09-A"
+        (o complemento do lote entra junto do lote; o complemento do endereço,
+        como "Casa 02", não entra); sem eles, a identificação original."""
         partes = []
         if self.quadra:
             partes.append(f'Quadra {self.quadra}')
         if self.lote:
-            partes.append(f'Lote {self.lote}')
+            partes.append(f'Lote {self.lote_com_complemento}')
         if not partes:
             return self.identificacao
-        texto = ', '.join(partes)
-        if self.complemento:
-            texto += f' - {self.complemento}'
-        return texto
+        return ' — '.join(partes)
 
     @classmethod
     def q_quadra_lote_a_revisar(cls):

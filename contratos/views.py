@@ -2288,7 +2288,7 @@ def api_wizard_imoveis(request):
         imobiliaria__in=get_imobiliarias_usuario(request.user),
         disponivel=True,
         ativo=True,
-    ).only('id', 'identificacao', 'loteamento', 'quadra', 'lote', 'complemento')
+    ).only('id', 'identificacao', 'loteamento', 'quadra', 'lote', 'complemento_lote')
     imoveis = [
         {
             'id': i.id,

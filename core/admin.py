@@ -141,7 +141,7 @@ class ImobiliariaAdmin(admin.ModelAdmin):
 
 @admin.register(Imovel)
 class ImovelAdmin(admin.ModelAdmin):
-    list_display = ['identificacao', 'loteamento', 'quadra', 'lote', 'tipo', 'imobiliaria', 'area', 'disponivel', 'ativo']
+    list_display = ['identificacao', 'loteamento', 'quadra', 'lote', 'complemento_lote', 'tipo', 'imobiliaria', 'area', 'disponivel', 'ativo']
     list_select_related = ['imobiliaria']
     list_filter = ['tipo', 'disponivel', 'ativo', 'imobiliaria', 'criado_em']
     search_fields = ['identificacao', 'loteamento', 'quadra', 'lote', 'endereco', 'matricula']
@@ -149,7 +149,7 @@ class ImovelAdmin(admin.ModelAdmin):
     autocomplete_fields = ['imobiliaria']
     fieldsets = (
         ('Informações Básicas', {
-            'fields': ('imobiliaria', 'tipo', 'identificacao', 'loteamento', 'quadra', 'lote', 'complemento')
+            'fields': ('imobiliaria', 'tipo', 'identificacao', 'loteamento', 'quadra', 'lote', 'complemento_lote')
         }),
         ('Localização', {
             'fields': ('endereco', 'area')
