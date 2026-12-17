@@ -3,20 +3,129 @@
 
 {% block title %}Régua de Cobrança — Regras de Notificação{% endblock %}
 
+{% block extra_css %}
+<style>
+    .agenda-regua { list-style: none; padding-left: 0; margin: 0; }
+    .agenda-titulo { font-size: 1rem; font-weight: 600; margin: 0; line-height: 1.5; }
+    .agenda-regua .agenda-item { border-bottom: 1px solid rgba(0,0,0,.08); }
+    .agenda-regua .agenda-item:last-child { border-bottom: 0; }
+    .agenda-regua .agenda-inativa { opacity: .75; }
+    .agenda-regua .agenda-divisor { background: rgba(0,0,0,.03); border-bottom: 1px solid rgba(0,0,0,.08); }
+    .agenda-quando { font-size: .9rem; white-space: normal; text-align: left; }
+    .agenda-previa { white-space: pre-wrap; overflow-wrap: anywhere; background: rgba(0,0,0,.03); border-radius: 6px; padding: .75rem; }
+    .btn-alvo { min-height: 44px; }
+    .agenda-dados dd { overflow-wrap: anywhere; }
+</style>
+{% endblock %}
+
 {% block content %}
 <div class="container-fluid py-4">
 
-    <div class="d-flex justify-content-between align-items-center mb-4">
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
         <div>
-            <h2 class="mb-1"><i class="fas fa-sliders-h me-2"></i>Régua de Cobrança</h2>
-            <p class="text-muted mb-0">Configure quando e por qual canal os compradores recebem notificações de vencimento</p>
+            <h2 class="mb-1"><i class="fas fa-sliders-h me-2" aria-hidden="true"></i>Régua de Cobrança</h2>
+            <p class="text-muted mb-0">Quando cada mensagem sai, para quem e por qual canal</p>
         </div>
         {% if pode_criar_regra %}
-        <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#modalNovaRegra">
-            <i class="fas fa-plus me-1"></i>Nova Regra
+        <button type="button" class="btn btn-primary btn-alvo" data-bs-toggle="modal" data-bs-target="#modalNovaRegra">
+            <i class="fas fa-plus me-1" aria-hidden="true"></i>Nova Regra
         </button>
         {% endif %}
     </div>
+
+    <p class="mb-3">
+        As mensagens saem uma vez por dia, pela rotina automática de cobrança. Cada linha da agenda
+        abaixo diz quantos dias antes ou depois do vencimento a mensagem sai, por qual canal e para
+        parcelas em qual situação. Os números são uma estimativa feita agora, com a mesma seleção do
+        envio real, sem enviar nada.
+    </p>
+    {% if modo_teste_ativo %}
+    <div class="alert alert-warning" role="status">
+        <i class="fas fa-flask me-2" aria-hidden="true"></i>
+        <strong>Modo de teste ativo:</strong> nenhuma mensagem vai para o comprador; todas vão só para os
+        destinatários de teste do ambiente.
+    </div>
+    {% endif %}
+
+    {# HU-20: agenda da régua — mesma seleção do processamento, sem enviar #}
+    <section class="card mb-4" aria-labelledby="tituloAgenda">
+        <div class="card-header">
+            <h3 class="agenda-titulo mb-0" id="tituloAgenda"><i class="fas fa-calendar-alt me-2" aria-hidden="true"></i>Agenda de mensagens</h3>
+        </div>
+        <ol class="list-unstyled mb-0 agenda-regua">
+            {% for linha in agenda %}{% with item=linha.item %}
+            {% ifchanged item.antes %}{% if not item.antes and not forloop.first %}
+            <li class="agenda-divisor text-muted small px-3 py-2" aria-hidden="true">
+                <i class="fas fa-flag-checkered me-1"></i>Vencimento da parcela
+            </li>
+            {% endif %}{% endifchanged %}
+            <li class="agenda-item px-3 py-3 {% if not item.ativo %}agenda-inativa{% endif %}" id="agenda-{{ item.chave }}">
+                <div class="d-flex flex-wrap align-items-start gap-2 mb-2">
+                    <span class="badge {% if item.antes %}bg-info{% else %}bg-danger{% endif %} agenda-quando">{{ item.quando }}</span>
+                    <strong class="me-auto">{{ item.nome }}</strong>
+                    {% if item.padrao %}<span class="badge bg-secondary">Padrão do sistema</span>{% endif %}
+                    {% if not item.ativo %}<span class="badge bg-secondary">Inativa: não envia</span>{% endif %}
+                </div>
+                <dl class="row small mb-2 agenda-dados">
+                    <dt class="col-sm-3">Canal</dt>
+                    <dd class="col-sm-9">
+                        {% if item.canal == 'EMAIL' %}<i class="fas fa-envelope me-1" aria-hidden="true"></i>{% elif item.canal == 'SMS' %}<i class="fas fa-sms me-1" aria-hidden="true"></i>{% else %}<i class="fab fa-whatsapp me-1" aria-hidden="true"></i>{% endif %}{{ item.canal_nome }}
+                        <span class="text-muted">— só para compradores com {{ item.canal_nome }} cadastrado e permitido no cadastro</span>
+                    </dd>
+                    <dt class="col-sm-3">Situação</dt>
+                    <dd class="col-sm-9">{{ item.situacao }}{% if item.uma_vez_por_parcela %} (uma única vez por parcela){% endif %}</dd>
+                    <dt class="col-sm-3">Mensagem</dt>
+                    <dd class="col-sm-9">{% if item.regra and item.regra.template %}Modelo “{{ item.regra.template.nome }}”{% else %}Mensagem padrão do sistema{% endif %}</dd>
+                    {% if item.ativo %}
+                    <dt class="col-sm-3">Próximo envio</dt>
+                    <dd class="col-sm-9">
+                        {% if linha.proximo %}
+                            <strong>{% if linha.proximo.data_envio == linha.hoje.data_envio %}Hoje, {% endif %}{{ linha.proximo.data_envio|date:"d/m/Y" }}</strong>
+                            para <strong>{{ linha.proximo.destinatarios }} comprador{{ linha.proximo.destinatarios|pluralize:"es" }}</strong>
+                            (parcelas que vencem em {{ linha.proximo.data_vencimento|date:"d/m/Y" }})
+                            {% if linha.proximo.exemplos %}
+                            <br><span class="text-muted">Por exemplo: {% for nome, contrato in linha.proximo.exemplos %}{{ nome }} (contrato {{ contrato }}){% if not forloop.last %}; {% endif %}{% endfor %}{% if linha.proximo.destinatarios > linha.proximo.exemplos|length %} e outros{% endif %}.</span>
+                            {% endif %}
+                        {% else %}
+                            Nenhum envio previsto nos próximos {{ horizonte_proximo_envio }} dias.
+                        {% endif %}
+                    </dd>
+                    <dt class="col-sm-3">Hoje</dt>
+                    <dd class="col-sm-9">
+                        {{ linha.hoje.destinatarios }} a enviar (parcelas que vencem em {{ linha.hoje.data_vencimento|date:"d/m/Y" }})
+                        {% if linha.hoje.ja_notificadas %}· {{ linha.hoje.ja_notificadas }} já recebe{{ linha.hoje.ja_notificadas|pluralize:"u,ram" }}{% if item.uma_vez_por_parcela %} este aviso{% else %} hoje{% endif %}{% endif %}
+                        {% if linha.hoje.sem_canal %}· {{ linha.hoje.sem_canal }} sem {{ item.canal_nome }} ou com o canal desligado no cadastro (não recebe{{ linha.hoje.sem_canal|pluralize:"m" }}){% endif %}
+                        {% with h=linha.historico %}{% if h.enviadas or h.falhas or h.bloqueadas or h.pendentes %}
+                        <br>Processado hoje:
+                        {% if h.enviadas %}<span class="text-success"><i class="fas fa-check me-1" aria-hidden="true"></i>{{ h.enviadas }} enviada{{ h.enviadas|pluralize }}</span>{% endif %}
+                        {% if h.falhas %}· <a href="{% url 'notificacoes:listar' %}?status=ERRO" class="text-danger"><i class="fas fa-times me-1" aria-hidden="true"></i>{{ h.falhas }} com falha</a> (tentada{{ h.falhas|pluralize }} de novo se a rotina rodar outra vez hoje){% endif %}
+                        {% if h.bloqueadas %}· <i class="fas fa-ban me-1" aria-hidden="true"></i>{{ h.bloqueadas }} bloqueada{{ h.bloqueadas|pluralize }} pelo modo de teste{% endif %}
+                        {% if h.pendentes %}· {{ h.pendentes }} na fila{% endif %}
+                        {% endif %}{% endwith %}
+                    </dd>
+                    {% endif %}
+                </dl>
+                <div class="d-flex flex-wrap gap-2">
+                    <button type="button" class="btn btn-sm btn-outline-secondary btn-alvo"
+                            onclick="verPrevia('{{ item.chave }}', this)"
+                            aria-expanded="false" aria-controls="previa-{{ item.chave }}">
+                        <i class="fas fa-eye me-1" aria-hidden="true"></i>Ver mensagem de exemplo
+                    </button>
+                    {% if pode_testar_regra %}
+                    <button type="button" class="btn btn-sm btn-outline-primary btn-alvo"
+                            onclick="enviarTeste('{{ item.chave }}', this)">
+                        <i class="fas fa-paper-plane me-1" aria-hidden="true"></i>Enviar teste para mim ({{ item.canal_nome }})
+                    </button>
+                    {% endif %}
+                </div>
+                <div class="small mt-2" id="teste-{{ item.chave }}" role="status" aria-live="polite"></div>
+                <div class="agenda-previa mt-2" id="previa-{{ item.chave }}" hidden></div>
+            </li>
+            {% endwith %}{% empty %}
+            <li class="px-3 py-3 text-muted">Nenhuma mensagem programada.</li>
+            {% endfor %}
+        </ol>
+    </section>
 
     {% if regras %}
     <div class="card">
@@ -29,10 +138,9 @@
                     <thead class="table-light">
                         <tr>
                             <th>Nome</th>
-                            <th>Gatilho</th>
-                            <th>Dias</th>
+                            <th>Quando</th>
                             <th>Canal</th>
-                            <th>Template</th>
+                            <th>Modelo da mensagem</th>
                             <th class="text-center">Ativa</th>
                             <th class="text-end">Ações</th>
                         </tr>
@@ -42,16 +150,7 @@
                         <tr>
                             <td class="fw-semibold">{{ regra.nome }}</td>
                             <td>
-                                {% if regra.tipo_gatilho == 'ANTES' %}
-                                    <span class="badge bg-info">Antes do vencimento</span>
-                                {% else %}
-                                    <span class="badge bg-danger">Após o vencimento</span>
-                                {% endif %}
-                            </td>
-                            <td>
-                                <span class="badge bg-secondary">
-                                    {% if regra.tipo_gatilho == 'ANTES' %}D-{% else %}D+{% endif %}{{ regra.dias_offset }}
-                                </span>
+                                {% if regra.dias_offset == 0 %}No dia do vencimento{% else %}{{ regra.dias_offset }} dia{{ regra.dias_offset|pluralize }} {% if regra.tipo_gatilho == 'ANTES' %}antes{% else %}depois{% endif %} do vencimento{% endif %}
                             </td>
                             <td>
                                 {% if regra.tipo_notificacao == 'EMAIL' %}
@@ -68,6 +167,8 @@
                                 <button type="button"
                                         class="btn btn-sm {% if regra.ativo %}btn-success{% else %}btn-outline-secondary{% endif %}"
                                         onclick="toggleRegra({{ regra.pk }}, this)"
+                                        aria-pressed="{{ regra.ativo|yesno:'true,false' }}"
+                                        aria-label="Regra {{ regra.nome }} ativa"
                                         title="Clique para {% if regra.ativo %}desativar{% else %}ativar{% endif %}">
                                     <i class="fas {% if regra.ativo %}fa-check{% else %}fa-times{% endif %}"></i>
                                 </button>
@@ -78,16 +179,17 @@
                             <td class="text-end">
                                 {% if pode_editar_regra %}
                                 <button type="button" class="btn btn-sm btn-outline-primary"
-                                        onclick="abrirEditar({{ regra.pk }}, '{{ regra.nome|escapejs }}', '{{ regra.tipo_gatilho }}', {{ regra.dias_offset }}, '{{ regra.tipo_notificacao }}', {{ regra.template.pk|default:'null' }}, {{ regra.ativo|yesno:'true,false' }})">
-                                    <i class="fas fa-edit"></i>
+                                        onclick="abrirEditar({{ regra.pk }}, '{{ regra.nome|escapejs }}', '{{ regra.tipo_gatilho }}', {{ regra.dias_offset }}, '{{ regra.tipo_notificacao }}', {{ regra.template.pk|default:'null' }}, {{ regra.ativo|yesno:'true,false' }})"
+                                        aria-label="Editar regra {{ regra.nome }}">
+                                    <i class="fas fa-edit" aria-hidden="true"></i>
                                 </button>
                                 {% endif %}
                                 {% if pode_excluir_regra %}
                                 <form method="post" action="{% url 'notificacoes:excluir_regra' regra.pk %}" class="d-inline"
                                       onsubmit="return confirm('Excluir regra \'{{ regra.nome|escapejs }}\'?')">
                                     {% csrf_token %}
-                                    <button type="submit" class="btn btn-sm btn-outline-danger">
-                                        <i class="fas fa-trash"></i>
+                                    <button type="submit" class="btn btn-sm btn-outline-danger" aria-label="Excluir regra {{ regra.nome }}">
+                                        <i class="fas fa-trash" aria-hidden="true"></i>
                                     </button>
                                 </form>
                                 {% endif %}
@@ -102,19 +204,18 @@
 
     <div class="mt-3">
         <div class="alert alert-info">
-            <i class="fas fa-info-circle me-2"></i>
-            <strong>Como funciona:</strong> Quando existem regras ativas, o sistema usa a régua configurada em vez dos padrões do sistema.
-            Regras com gatilho <strong>Antes</strong> enviam avisos de vencimento; regras <strong>Após</strong> enviam cobranças de inadimplência.
-            Execute <code>POST /api/tasks/run-all/</code> diariamente via cron-job para disparar as notificações.
+            <i class="fas fa-info-circle me-2" aria-hidden="true"></i>
+            <strong>Como funciona:</strong> com ao menos uma regra ativa de um lado do vencimento (antes ou depois),
+            esse lado segue só as regras configuradas; o lado sem regra ativa usa o padrão do sistema, que aparece na agenda.
+            Cada comprador recebe cada mensagem uma vez no dia; uma mensagem com falha é tentada de novo se a rotina rodar outra vez no mesmo dia.
         </div>
     </div>
 
     {% else %}
     <div class="alert alert-warning">
-        <i class="fas fa-exclamation-triangle me-2"></i>
-        Nenhuma regra configurada. O sistema usará os padrões de <code>settings.py</code>
-        (<code>NOTIFICACAO_DIAS_ANTECEDENCIA</code> e <code>NOTIFICACAO_DIAS_INADIMPLENCIA</code>).
-        Clique em <strong>Nova Regra</strong> para configurar a régua de cobrança.
+        <i class="fas fa-exclamation-triangle me-2" aria-hidden="true"></i>
+        Nenhuma regra configurada. Valem os padrões do sistema, mostrados na agenda acima.
+        {% if pode_criar_regra %}Use <strong>Nova Regra</strong> para montar a régua de cobrança.{% endif %}
     </div>
     {% endif %}
 
@@ -138,7 +239,7 @@
                     <h5 class="modal-title"><i class="fas fa-plus me-2"></i>Nova Regra de Notificação</h5>
                 </div>
                 <div class="modal-body">
-                    {% include 'notificacoes/_regra_form_fields.html' %}
+                    {% include 'notificacoes/_regra_form_fields.html' with prefixo='nova' %}
                 </div>
                 <div class="modal-footer">
                     <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
@@ -159,11 +260,11 @@
                     <h5 class="modal-title"><i class="fas fa-edit me-2"></i>Editar Regra</h5>
                 </div>
                 <div class="modal-body">
-                    {% include 'notificacoes/_regra_form_fields.html' %}
+                    {% include 'notificacoes/_regra_form_fields.html' with prefixo='editar' %}
                 </div>
                 <div class="modal-footer">
                     <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
-                    <button type="submit" class="btn btn-primary">Salvar</button>
+                    <button type="submit" class="btn btn-primary">Salvar alterações da regra</button>
                 </div>
             </form>
         </div>
@@ -173,6 +274,47 @@
 
 {% block extra_js %}
 <script>
+function verPrevia(chave, btn) {
+    const area = document.getElementById('previa-' + chave);
+    if (!area.hidden) {
+        area.hidden = true;
+        btn.setAttribute('aria-expanded', 'false');
+        return;
+    }
+    area.textContent = 'Montando a mensagem de exemplo…';
+    area.hidden = false;
+    btn.setAttribute('aria-expanded', 'true');
+    fetch('{% url "notificacoes:previa_regra" %}?item=' + encodeURIComponent(chave))
+        .then(r => r.json())
+        .then(data => {
+            if (!data.sucesso) { area.textContent = data.erro || 'Não foi possível montar a mensagem.'; return; }
+            area.textContent = 'Exemplo com dados fictícios — ' + data.canal + ', ' + data.quando.toLowerCase() + '\n\n'
+                + 'Assunto: ' + data.assunto + '\n\n' + data.mensagem;
+        })
+        .catch(() => { area.textContent = 'Não foi possível montar a mensagem. Tente de novo.'; });
+}
+
+function enviarTeste(chave, btn) {
+    const saida = document.getElementById('teste-' + chave);
+    const fd = new FormData();
+    fd.append('csrfmiddlewaretoken', '{{ csrf_token }}');
+    fd.append('item', chave);
+    btn.disabled = true;
+    saida.className = 'small mt-2 text-muted';
+    saida.textContent = 'Enviando teste…';
+    fetch('{% url "notificacoes:testar_regra" %}', {method: 'POST', body: fd})
+        .then(r => r.json())
+        .then(data => {
+            saida.className = 'small mt-2 ' + (data.sucesso ? 'text-success' : 'text-danger');
+            saida.textContent = (data.sucesso ? '✓ ' : '✗ ') + (data.sucesso ? data.mensagem : (data.erro || 'O teste não foi enviado.'));
+        })
+        .catch(() => {
+            saida.className = 'small mt-2 text-danger';
+            saida.textContent = '✗ O teste não foi enviado: sem resposta do servidor. Tente de novo.';
+        })
+        .finally(() => { btn.disabled = false; });
+}
+
 function toggleRegra(pk, btn) {
     const fd = new FormData();
     fd.append('csrfmiddlewaretoken', '{{ csrf_token }}');
@@ -184,6 +326,7 @@ function toggleRegra(pk, btn) {
                 btn.className = 'btn btn-sm ' + (ativo ? 'btn-success' : 'btn-outline-secondary');
                 btn.querySelector('i').className = 'fas ' + (ativo ? 'fa-check' : 'fa-times');
                 btn.title = 'Clique para ' + (ativo ? 'desativar' : 'ativar');
+                btn.setAttribute('aria-pressed', ativo ? 'true' : 'false');
             }
         })
         .catch(() => alert('Erro ao alterar status.'));

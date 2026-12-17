@@ -1,0 +1,36 @@
+{% load format_filters %}
+{# HU-05 — Impacto consolidado da prévia. Valores de Reajuste.preview_reajuste (a mesma conta gravada ao aplicar). #}
+<section class="rounded-3 p-3 mb-3 border" style="background:#F4F7FC;" aria-labelledby="tituloImpactoReajuste">
+    <h6 id="tituloImpactoReajuste" class="fw-bold mb-2" style="font-size:0.9rem;">
+        <i class="fas fa-calculator me-1" aria-hidden="true"></i> Impacto do reajuste
+    </h6>
+    <dl class="row g-2 mb-0 text-center">
+        <div class="col-12 col-sm-4">
+            <dt class="text-muted fw-normal small">Soma antes ({{ preview.total_parcelas }} parcela{{ preview.total_parcelas|pluralize }})</dt>
+            <dd class="fw-bold mb-0 font-monospace">{{ preview.valor_anterior_total|moeda }}</dd>
+        </div>
+        <div class="col-12 col-sm-4">
+            <dt class="text-muted fw-normal small">Soma depois</dt>
+            <dd class="fw-bold mb-0 font-monospace">{{ preview.valor_novo_total|moeda }}</dd>
+        </div>
+        <div class="col-12 col-sm-4">
+            <dt class="text-muted fw-normal small">{{ impacto.parcelas.rotulo }} total</dt>
+            <dd class="fw-bold mb-0 font-monospace {% if impacto.parcelas.sinal == '+' %}text-primary{% elif impacto.parcelas.sinal %}text-danger{% endif %}">
+                {{ impacto.parcelas.sinal }}{{ impacto.parcelas.valor|moeda }}
+            </dd>
+        </div>
+    </dl>
+    {% if impacto.valor_unico is not None %}
+    <p class="small text-muted text-center mb-0 mt-2">
+        Cada parcela passa a {{ impacto.valor_unico|moeda }}.
+    </p>
+    {% endif %}
+    {% if preview.total_intermediarias %}
+    <p class="small mb-0 mt-2 text-center">
+        Intermediárias ({{ preview.total_intermediarias }}):
+        {{ preview.valor_inter_anterior_total|moeda }} → {{ preview.valor_inter_novo_total|moeda }}
+        ({{ impacto.intermediarias.rotulo|lower }} de {{ impacto.intermediarias.sinal }}{{ impacto.intermediarias.valor|moeda }}).
+        <strong>{{ impacto.total.rotulo }} geral: {{ impacto.total.sinal }}{{ impacto.total.valor|moeda }}</strong>
+    </p>
+    {% endif %}
+</section>

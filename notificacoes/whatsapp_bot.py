@@ -71,6 +71,43 @@ def _hoje():
 
 
 _SAUDACOES = {'oi', 'olá', 'ola', 'bom dia', 'boa tarde', 'boa noite', 'menu', 'início', 'inicio', 'ajuda', 'help'}
+# RN-01: palavras que cancelam a etapa atual e voltam ao menu principal.
+_PALAVRAS_VOLTAR = {'voltar', 'cancelar', 'sair'}
+
+# HU-19: respostas que a conversa guarda entre as etapas (e depois do aviso de
+# inatividade), para o comprador não precisar repeti-las.
+_CHAVES_MEMORIA = ('contrato_id', 'atendimento_solicitado_em')
+
+
+def _memoria(dados):
+    """Só as chaves que a conversa guarda entre etapas."""
+    dados = dados if isinstance(dados, dict) else {}
+    return {k: dados[k] for k in _CHAVES_MEMORIA if k in dados}
+
+
+def _hora_local(iso):
+    """'HH:MM' local de um datetime ISO gravado na sessão ('' se inválido)."""
+    from django.utils import timezone
+    try:
+        momento = datetime.datetime.fromisoformat(iso)
+    except (TypeError, ValueError):
+        return ''
+    if timezone.is_naive(momento):
+        momento = timezone.make_aware(momento)
+    return timezone.localtime(momento).strftime('%H:%M')
+
+
+def _rotulo_contrato(contrato):
+    """'Contrato 123 — Loteamento X - Lote 4' (o que o comprador reconhece)."""
+    rotulo = f'Contrato {contrato.numero_contrato}'
+    try:
+        imovel = contrato.imovel
+    except Exception:
+        imovel = None
+    return f'{rotulo} — {imovel}' if imovel else rotulo
+
+
+_PERGUNTOU_CONTRATO = object()
 
 
 class WhatsAppBotService:
@@ -114,7 +151,7 @@ class WhatsAppBotService:
                     config_wa,
                 )
                 sessao.estado = SessaoConversaWhatsApp.INICIO
-                sessao.dados = {}
+                sessao.dados = _memoria(sessao.dados)
                 sessao.save(update_fields=['estado', 'dados'])
                 return
 
@@ -129,12 +166,12 @@ class WhatsAppBotService:
                 _salvar_historico(sessao, 'user', txt_original)
 
             # Palavra-chave global: reinicia no menu (exceto estados de identificação)
-            if txt in _SAUDACOES and sessao.estado not in (
+            if (txt in _SAUDACOES or txt in _PALAVRAS_VOLTAR) and sessao.estado not in (
                 SessaoConversaWhatsApp.INICIO,
                 SessaoConversaWhatsApp.AGUARDA_CPF,
             ):
                 sessao.estado = SessaoConversaWhatsApp.MENU
-                sessao.dados = {}
+                sessao.dados = _memoria(sessao.dados)
                 sessao.save(update_fields=['estado', 'dados'])
                 self._menu_principal(sessao, config_wa)
                 return
@@ -143,6 +180,7 @@ class WhatsAppBotService:
             if (_ia_ativo
                     and sessao.estado == SessaoConversaWhatsApp.MENU
                     and txt not in _SAUDACOES
+                    and txt not in _PALAVRAS_VOLTAR
                     and txt_original):
                 self._processar_com_ia(sessao, txt_original, config_wa)
                 return
@@ -324,7 +362,12 @@ class WhatsAppBotService:
     # -------------------------------------------------------------------------
 
     def _fluxo_identificacao(self, sessao, txt, tipo_msg, config_wa):
-        comprador = self._identificar_por_telefone(sessao.numero_whatsapp)
+        # HU-19: quem já foi identificado nesta conversa (por telefone ou CPF) não
+        # precisa repetir o CPF depois do aviso de inatividade, desde que o número
+        # continue sendo o cadastrado.
+        comprador = self._comprador_ja_identificado(sessao)
+        if comprador is None:
+            comprador = self._identificar_por_telefone(sessao.numero_whatsapp)
         if comprador:
             sessao.comprador = comprador
             sessao.estado = sessao.MENU
@@ -339,6 +382,17 @@ class WhatsAppBotService:
                 'Olá! 👋 Para acessar seus boletos, informe seu *CPF* (somente números):',
                 config_wa,
             )
+
+    @staticmethod
+    def _comprador_ja_identificado(sessao):
+        from notificacoes.models import SessaoConversaWhatsApp
+        if not isinstance(sessao, SessaoConversaWhatsApp) or not sessao.comprador_id:
+            return None
+        comp = sessao.comprador
+        if (_telefones_conferem(sessao.numero_whatsapp, comp.celular)
+                or _telefones_conferem(sessao.numero_whatsapp, comp.telefone)):
+            return comp
+        return None
 
     def _fluxo_aguarda_cpf(self, sessao, txt, tipo_msg, config_wa):
         cpf_digits = _somente_digitos(txt)
@@ -379,16 +433,27 @@ class WhatsAppBotService:
 
     def _menu_principal(self, sessao, config_wa):
         nome = sessao.comprador.nome.split()[0] if sessao.comprador_id else 'Cliente'
+        contratos = self._contratos_abertos(sessao)
+        escolhido = self._contrato_escolhido(sessao, contratos)
+        situacao = ''
+        if escolhido is not None:
+            situacao += f'📄 {_rotulo_contrato(escolhido)}\n'
+        desde = _hora_local((sessao.dados or {}).get('atendimento_solicitado_em'))
+        if desde:
+            situacao += f'⏳ Atendimento solicitado às {desde}: aguardando um atendente.\n'
+        trocar = '5️⃣  Trocar de contrato\n' if len(contratos) > 1 else ''
         self._responder(
             sessao.numero_whatsapp,
             f'🏠 *Gestão de Contratos*\n'
-            f'Olá, {nome}! Como posso ajudar?\n\n'
+            f'Olá, {nome}! Como posso ajudar?\n'
+            f'{situacao}\n'
             '1️⃣  2ª via de boleto\n'
             '2️⃣  Boletos em atraso\n'
             '3️⃣  Enviar comprovante de pagamento\n'
             '4️⃣  Meu resumo financeiro\n'
+            f'{trocar}'
             '0️⃣  Falar com atendente\n\n'
-            'Responda com o *número* da opção.',
+            'Responda com o *número* da opção. Em qualquer etapa, *menu* volta para cá.',
             config_wa,
         )
 
@@ -403,6 +468,7 @@ class WhatsAppBotService:
             '2': self._iniciar_atraso,
             '3': self._iniciar_comprovante,
             '4': self._fluxo_resumo,
+            '5': self._trocar_contrato,
             '0': self._chamar_atendente,
         }
         aliases = {
@@ -411,6 +477,7 @@ class WhatsAppBotService:
             'comprovante': '3', 'paguei': '3', 'pago': '3',
             'resumo': '4', 'situação': '4', 'situacao': '4', 'saldo': '4', 'financeiro': '4',
             'atendente': '0', 'humano': '0', 'pessoa': '0',
+            'contrato': '5', 'trocar contrato': '5', 'trocar de contrato': '5',
         }
         chave = aliases.get(txt, txt)
         handler = opcoes.get(chave)
@@ -428,7 +495,10 @@ class WhatsAppBotService:
     # -------------------------------------------------------------------------
 
     def _iniciar_2a_via(self, sessao, config_wa):
-        parcelas = self._parcelas_abertas(sessao.comprador)
+        contrato = self._exigir_contrato(sessao, config_wa, '2via')
+        if contrato is _PERGUNTOU_CONTRATO:
+            return
+        parcelas = self._parcelas_abertas(sessao.comprador, contrato=contrato)
         if not parcelas:
             self._responder(
                 sessao.numero_whatsapp,
@@ -437,7 +507,7 @@ class WhatsAppBotService:
             )
             return
 
-        linhas = ['📋 *Boletos disponíveis para 2ª via:*\n']
+        linhas = [f'📋 *Boletos disponíveis para 2ª via*{self._sufixo_contrato(contrato)}\n']
         ids = []
         hoje = _hoje()
         for i, p in enumerate(parcelas, 1):
@@ -451,7 +521,10 @@ class WhatsAppBotService:
         self._responder(sessao.numero_whatsapp, '\n'.join(linhas), config_wa)
 
     def _iniciar_atraso(self, sessao, config_wa):
-        parcelas = self._parcelas_abertas(sessao.comprador, vencidas_only=True)
+        contrato = self._exigir_contrato(sessao, config_wa, 'atraso')
+        if contrato is _PERGUNTOU_CONTRATO:
+            return
+        parcelas = self._parcelas_abertas(sessao.comprador, vencidas_only=True, contrato=contrato)
         if not parcelas:
             self._responder(
                 sessao.numero_whatsapp,
@@ -460,7 +533,7 @@ class WhatsAppBotService:
             )
             return
 
-        linhas = ['⚠️ *Boletos em Atraso:*\n']
+        linhas = [f'⚠️ *Boletos em Atraso*{self._sufixo_contrato(contrato)}\n']
         ids = []
         hoje = _hoje()
         for i, p in enumerate(parcelas, 1):
@@ -485,8 +558,12 @@ class WhatsAppBotService:
             self._menu_principal(sessao, config_wa)
             return
 
-        parcelas_ids = sessao.dados.get('parcelas_ids', [])
         modo = sessao.dados.get('modo', '2via')
+        if modo == 'contrato':
+            self._fluxo_selecao_contrato(sessao, txt, config_wa)
+            return
+
+        parcelas_ids = sessao.dados.get('parcelas_ids', [])
 
         try:
             idx = int(txt) - 1
@@ -569,7 +646,10 @@ class WhatsAppBotService:
     # -------------------------------------------------------------------------
 
     def _iniciar_comprovante(self, sessao, config_wa):
-        parcelas = self._parcelas_abertas(sessao.comprador)
+        contrato = self._exigir_contrato(sessao, config_wa, 'comprovante')
+        if contrato is _PERGUNTOU_CONTRATO:
+            return
+        parcelas = self._parcelas_abertas(sessao.comprador, contrato=contrato)
         if not parcelas:
             self._responder(
                 sessao.numero_whatsapp,
@@ -578,14 +658,17 @@ class WhatsAppBotService:
             )
             return
 
-        linhas = ['📎 *Comprovante de Pagamento*\nA qual parcela este comprovante se refere?\n']
+        linhas = [
+            f'📎 *Comprovante de Pagamento*{self._sufixo_contrato(contrato)}\n'
+            'A qual parcela este comprovante se refere?\n'
+        ]
         ids = []
         for i, p in enumerate(parcelas, 1):
             venc = p.data_vencimento.strftime('%d/%m/%Y')
             linhas.append(f'{i}. Parcela {p.numero_parcela} — Venc. {venc} — {_fmt_brl(p.valor_atual)}')
             ids.append(p.pk)
 
-        linhas.append('\nResponda com o *número* da parcela.')
+        linhas.append('\nResponda com o *número* da parcela. (*0* para voltar)')
         self._set_estado(sessao, sessao.AGUARDA_SELECAO_BOLETO, {'parcelas_ids': ids, 'modo': 'comprovante'})
         self._responder(sessao.numero_whatsapp, '\n'.join(linhas), config_wa)
 
@@ -614,7 +697,8 @@ class WhatsAppBotService:
         from django.core.mail import send_mail
         from financeiro.models import Parcela
         from notificacoes.models import (
-            Notificacao, OrigemNotificacao, TipoNotificacao, StatusNotificacao,
+            ASSUNTO_COMPROVANTE_RECEBIDO, Notificacao, OrigemNotificacao, TipoNotificacao,
+            StatusNotificacao,
         )
 
         try:
@@ -624,13 +708,15 @@ class WhatsAppBotService:
             return
 
         # D18: parte do comprador; responsável é a imobiliária do contrato.
+        # C-11: registro da fila de revisão (PENDENTE até confirmar/cancelar);
+        # as filas de envio não o despacham. O aviso à equipe é o e-mail abaixo.
         Notificacao.objects.create(
             parcela=parcela,
             origem=OrigemNotificacao.COMPRADOR,
             imobiliaria=parcela.contrato.imobiliaria,
             tipo=TipoNotificacao.WHATSAPP,
             destinatario=sessao.numero_whatsapp,
-            assunto=f'Comprovante recebido — Parcela {parcela.numero_parcela}',
+            assunto=f'{ASSUNTO_COMPROVANTE_RECEBIDO} — Parcela {parcela.numero_parcela}',
             mensagem=(
                 f'Comprador {sessao.comprador.nome if sessao.comprador else sessao.numero_whatsapp} '
                 f'enviou comprovante via WhatsApp para parcela {parcela.numero_parcela} '
@@ -703,7 +789,7 @@ class WhatsAppBotService:
                 if prox else '✅ Sem parcelas abertas'
             )
             linhas.append(
-                f'📊 *Contrato #{contrato.pk}*\n'
+                f'📊 *{_rotulo_contrato(contrato)}*\n'
                 f'✅ Pagas: {r["parcelas_pagas"]} de {r["total_parcelas"]}\n'
                 f'💰 Total pago: {_fmt_brl(r["total_pago"])}\n'
                 f'{prox_txt}\n'
@@ -718,19 +804,44 @@ class WhatsAppBotService:
     # -------------------------------------------------------------------------
 
     def _chamar_atendente(self, sessao, config_wa):
+        """
+        Opção 0: registra o pedido de atendimento na conversa e avisa a
+        imobiliária uma única vez. Pedir de novo só lembra o pedido em aberto.
+
+        O pedido fica registrado enquanto a conversa existir (a limpeza de
+        sessões inativas o encerra). O bot não é pausado: não há estado de
+        "em atendimento humano" nem tela para o atendente assumir a conversa.
+        """
         from django.core.mail import send_mail
-        from contratos.models import Contrato
+        from django.utils import timezone
+
+        if not self._registrar_pedido_atendimento(sessao):
+            desde = _hora_local(sessao.dados.get('atendimento_solicitado_em'))
+            self._responder(
+                sessao.numero_whatsapp,
+                f'⏳ Seu pedido de atendimento já está registrado desde as {desde}. '
+                'Não é preciso pedir de novo: um atendente vai entrar em contato.\n\n'
+                'Enquanto isso, as opções automáticas continuam disponíveis: digite *menu*.',
+                config_wa,
+            )
+            return
 
         self._responder(
             sessao.numero_whatsapp,
-            '👤 Solicitação enviada! Um atendente entrará em contato em breve.',
+            f'👤 Pedido de atendimento registrado às {timezone.localtime().strftime("%H:%M")}. '
+            'Um atendente vai entrar em contato em breve.\n\n'
+            'Enquanto isso, as opções automáticas continuam disponíveis: digite *menu*.',
             config_wa,
         )
 
         try:
-            contrato = Contrato.objects.filter(
-                comprador=sessao.comprador, status='ATIVO'
-            ).first()
+            contratos = self._contratos_abertos(sessao)
+            contrato = self._contrato_escolhido(sessao, contratos)
+            if contrato is None and sessao.comprador_id:
+                from contratos.models import Contrato
+                contrato = Contrato.objects.filter(
+                    comprador_id=sessao.comprador_id, status='ATIVO'
+                ).select_related('imobiliaria').first()
             imob = contrato.imobiliaria if contrato else None
             if imob and imob.email:
                 nome = sessao.comprador.nome if sessao.comprador_id else sessao.numero_whatsapp
@@ -739,7 +850,8 @@ class WhatsAppBotService:
                     message=(
                         f'Cliente solicitou atendimento via WhatsApp.\n'
                         f'Número: {sessao.numero_whatsapp}\n'
-                        f'Comprador: {nome}'
+                        f'Comprador: {nome}\n'
+                        f'Contrato: {contrato.numero_contrato}'
                     ),
                     from_email=None,
                     recipient_list=[imob.email],
@@ -747,6 +859,144 @@ class WhatsAppBotService:
                 )
         except Exception:
             logger.exception('[ChatbotWA] falha ao notificar atendente')
+
+    @staticmethod
+    def _registrar_pedido_atendimento(sessao):
+        """
+        Grava o pedido na conversa se ainda não houver um. True quando é novo.
+
+        Duas mensagens simultâneas não abrem dois pedidos: a releitura da sessão
+        é feita com trava de linha.
+        """
+        from django.db import transaction
+        from django.utils import timezone
+        from notificacoes.models import SessaoConversaWhatsApp
+
+        if not isinstance(sessao, SessaoConversaWhatsApp):
+            dados = dict(sessao.dados or {})
+            if dados.get('atendimento_solicitado_em'):
+                return False
+            dados['atendimento_solicitado_em'] = timezone.now().isoformat()
+            sessao.dados = dados
+            sessao.save(update_fields=['dados'])
+            return True
+
+        with transaction.atomic():
+            atual = SessaoConversaWhatsApp.objects.select_for_update().get(pk=sessao.pk)
+            ja = (atual.dados or {}).get('atendimento_solicitado_em')
+            if ja:
+                sessao.dados = {**(sessao.dados or {}), 'atendimento_solicitado_em': ja}
+                return False
+            dados = {**(sessao.dados or {}), 'atendimento_solicitado_em': timezone.now().isoformat()}
+            atual.dados = dados
+            atual.save(update_fields=['dados'])
+            sessao.dados = dados
+            return True
+
+    # -------------------------------------------------------------------------
+    # Escolha do contrato (HU-19)
+    # -------------------------------------------------------------------------
+
+    @staticmethod
+    def _contratos_abertos(sessao):
+        """Contratos do comprador com parcela em aberto (mesma base das listas)."""
+        from contratos.models import Contrato
+        comprador_id = sessao.comprador_id
+        if not isinstance(comprador_id, int) or not comprador_id:
+            return []
+        return list(
+            Contrato.objects.filter(comprador_id=comprador_id, parcelas__pago=False)
+            .select_related('imovel', 'imovel__imobiliaria', 'imobiliaria')
+            .distinct().order_by('numero_contrato')
+        )
+
+    @staticmethod
+    def _contrato_escolhido(sessao, contratos):
+        contrato_id = (sessao.dados or {}).get('contrato_id')
+        return next((c for c in contratos if c.pk == contrato_id), None)
+
+    @staticmethod
+    def _sufixo_contrato(contrato):
+        return f' — {_rotulo_contrato(contrato)}' if contrato is not None else ''
+
+    def _exigir_contrato(self, sessao, config_wa, proximo):
+        """
+        Contrato das listas. Com mais de um contrato em aberto e nenhum escolhido,
+        pergunta qual e devolve ``_PERGUNTOU_CONTRATO``; com um só, usa esse.
+        """
+        contratos = self._contratos_abertos(sessao)
+        if len(contratos) <= 1:
+            return contratos[0] if contratos else None
+        escolhido = self._contrato_escolhido(sessao, contratos)
+        if escolhido is not None:
+            return escolhido
+        self._perguntar_contrato(sessao, contratos, config_wa, proximo)
+        return _PERGUNTOU_CONTRATO
+
+    def _perguntar_contrato(self, sessao, contratos, config_wa, proximo):
+        linhas = ['📄 *Você tem mais de um contrato.* Qual deles?\n']
+        for i, c in enumerate(contratos, 1):
+            linhas.append(f'{i}. {_rotulo_contrato(c)}')
+        linhas.append('\nResponda com o *número* do contrato. (*0* para voltar)')
+        self._set_estado(sessao, sessao.AGUARDA_SELECAO_BOLETO, {
+            'modo': 'contrato',
+            'contratos_ids': [c.pk for c in contratos],
+            'proximo': proximo,
+        })
+        self._responder(sessao.numero_whatsapp, '\n'.join(linhas), config_wa)
+
+    def _trocar_contrato(self, sessao, config_wa):
+        contratos = self._contratos_abertos(sessao)
+        if len(contratos) <= 1:
+            self._responder(
+                sessao.numero_whatsapp,
+                'Você tem um único contrato com parcelas em aberto. Responda *menu* para ver as opções.',
+                config_wa,
+            )
+            return
+        self._perguntar_contrato(sessao, contratos, config_wa, proximo='menu')
+
+    def _fluxo_selecao_contrato(self, sessao, txt, config_wa):
+        ids = sessao.dados.get('contratos_ids', [])
+        proximo = sessao.dados.get('proximo', 'menu')
+        try:
+            idx = int(txt) - 1
+            if idx < 0 or idx >= len(ids):
+                raise ValueError
+        except (ValueError, TypeError):
+            self._responder(
+                sessao.numero_whatsapp,
+                f'Opção inválida. Escolha de *1* a *{len(ids)}* ou *0* para voltar.',
+                config_wa,
+            )
+            return
+        contrato = next(
+            (c for c in self._contratos_abertos(sessao) if c.pk == ids[idx]), None
+        )
+        if contrato is None:
+            self._set_estado(sessao, sessao.MENU, {})
+            self._responder(
+                sessao.numero_whatsapp,
+                'Esse contrato não tem mais parcelas em aberto. Responda *menu* para recomeçar.',
+                config_wa,
+            )
+            return
+        self._set_estado(sessao, sessao.MENU, {'contrato_id': contrato.pk})
+        self._responder(
+            sessao.numero_whatsapp,
+            f'✅ {_rotulo_contrato(contrato)} selecionado. '
+            'Para trocar, responda *5* no menu.',
+            config_wa,
+        )
+        seguir = {
+            '2via': self._iniciar_2a_via,
+            'atraso': self._iniciar_atraso,
+            'comprovante': self._iniciar_comprovante,
+        }.get(proximo)
+        if seguir:
+            seguir(sessao, config_wa)
+        else:
+            self._menu_principal(sessao, config_wa)
 
     # -------------------------------------------------------------------------
     # Comunicação — Evolution API
@@ -857,12 +1107,14 @@ class WhatsAppBotService:
         except Exception:
             return None
 
-    def _parcelas_abertas(self, comprador, vencidas_only=False):
+    def _parcelas_abertas(self, comprador, vencidas_only=False, contrato=None):
         from financeiro.models import Parcela
         qs = Parcela.objects.filter(
             contrato__comprador=comprador,
             pago=False,
         ).select_related('contrato').order_by('data_vencimento')
+        if contrato is not None:
+            qs = qs.filter(contrato=contrato)
         if vencidas_only:
             qs = qs.filter(data_vencimento__lt=_hoje())
         return list(qs[:5])
@@ -872,6 +1124,7 @@ class WhatsAppBotService:
     # -------------------------------------------------------------------------
 
     def _set_estado(self, sessao, estado, dados):
+        """Troca de etapa guardando as respostas que a conversa memoriza."""
         sessao.estado = estado
-        sessao.dados = dados
+        sessao.dados = {**_memoria(sessao.dados), **dados}
         sessao.save(update_fields=['estado', 'dados'])

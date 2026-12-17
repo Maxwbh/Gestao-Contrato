@@ -74,6 +74,56 @@ def get_comprador_from_request(request):
         return None
 
 
+# HU-21: parcela de contrato cancelado não é cobrada pela operação. No portal ela
+# não aparece como obrigação (atraso, a vencer) nem oferece meios de pagamento.
+_CONTRATO_ENCERRADO = Q(contrato__status=StatusContrato.CANCELADO)
+_EM_ABERTO = Q(pago=False) & ~_CONTRATO_ENCERRADO
+
+
+def _parcelas_do_comprador(comprador):
+    """
+    Parcelas de todos os contratos do comprador (e só dele). O PDF guardado no
+    banco não é carregado: basta saber se existe.
+    """
+    from django.db.models import BooleanField, ExpressionWrapper
+    return (
+        Parcela.objects.filter(contrato__comprador=comprador)
+        .select_related('contrato', 'contrato__imovel', 'contrato__imobiliaria')
+        .defer('boleto_pdf_db')
+        .annotate(tem_pdf_db=ExpressionWrapper(
+            Q(boleto_pdf_db__isnull=False), output_field=BooleanField()))
+    )
+
+
+def _preparar_pagamento(parcelas, hoje):
+    """
+    Anexa a cada parcela o que a tela precisa para pagar (HU-21): a situação
+    (mesma regra do link público, HU-13), o valor de hoje quando vencida e se há
+    PDF para baixar.
+    """
+    from financeiro.services.boleto_publico import situacao_publica
+    for p in parcelas:
+        p.situacao = situacao_publica(p, hoje)
+        p.valores_hoje = (
+            p.calcular_valores_hoje() if p.situacao['codigo'] == 'VENCIDO' else None
+        )
+        p.tem_pdf = bool(getattr(p, 'tem_pdf_db', False)) or bool(p.boleto_pdf)
+    return parcelas
+
+
+def _pdf_do_boleto(parcela):
+    """Conteúdo do PDF do boleto: banco primeiro (ambiente efêmero), depois arquivo."""
+    if parcela.boleto_pdf_db:
+        return bytes(parcela.boleto_pdf_db)
+    if parcela.boleto_pdf:
+        try:
+            with parcela.boleto_pdf.open('rb') as f:
+                return f.read()
+        except Exception as e:
+            logger.exception('Erro ao abrir PDF do boleto parcela pk=%s: %s', parcela.pk, e)
+    return None
+
+
 # =============================================================================
 # AUTENTICAÇÃO
 # =============================================================================
@@ -240,33 +290,42 @@ def dashboard(request):
     )
 
     # Todas as parcelas do comprador
-    parcelas = Parcela.objects.filter(
-        contrato__comprador=comprador
-    ).select_related('contrato', 'contrato__imovel')
+    parcelas = _parcelas_do_comprador(comprador)
 
+    # HU-21: pendentes e vencidas contam só contratos que continuam cobrados.
     stats_parcelas = parcelas.aggregate(
         total=Count('id'),
         pagas=Count('id', filter=Q(pago=True)),
-        pendentes=Count('id', filter=Q(pago=False)),
-        vencidas=Count('id', filter=Q(pago=False, data_vencimento__lt=hoje)),
+        pendentes=Count('id', filter=_EM_ABERTO),
+        vencidas=Count('id', filter=_EM_ABERTO & Q(data_vencimento__lt=hoje)),
         valor_total=Sum('valor_atual'),
         valor_pago=Sum('valor_pago', filter=Q(pago=True)),
-        valor_pendente=Sum('valor_atual', filter=Q(pago=False)),
-        valor_vencido=Sum('valor_atual', filter=Q(pago=False, data_vencimento__lt=hoje)),
+        valor_pendente=Sum('valor_atual', filter=_EM_ABERTO),
+        valor_vencido=Sum('valor_atual', filter=_EM_ABERTO & Q(data_vencimento__lt=hoje)),
     )
 
+    abertas = parcelas.filter(_EM_ABERTO)
+
     # Próximas parcelas a vencer (próximos 30 dias)
-    proximas_parcelas = parcelas.filter(
-        pago=False,
+    proximas_parcelas = list(abertas.filter(
         data_vencimento__gte=hoje,
         data_vencimento__lte=hoje + timedelta(days=30)
-    ).order_by('data_vencimento')[:5]
+    ).order_by('data_vencimento', 'contrato__numero_contrato')[:5])
 
     # Parcelas em atraso
-    parcelas_atrasadas = parcelas.filter(
-        pago=False,
+    parcelas_atrasadas = _preparar_pagamento(list(abertas.filter(
         data_vencimento__lt=hoje
-    ).order_by('data_vencimento')[:10]
+    ).order_by('data_vencimento', 'contrato__numero_contrato')[:10]), hoje)
+
+    # HU-21: a próxima obrigação é a parcela em atraso mais antiga; sem atraso,
+    # a próxima a vencer (em qualquer data). Vem com os meios de pagamento.
+    proxima_obrigacao = (
+        parcelas_atrasadas[0] if parcelas_atrasadas
+        else abertas.filter(data_vencimento__gte=hoje)
+        .order_by('data_vencimento', 'contrato__numero_contrato').first()
+    )
+    if proxima_obrigacao is not None and not hasattr(proxima_obrigacao, 'situacao'):
+        _preparar_pagamento([proxima_obrigacao], hoje)
 
     # Últimos pagamentos
     ultimos_pagamentos = parcelas.filter(
@@ -284,6 +343,7 @@ def dashboard(request):
         'stats_parcelas': stats_parcelas,
         'proximas_parcelas': proximas_parcelas,
         'parcelas_atrasadas': parcelas_atrasadas,
+        'proxima_obrigacao': proxima_obrigacao,
         'ultimos_pagamentos': ultimos_pagamentos,
         'hoje': hoje,
     }
@@ -389,33 +449,48 @@ def meus_boletos(request):
 
     # Filtros
     status_filtro = request.GET.get('status', 'todos')
-    contrato_id = request.GET.get('contrato')
+    if status_filtro not in ('todos', 'a_pagar', 'vencidos', 'pagos'):
+        status_filtro = 'todos'
+
+    # Lista de contratos para o filtro (só os do comprador)
+    contratos = list(
+        Contrato.objects.filter(comprador=comprador)
+        .select_related('imovel').order_by('numero_contrato')
+    )
+    # HU-21: o filtro por contrato só aceita contrato do próprio comprador; um
+    # valor inválido ou de outro comprador é ignorado (mostra todos os seus).
+    contrato_id = None
+    contrato_selecionado = None
+    try:
+        _cid = int(request.GET.get('contrato') or 0)
+    except (TypeError, ValueError):
+        _cid = 0
+    for c in contratos:
+        if c.pk == _cid:
+            contrato_id, contrato_selecionado = c.pk, c
+            break
 
     # Base queryset
-    parcelas = Parcela.objects.filter(
-        contrato__comprador=comprador
-    ).select_related('contrato', 'contrato__imovel').order_by('-data_vencimento')
-
-    # Aplicar filtro de contrato
+    base = _parcelas_do_comprador(comprador)
     if contrato_id:
-        parcelas = parcelas.filter(contrato_id=contrato_id)
+        base = base.filter(contrato_id=contrato_id)
 
-    # Aplicar filtro de status
+    # Aplicar filtro de status (a pagar e vencidos: o mais urgente primeiro)
+    parcelas = base.order_by('-data_vencimento', 'contrato__numero_contrato')
     if status_filtro == 'a_pagar':
-        parcelas = parcelas.filter(pago=False, data_vencimento__gte=hoje)
+        parcelas = base.filter(_EM_ABERTO, data_vencimento__gte=hoje).order_by(
+            'data_vencimento', 'contrato__numero_contrato')
     elif status_filtro == 'vencidos':
-        parcelas = parcelas.filter(pago=False, data_vencimento__lt=hoje)
+        parcelas = base.filter(_EM_ABERTO, data_vencimento__lt=hoje).order_by(
+            'data_vencimento', 'contrato__numero_contrato')
     elif status_filtro == 'pagos':
-        parcelas = parcelas.filter(pago=True)
+        parcelas = base.filter(pago=True)
 
-    # Lista de contratos para o filtro
-    contratos = Contrato.objects.filter(comprador=comprador)
-
-    # Estatísticas — single aggregate instead of 4 separate count() queries
-    _stats_qs = Parcela.objects.filter(contrato__comprador=comprador).aggregate(
+    # Estatísticas do recorte (contrato escolhido ou todos) em uma consulta
+    _stats_qs = base.aggregate(
         total=Count('id'),
-        a_pagar=Count('id', filter=Q(pago=False, data_vencimento__gte=hoje)),
-        vencidos=Count('id', filter=Q(pago=False, data_vencimento__lt=hoje)),
+        a_pagar=Count('id', filter=_EM_ABERTO & Q(data_vencimento__gte=hoje)),
+        vencidos=Count('id', filter=_EM_ABERTO & Q(data_vencimento__lt=hoje)),
         pagos=Count('id', filter=Q(pago=True)),
     )
     stats = {
@@ -429,6 +504,21 @@ def meus_boletos(request):
     page_number = request.GET.get('page', 1)
     page_obj = paginator.get_page(page_number)
 
+    # HU-21: situação, meios de pagamento e o último comprovante de cada parcela
+    page_obj.object_list = list(page_obj.object_list)
+    _preparar_pagamento(page_obj.object_list, hoje)
+    from .models import ComprovantePagamentoUpload
+    ultimos = {}
+    for comp in (
+        ComprovantePagamentoUpload.objects
+        .filter(parcela__in=[p.pk for p in page_obj.object_list],
+                parcela__contrato__comprador=comprador)
+        .order_by('parcela_id', '-criado_em', '-pk')
+    ):
+        ultimos.setdefault(comp.parcela_id, comp)
+    for p in page_obj.object_list:
+        p.ultimo_comprovante = ultimos.get(p.pk)
+
     context = {
         'comprador': comprador,
         'parcelas': page_obj,
@@ -436,77 +526,75 @@ def meus_boletos(request):
         'contratos': contratos,
         'status_filtro': status_filtro,
         'contrato_id': contrato_id,
+        'contrato_selecionado': contrato_selecionado,
         'stats': stats,
         'hoje': hoje,
     }
     return render(request, 'portal_comprador/meus_boletos.html', context)
 
 
-@login_required(login_url='portal_comprador:login')
-def download_boleto(request, parcela_id):
-    """Download do PDF do boleto"""
+def _servir_pdf_do_comprador(request, parcela_id, inline):
+    """
+    PDF do boleto de uma parcela do comprador autenticado (HU-21).
+    - Só parcelas do próprio comprador (outra → 404).
+    - Boleto pago, cancelado ou de contrato encerrado não é servido: evita um
+      pagamento indevido (mesma regra do link público, HU-13).
+    - O PDF guardado no banco vale tanto quanto o arquivo.
+    """
+    from financeiro.services.boleto_publico import situacao_publica
+
     comprador = get_comprador_from_request(request)
     if not comprador:
         return JsonResponse({'erro': 'Acesso não autorizado'}, status=403)
 
     parcela = get_object_or_404(
-        Parcela,
+        Parcela.objects.select_related('contrato'),
         pk=parcela_id,
         contrato__comprador=comprador
     )
 
-    if not parcela.boleto_pdf:
-        messages.error(request, 'Boleto não disponível para download.')
+    situacao = situacao_publica(parcela)
+    if not situacao['pode_pagar'] and situacao['codigo'] != 'NAO_EMITIDO':
+        msg = f"{situacao['titulo']}. {situacao['mensagem']}"
+        if inline:
+            return HttpResponse(msg, status=410)
+        messages.warning(request, msg)
         return redirect('portal_comprador:meus_boletos')
 
-    # Registrar log de acesso
+    conteudo = _pdf_do_boleto(parcela)
+    if not conteudo:
+        if inline:
+            return HttpResponse('Boleto não disponível', status=404)
+        messages.error(request, 'O PDF deste boleto ainda não está disponível. Tente mais tarde '
+                                'ou fale com a imobiliária.')
+        return redirect('portal_comprador:meus_boletos')
+
     if hasattr(request.user, 'acesso_comprador'):
-        registrar_log_acesso(request, request.user.acesso_comprador, f'download_boleto_{parcela_id}')
+        pagina = 'visualizar_boleto' if inline else 'download_boleto'
+        registrar_log_acesso(request, request.user.acesso_comprador, f'{pagina}_{parcela_id}')
 
-    # Retornar arquivo
-    try:
-        response = FileResponse(
-            parcela.boleto_pdf.open('rb'),
-            content_type='application/pdf'
+    response = HttpResponse(conteudo, content_type='application/pdf')
+    if inline:
+        response['Content-Disposition'] = 'inline'
+    else:
+        response['Content-Disposition'] = (
+            f'attachment; filename="boleto_{parcela.contrato.numero_contrato}_'
+            f'{parcela.numero_parcela}.pdf"'
         )
-        response['Content-Disposition'] = f'attachment; filename="boleto_{parcela.contrato.numero_contrato}_{parcela.numero_parcela}.pdf"'
-        return response
-    except Exception as e:
-        logger.exception("Erro ao abrir PDF do boleto parcela pk=%s: %s", parcela_id, e)
-        messages.error(request, 'Erro ao acessar o arquivo do boleto.')
-        return redirect('portal_comprador:meus_boletos')
+    response['Cache-Control'] = 'private, no-store'
+    return response
+
+
+@login_required(login_url='portal_comprador:login')
+def download_boleto(request, parcela_id):
+    """Download do PDF do boleto"""
+    return _servir_pdf_do_comprador(request, parcela_id, inline=False)
 
 
 @login_required(login_url='portal_comprador:login')
 def visualizar_boleto(request, parcela_id):
     """Visualização inline do boleto"""
-    comprador = get_comprador_from_request(request)
-    if not comprador:
-        return JsonResponse({'erro': 'Acesso não autorizado'}, status=403)
-
-    parcela = get_object_or_404(
-        Parcela,
-        pk=parcela_id,
-        contrato__comprador=comprador
-    )
-
-    if not parcela.boleto_pdf:
-        return HttpResponse('Boleto não disponível', status=404)
-
-    # Registrar log de acesso
-    if hasattr(request.user, 'acesso_comprador'):
-        registrar_log_acesso(request, request.user.acesso_comprador, f'visualizar_boleto_{parcela_id}')
-
-    try:
-        response = FileResponse(
-            parcela.boleto_pdf.open('rb'),
-            content_type='application/pdf'
-        )
-        response['Content-Disposition'] = 'inline'
-        return response
-    except Exception as e:
-        logger.exception("Erro ao abrir PDF do boleto para visualização parcela pk=%s: %s", parcela_id, e)
-        return HttpResponse('Erro ao acessar o arquivo do boleto.', status=500)
+    return _servir_pdf_do_comprador(request, parcela_id, inline=True)
 
 
 # =============================================================================
@@ -994,13 +1082,10 @@ def _conta_da_segunda_via(parcela):
     conta do contrato, a principal ativa e, por fim, qualquer conta ativa da
     imobiliária. Mesma ordem da 2ª via interna (financeiro).
     """
-    if parcela.conta_bancaria_id:
-        return parcela.conta_bancaria
-    contrato = parcela.contrato
-    conta = contrato.get_conta_bancaria()
+    conta = parcela.conta_efetiva()   # RN-11: parcela → contrato
     if conta:
         return conta
-    return contrato.imobiliaria.contas_bancarias.filter(ativo=True).first()
+    return parcela.contrato.imobiliaria.contas_bancarias.filter(ativo=True).first()
 
 
 def _parcela_segunda_via_do_comprador(comprador, parcela_id):
@@ -1018,6 +1103,10 @@ def _parcela_segunda_via_do_comprador(comprador, parcela_id):
 
     if parcela.pago:
         return parcela, None, 'Parcela já paga', 400
+    if parcela.contrato.status == StatusContrato.CANCELADO:
+        # HU-21: contrato encerrado não é cobrado; a 2ª via levaria a um
+        # pagamento indevido.
+        return parcela, None, 'O contrato foi encerrado. Fale com a imobiliária', 400
     if not parcela.nosso_numero:
         return parcela, None, 'Boleto não foi gerado ainda', 400
 
@@ -1175,6 +1264,12 @@ def upload_comprovante(request, parcela_id):
         contrato__comprador=comprador,
         pago=False,
     )
+    if parcela.contrato.status == StatusContrato.CANCELADO:
+        # Contrato cancelado não é cobrado (D09): não recebe comprovante.
+        messages.error(
+            request, 'O contrato foi encerrado e não recebe comprovante. Fale com a imobiliária.'
+        )
+        return redirect('portal_comprador:meus_boletos')
 
     pendente_existente = ComprovantePagamentoUpload.objects.filter(
         parcela=parcela,

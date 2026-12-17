@@ -2,48 +2,89 @@
 {% block title %}Revogar acesso — Gestão de Contratos{% endblock %}
 
 {% block content %}
-<div class="container py-4" style="max-width:640px">
-  <h3 class="mb-3"><i class="fas fa-user-minus me-2 text-danger"></i>Revogar acesso</h3>
+{% with nome=acesso.usuario.get_full_name|default:acesso.usuario.username %}
+<div class="container py-4" style="max-width:680px">
+  <h3 class="mb-1"><i class="fas fa-user-minus me-2 text-danger" aria-hidden="true"></i>Revogar acesso</h3>
+  <p class="text-muted mb-3">Ação local: retira a pessoa de uma única imobiliária. A conta não é desativada.</p>
 
   <div class="card mb-3">
     <div class="card-body">
       <dl class="row mb-0">
         <dt class="col-sm-4">Usuário</dt>
-        <dd class="col-sm-8">{{ acesso.usuario.get_full_name|default:acesso.usuario.username }}
-          <span class="text-muted">({{ acesso.usuario.username }})</span></dd>
-        <dt class="col-sm-4">Contabilidade</dt>
+        <dd class="col-sm-8">{{ nome }}
+          <span class="text-muted">({{ acesso.usuario.username }})</span>
+          {% if not acesso.usuario.is_active %}<span class="badge bg-danger ms-1">Conta desativada</span>{% endif %}</dd>
+        <dt class="col-sm-4">Perfil</dt>
+        <dd class="col-sm-8">{{ papel }}</dd>
+        <dt class="col-sm-4">Organização</dt>
         <dd class="col-sm-8">{{ acesso.contabilidade.nome }}</dd>
-        <dt class="col-sm-4">Imobiliária</dt>
-        <dd class="col-sm-8">{{ acesso.imobiliaria.nome }}</dd>
-        <dt class="col-sm-4">Outros vínculos</dt>
-        <dd class="col-sm-8">
-          {% for outro in outros_acessos %}{{ outro.imobiliaria.nome }}{% if not forloop.last %}, {% endif %}
-          {% empty %}<span class="text-muted">nenhum outro no seu escopo</span>{% endfor %}
-        </dd>
       </dl>
     </div>
   </div>
 
+  <div class="row g-3 mb-3">
+    <div class="col-md-6">
+      <h4 class="h6"><i class="fas fa-times-circle text-danger me-1" aria-hidden="true"></i>Perderá o acesso a</h4>
+      <ul class="list-group" id="perde-acesso">
+        <li class="list-group-item">
+          <i class="fas fa-building me-1 text-muted" aria-hidden="true"></i><strong>{{ acesso.imobiliaria.nome }}</strong>
+          <small class="text-muted d-block">{{ acesso.contabilidade.nome }}</small>
+        </li>
+      </ul>
+    </div>
+    <div class="col-md-6">
+      <h4 class="h6"><i class="fas fa-check-circle text-success me-1" aria-hidden="true"></i>Continua com acesso a</h4>
+      <ul class="list-group" id="preserva-acesso">
+        {% for outro in outros_acessos %}
+        <li class="list-group-item">
+          <i class="fas fa-building me-1 text-muted" aria-hidden="true"></i>{{ outro.imobiliaria.nome }}
+          <small class="text-muted d-block">{{ outro.contabilidade.nome }}</small>
+        </li>
+        {% empty %}
+        <li class="list-group-item text-muted">Nenhuma outra imobiliária{% if not permissao_total %} no seu escopo{% endif %}</li>
+        {% endfor %}
+      </ul>
+      {% if not permissao_total %}
+      <p class="small text-muted mt-1 mb-0">Vínculos em imobiliárias fora do seu escopo não aparecem aqui e não são alterados.</p>
+      {% endif %}
+    </div>
+  </div>
+
   {% if ultimo_admin %}
-  <div class="alert alert-danger">
+  <div class="alert alert-danger" role="alert">
+    <i class="fas fa-ban me-1" aria-hidden="true"></i><strong>Revogação bloqueada.</strong>
     {{ acesso.usuario.username }} é o último administrador ativo de {{ acesso.imobiliaria.nome }}.
     Defina outro administrador para essa imobiliária antes de revogar este acesso.
   </div>
   <a href="{% url 'core:listar_acessos' %}" class="btn btn-outline-secondary">
-    <i class="fas fa-arrow-left me-1"></i>Voltar</a>
+    <i class="fas fa-arrow-left me-1" aria-hidden="true"></i>Voltar para acessos</a>
   {% else %}
-  <div class="alert alert-warning">
-    O usuário deixa de acessar <strong>{{ acesso.imobiliaria.nome }}</strong>.
-    A conta continua ativa{% if outros_acessos %} e os outros vínculos são mantidos{% endif %}.
-    A revogação fica registrada na auditoria.
+  <div class="alert alert-warning" role="alert">
+    <i class="fas fa-exclamation-triangle me-1" aria-hidden="true"></i>
+    <strong>Consequência:</strong> {{ nome }} deixa de acessar <strong>{{ acesso.imobiliaria.nome }}</strong>.
+    {% if outros_acessos %}Continua com acesso a
+      {% for outro in outros_acessos %}<strong>{{ outro.imobiliaria.nome }}</strong>{% if not forloop.last %}, {% endif %}{% endfor %}
+      e a conta continua ativa.
+    {% else %}A conta continua ativa, mas sem acesso a nenhuma outra imobiliária{% if not permissao_total %} do seu escopo{% endif %}.
+    {% endif %}
+    A revogação fica registrada no log de auditoria.
   </div>
-  <form method="post" class="d-flex justify-content-between">
+  <form method="post" class="d-flex flex-wrap justify-content-between gap-2">
     {% csrf_token %}
     <a href="{% url 'core:listar_acessos' %}" class="btn btn-outline-secondary">
-      <i class="fas fa-arrow-left me-1"></i>Cancelar</a>
+      <i class="fas fa-arrow-left me-1" aria-hidden="true"></i>Cancelar</a>
     <button type="submit" class="btn btn-danger">
-      <i class="fas fa-user-minus me-1"></i>Revogar acesso</button>
+      <i class="fas fa-user-minus me-1" aria-hidden="true"></i>Revogar acesso a {{ acesso.imobiliaria.nome }}</button>
   </form>
   {% endif %}
+
+  {% if pode_desativar_conta %}
+  <hr class="my-4">
+  <p class="small text-muted mb-2">Quer impedir a pessoa de entrar no sistema em todas as imobiliárias?
+    Isso é outra ação: <strong>desativar o usuário</strong>.</p>
+  <a href="{% url 'core:desativar_usuario' acesso.usuario.pk %}" class="btn btn-sm btn-outline-danger">
+    <i class="fas fa-user-slash me-1" aria-hidden="true"></i>Ver alcance da desativação do usuário</a>
+  {% endif %}
 </div>
+{% endwith %}
 {% endblock %}

@@ -1,0 +1,70 @@
+{# HU-21: estilos dos meios de pagamento e das listas de boletos do portal. #}
+<style>
+    .pg-bloco { margin-top: 10px; }
+    .pg-rotulo { display: block; font-size: .8rem; font-weight: 600; color: #344054; margin: 10px 0 4px; }
+    textarea.pg-codigo {
+        width: 100%; min-height: 0; height: auto; resize: none; box-sizing: border-box;
+        font-family: monospace; font-size: .85rem; line-height: 1.35; word-break: break-all;
+        padding: 8px 10px; border: 1px solid #C9D3E6; border-radius: 8px; background: #F8FAFD;
+        color: #0B1533; margin: 0 0 6px;
+    }
+    .pg-btn {
+        display: flex; align-items: center; justify-content: center; gap: 6px;
+        width: 100%; min-height: 44px; padding: 8px 14px; border-radius: 10px;
+        font-size: .9rem; font-weight: 600; text-decoration: none; cursor: pointer;
+        border: 1px solid var(--portal-primary); background: #fff; color: var(--portal-primary);
+    }
+    .pg-btn-primario { background: var(--portal-primary); color: #fff; }
+    .pg-btn-alerta   { background: #B42318; border-color: #B42318; color: #fff; }
+    .pg-btn-sucesso  { background: #047857; border-color: #047857; color: #fff; }
+    .pg-btn:disabled { opacity: .7; cursor: wait; }
+    .pg-btn:focus-visible, .chip-filtro:focus-visible, .bol-item summary:focus-visible,
+    textarea.pg-codigo:focus-visible { outline: 3px solid #1D4ED8; outline-offset: 2px; }
+    .pg-nota { font-size: .85rem; color: #344054; margin: 6px 0 8px; }
+    .pg-aviso { font-size: .85rem; margin: 8px 0 0; }
+    .pg-aviso.ok { color: #047857; }
+    .pg-aviso.erro { color: #B42318; font-weight: 600; }
+
+    .situacao-tag {
+        display: inline-flex; align-items: center; gap: 4px; font-size: .75rem; font-weight: 600;
+        padding: 2px 8px; border-radius: 999px; white-space: nowrap;
+    }
+    .situacao-tag.success   { background: #E8F5E9; color: #047857; }
+    .situacao-tag.danger    { background: #FFEBEE; color: #B42318; }
+    .situacao-tag.secondary { background: #EEF0F4; color: #344054; }
+    .situacao-tag.warning   { background: #FEF6EE; color: #B54708; }
+    .situacao-tag.primary   { background: #E8EEFC; color: #1D4ED8; }
+
+    .chips-filtro { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+    .chip-filtro {
+        display: inline-flex; align-items: center; min-height: 44px; padding: 6px 14px;
+        border-radius: 22px; font-size: .82rem; text-decoration: none; max-width: 100%;
+        background: #fff; color: var(--portal-primary); border: 1px solid var(--portal-primary);
+        overflow-wrap: anywhere;
+    }
+    .chip-filtro.ativo { background: var(--portal-primary); color: #fff; }
+    .filtro-legenda { font-size: .78rem; color: #5F6C88; margin: 4px 0 6px; font-weight: 600; }
+
+    .bol-item { padding: 14px 16px; border-bottom: 1px solid #EEF0F4; }
+    .bol-item:last-child { border-bottom: none; }
+    .bol-topo { display: flex; justify-content: space-between; gap: 10px; align-items: flex-start; }
+    .bol-info { min-width: 0; }
+    .bol-contrato { font-weight: 700; color: #0B1533; font-size: .9rem; overflow-wrap: anywhere; }
+    .bol-desc { font-size: .8rem; color: #5F6C88; }
+    .bol-valor { font-weight: 700; color: #0B1533; white-space: nowrap; text-align: right; }
+    .bol-valor small { display: block; font-weight: 400; color: #5F6C88; font-size: .72rem; }
+    .bol-comprovante { font-size: .8rem; margin-top: 8px; padding: 8px 10px; border-radius: 8px; background: #F4F7FC; color: #344054; }
+    .bol-acoes { display: grid; gap: 8px; margin-top: 10px; }
+    .bol-item summary {
+        list-style: none; cursor: pointer; display: flex; align-items: center; justify-content: center;
+        gap: 6px; min-height: 44px; border-radius: 10px; font-weight: 600; font-size: .9rem;
+        background: var(--portal-primary); color: #fff;
+    }
+    .bol-item summary::-webkit-details-marker { display: none; }
+    .bol-item details[open] summary { background: #E8EEFC; color: var(--portal-primary); }
+
+    .obrigacao { border: 2px solid var(--portal-primary); }
+    .obrigacao.atraso { border-color: #B42318; }
+    .obrigacao .valor-grande { font-size: 1.6rem; font-weight: 700; color: #0B1533; line-height: 1.1; }
+    .obrigacao.atraso .valor-grande { color: #B42318; }
+</style>

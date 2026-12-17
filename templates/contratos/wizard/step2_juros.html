@@ -1,6 +1,6 @@
 {% extends 'base.html' %}
 
-{% block title %}Wizard — Etapa 2: Juros Escalantes{% endblock %}
+{% block title %}Novo contrato — Etapa 2: Condições de pagamento{% endblock %}
 
 {% block extra_css %}
 <style>
@@ -17,24 +17,7 @@
 <div class="row">
   <div class="col-12 col-lg-10 mx-auto">
 
-    <!-- Progress bar -->
-    <div class="card mb-3">
-      <div class="card-body py-2">
-        <div class="d-flex justify-content-between align-items-center mb-1">
-          <small class="text-muted">Etapa 2 de 4</small>
-          <small class="text-muted fw-semibold">Tabela de Juros Escalantes</small>
-        </div>
-        <div class="progress" style="height: 8px;">
-          <div class="progress-bar bg-primary" style="width: 50%;"></div>
-        </div>
-        <div class="d-flex justify-content-between mt-2">
-          <span class="badge bg-success"><i class="fas fa-check me-1"></i>1. Dados Básicos</span>
-          <span class="badge bg-primary">2. Juros</span>
-          <span class="badge bg-secondary">3. Intermediárias</span>
-          <span class="badge bg-secondary">4. Confirmar</span>
-        </div>
-      </div>
-    </div>
+    {% include 'contratos/wizard/_progresso.html' %}
 
     {% if messages %}
       {% for msg in messages %}
@@ -58,15 +41,15 @@
           <div class="example-box mt-2">
             <strong>Exemplo prático — contrato de 360 parcelas, ciclo = 12 meses:</strong>
             <ul class="mb-0 mt-1 small">
-              <li><span class="badge bg-success ciclo-badge">Ciclo 1</span> Parcelas 1–12 → <strong>0,00% a.m.</strong> — isenção inicial (PMT = valor / prazo)</li>
-              <li><span class="badge bg-info ciclo-badge">Ciclo 2</span> Parcelas 13–24 → <strong>0,60% a.m.</strong> — PMT recalculado com Tabela Price</li>
-              <li><span class="badge bg-info ciclo-badge">Ciclo 3</span> Parcelas 25–36 → <strong>0,65% a.m.</strong> — novo PMT sobre saldo atualizado</li>
+              <li><span class="badge bg-success ciclo-badge">Ciclo 1</span> Parcelas 1–12 → <strong>0,00% a.m.</strong> — isenção inicial (prestação = valor / prazo)</li>
+              <li><span class="badge bg-info ciclo-badge">Ciclo 2</span> Parcelas 13–24 → <strong>0,60% a.m.</strong> — prestação recalculada com a Tabela Price</li>
+              <li><span class="badge bg-info ciclo-badge">Ciclo 3</span> Parcelas 25–36 → <strong>0,65% a.m.</strong> — nova prestação sobre o saldo atualizado</li>
               <li><span class="badge bg-secondary ciclo-badge">Ciclo 4+</span> Parcelas 37–360 → <strong>0,70% a.m.</strong> — taxa final mantida até o fim</li>
             </ul>
           </div>
           <p class="mb-0 mt-2 small text-muted">
             <i class="fas fa-info-circle me-1"></i>
-            A cada ciclo, o sistema recalcula a parcela mensal (PMT) usando o saldo devedor atualizado pelo índice de correção (IPCA etc.) e a nova taxa de juros da faixa.
+            A cada ciclo, o sistema recalcula a prestação mensal usando o saldo devedor atualizado pelo índice de correção (IPCA etc.) e a nova taxa de juros da faixa.
             Deixe o <strong>Ciclo Fim</strong> em branco na última linha para indicar "a partir deste ciclo até o fim do contrato".
           </p>
         </div>
@@ -76,7 +59,7 @@
     <div class="card shadow-sm">
       <div class="card-header d-flex justify-content-between align-items-center">
         <h5 class="mb-0">
-          <i class="fas fa-percentage me-2"></i>Faixas de Taxa de Juros
+          <i class="fas fa-percentage me-2" aria-hidden="true"></i>Etapa 2: Condições de pagamento — taxa de juros por ciclo
         </h5>
         <span class="badge bg-light text-dark border" id="badge-faixas">0 faixas</span>
       </div>
@@ -212,7 +195,7 @@
               <i class="fas fa-arrow-left me-2"></i>Voltar
             </a>
             <button type="submit" class="btn btn-primary px-4">
-              Próximo: Intermediárias <i class="fas fa-arrow-right ms-2"></i>
+              Próximo: Parcelas adicionais <i class="fas fa-arrow-right ms-2" aria-hidden="true"></i>
             </button>
           </div>
         </form>

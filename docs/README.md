@@ -45,6 +45,7 @@ Desenvolvido por **Maxwell da Silva Oliveira** (maxwbh@gmail.com) — M&S do Bra
 ### APIs e Integrações
 - **[Boleto-API — HUs da Cobrança Registrada (BAPI-01..41)](api/BOLETO_API_HUS.md)** — épico multi-método C6/Sicoob: credenciais cifradas, webhook, estados, Pix Automático, painel de conciliação
 - **[Boleto-API — Cenários de Teste (boleto fake)](analise/CENARIOS_TESTE_BOLETO_API.md)** — massa de dados e ciclo de vida sem API de banco
+- **[BRCobrança — leitura do retorno](integracao/brcobranca-retorno.md)** — banco do cabeçalho, campo do motivo da ocorrência e o que foi confirmado na gem
 - **[ViaCEP](api/VIACEP_INTEGRACAO.md)** — Busca de endereços por CEP
 
 ### Arquitetura

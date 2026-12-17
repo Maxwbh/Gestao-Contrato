@@ -223,15 +223,53 @@
     </div>
     {% endif %}
 
+    <!-- HU-03: situação do boleto — gerado, aguardando o banco, registrado ou recusado -->
+    {% if not parcela.pago %}
+    {% with s=situacao_boleto %}
+    <div class="card mb-3 border-{{ s.cor }}" id="cardSituacaoBoleto" aria-live="polite">
+        <div class="card-body">
+            <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+                <strong>Situação do boleto:</strong>
+                <span class="badge bg-{{ s.cor }}{% if s.cor == 'warning' or s.cor == 'info' %} text-dark{% endif %}" id="situacaoBoletoRotulo">
+                    <i class="fas {{ s.icone }} me-1" aria-hidden="true"></i>{{ s.rotulo }}
+                </span>
+                {% if parcela.nosso_numero %}
+                <span class="text-muted small">Nosso número {{ parcela.nosso_numero }}</span>
+                {% endif %}
+                {% if s.quando %}
+                <span class="text-muted small">desde {{ s.quando|date:"d/m/Y H:i" }}</span>
+                {% endif %}
+            </div>
+            <p class="mb-1" id="situacaoBoletoMensagem">{{ s.mensagem }}</p>
+            {% if s.motivo %}
+            <p class="mb-1"><strong>Motivo informado:</strong> {{ s.motivo }}</p>
+            {% endif %}
+            {% if s.acao %}
+            <p class="mb-1"><strong>Como corrigir:</strong> {{ s.acao }}</p>
+            {% endif %}
+            {% if s.pode_consultar %}
+            <div class="mt-2">
+                <button type="button" class="btn btn-sm btn-outline-primary" id="btnConsultarSituacao"
+                        onclick="consultarSituacaoBoleto()">
+                    <i class="fas fa-magnifying-glass me-1" aria-hidden="true"></i>Consultar situação
+                </button>
+                <span class="small text-muted ms-2" id="situacaoBoletoConsulta">A consulta não emite outro boleto.</span>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+    {% endwith %}
+    {% endif %}
+
     <!-- HU-06: bloqueio por reajuste visível ANTES de qualquer clique -->
     {% if bloqueado_reajuste %}
-    <div class="alert alert-warning d-flex align-items-start mb-3" id="alertBloqueioReajuste">
-        <i class="fas fa-lock me-2 mt-1"></i>
+    <div class="alert alert-warning d-flex align-items-start mb-3" id="alertBloqueioReajuste" role="status">
+        <i class="fas fa-lock me-2 mt-1" aria-hidden="true"></i>
         <div>
             <strong>Geração de boleto bloqueada:</strong> {{ motivo_bloqueio }}
-            <br>
-            <a href="{% url 'financeiro:reajustes_pendentes' %}" class="alert-link">Resolver reajuste pendente →</a>
-            <span class="text-muted small ms-2">Quitação manual e OFX não são afetadas pelo bloqueio.</span>
+            {% if orientacao_bloqueio %}
+            {% include "financeiro/_orientacao_bloqueio_reajuste.html" with o=orientacao_bloqueio %}
+            {% endif %}
         </div>
     </div>
     {% endif %}
@@ -243,23 +281,28 @@
                 <i class="fas fa-arrow-left me-2"></i>Voltar
             </a>
             {% if not parcela.pago %}
-                {% if not parcela.tem_boleto %}
+                {% if not parcela.tem_boleto and situacao_boleto.pode_gerar %}
                 <button type="button" class="btn btn-outline-primary" id="btnGerarBoleto" onclick="gerarBoletoDetalhe()"
                         {% if bloqueado_reajuste %}title="Bloqueado: {{ motivo_bloqueio }}"{% endif %}>
                     {% if bloqueado_reajuste %}<i class="fas fa-lock me-2"></i>{% else %}<i class="fas fa-barcode me-2"></i>{% endif %}Gerar Boleto
                 </button>
-                {% else %}
+                {% elif parcela.tem_boleto %}
                 <a href="{% url 'financeiro:download_boleto' parcela.pk|hashid %}" class="btn btn-outline-primary" target="_blank">
                     <i class="fas fa-barcode me-2"></i>Ver Boleto
                 </a>
                 {% endif %}
-            {% if not parcela.pago %}
+            {% if parcela.tem_boleto %}
             <a href="{% url 'financeiro:segunda_via_boleto' parcela.pk|hashid %}" class="btn btn-outline-warning">
                 <i class="fas fa-file-invoice me-2"></i>Segunda Via
             </a>
             {% endif %}
             <a href="{% url 'financeiro:registrar_pagamento' parcela.pk|hashid %}" class="btn btn-success">
                 <i class="fas fa-dollar-sign me-2"></i>Registrar Pagamento
+            </a>
+            {% endif %}
+            {% if ultimo_pagamento %}
+            <a href="{% url 'financeiro:recibo_pagamento' parcela.pk|hashid ultimo_pagamento.pk|hashid %}" class="btn btn-outline-success">
+                <i class="fas fa-receipt me-2" aria-hidden="true"></i>Recibo do pagamento
             </a>
             {% endif %}
             <a href="{% url 'contratos:detalhe' parcela.contrato.pk|hashid %}" class="btn btn-outline-secondary">
@@ -302,20 +345,32 @@ async function gerarBoletoDetalhe() {
             btn.className = 'btn btn-success';
             btn.innerHTML = '<i class="fas fa-check me-2"></i>Boleto Gerado';
             setTimeout(() => location.reload(), 1000);
+        } else if (data.aguardando_confirmacao) {
+            // HU-03: o banco ainda não confirmou — a tela passa a oferecer a consulta
+            btn.innerHTML = '<i class="fas fa-hourglass-half me-2"></i>Aguardando o banco';
+            if (window.showToast) window.showToast(data.erro, 'warning', 8000);
+            setTimeout(() => location.reload(), 1500);
         } else if (data.bloqueado_reajuste) {
-            // HU-06: bloqueio por reajuste → deep-link para a tela de resolução
+            // HU-06: bloqueio por reajuste — a orientação (ciclo, quem libera) está no aviso da página
             btn.disabled = false;
             btn.innerHTML = '<i class="fas fa-barcode me-2"></i>Gerar Boleto';
+            // O aviso da página já traz o ciclo, quem pode liberar e as ações
+            // disponíveis: só leva o foco até ele.
             let box = document.getElementById('alertBloqueioReajuste');
-            if (!box) {
+            if (box) {
+                box.setAttribute('tabindex', '-1');
+                box.scrollIntoView({block: 'center'});
+                box.focus();
+            } else {
                 box = document.createElement('div');
                 box.id = 'alertBloqueioReajuste';
                 box.className = 'alert alert-warning alert-dismissible mt-3';
+                box.setAttribute('role', 'status');
                 btn.closest('.card-body, .container-fluid, body').prepend(box);
+                box.innerHTML = '<i class="fas fa-lock me-1" aria-hidden="true"></i> ' + (data.erro || 'Boleto bloqueado por reajuste pendente.') +
+                    ' Recarregue a página para ver o ciclo pendente e quem pode liberá-lo.' +
+                    '<button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Fechar"></button>';
             }
-            box.innerHTML = '<i class="fas fa-lock me-1"></i> ' + (data.erro || 'Boleto bloqueado por reajuste pendente.') +
-                ' <a href="{% url "financeiro:reajustes_pendentes" %}" class="alert-link">Resolver reajuste pendente →</a>' +
-                '<button type="button" class="btn-close" data-bs-dismiss="alert"></button>';
         } else {
             btn.disabled = false;
             btn.innerHTML = '<i class="fas fa-barcode me-2"></i>Gerar Boleto';
@@ -357,6 +412,33 @@ function notificarInadimplente() {
             btn.disabled = false;
             btn.innerHTML = '<i class="fas fa-bell me-2"></i>Notificar Comprador';
             alert('Erro: ' + err.message);
+        });
+}
+{% endif %}
+
+{% if situacao_boleto.pode_consultar %}
+// HU-03: consulta a situação (só leitura — não emite outro boleto)
+function consultarSituacaoBoleto() {
+    const btn = document.getElementById('btnConsultarSituacao');
+    const saida = document.getElementById('situacaoBoletoConsulta');
+    btn.disabled = true;
+    saida.textContent = 'Consultando...';
+    fetch('{% url "financeiro:api_status_boleto" parcela.pk|hashid %}?banco=1')
+        .then(r => r.json())
+        .then(data => {
+            btn.disabled = false;
+            const s = data.situacao || {};
+            document.getElementById('situacaoBoletoMensagem').textContent = s.mensagem || '';
+            const rot = document.getElementById('situacaoBoletoRotulo');
+            if (rot && s.rotulo) rot.lastChild.textContent = s.rotulo;
+            let texto = 'Consultado agora: ' + (s.rotulo || '-') + '.';
+            if (data.consulta_banco && data.consulta_banco.mensagem) texto += ' ' + data.consulta_banco.mensagem;
+            if (s.codigo && s.codigo !== '{{ situacao_boleto.codigo }}') texto += ' Recarregue a página para ver as ações atualizadas.';
+            saida.textContent = texto;
+        })
+        .catch(err => {
+            btn.disabled = false;
+            saida.textContent = 'Não foi possível consultar agora: ' + err.message;
         });
 }
 {% endif %}

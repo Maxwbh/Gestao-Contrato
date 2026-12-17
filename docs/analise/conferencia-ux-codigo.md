@@ -55,13 +55,21 @@
 
 ## Bugs encontrados, por gravidade
 
+**Em andamento (UX entrega 4):** o bug está no caminho da entrega 4 da Revisão de UX (Comunicação e autonomia), registrada nas HUs 13, 18, 19, 20, 21, 22 e 27. A entrega é uma proposta de experiência de uso, sem mudança de regra de negócio; o bug só passa a "Corrigido" com a correção entregue em `hml`. Os bugs 33, 34 e 35 seguem as decisões de 17/12/2026: o bug 33 segue a D33 (HU-13, prazo e invalidação dos links públicos), o bug 34 a D35 (HU-19, atendimento humano no WhatsApp) e o bug 35 a D34 (HU-21, CPF repetido entre imobiliárias, com vínculo verificado no portal). As linhas 34 e 35 da tabela passam a "Em andamento (D35)" e "Em andamento (D34)"; a linha 33 mantém "Pendente" até a integração com a entrega 3, que altera a linha vizinha (bug 32), e passa então a "Em andamento (D33)". O bug 21 entra na correção da régua: o envio usa os dias gravados na tela, com `settings` como padrão; a linha 21 da tabela passa a "Em andamento (UX entrega 4)" na integração com a entrega 2, que altera a linha 22. O bug 20 segue a decisão D27 (HU-20): a cobrança automática deixa de fora contrato cancelado, suspenso ou quitado.
+
+**Bug 42 (HU-18) e item da HU-27 do bug 50:** Em andamento (UX entrega 4). As linhas da tabela mantêm a marcação atual até a integração com as entregas 2 e 3 da Revisão de UX, que alteram a linha 43 e a própria linha 50; na integração, a linha 42 passa a "Em andamento (UX entrega 4)", e a linha 50 passa a indicar o item da HU-27 como "Em andamento (UX entrega 4)".
+
 A coluna **Correção** indica:
 - **Em andamento (Dxx):** o bug está no caminho de uma decisão D01–D19 e entra no mesmo PR;
+- **Em andamento (UX entrega 1):** o bug está no caminho da entrega 1 da Revisão de UX (Prevenção de erros), registrada nas HUs 02, 04, 05, 09, 10, 17 e 28;
 - **Pendente:** nenhuma correção prevista ainda;
 - **Parcialmente corrigido:** parte da correção já está em `hml`; o bug continua aberto até o restante ser entregue;
 - **Corrigido:** correção já entregue em `hml`.
+- **Em andamento (UX entrega 2):** o bug está no caminho da entrega 2 da Revisão de UX (Rotina da contadora), registrada nas HUs 16, 23, 24, 25 e 26. As decisões D20 a D26 dessa entrega usam a mesma marcação "Em andamento (Dxx)".
 
 O detalhe e a evidência (`arquivo:linha`) de cada bug estão na seção da respectiva HU, mais abaixo.
+
+**Em andamento (UX entrega 3):** o bug está no caminho da entrega 3 da Revisão de UX (Operação de contratos), registrada nas HUs 01, 03, 06, 07, 08, 11, 12, 14 e 15. A entrega é uma proposta de experiência de uso, sem mudança de regra de negócio; o bug só passa a "Corrigido" com a correção entregue em `hml`.
 
 ### 1. Dinheiro ou dados de outra imobiliária
 
@@ -87,46 +95,48 @@ O detalhe e a evidência (`arquivo:linha`) de cada bug estão na seção da resp
 | 13 | 06, 03 | `force=true` contorna o bloqueio por reajuste para qualquer usuário | Pendente |
 | 14 | 05 | Reajuste PRICE/SAC altera parcelas em aberto do ciclo anterior. Intermediárias são reajustadas mesmo com `intermediarias_reajustadas=False`. Boleto da Boleto-API é cancelado só localmente | Pendente |
 | 15 | 04 | `cancelar_pagamento` deixa o boleto PAGO. O caminho AJAX não liquida `status_cobranca`. A data padrão futura bloqueia o pagamento antecipado | Pendente (relacionado à HU-29) |
-| 16 | 03 | Erro 409/CIP não grava a conta, a fila de reprocessamento nunca age e o operador emite de novo | Pendente |
+| 16 | 03 | Erro 409/CIP não grava a conta, a fila de reprocessamento nunca age e o operador emite de novo | Em andamento (UX entrega 3) |
 | 17 | 12 | A troca de titular é feita editando o comprador do contrato, sem histórico; pagamentos antigos passam a aparecer como do novo comprador | Pendente |
 | 18 | 17 | Na renegociação só de valor, juros e multa voltam no pagamento e na tarefa diária; o boleto fica com valor e vencimento antigos | Pendente |
-| 19 | 19 | O aviso interno de comprovante vai para o WhatsApp do próprio comprador, o comprovante some da fila e o arquivo não é gravado | Pendente |
-| 20 | 20, 21 | Contrato cancelado continua sendo cobrado por e-mail e aparece como atrasado no portal, com 2ª via | Pendente |
+| 19 | 19 | O aviso interno de comprovante vai para o WhatsApp do próprio comprador, o comprovante some da fila e o arquivo não é gravado | Em andamento (UX entrega 4) |
+| 20 | 20, 21 | Contrato cancelado continua sendo cobrado por e-mail e aparece como atrasado no portal, com 2ª via | Em andamento (D27) |
 | 21 | 20 | Os dias de aviso e de inadimplência editados na tela não têm efeito, porque o envio lê `settings` | Pendente |
-| 22 | 16 | Reprocessar retorno com ERRO não refaz os itens que falharam e marca PROCESSADO | Pendente |
-| 23 | 23 | Reimportar um `.ret` antigo rejeita de novo um boleto já reincluído (sem deduplicação entre arquivos) | Pendente |
-| 24 | 23, 25 | A remessa nunca chega a PROCESSADO; o passo 3 do hub fica pendente para sempre | Pendente (avaliado em D08) |
+| 22 | 16 | Reprocessar retorno com ERRO não refaz os itens que falharam e marca PROCESSADO | Em andamento (UX entrega 2) |
+| 23 | 23 | Reimportar um `.ret` antigo rejeita de novo um boleto já reincluído (sem deduplicação entre arquivos) | Em andamento (UX entrega 2) |
+| 24 | 23, 25 | A remessa nunca chega a PROCESSADO; o passo 3 do hub fica pendente para sempre | Em andamento (UX entrega 2) |
 | 25 | 24, 25 | O hub ignora a competência no passo 1 e no botão encadeado | Em andamento (D08) |
 | 26 | 25 | "Remessa concluída" aparece com remessa ainda não enviada e ignora os filtros | Em andamento (D08) |
-| 27 | 24 | A geração em massa usa sempre a conta principal, contra a RN-11 | Pendente (avaliado em D06–D09) |
+| 27 | 24 | A geração em massa usa sempre a conta principal, contra a RN-11 | Em andamento (D20) |
 | 28 | 28 | Revogar acesso pela interface dá erro 500; criar ou editar acesso não gera auditoria | Em andamento (D11/D13) |
 | 29 | 28 | Reenviar convite não invalida o link anterior | Em andamento (D10) |
-| 30 | 14 | Editar intermediária burla o limite de 80% | Pendente |
+| 30 | 14 | Editar intermediária burla o limite de 80% | Em andamento (UX entrega 3) |
 | 31 | 15 | API oficial indisponível é informada como "já estão atualizados" | Em andamento (D14) |
-| 32 | 12 | A data de referência da cessão é ignorada no saldo (CT-03) | Pendente |
+| 32 | 12 | A data de referência da cessão é ignorada no saldo (CT-03) | Em andamento (UX entrega 3) |
 | 33 | 13 | Só a geração individual renova o token público e aplica os 90 dias; nas outras origens o link fica permanente | Pendente |
-| 34 | 19 | Pedir atendente não pausa o bot nem evita solicitação repetida | Pendente |
-| 35 | 21 | CPF repetido em dois cadastros faz o portal mostrar só os contratos de um deles | Pendente |
+| 34 | 19 | Pedir atendente não pausa o bot nem evita solicitação repetida | Em andamento (D35) |
+| 35 | 21 | CPF repetido em dois cadastros faz o portal mostrar só os contratos de um deles | Em andamento (D34) |
 | 36 | 09 | O recibo padrão de antecipação mistura operações diferentes | Pendente |
 | 37 | 10 | A opção de simulação do OFX não simula (só lê o arquivo) | Em andamento (D04/D05) |
-| 38 | 01 | Reenviar o passo 1 apaga as intermediárias. As manuais se perdem ao voltar. O duplo envio mostra o erro cru | Pendente |
+| 38 | 01 | Reenviar o passo 1 apaga as intermediárias. As manuais se perdem ao voltar. O duplo envio mostra o erro cru | Em andamento (UX entrega 3) |
 | 39 | 02 | O caminho simples não ajusta os centavos (sobra R$ 0,01) nem preenche a amortização | Pendente |
 | 40 | 14 | O pagamento de intermediária pela tela sempre grava DINHEIRO (o modal não pede a forma) | Pendente |
-| 41 | 17 | A data de hoje é aceita no formulário de renegociação e recusada pelo servidor, que perde o que foi preenchido | Pendente |
+| 41 | 17 | A data de hoje é aceita no formulário de renegociação e recusada pelo servidor, que perde o que foi preenchido | Em andamento (UX entrega 1) |
 
 ### 3. Exibição e totais
 
 | # | HU | Bug | Correção |
 |---|---|---|---|
 | 42 | 18 | Totais de "A pagar" e "Pagas" vazios (`totalizadores` × `totalizador`) | Pendente |
-| 43 | 16, 18 | "Boletos Liquidados" e a taxa de sucesso contam rejeições. Painel, relatório e exportação divergem | Pendente |
+| 43 | 16, 18 | "Boletos Liquidados" e a taxa de sucesso contam rejeições. Painel, relatório e exportação divergem | Em andamento (UX entrega 2) |
 | 44 | 07 | O modal do carnê esconde os erros, a resposta não diz por que cada parcela falhou e o ZIP repete o carnê inteiro | Em andamento (D19) |
 | 45 | 26 | O contador da faixa de atraso é maior que as linhas mostradas | Em andamento (D09) |
-| 46 | 09 | Os totais do simulador perdem os centavos; desconto acima de 100% é aceito sem aviso | Pendente |
-| 47 | 05 | A grade de pendentes diverge da prévia no PRICE e com piso 0; aparece "+" em diferença negativa | Pendente |
-| 48 | 01 | O simulador do passo 1 nunca calcula por causa da máscara de moeda | Pendente |
+| 46 | 09 | Os totais do simulador perdem os centavos; desconto acima de 100% é aceito sem aviso | Em andamento (UX entrega 1) |
+| 47 | 05 | A grade de pendentes diverge da prévia no PRICE e com piso 0; aparece "+" em diferença negativa | Em andamento (UX entrega 1) |
+| 48 | 01 | O simulador do passo 1 nunca calcula por causa da máscara de moeda | Em andamento (UX entrega 1) |
 | 49 | 08 | O botão de 2ª via aparece sem boleto gerado, e o serviço recusa | Pendente |
-| 50 | 15, 11, 27 | Menores: contagem "atualizados" inflada; rescisão de contrato não ativo; links de contrato na busca dão 404 | Pendente |
+| 50 | 15, 11, 27 | Menores: contagem "atualizados" inflada; rescisão de contrato não ativo; links de contrato na busca dão 404 | Em andamento (UX entrega 3) nos itens das HUs 15 e 11; o da HU-27 segue pendente |
+
+**Bug 49 (HU-08):** Em andamento (UX entrega 3). A linha da tabela mantém "Pendente" até a integração com a entrega 1 da Revisão de UX, que altera as linhas vizinhas (46 a 48); na integração, a coluna passa a "Em andamento (UX entrega 3)".
 
 ### Ponto para decisão (HU-11/12)
 

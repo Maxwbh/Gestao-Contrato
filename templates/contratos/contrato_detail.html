@@ -243,11 +243,13 @@
                     <a href="{% url 'contratos:minutas_listar' contrato.pk|hashid %}" class="btn btn-sm btn-outline-secondary">
                         <i class="fas fa-file-alt me-1"></i> Minutas
                     </a>
-                    <a href="{% url 'contratos:calcular_rescisao' contrato.pk|hashid %}" class="btn btn-sm btn-outline-danger">
-                        <i class="fas fa-file-contract me-1"></i> Rescisão
+                    <a href="{% url 'contratos:calcular_rescisao' contrato.pk|hashid %}" class="btn btn-sm btn-outline-danger"
+                       title="Simula os valores de uma rescisão — não altera o contrato">
+                        <i class="fas fa-file-contract me-1"></i> Simular rescisão
                     </a>
-                    <a href="{% url 'contratos:calcular_cessao' contrato.pk|hashid %}" class="btn btn-sm btn-outline-warning">
-                        <i class="fas fa-exchange-alt me-1"></i> Cessão
+                    <a href="{% url 'contratos:calcular_cessao' contrato.pk|hashid %}" class="btn btn-sm btn-outline-warning"
+                       title="Simula a taxa de cessão — não muda o titular">
+                        <i class="fas fa-exchange-alt me-1"></i> Simular cessão
                     </a>
                     <button type="button" class="btn btn-sm btn-danger" onclick="confirmarCancelamento()">
                         <i class="fas fa-ban"></i> Cancelar Contrato
@@ -1670,9 +1672,14 @@
                         <i class="fas fa-exclamation-triangle"></i>
                         <span id="alertaReajusteTexto"></span>
                     </div>
+
+                    <!-- HU-07: prévia do servidor (intervalo, quantidade e valor) -->
+                    <div id="carneResumoPrevia" class="mb-2" aria-live="polite"></div>
+                    <!-- HU-07: resultado separado por situação -->
+                    <div id="carneResultado" class="d-none" aria-live="polite"></div>
                 </div>
                 <div class="modal-footer">
-                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal" id="btnFecharCarne">Cancelar</button>
                     <button type="submit" class="btn btn-primary" id="btnGerarCarne" disabled>
                         <i class="fas fa-barcode"></i> Gerar <span id="btnGerarQtd">0</span> Boleto(s)
                     </button>
@@ -1709,6 +1716,7 @@
 
 {% block extra_js %}
 <script src="{% static 'vendor/chartjs/chart.umd.min.js' %}"></script>
+<script src="{% static 'js/carne-resultado.js' %}"></script>
 <script>
 // ── F3-03: Resumo Financeiro — Chart.js barras por mês ────────────────────────
 (function () {
@@ -2322,8 +2330,76 @@ document.getElementById('formPagamento').addEventListener('submit', function(e) 
 // Dados de elegibilidade de parcelas (carregados via API)
 var dadosElegibilidade = null;
 
+// HU-07: prévia vinda do servidor (mesma classificação da geração, sem emitir)
+var carnePreviaTimer = null;
+var carnePreviaSeq = 0;
+var carneGerouAlgo = false;
+
+function carneEtapaSelecao(ativa) {
+    document.querySelectorAll('#formCarne .modal-body > *').forEach(function(el) {
+        if (el.id !== 'carneResultado') el.style.display = ativa ? '' : 'none';
+    });
+    document.getElementById('carneResultado').classList.toggle('d-none', ativa);
+    document.getElementById('btnGerarCarne').style.display = ativa ? '' : 'none';
+    document.getElementById('btnFecharCarne').textContent = ativa ? 'Cancelar' : 'Fechar';
+}
+
+function agendarPreviaCarne(ids) {
+    var resumo = document.getElementById('carneResumoPrevia');
+    var btn = document.getElementById('btnGerarCarne');
+    clearTimeout(carnePreviaTimer);
+    btn.disabled = true;
+    if (!ids.length) { resumo.innerHTML = ''; return; }
+    resumo.innerHTML = '<div class="small text-muted"><i class="fas fa-spinner fa-spin me-1" aria-hidden="true"></i>Calculando a prévia...</div>';
+    var seq = ++carnePreviaSeq;
+    carnePreviaTimer = setTimeout(function() {
+        GCCarne.previa({{ contrato.pk }}, ids, '{{ csrf_token }}').then(function(data) {
+            if (seq !== carnePreviaSeq) return;  // resposta de uma seleção antiga
+            resumo.innerHTML = GCCarne.htmlPrevia(data);
+            var qtd = (data && data.sucesso) ? data.quantidade : 0;
+            btn.disabled = qtd === 0;
+            btn.innerHTML = '<i class="fas fa-barcode" aria-hidden="true"></i> Gerar <span id="btnGerarQtd">' + qtd + '</span> boleto(s)'
+                + (qtd ? ' de ' + GCCarne.esc(data.valor_total_formatado) : '');
+        }).catch(function(err) {
+            if (seq !== carnePreviaSeq) return;
+            resumo.innerHTML = '<div class="alert alert-danger mb-0" role="alert">Não foi possível calcular a prévia: ' + GCCarne.esc(err.message) + '</div>';
+        });
+    }, 300);
+}
+
+function mostrarResultadoCarne(data, ids) {
+    if (data && data.sucesso && (data.gerados > 0)) carneGerouAlgo = true;
+    carneEtapaSelecao(false);
+    GCCarne.renderResultado(document.getElementById('carneResultado'), data, {
+        baixar: function(idsComBoleto) {
+            GCCarne.baixar({{ contrato.pk }}, idsComBoleto, '{{ csrf_token }}').catch(function(err) {
+                if (err.contingenciaZip) {
+                    if (confirm(err.message + '\n\nBaixar os PDFs individuais (ZIP) dos boletos já emitidos?')) {
+                        GCCarne.baixar({{ contrato.pk }}, idsComBoleto, '{{ csrf_token }}', 'zip')
+                            .catch(function(e2) { showErrorModal('Erro ao baixar o ZIP: ' + e2.message); });
+                    }
+                } else {
+                    showErrorModal('Erro ao baixar o carnê: ' + err.message);
+                }
+            });
+        },
+        repetir: function(idsFalha) {
+            GCCarne.gerar({{ contrato.pk }}, idsFalha, '{{ csrf_token }}')
+                .then(function(d) { mostrarResultadoCarne(d, idsFalha); })
+                .catch(function(err) { showErrorModal('Erro de conexão: ' + err.message); });
+        },
+        atualizar: function() { location.reload(); }
+    });
+}
+
+document.getElementById('modalCarne').addEventListener('hidden.bs.modal', function() {
+    if (carneGerouAlgo) location.reload();
+});
+
 function abrirModalCarne() {
     // Reset estado
+    carneEtapaSelecao(true);
+    document.getElementById('carneResumoPrevia').innerHTML = '';
     document.getElementById('carne_quantidade').value = 1;
     document.getElementById('preview_parcelas').innerHTML = '<div class="text-center py-3 text-muted"><i class="fas fa-spinner fa-spin"></i> Carregando...</div>';
     document.getElementById('btnGerarCarne').disabled = true;
@@ -2431,6 +2507,7 @@ function atualizarPreviewCarne() {
         previewDiv.innerHTML = '<div class="text-center py-3 text-muted"><i class="fas fa-info-circle"></i> Nenhuma parcela disponivel para geracao</div>';
         btnGerar.disabled = true;
         btnGerarQtd.textContent = '0';
+        agendarPreviaCarne([]);
         return;
     }
 
@@ -2473,9 +2550,8 @@ function atualizarPreviewCarne() {
     html += '</tbody></table>';
     previewDiv.innerHTML = html;
 
-    // Atualizar botao
-    btnGerar.disabled = parcelasParaGerar.length === 0;
-    btnGerarQtd.textContent = parcelasParaGerar.length;
+    // HU-07: o botão só libera com a prévia do servidor (quantidade, intervalo e valor)
+    agendarPreviaCarne(parcelasParaGerar);
 
     // Alerta se houver bloqueio
     if (alertaDiv && alertaTexto) {
@@ -2518,7 +2594,7 @@ document.getElementById('formCarne').addEventListener('submit', function(e) {
     }
 
     var btn = document.getElementById('btnGerarCarne');
-    var btnOriginalHtml = '<i class="fas fa-barcode"></i> Gerar <span id="btnGerarQtd">' + parcelaIds.length + '</span> Boleto(s)';
+    var btnOriginalHtml = btn.innerHTML;
     btn.disabled = true;
     btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Gerando ' + parcelaIds.length + ' boleto(s)...';
 
@@ -2545,12 +2621,10 @@ document.getElementById('formCarne').addEventListener('submit', function(e) {
     })
     .then(function(data) {
         if (data.sucesso) {
-            var msg = data.gerados + ' boleto(s) gerado(s) com sucesso!';
-            if (data.bloqueados > 0) {
-                msg += ' ' + data.bloqueados + ' parcela(s) bloqueada(s) por reajuste.';
-            }
-            try { showToast(msg, 'success'); } catch(e) {}
-            setTimeout(function() { location.reload(); }, 1500);
+            // HU-07: resultado separado (geradas, existentes, bloqueadas, com erro),
+            // com "Baixar carnê", "Ver detalhes" e "Repetir falhas" — sem recarregar
+            _restaurarBtn();
+            mostrarResultadoCarne(data, parcelaIds);
         } else {
             try { showToast('Erro ao gerar boletos: ' + (data.erro || data.mensagem || ''), 'error'); } catch(e) {}
             _restaurarBtn();
@@ -2558,8 +2632,11 @@ document.getElementById('formCarne').addEventListener('submit', function(e) {
     })
     .catch(function(error) {
         clearTimeout(fetchTimeout);
-        var msg = controller.signal.aborted ? 'Tempo limite excedido. Recarregue a página para verificar.' : 'Erro de conexão: ' + error;
+        var msg = controller.signal.aborted
+            ? 'Tempo limite excedido. Parte dos boletos pode ter sido gerada: feche e confira a lista antes de tentar de novo.'
+            : 'Erro de conexão: ' + error;
         try { showToast(msg, 'error'); } catch(e) {}
+        if (controller.signal.aborted) carneGerouAlgo = true;
         _restaurarBtn();
     });
 });
@@ -2786,6 +2863,14 @@ function _bindReajusteModal(contratoId) {
 
     // Aplicar reajuste (POST AJAX)
     var formApl = document.getElementById('formAplicarModal');
+    // HU-05: o botão do rodapé diz o efeito (percentual e parcelas) e some sem prévia
+    var btnRodape = document.getElementById('btnConfirmarReajuste');
+    var rotuloAplicar = (formApl && formApl.dataset.rotulo) || 'Aplicar reajuste';
+    if (btnRodape) {
+        btnRodape.style.display = formApl ? '' : 'none';
+        btnRodape.disabled = false;
+        btnRodape.innerHTML = '<i class="fas fa-check me-1"></i>' + rotuloAplicar;
+    }
     if (formApl) {
         formApl.addEventListener('submit', function(e) {
             e.preventDefault();
@@ -2797,7 +2882,7 @@ function _bindReajusteModal(contratoId) {
             };
             var resetBtns = function() {
                 if (btn) { btn.disabled = false; btn.innerHTML = '<i class="fas fa-check me-1"></i>Aplicar Reajuste'; }
-                if (btnModal) { btnModal.disabled = false; btnModal.innerHTML = '<i class="fas fa-check me-1"></i>Confirmar Reajuste'; }
+                if (btnModal) { btnModal.disabled = false; btnModal.innerHTML = '<i class="fas fa-check me-1"></i>' + rotuloAplicar; }
             };
             setLoading();
             fetch(formApl.action, {
@@ -2846,10 +2931,10 @@ function _bindReajusteModal(contratoId) {
         </a>
         <div class="d-flex gap-2">
             <a href="#!" id="btnFecharReajuste" class="modal-action modal-close btn btn-sm btn-outline-danger">
-                <i class="fas fa-times me-1"></i>Cancelar
+                <i class="fas fa-times me-1"></i>Cancelar e manter valores
             </a>
             <button type="button" id="btnConfirmarReajuste" class="btn btn-sm btn-success" onclick="_submeterReajuste()">
-                <i class="fas fa-check me-1"></i>Confirmar Reajuste
+                <i class="fas fa-check me-1"></i>Aplicar reajuste
             </button>
         </div>
     </div>

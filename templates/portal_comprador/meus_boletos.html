@@ -3,12 +3,32 @@
 
 {% block title %}Meus Boletos{% endblock %}
 {% block nav_boletos %}active{% endblock %}
+{% block extra_css %}{% include 'portal_comprador/_pagamento_css.html' %}{% endblock %}
 
 {% block content %}
-<h6 style="font-weight:700;margin:12px 0 12px;color:#0B1533;">
-    <span class="material-icons" style="vertical-align:middle;color:var(--portal-primary);font-size:1.2rem;">receipt_long</span>
+<h1 style="font-weight:700;margin:12px 0 12px;color:#0B1533;font-size:1.1rem;">
+    <span class="material-icons" style="vertical-align:middle;color:var(--portal-primary);font-size:1.2rem;" aria-hidden="true">receipt_long</span>
     Meus Boletos
-</h6>
+</h1>
+
+<!-- HU-21: escolher o contrato (quando houver mais de um) -->
+{% if contratos|length > 1 %}
+<div role="navigation" aria-label="Filtrar por contrato">
+    <p class="filtro-legenda">Contrato</p>
+    <div class="chips-filtro">
+        <a href="{% url 'portal_comprador:meus_boletos' %}{% if status_filtro != 'todos' %}?status={{ status_filtro }}{% endif %}"
+           class="chip-filtro {% if not contrato_id %}ativo{% endif %}"
+           {% if not contrato_id %}aria-current="true"{% endif %}>Todos os contratos</a>
+        {% for c in contratos %}
+        <a href="?contrato={{ c.pk }}{% if status_filtro != 'todos' %}&status={{ status_filtro }}{% endif %}"
+           class="chip-filtro {% if contrato_id == c.pk %}ativo{% endif %}"
+           {% if contrato_id == c.pk %}aria-current="true"{% endif %}>
+            {{ c.numero_contrato }}{% if c.imovel %} · {{ c.imovel.identificacao|default:c.imovel.loteamento|truncatechars:24 }}{% endif %}
+        </a>
+        {% endfor %}
+    </div>
+</div>
+{% endif %}
 
 <!-- Stats -->
 <div class="stat-row" style="grid-template-columns:repeat(4,1fr);">
@@ -30,92 +50,111 @@
     </div>
 </div>
 
-<!-- Filtros -->
-<div style="display:flex;gap:8px;margin-bottom:16px;overflow-x:auto;padding-bottom:4px;">
-    <a href="{% url 'portal_comprador:meus_boletos' %}"
-       style="white-space:nowrap;padding:6px 16px;border-radius:20px;font-size:.8rem;text-decoration:none;
-              {% if status_filtro == 'todos' %}background:var(--portal-primary);color:#fff;{% else %}background:#fff;color:var(--portal-primary);border:1px solid var(--portal-primary);{% endif %}">
-        Todos
-    </a>
-    <a href="{% url 'portal_comprador:meus_boletos' %}?status=a_pagar"
-       style="white-space:nowrap;padding:6px 16px;border-radius:20px;font-size:.8rem;text-decoration:none;
-              {% if status_filtro == 'a_pagar' %}background:#B54708;color:#fff;{% else %}background:#fff;color:#B54708;border:1px solid #B54708;{% endif %}">
-        A pagar
-    </a>
-    <a href="{% url 'portal_comprador:meus_boletos' %}?status=vencidos"
-       style="white-space:nowrap;padding:6px 16px;border-radius:20px;font-size:.8rem;text-decoration:none;
-              {% if status_filtro == 'vencidos' %}background:#B42318;color:#fff;{% else %}background:#fff;color:#B42318;border:1px solid #B42318;{% endif %}">
-        Vencidos
-    </a>
-    <a href="{% url 'portal_comprador:meus_boletos' %}?status=pagos"
-       style="white-space:nowrap;padding:6px 16px;border-radius:20px;font-size:.8rem;text-decoration:none;
-              {% if status_filtro == 'pagos' %}background:#047857;color:#fff;{% else %}background:#fff;color:#047857;border:1px solid #047857;{% endif %}">
-        Pagos
-    </a>
+<!-- Filtros de situação (mantêm o contrato escolhido) -->
+<div role="navigation" aria-label="Filtrar por situação">
+    <div class="chips-filtro">
+        <a href="?{% if contrato_id %}contrato={{ contrato_id }}{% endif %}"
+           class="chip-filtro {% if status_filtro == 'todos' %}ativo{% endif %}" {% if status_filtro == 'todos' %}aria-current="true"{% endif %}>Todos</a>
+        <a href="?status=vencidos{% if contrato_id %}&contrato={{ contrato_id }}{% endif %}"
+           class="chip-filtro {% if status_filtro == 'vencidos' %}ativo{% endif %}" {% if status_filtro == 'vencidos' %}aria-current="true"{% endif %}>Vencidos ({{ stats.vencidos }})</a>
+        <a href="?status=a_pagar{% if contrato_id %}&contrato={{ contrato_id }}{% endif %}"
+           class="chip-filtro {% if status_filtro == 'a_pagar' %}ativo{% endif %}" {% if status_filtro == 'a_pagar' %}aria-current="true"{% endif %}>A pagar ({{ stats.a_pagar }})</a>
+        <a href="?status=pagos{% if contrato_id %}&contrato={{ contrato_id }}{% endif %}"
+           class="chip-filtro {% if status_filtro == 'pagos' %}ativo{% endif %}" {% if status_filtro == 'pagos' %}aria-current="true"{% endif %}>Pagos</a>
+    </div>
 </div>
+
+{% if contrato_selecionado %}
+<p class="bol-desc" style="margin:0 0 8px;">Mostrando apenas o contrato <strong>{{ contrato_selecionado.numero_contrato }}</strong>.</p>
+{% endif %}
 
 <!-- Lista -->
 {% if parcelas %}
 <div class="portal-card">
     {% for parcela in parcelas %}
-    <div class="parcela-item">
-        {% if parcela.pago %}
-        <div class="parcela-icon pago"><i class="fas fa-check"></i></div>
-        {% elif parcela.data_vencimento < hoje %}
-        <div class="parcela-icon vencida"><i class="fas fa-exclamation"></i></div>
-        {% else %}
-        <div class="parcela-icon pendente"><i class="fas fa-clock"></i></div>
-        {% endif %}
-
-        <div class="parcela-info">
-            <div class="contrato">{{ parcela.contrato.numero_contrato }} — {{ parcela.contrato.imovel.identificacao|default:parcela.contrato.imovel.loteamento|truncatechars:30 }}</div>
-            <div class="desc">Parcela {{ parcela.numero_parcela }}</div>
-            <div class="data">
+    {% with s=parcela.situacao comp=parcela.ultimo_comprovante %}
+    <article class="bol-item" aria-label="Contrato {{ parcela.contrato.numero_contrato }}, parcela {{ parcela.numero_parcela }}">
+        <div class="bol-topo">
+            <div class="bol-info">
+                <div class="bol-contrato">Contrato {{ parcela.contrato.numero_contrato }}</div>
+                <div class="bol-desc">{{ parcela.contrato.imovel.identificacao|default:parcela.contrato.imovel.loteamento|truncatechars:30 }}</div>
+                <div class="bol-desc">Parcela {{ parcela.numero_parcela }} de {{ parcela.contrato.numero_parcelas }}</div>
+                <div class="bol-desc" style="margin-top:2px;">
+                    {% if parcela.pago %}
+                    Pago em {{ parcela.data_pagamento|date:"d/m/Y"|default:"—" }}
+                    {% elif s.codigo == 'VENCIDO' %}
+                    <span style="color:#B42318;">Venceu em {{ parcela.data_vencimento|date:"d/m/Y" }}</span>
+                    {% else %}
+                    Vence em {{ parcela.data_vencimento|date:"d/m/Y" }}
+                    {% endif %}
+                </div>
+            </div>
+            <div class="bol-valor">
                 {% if parcela.pago %}
-                <span style="color:#047857;">Pago em {{ parcela.data_pagamento|date:"d/m/Y"|default:"—" }}</span>
-                {% elif parcela.data_vencimento < hoje %}
-                <span style="color:#B42318;">Venceu {{ parcela.data_vencimento|date:"d/m/Y" }}</span>
+                    {{ parcela.valor_pago|default:parcela.valor_atual|moeda }}
+                {% elif parcela.valores_hoje %}
+                    <span style="color:#B42318;">{{ parcela.valores_hoje.valor_total_hoje|moeda }}</span>
+                    <small>hoje, com encargos</small>
                 {% else %}
-                Vence {{ parcela.data_vencimento|date:"d/m/Y" }}
+                    {{ parcela.valor_atual|moeda }}
                 {% endif %}
+                <div style="margin-top:4px;">
+                    <span class="situacao-tag {{ s.cor }}">
+                        <i class="fas {{ s.icone }}" aria-hidden="true"></i>{{ s.rotulo }}
+                    </span>
+                </div>
             </div>
         </div>
 
-        <div style="display:flex;flex-direction:column;align-items:flex-end;gap:6px;">
-            <div class="parcela-valor {% if not parcela.pago and parcela.data_vencimento < hoje %}vencida{% endif %}">
-                {{ parcela.valor_atual|moeda }}
-            </div>
-            {% if parcela.pago or parcela.status_boleto == 'PAGO' %}
-            <span style="font-size:.72rem;color:#047857;"><i class="fas fa-check"></i> Quitado</span>
-            {% elif parcela.tem_boleto %}
-                {% if parcela.data_vencimento < hoje %}
-                <button onclick="solicitarSegundaVia({{ parcela.pk }}, this)"
-                        style="font-size:.72rem;background:#B54708;color:#fff;padding:3px 10px;border-radius:12px;border:none;cursor:pointer;white-space:nowrap;">
-                    <i class="fas fa-sync" style="font-size:.65rem;"></i> 2ª Via
-                </button>
-                {% else %}
-                <a href="{% url 'portal_comprador:download_boleto' parcela.pk %}"
-                   style="font-size:.72rem;background:var(--portal-primary);color:#fff;padding:3px 10px;border-radius:12px;text-decoration:none;white-space:nowrap;">
-                    <i class="fas fa-download" style="font-size:.65rem;"></i> Boleto
-                </a>
-                {% endif %}
+        {% if comp %}
+        <div class="bol-comprovante" role="status">
+            <i class="fas fa-receipt" aria-hidden="true"></i>
+            {% if comp.status == 'PENDENTE' %}
+            <strong>Comprovante em análise</strong> — enviado em {{ comp.criado_em|date:"d/m/Y" }}. A imobiliária vai conferir e a situação aparece aqui.
+            {% elif comp.status == 'REJEITADO' %}
+            <strong style="color:#B42318;">Comprovante recusado</strong>{% if comp.motivo_rejeicao %}: {{ comp.motivo_rejeicao }}{% else %}.{% endif %}
+            {% if not parcela.pago %}Você pode enviar outro comprovante.{% endif %}
             {% else %}
-            <span style="font-size:.68rem;color:#5F6C88;"><i class="fas fa-clock"></i> Aguardando</span>
+            <strong style="color:#047857;">Comprovante aprovado</strong>{% if comp.validado_em %} em {{ comp.validado_em|date:"d/m/Y" }}{% endif %}.
             {% endif %}
-            {% if not parcela.pago %}
-            <a href="{% url 'portal_comprador:upload_comprovante' parcela.pk %}"
-               style="font-size:.72rem;background:#047857;color:#fff;padding:3px 10px;border-radius:12px;text-decoration:none;white-space:nowrap;margin-top:4px;display:inline-block;">
-                <i class="fas fa-receipt" style="font-size:.65rem;"></i> Enviar Comprovante
+        </div>
+        {% endif %}
+
+        {% if not parcela.pago %}
+        <div class="bol-acoes">
+            {% if s.pode_pagar %}
+            <details {% if status_filtro == 'vencidos' and forloop.first %}open{% endif %}>
+                <summary>
+                    <i class="fas fa-wallet" aria-hidden="true"></i>
+                    {% if s.codigo == 'VENCIDO' %}Pagar com 2ª via{% else %}Ver formas de pagamento{% endif %}
+                </summary>
+                {% include 'portal_comprador/_pagamento_parcela.html' %}
+            </details>
+            {% else %}
+                {% include 'portal_comprador/_pagamento_parcela.html' %}
+            {% endif %}
+            {% if s.codigo != 'CONTRATO_ENCERRADO' %}
+            <a class="pg-btn" href="{% url 'portal_comprador:upload_comprovante' parcela.pk %}">
+                <i class="fas fa-receipt" aria-hidden="true"></i>
+                {% if comp and comp.status == 'PENDENTE' %}Enviar outro comprovante{% elif comp and comp.status == 'REJEITADO' %}Enviar novo comprovante{% else %}Já paguei: enviar comprovante{% endif %}
             </a>
             {% endif %}
         </div>
-    </div>
+        {% endif %}
+    </article>
+    {% endwith %}
     {% endfor %}
 </div>
+<p class="bol-desc" style="text-align:center;margin:8px 0;">
+    Todos os comprovantes enviados ficam em <a href="{% url 'portal_comprador:historico_unificado' %}">Histórico</a>.
+</p>
 {% else %}
 <div style="text-align:center;padding:48px 16px;color:#5F6C88;">
-    <span class="material-icons" style="font-size:4rem;color:#DDE5F2;display:block;margin-bottom:12px;">receipt_long</span>
-    <p style="margin:0;">Nenhum boleto encontrado.</p>
+    <span class="material-icons" style="font-size:4rem;color:#DDE5F2;display:block;margin-bottom:12px;" aria-hidden="true">receipt_long</span>
+    <p style="margin:0;">Nenhum boleto encontrado com este filtro.</p>
+    {% if status_filtro != 'todos' or contrato_id %}
+    <a href="{% url 'portal_comprador:meus_boletos' %}" style="color:var(--portal-primary);">Ver todos os boletos</a>
+    {% endif %}
 </div>
 {% endif %}
 
@@ -123,8 +162,8 @@
 <div style="display:flex;justify-content:center;align-items:center;gap:8px;margin:16px 0;flex-wrap:wrap;">
     {% if page_obj.has_previous %}
     <a href="?{% if status_filtro != 'todos' %}status={{ status_filtro }}&{% endif %}{% if contrato_id %}contrato={{ contrato_id }}&{% endif %}page={{ page_obj.previous_page_number }}"
-       style="padding:6px 14px;border-radius:20px;background:#fff;border:1px solid var(--portal-primary);color:var(--portal-primary);text-decoration:none;font-size:.82rem;">
-        <i class="fas fa-chevron-left"></i> Anterior
+       class="chip-filtro">
+        <i class="fas fa-chevron-left" aria-hidden="true"></i>&nbsp;Anterior
     </a>
     {% endif %}
     <span style="font-size:.82rem;color:#5F6C88;">
@@ -132,38 +171,12 @@
     </span>
     {% if page_obj.has_next %}
     <a href="?{% if status_filtro != 'todos' %}status={{ status_filtro }}&{% endif %}{% if contrato_id %}contrato={{ contrato_id }}&{% endif %}page={{ page_obj.next_page_number }}"
-       style="padding:6px 14px;border-radius:20px;background:var(--portal-primary);color:#fff;text-decoration:none;font-size:.82rem;">
-        Próxima <i class="fas fa-chevron-right"></i>
+       class="chip-filtro ativo">
+        Próxima&nbsp;<i class="fas fa-chevron-right" aria-hidden="true"></i>
     </a>
     {% endif %}
 </div>
 {% endif %}
 {% endblock %}
 
-{% block extra_js %}
-<script>
-function solicitarSegundaVia(parcelaId, btn) {
-    btn.disabled = true;
-    btn.innerHTML = '<i class="fas fa-spinner fa-spin" style="font-size:.65rem;"></i> Gerando\u2026';
-    fetch('/portal/api/boletos/' + parcelaId + '/segunda-via/', {
-        method: 'POST',
-        headers: {'X-CSRFToken': '{{ csrf_token }}', 'Content-Type': 'application/json'},
-    })
-    .then(r => r.json())
-    .then(data => {
-        if (data.sucesso && data.url_download) {
-            window.location.href = data.url_download;
-        } else {
-            alert(data.erro || 'Erro ao gerar segunda via. Tente novamente.');
-            btn.disabled = false;
-            btn.innerHTML = '<i class="fas fa-sync" style="font-size:.65rem;"></i> 2\u00aa Via';
-        }
-    })
-    .catch(() => {
-        alert('Erro de conex\u00e3o. Tente novamente.');
-        btn.disabled = false;
-        btn.innerHTML = '<i class="fas fa-sync" style="font-size:.65rem;"></i> 2\u00aa Via';
-    });
-}
-</script>
-{% endblock %}
+{% block extra_js %}{% include 'portal_comprador/_pagamento_js.html' %}{% endblock %}

@@ -1,40 +1,169 @@
-
 {% extends 'base.html' %}
 {% load hashid_tags %}
 {% load format_filters %}
 {% block title %}Renegociação — {{ contrato.numero_contrato }}{% endblock %}
 
 {% block content %}
-<div class="container" style="max-width:900px; padding:16px">
+<div class="container" style="max-width:960px; padding:16px">
 
   <!-- Cabeçalho -->
   <div class="d-flex align-items-center gap-2 mb-3">
-    <a href="{% url 'contratos:detalhe' contrato.pk|hashid %}" class="btn btn-sm btn-outline-secondary">
-      <i class="fas fa-arrow-left"></i>
+    <a href="{% url 'contratos:detalhe' contrato.pk|hashid %}" class="btn btn-sm btn-outline-secondary" aria-label="Voltar ao contrato">
+      <i class="fas fa-arrow-left" aria-hidden="true"></i>
     </a>
     <div>
-      <h4 class="mb-0"><i class="fas fa-handshake me-2 text-warning"></i>Renegociação de Parcelas</h4>
+      <h4 class="mb-0"><i class="fas fa-handshake me-2 text-warning" aria-hidden="true"></i>Renegociação de Parcelas</h4>
       <small class="text-muted">Contrato {{ contrato.numero_contrato }} — {{ contrato.comprador.nome }}</small>
     </div>
   </div>
 
-  <!-- Aviso -->
-  <div class="alert alert-warning d-flex align-items-start gap-2 mb-3">
-    <i class="fas fa-exclamation-triangle mt-1"></i>
-    <div>
-      <strong>Como funciona:</strong> Selecione as parcelas em atraso que deseja renegociar,
-      informe nova data de vencimento e/ou novo valor. Ao confirmar, os juros e multas acumulados
-      serão zerados e o novo prazo passa a valer.
+  {% if erros %}
+  <div class="alert alert-danger" role="alert" id="erros-renegociacao" tabindex="-1">
+    <strong><i class="fas fa-times-circle me-1" aria-hidden="true"></i>Nada foi alterado.</strong> Corrija e tente de novo:
+    <ul class="mb-0 mt-1">
+      {% for erro in erros %}<li>{{ erro }}</li>{% endfor %}
+    </ul>
+  </div>
+  {% endif %}
+
+  {% if previa %}
+  {# ───────────────────────── HU-17: prévia (nada gravado) ───────────────────────── #}
+  {% if previa_mudou %}
+  <div class="alert alert-warning" role="alert" tabindex="-1" id="alerta-previa-mudou">
+    <i class="fas fa-exclamation-triangle me-1" aria-hidden="true"></i>
+    <strong>Renegociação não aplicada: os valores mudaram desde a prévia.</strong>
+    Confira a prévia atualizada e confirme novamente.
+  </div>
+  {% endif %}
+  <div class="alert alert-info" role="status">
+    <i class="fas fa-eye me-1" aria-hidden="true"></i>
+    <strong>Prévia.</strong> Nada foi alterado ainda. Confira e confirme, ou cancele para manter o contrato como está.
+  </div>
+
+  <section class="card mb-3" aria-labelledby="titulo-dispensa">
+    <div class="card-body">
+      <h5 id="titulo-dispensa" class="card-title mb-2">Juros e multa que serão dispensados</h5>
+      <p class="fs-4 fw-bold text-danger mb-1" id="total-dispensado">{{ resumo.dispensado|moeda }}</p>
+      <p class="small text-muted mb-0">
+        Juros {{ resumo.juros|moeda }} + multa {{ resumo.multa|moeda }}, calculados para hoje
+        ({{ hoje|date:"d/m/Y" }}), em {{ resumo.qtd }} parcela(s).
+      </p>
+    </div>
+  </section>
+
+  <section class="card mb-3" aria-labelledby="titulo-comparacao">
+    <div class="card-body">
+      <h5 id="titulo-comparacao" class="card-title">Antes × depois</h5>
+      <dl class="row mb-0">
+        <dt class="col-sm-5 fw-normal">Total devido das parcelas renegociadas</dt>
+        <dd class="col-sm-7">
+          {{ resumo.total_antes|moeda }} <span aria-hidden="true">→</span><span class="visually-hidden">passa para</span>
+          <strong>{{ resumo.total_depois|moeda }}</strong>
+          <span class="small text-muted">
+            ({% if resumo.diferenca_total < 0 %}{{ resumo.diferenca_total|moeda|cut:"-" }} a menos{% elif resumo.diferenca_total > 0 %}{{ resumo.diferenca_total|moeda }} a mais{% else %}sem diferença{% endif %})
+          </span>
+        </dd>
+        <dt class="col-sm-5 fw-normal">Parcelas renegociadas</dt>
+        <dd class="col-sm-7">{{ resumo.qtd }} de {{ resumo.em_atraso_antes }} em atraso</dd>
+        <dt class="col-sm-5 fw-normal">Parcelas em atraso</dt>
+        <dd class="col-sm-7">{{ resumo.em_atraso_antes }} <span aria-hidden="true">→</span><span class="visually-hidden">passa para</span> <strong>{{ resumo.em_atraso_depois }}</strong></dd>
+        <dt class="col-sm-5 fw-normal">Parcelas do contrato</dt>
+        <dd class="col-sm-7">{{ resumo.parcelas_contrato }} (a renegociação altera as parcelas existentes; não cria novas)</dd>
+        <dt class="col-sm-5 fw-normal">Boletos afetados</dt>
+        <dd class="col-sm-7">
+          {% if resumo.boletos_afetados %}
+            <strong>{{ resumo.boletos_afetados|length }}</strong> boleto(s) já emitido(s)
+            (parcela{% for ln in resumo.boletos_afetados %} {{ ln.parcela.numero_parcela }}{% if not forloop.last %},{% endif %}{% endfor %}).
+            <span class="d-block small text-warning-emphasis">
+              <i class="fas fa-exclamation-triangle me-1" aria-hidden="true"></i>
+              O boleto emitido não é alterado: continua com o valor e o vencimento anteriores.
+            </span>
+          {% else %}
+            Nenhum boleto emitido nas parcelas renegociadas.
+          {% endif %}
+        </dd>
+      </dl>
+      {% if resumo.mantem_vencimento %}
+      <p class="small text-warning-emphasis mt-2 mb-0">
+        <i class="fas fa-exclamation-triangle me-1" aria-hidden="true"></i>
+        Parcela(s){% for ln in resumo.mantem_vencimento %} {{ ln.parcela.numero_parcela }}{% if not forloop.last %},{% endif %}{% endfor %}
+        mantêm o vencimento antigo: juros e multa voltam a ser calculados a partir dele.
+      </p>
+      {% endif %}
+    </div>
+  </section>
+
+  <div class="card mb-3">
+    <div class="card-body p-0">
+      <div class="table-responsive">
+        <table class="table table-sm mb-0 align-middle">
+          <caption class="px-3 small">Parcelas que serão alteradas</caption>
+          <thead class="table-light">
+            <tr>
+              <th scope="col" class="text-center">Parc.</th>
+              <th scope="col">Vencimento</th>
+              <th scope="col" class="text-end">Valor</th>
+              <th scope="col" class="text-end">Juros + multa dispensados</th>
+              <th scope="col" class="text-end">Total devido</th>
+              <th scope="col">Boleto</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for ln in resumo.alteradas %}
+            <tr>
+              <td class="text-center fw-bold">{{ ln.parcela.numero_parcela }}</td>
+              <td>{{ ln.venc_antes|date:"d/m/Y" }} → <strong>{{ ln.venc_depois|date:"d/m/Y" }}</strong>{% if ln.mantem_vencimento %} <span class="badge bg-warning text-dark">mantido</span>{% endif %}</td>
+              <td class="text-end">{{ ln.valor_antes|moeda }} → <strong>{{ ln.valor_depois|moeda }}</strong></td>
+              <td class="text-end text-danger">{{ ln.dispensado|moeda }}</td>
+              <td class="text-end">{{ ln.total_antes|moeda }} → <strong>{{ ln.total_depois|moeda }}</strong></td>
+              <td>{% if ln.boleto_ativo %}<span class="badge bg-warning text-dark">{{ ln.parcela.get_status_boleto_display }}</span> não alterado{% else %}—{% endif %}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
     </div>
   </div>
 
-  {% if parcelas %}
-  <form method="post" id="form-renegociacao">
+  <form method="post" id="form-confirmar-renegociacao">
+    {% csrf_token %}
+    <input type="hidden" name="assinatura_previa" value="{{ resumo.assinatura }}">
+    {% for ln in linhas %}{% if ln.selecionada %}
+    <input type="hidden" name="parcela_ids" value="{{ ln.parcela.pk }}">
+    <input type="hidden" name="nova_data_{{ ln.parcela.pk }}" value="{{ ln.nova_data_str }}">
+    <input type="hidden" name="novo_valor_{{ ln.parcela.pk }}" value="{{ ln.novo_valor_str }}">
+    {% endif %}{% endfor %}
+    <div class="d-flex flex-wrap gap-2">
+      <button type="submit" name="acao" value="confirmar" class="btn btn-warning" id="btn-confirmar">
+        <i class="fas fa-handshake me-1" aria-hidden="true"></i>Renegociar {{ resumo.qtd }} parcela(s) e dispensar {{ resumo.dispensado|moeda }}
+      </button>
+      <button type="submit" name="acao" value="editar" class="btn btn-outline-primary" formnovalidate>
+        <i class="fas fa-pen me-1" aria-hidden="true"></i>Voltar e ajustar
+      </button>
+      <a href="{% url 'contratos:detalhe' contrato.pk|hashid %}" class="btn btn-outline-secondary">
+        Cancelar sem alterar
+      </a>
+    </div>
+  </form>
+
+  {% else %}
+  {# ───────────────────────── Formulário ───────────────────────── #}
+  <div class="alert alert-warning d-flex align-items-start gap-2 mb-3">
+    <i class="fas fa-exclamation-triangle mt-1" aria-hidden="true"></i>
+    <div>
+      <strong>Como funciona:</strong> Selecione as parcelas em atraso que deseja renegociar e
+      informe nova data de vencimento (a partir de amanhã) e/ou novo valor. Antes de gravar, você vê
+      uma prévia com os juros e multas dispensados e a comparação antes × depois.
+    </div>
+  </div>
+
+  {% if linhas %}
+  <form method="post" id="form-renegociacao" novalidate>
     {% csrf_token %}
 
     <div class="card">
-      <div class="card-header d-flex justify-content-between align-items-center">
-        <span><strong>{{ parcelas.count }}</strong> parcela(s) em atraso</span>
+      <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <span><strong>{{ linhas|length }}</strong> parcela(s) em atraso</span>
         <div class="form-check mb-0">
           <input class="form-check-input" type="checkbox" id="select-all">
           <label class="form-check-label" for="select-all">Selecionar todas</label>
@@ -45,45 +174,51 @@
           <table class="table table-sm table-hover mb-0 align-middle">
             <thead class="table-dark">
               <tr>
-                <th style="width:40px"></th>
-                <th class="text-center">Parc.</th>
-                <th>Vencimento atual</th>
-                <th class="text-end">Valor atual</th>
-                <th class="text-end">Juros + Multa</th>
-                <th class="text-center" style="width:140px">Nova data</th>
-                <th class="text-end" style="width:130px">Novo valor (R$)</th>
+                <th scope="col" style="width:40px"><span class="visually-hidden">Selecionar</span></th>
+                <th scope="col" class="text-center">Parc.</th>
+                <th scope="col">Vencimento atual</th>
+                <th scope="col" class="text-end">Valor atual</th>
+                <th scope="col" class="text-end">Juros + Multa hoje</th>
+                <th scope="col">Boleto</th>
+                <th scope="col" class="text-center" style="width:150px">Nova data</th>
+                <th scope="col" class="text-end" style="width:140px">Novo valor (R$)</th>
               </tr>
             </thead>
             <tbody>
-              {% for p in parcelas %}
-              {% with dias=p.dias_atraso %}
-              <tr>
+              {% for ln in linhas %}
+              {% with p=ln.parcela %}
+              <tr{% if ln.erro %} class="table-danger"{% endif %}>
                 <td class="text-center">
-                  <input class="form-check-input parcela-check" type="checkbox"
-                         name="parcela_ids" value="{{ p.pk }}">
+                  <input class="form-check-input parcela-check" type="checkbox" id="sel_{{ p.pk }}"
+                         name="parcela_ids" value="{{ p.pk }}" {% if ln.selecionada %}checked{% endif %}
+                         aria-label="Selecionar parcela {{ p.numero_parcela }}">
                 </td>
                 <td class="text-center fw-bold">{{ p.numero_parcela }}</td>
                 <td>
                   {{ p.data_vencimento|date:"d/m/Y" }}
-                  <br><small class="text-danger"><i class="fas fa-clock"></i> {{ dias }} dia(s) atrás</small>
+                  <br><small class="text-danger"><i class="fas fa-clock" aria-hidden="true"></i> {{ p.dias_atraso }} dia(s) atrás</small>
                 </td>
-                <td class="text-end">{{ p.valor_atual|moeda }}</td>
+                <td class="text-end">{{ ln.valor_antes|moeda }}</td>
                 <td class="text-end text-danger">
-                  {{ p.valor_juros|moeda }}
-                  + {{ p.valor_multa|moeda }}
+                  {{ ln.juros|moeda }} + {{ ln.multa|moeda }}
                 </td>
+                <td>{% if ln.boleto_ativo %}<span class="badge bg-warning text-dark">{{ p.get_status_boleto_display }}</span>{% else %}<span class="text-muted small">Sem boleto</span>{% endif %}</td>
                 <td>
-                  <input type="date" name="nova_data_{{ p.pk }}"
-                         class="form-control form-control-sm nova-data-input"
-                         min="{{ hoje|date:'Y-m-d' }}"
-                         placeholder="Manter">
+                  <label class="visually-hidden" for="nova_data_{{ p.pk }}">Nova data da parcela {{ p.numero_parcela }}</label>
+                  <input type="date" name="nova_data_{{ p.pk }}" id="nova_data_{{ p.pk }}"
+                         class="form-control form-control-sm nova-data-input{% if ln.erro %} is-invalid{% endif %}"
+                         min="{{ amanha|date:'Y-m-d' }}" value="{{ ln.nova_data_str }}"
+                         {% if ln.erro %}aria-describedby="erro_{{ p.pk }}"{% endif %}>
+                  {% if ln.erro %}<div class="invalid-feedback" id="erro_{{ p.pk }}">{{ ln.erro }}</div>{% endif %}
                 </td>
                 <td>
                   <div class="input-group input-group-sm">
-                    <span class="input-group-text">R$</span>
-                    <input type="text" name="novo_valor_{{ p.pk }}"
+                    <span class="input-group-text" aria-hidden="true">R$</span>
+                    <label class="visually-hidden" for="novo_valor_{{ p.pk }}">Novo valor da parcela {{ p.numero_parcela }}</label>
+                    <input type="text" inputmode="decimal" name="novo_valor_{{ p.pk }}" id="novo_valor_{{ p.pk }}"
                            class="form-control form-control-sm text-end"
-                           placeholder="{{ p.valor_atual|floatformat:2 }}">
+                           value="{{ ln.novo_valor_str }}"
+                           placeholder="{{ ln.valor_antes|floatformat:2 }}">
                   </div>
                 </td>
               </tr>
@@ -100,21 +235,21 @@
       <div class="card-body py-2">
         <div class="row g-2 align-items-end">
           <div class="col-auto">
-            <label class="form-label form-label-sm mb-0">Aplicar mesma data a todas selecionadas</label>
-            <input type="date" id="data-global" class="form-control form-control-sm" min="{{ hoje|date:'Y-m-d' }}">
+            <label class="form-label form-label-sm mb-0" for="data-global">Aplicar mesma data a todas selecionadas</label>
+            <input type="date" id="data-global" class="form-control form-control-sm" min="{{ amanha|date:'Y-m-d' }}">
           </div>
           <div class="col-auto">
             <button type="button" class="btn btn-sm btn-outline-primary" onclick="aplicarDataGlobal()">
-              <i class="fas fa-calendar-check me-1"></i>Aplicar
+              <i class="fas fa-calendar-check me-1" aria-hidden="true"></i>Aplicar
             </button>
           </div>
         </div>
       </div>
     </div>
 
-    <div class="d-flex gap-2 mt-3">
-      <button type="submit" class="btn btn-warning" id="btn-confirmar" disabled>
-        <i class="fas fa-handshake me-1"></i>Confirmar Renegociação
+    <div class="d-flex flex-wrap gap-2 mt-3">
+      <button type="submit" name="acao" value="previa" class="btn btn-warning" id="btn-previa">
+        <i class="fas fa-eye me-1" aria-hidden="true"></i>Ver prévia da renegociação
       </button>
       <a href="{% url 'contratos:detalhe' contrato.pk|hashid %}" class="btn btn-outline-secondary">
         Cancelar
@@ -125,33 +260,26 @@
   {% else %}
   <div class="card">
     <div class="card-body text-center py-5 text-muted">
-      <i class="fas fa-check-circle fa-3x mb-3 text-success"></i>
+      <i class="fas fa-check-circle fa-3x mb-3 text-success" aria-hidden="true"></i>
       <p class="mb-0">Nenhuma parcela em atraso encontrada para este contrato.</p>
     </div>
   </div>
+  {% endif %}
   {% endif %}
 </div>
 {% endblock %}
 
 {% block extra_js %}
 <script>
+document.getElementById('erros-renegociacao')?.focus();
+document.getElementById('alerta-previa-mudou')?.focus();
+
 // Selecionar todas
 document.getElementById('select-all')?.addEventListener('change', function() {
   document.querySelectorAll('.parcela-check').forEach(cb => {
     cb.checked = this.checked;
   });
-  atualizarBotao();
 });
-
-// Habilitar botão quando há seleção
-document.querySelectorAll('.parcela-check').forEach(cb => {
-  cb.addEventListener('change', atualizarBotao);
-});
-
-function atualizarBotao() {
-  const algumSelecionado = document.querySelectorAll('.parcela-check:checked').length > 0;
-  document.getElementById('btn-confirmar').disabled = !algumSelecionado;
-}
 
 // Feedback estilizado (toast) com fallback
 function notify(msg, type) {
@@ -176,9 +304,9 @@ function aplicarDataGlobal() {
   });
 }
 
-// Validação client-side antes de submeter — evita o round-trip que descarta o preenchimento
+// Validação client-side com a MESMA regra do servidor (data a partir de amanhã).
+// Se algo passar, o servidor reexibe o formulário com o que foi preenchido.
 document.getElementById('form-renegociacao')?.addEventListener('submit', function(e) {
-  const btn = document.getElementById('btn-confirmar');
   const selecionadas = document.querySelectorAll('.parcela-check:checked');
   if (selecionadas.length === 0) {
     e.preventDefault();
@@ -186,7 +314,7 @@ document.getElementById('form-renegociacao')?.addEventListener('submit', functio
     return;
   }
 
-  const hoje = '{{ hoje|date:"Y-m-d" }}';
+  const amanha = '{{ amanha|date:"Y-m-d" }}';
   let algumCampo = false;
   let erro = null;
   selecionadas.forEach(cb => {
@@ -197,17 +325,15 @@ document.getElementById('form-renegociacao')?.addEventListener('submit', functio
     const data = dataEl?.value;
     const valor = valorEl?.value;
     if (data || valor) algumCampo = true;
-    // Valor: precisa ser positivo
-    if (valor !== '' && valor !== undefined && parseFloat(valor) <= 0) {
+    if (valor !== '' && valor !== undefined && parseFloat(valor.replace(/\./g, '').replace(',', '.')) <= 0) {
       valorEl.classList.add('is-invalid');
       valorEl.focus();
       erro = 'O novo valor deve ser maior que zero.';
     }
-    // Data: não pode ser no passado
-    if (!erro && data && hoje && data < hoje) {
+    if (!erro && data && data < amanha) {
       dataEl.classList.add('is-invalid');
       dataEl.focus();
-      erro = 'A nova data de vencimento não pode ser anterior a hoje.';
+      erro = 'A nova data de vencimento deve ser posterior a hoje.';
     }
   });
 
@@ -215,13 +341,16 @@ document.getElementById('form-renegociacao')?.addEventListener('submit', functio
   if (!algumCampo) {
     e.preventDefault();
     notify('Informe nova data ou novo valor para ao menos uma parcela selecionada.', 'warning');
-    return;
   }
+});
 
-  // Trava anti duplo-submit — renegociar 2x zeraria juros/multa novamente
+// Trava anti duplo-submit na confirmação — renegociar 2x zeraria juros/multa novamente
+document.getElementById('form-confirmar-renegociacao')?.addEventListener('submit', function(e) {
+  const btn = document.getElementById('btn-confirmar');
+  if (e.submitter !== btn) return;
   if (btn.dataset.enviando === '1') { e.preventDefault(); return; }
   btn.dataset.enviando = '1';
-  btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Aplicando renegociação...';
+  btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>Aplicando renegociação...';
   setTimeout(() => { btn.disabled = true; }, 0);
 });
 
