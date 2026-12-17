@@ -65,6 +65,8 @@ A coluna **Correção** indica:
 
 O detalhe e a evidência (`arquivo:linha`) de cada bug estão na seção da respectiva HU, mais abaixo.
 
+**Em andamento (UX entrega 3):** o bug está no caminho da entrega 3 da Revisão de UX (Operação de contratos), registrada nas HUs 01, 03, 06, 07, 08, 11, 12, 14 e 15. A entrega é uma proposta de experiência de uso, sem mudança de regra de negócio; o bug só passa a "Corrigido" com a correção entregue em `hml`.
+
 ### 1. Dinheiro ou dados de outra imobiliária
 
 | # | HU | Bug | Correção |
@@ -89,7 +91,7 @@ O detalhe e a evidência (`arquivo:linha`) de cada bug estão na seção da resp
 | 13 | 06, 03 | `force=true` contorna o bloqueio por reajuste para qualquer usuário | Pendente |
 | 14 | 05 | Reajuste PRICE/SAC altera parcelas em aberto do ciclo anterior. Intermediárias são reajustadas mesmo com `intermediarias_reajustadas=False`. Boleto da Boleto-API é cancelado só localmente | Pendente |
 | 15 | 04 | `cancelar_pagamento` deixa o boleto PAGO. O caminho AJAX não liquida `status_cobranca`. A data padrão futura bloqueia o pagamento antecipado | Pendente (relacionado à HU-29) |
-| 16 | 03 | Erro 409/CIP não grava a conta, a fila de reprocessamento nunca age e o operador emite de novo | Pendente |
+| 16 | 03 | Erro 409/CIP não grava a conta, a fila de reprocessamento nunca age e o operador emite de novo | Em andamento (UX entrega 3) |
 | 17 | 12 | A troca de titular é feita editando o comprador do contrato, sem histórico; pagamentos antigos passam a aparecer como do novo comprador | Pendente |
 | 18 | 17 | Na renegociação só de valor, juros e multa voltam no pagamento e na tarefa diária; o boleto fica com valor e vencimento antigos | Pendente |
 | 19 | 19 | O aviso interno de comprovante vai para o WhatsApp do próprio comprador, o comprovante some da fila e o arquivo não é gravado | Pendente |
@@ -103,15 +105,15 @@ O detalhe e a evidência (`arquivo:linha`) de cada bug estão na seção da resp
 | 27 | 24 | A geração em massa usa sempre a conta principal, contra a RN-11 | Em andamento (D20) |
 | 28 | 28 | Revogar acesso pela interface dá erro 500; criar ou editar acesso não gera auditoria | Em andamento (D11/D13) |
 | 29 | 28 | Reenviar convite não invalida o link anterior | Em andamento (D10) |
-| 30 | 14 | Editar intermediária burla o limite de 80% | Pendente |
+| 30 | 14 | Editar intermediária burla o limite de 80% | Em andamento (UX entrega 3) |
 | 31 | 15 | API oficial indisponível é informada como "já estão atualizados" | Em andamento (D14) |
-| 32 | 12 | A data de referência da cessão é ignorada no saldo (CT-03) | Pendente |
+| 32 | 12 | A data de referência da cessão é ignorada no saldo (CT-03) | Em andamento (UX entrega 3) |
 | 33 | 13 | Só a geração individual renova o token público e aplica os 90 dias; nas outras origens o link fica permanente | Pendente |
 | 34 | 19 | Pedir atendente não pausa o bot nem evita solicitação repetida | Pendente |
 | 35 | 21 | CPF repetido em dois cadastros faz o portal mostrar só os contratos de um deles | Pendente |
 | 36 | 09 | O recibo padrão de antecipação mistura operações diferentes | Pendente |
 | 37 | 10 | A opção de simulação do OFX não simula (só lê o arquivo) | Em andamento (D04/D05) |
-| 38 | 01 | Reenviar o passo 1 apaga as intermediárias. As manuais se perdem ao voltar. O duplo envio mostra o erro cru | Pendente |
+| 38 | 01 | Reenviar o passo 1 apaga as intermediárias. As manuais se perdem ao voltar. O duplo envio mostra o erro cru | Em andamento (UX entrega 3) |
 | 39 | 02 | O caminho simples não ajusta os centavos (sobra R$ 0,01) nem preenche a amortização | Pendente |
 | 40 | 14 | O pagamento de intermediária pela tela sempre grava DINHEIRO (o modal não pede a forma) | Pendente |
 | 41 | 17 | A data de hoje é aceita no formulário de renegociação e recusada pelo servidor, que perde o que foi preenchido | Em andamento (UX entrega 1) |
@@ -128,7 +130,9 @@ O detalhe e a evidência (`arquivo:linha`) de cada bug estão na seção da resp
 | 47 | 05 | A grade de pendentes diverge da prévia no PRICE e com piso 0; aparece "+" em diferença negativa | Em andamento (UX entrega 1) |
 | 48 | 01 | O simulador do passo 1 nunca calcula por causa da máscara de moeda | Em andamento (UX entrega 1) |
 | 49 | 08 | O botão de 2ª via aparece sem boleto gerado, e o serviço recusa | Pendente |
-| 50 | 15, 11, 27 | Menores: contagem "atualizados" inflada; rescisão de contrato não ativo; links de contrato na busca dão 404 | Pendente |
+| 50 | 15, 11, 27 | Menores: contagem "atualizados" inflada; rescisão de contrato não ativo; links de contrato na busca dão 404 | Em andamento (UX entrega 3) nos itens das HUs 15 e 11; o da HU-27 segue pendente |
+
+**Bug 49 (HU-08):** Em andamento (UX entrega 3). A linha da tabela mantém "Pendente" até a integração com a entrega 1 da Revisão de UX, que altera as linhas vizinhas (46 a 48); na integração, a coluna passa a "Em andamento (UX entrega 3)".
 
 ### Ponto para decisão (HU-11/12)
 
