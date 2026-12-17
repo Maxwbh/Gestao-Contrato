@@ -2288,11 +2288,12 @@ def api_wizard_imoveis(request):
         imobiliaria__in=get_imobiliarias_usuario(request.user),
         disponivel=True,
         ativo=True,
-    ).values('id', 'identificacao', 'loteamento')
+    ).only('id', 'identificacao', 'loteamento', 'quadra', 'lote', 'complemento')
     imoveis = [
         {
-            'id': i['id'],
-            'texto': f"{i['identificacao']}{' — ' + i['loteamento'] if i['loteamento'] else ''}",
+            'id': i.id,
+            # D36: quadra/lote quando preenchidos, senão a identificação.
+            'texto': f"{i.descricao_lote}{' — ' + i.loteamento if i.loteamento else ''}",
         }
         for i in qs
     ]

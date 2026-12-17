@@ -1029,6 +1029,30 @@ class Imovel(TimeStampedModel):
         verbose_name='Loteamento/Empreendimento',
         help_text='Opcional. Nome do loteamento ou empreendimento'
     )
+    # D36: quadra e lote como campos próprios (texto, para preservar '01',
+    # '12-A', 'A1'). A identificação continua guardando a descrição original.
+    quadra = models.CharField(
+        max_length=30,
+        blank=True,
+        default='',
+        verbose_name='Quadra',
+        help_text='Ex.: A, 03, 03-B'
+    )
+    lote = models.CharField(
+        max_length=30,
+        blank=True,
+        default='',
+        verbose_name='Lote',
+        help_text='Ex.: 09, 12-A'
+    )
+    # Chave de ordenação natural (quadra, lote, complemento), mantida em save().
+    ordem_lote = models.CharField(
+        max_length=120,
+        blank=True,
+        default='',
+        editable=False,
+        verbose_name='Ordem do lote'
+    )
 
     # Endereço estruturado
     cep = models.CharField(
@@ -1050,7 +1074,8 @@ class Imovel(TimeStampedModel):
     complemento = models.CharField(
         max_length=100,
         blank=True,
-        verbose_name='Complemento'
+        verbose_name='Complemento',
+        help_text='Ex.: parte A (desmembramento do lote), casa 2, sala 5'
     )
     bairro = models.CharField(
         max_length=100,
@@ -1142,12 +1167,49 @@ class Imovel(TimeStampedModel):
         indexes = [
             models.Index(fields=['disponivel', 'ativo']),
             models.Index(fields=['loteamento']),
+            models.Index(fields=['imobiliaria', 'loteamento', 'ordem_lote'],
+                         name='core_imovel_ordem_lote_idx'),
         ]
+
+    TIPOS_COM_QUADRA_LOTE = (TipoImovel.LOTE, TipoImovel.TERRENO)
 
     def __str__(self):
         if self.loteamento:
-            return f"{self.loteamento} - {self.identificacao}"
-        return self.identificacao
+            return f"{self.loteamento} - {self.descricao_lote}"
+        return self.descricao_lote
+
+    def save(self, *args, **kwargs):
+        from core.quadra_lote import chave_ordem
+        self.quadra = (self.quadra or '').strip()
+        self.lote = (self.lote or '').strip()
+        self.ordem_lote = chave_ordem(self.quadra, self.lote, self.complemento)
+        update_fields = kwargs.get('update_fields')
+        if update_fields is not None and {'quadra', 'lote', 'complemento'} & set(update_fields):
+            kwargs['update_fields'] = set(update_fields) | {'ordem_lote'}
+        super().save(*args, **kwargs)
+
+    @property
+    def descricao_lote(self):
+        """D36: como o imóvel é identificado em contratos, relatórios, mapa e
+        notificações. Com quadra/lote preenchidos: "Quadra A, Lote 09" (mais o
+        complemento, se houver); sem eles, a identificação original."""
+        partes = []
+        if self.quadra:
+            partes.append(f'Quadra {self.quadra}')
+        if self.lote:
+            partes.append(f'Lote {self.lote}')
+        if not partes:
+            return self.identificacao
+        texto = ', '.join(partes)
+        if self.complemento:
+            texto += f' - {self.complemento}'
+        return texto
+
+    @classmethod
+    def q_quadra_lote_a_revisar(cls):
+        """Lotes/terrenos sem quadra ou sem lote preenchido (a migração não
+        conseguiu extrair com segurança da identificação)."""
+        return Q(tipo__in=cls.TIPOS_COM_QUADRA_LOTE) & (Q(quadra='') | Q(lote=''))
 
     @property
     def tem_coordenadas(self):

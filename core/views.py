@@ -1340,7 +1340,7 @@ class ImovelListView(LoginRequiredMixin, PaginacaoMixin, ListView):
 
     def get_queryset(self):
         return (self.get_filtrados().select_related('imobiliaria')
-                .prefetch_related('contratos').order_by('loteamento', 'identificacao', 'pk'))
+                .prefetch_related('contratos').order_by('loteamento', 'ordem_lote', 'identificacao', 'pk'))
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
@@ -1361,7 +1361,7 @@ class ImovelListView(LoginRequiredMixin, PaginacaoMixin, ListView):
         todos_mapa = list(
             filtrados.filter(com_coord)
             .select_related('imobiliaria').prefetch_related('vertices')
-            .order_by('loteamento', 'identificacao', 'pk')
+            .order_by('loteamento', 'ordem_lote', 'identificacao', 'pk')
         )
         context['todos_imoveis_mapa'] = todos_mapa
         context['imoveis_com_coordenadas'] = len(todos_mapa)
@@ -1459,7 +1459,7 @@ def _imovel_para_mapa(im):
         'id': im.pk,
         'lat': float(im.latitude),
         'lng': float(im.longitude),
-        'nome': im.identificacao or '',
+        'nome': im.descricao_lote or '',
         'loteamento': im.loteamento or '',
         'tipo': im.get_tipo_display(),
         'area': format(im.area, 'f') if im.area is not None else '',
@@ -1572,7 +1572,7 @@ def loteamento_detalhe(request, nome):
         _imoveis_do_usuario(request.user).filter(loteamento__iexact=nome)
         .select_related('imobiliaria')
         .prefetch_related('contratos')
-        .order_by('identificacao')
+        .order_by('ordem_lote', 'identificacao', 'pk')
     )
 
     if not imoveis.exists():

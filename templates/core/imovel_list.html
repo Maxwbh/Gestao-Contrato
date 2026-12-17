@@ -117,17 +117,25 @@
                         </div>
                         <div class="col-6 col-sm-3 col-lg-1">
                             <label for="{{ f.quadra.id_for_label }}" class="form-label small fw-semibold mb-1">Quadra</label>
-                            <input type="text" name="quadra" id="{{ f.quadra.id_for_label }}" maxlength="10" autocomplete="off"
+                            <input type="text" name="quadra" id="{{ f.quadra.id_for_label }}" maxlength="21" autocomplete="off"
                                    class="form-control{% if f.quadra.errors %} is-invalid{% endif %}" placeholder="Ex.: A"
                                    value="{{ f.quadra.value|default:'' }}" aria-describedby="ajudaQuadraLote">
                             {% for e in f.quadra.errors %}<div class="invalid-feedback">{{ e }}</div>{% endfor %}
                         </div>
                         <div class="col-6 col-sm-3 col-lg-1">
                             <label for="{{ f.lote.id_for_label }}" class="form-label small fw-semibold mb-1">Lote</label>
-                            <input type="text" name="lote" id="{{ f.lote.id_for_label }}" maxlength="10" autocomplete="off"
+                            <input type="text" name="lote" id="{{ f.lote.id_for_label }}" maxlength="21" autocomplete="off"
                                    inputmode="text" class="form-control{% if f.lote.errors %} is-invalid{% endif %}" placeholder="Ex.: 13"
                                    value="{{ f.lote.value|default:'' }}" aria-describedby="ajudaQuadraLote">
                             {% for e in f.lote.errors %}<div class="invalid-feedback">{{ e }}</div>{% endfor %}
+                        </div>
+                        <div class="col-6 col-sm-3 col-lg-2">
+                            <label for="{{ f.quadra_lote.id_for_label }}" class="form-label small fw-semibold mb-1">Quadra e lote</label>
+                            <select name="quadra_lote" id="{{ f.quadra_lote.id_for_label }}" class="form-select">
+                                {% for valor, rotulo in f.fields.quadra_lote.choices %}
+                                <option value="{{ valor }}" {% if f.quadra_lote.value == valor %}selected{% endif %}>{{ rotulo }}</option>
+                                {% endfor %}
+                            </select>
                         </div>
                         <div class="col-6 col-sm-3 col-lg-2">
                             <label for="{{ f.area_min.id_for_label }}" class="form-label small fw-semibold mb-1">Área mín. (m²)</label>
@@ -169,7 +177,7 @@
                         </div>
                     </div>
                     <div id="ajudaQuadraLote" class="form-text">
-                        Quadra e lote são procurados na identificação do imóvel (ex.: “Quadra A Lote 13”, “Qd 2 Lt 05”).
+                        Quadra e lote usam os campos do cadastro; imóveis ainda sem esses campos são procurados na identificação (ex.: “Quadra A Lote 13”, “Qd 2 Lt 05”). “A revisar” mostra lotes e terrenos sem quadra ou lote preenchidos.
                     </div>
                 </form>
                 </div>

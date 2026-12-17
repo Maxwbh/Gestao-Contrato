@@ -477,6 +477,8 @@ class ImovelForm(forms.ModelForm):
         model = Imovel
         fields = [
             'imobiliaria', 'tipo', 'identificacao', 'loteamento',
+            # D36: quadra, lote e complemento (desmembramento)
+            'quadra', 'lote',
             # Endereço estruturado
             'cep', 'logradouro', 'numero', 'complemento', 'bairro', 'cidade', 'estado',
             # Georreferenciamento
@@ -550,6 +552,12 @@ class ImovelForm(forms.ModelForm):
                 Column(Field('identificacao', wrapper_class='mb-2 campo-obrigatorio'), css_class='col-md-6'),
                 Column(Field('loteamento', wrapper_class='mb-2'), css_class='col-md-6'),
             ),
+            # D36: quadra, lote e complemento como campos próprios.
+            Row(
+                Column(Field('quadra', wrapper_class='mb-2'), css_class='col-6 col-md-3'),
+                Column(Field('lote', wrapper_class='mb-2'), css_class='col-6 col-md-3'),
+                Column(Field('complemento', wrapper_class='mb-2'), css_class='col-md-6'),
+            ),
             HTML('</div></div>'),
 
             # Card: Endereco (Opcional)
@@ -563,9 +571,8 @@ class ImovelForm(forms.ModelForm):
             '''),
             Row(
                 Column(Field('cep', wrapper_class='mb-2'), css_class='col-md-2'),
-                Column(Field('logradouro', wrapper_class='mb-2'), css_class='col-md-6'),
+                Column(Field('logradouro', wrapper_class='mb-2'), css_class='col-md-8'),
                 Column(Field('numero', wrapper_class='mb-2'), css_class='col-md-2'),
-                Column(Field('complemento', wrapper_class='mb-2'), css_class='col-md-2'),
             ),
             Row(
                 Column(Field('bairro', wrapper_class='mb-2'), css_class='col-md-4'),
@@ -697,9 +704,46 @@ class ImovelForm(forms.ModelForm):
             ''')
         )
 
+    def clean(self):
+        """D36: não deixa cadastrar o mesmo lote duas vezes no mesmo loteamento.
 
-_CODIGO_LOTE_RE = r'^[0-9A-Za-z]{1,10}$'
-_CODIGO_LOTE_ERRO = 'Use só letras e números (até 10 caracteres).'
+        Duplicado = outro imóvel ativo da mesma imobiliária, com o mesmo
+        loteamento (sem diferenciar maiúsculas/espaços), a mesma quadra e o
+        mesmo lote (sem diferenciar maiúsculas nem zeros à esquerda: '09' = '9')
+        e o mesmo complemento. Desmembramento: o mesmo lote com complemento
+        diferente ("parte A", "parte B") é permitido. Só vale quando quadra e
+        lote estão preenchidos; validação no formulário (não no banco) porque
+        os dados antigos podem já ter repetições.
+        """
+        from core.quadra_lote import normalizar_codigo, normalizar_complemento
+        dados = super().clean()
+        imobiliaria = dados.get('imobiliaria')
+        quadra = (dados.get('quadra') or '').strip()
+        lote = (dados.get('lote') or '').strip()
+        if not (imobiliaria and quadra and lote):
+            return dados
+        loteamento = ' '.join((dados.get('loteamento') or '').split())
+        chave = (normalizar_codigo(quadra), normalizar_codigo(lote),
+                 normalizar_complemento(dados.get('complemento')))
+        candidatos = (Imovel.objects.filter(imobiliaria=imobiliaria, ativo=True,
+                                            loteamento__iexact=loteamento)
+                      .exclude(quadra='').exclude(lote=''))
+        if self.instance.pk:
+            candidatos = candidatos.exclude(pk=self.instance.pk)
+        for outro in candidatos.only('pk', 'identificacao', 'quadra', 'lote', 'complemento'):
+            if (normalizar_codigo(outro.quadra), normalizar_codigo(outro.lote),
+                    normalizar_complemento(outro.complemento)) == chave:
+                self.add_error('lote', (
+                    f'Já existe um imóvel com quadra {outro.quadra} e lote {outro.lote} '
+                    f'neste loteamento ({outro.identificacao}). Se for desmembramento, '
+                    'informe um complemento diferente (ex.: parte A, parte B).'
+                ))
+                break
+        return dados
+
+
+_CODIGO_LOTE_RE = r'^[0-9A-Za-z]{1,10}(-[0-9A-Za-z]{1,10})?$'
+_CODIGO_LOTE_ERRO = 'Use só letras e números, com hífen opcional (ex.: 12-A).'
 
 
 class ImovelFiltroForm(forms.Form):
@@ -722,12 +766,16 @@ class ImovelFiltroForm(forms.Form):
     loteamento = forms.ChoiceField(label='Loteamento', required=False, choices=())
     disponivel = forms.ChoiceField(label='Situação', required=False, choices=SITUACAO_CHOICES)
     quadra = forms.RegexField(
-        label='Quadra', regex=_CODIGO_LOTE_RE, required=False, max_length=10,
+        label='Quadra', regex=_CODIGO_LOTE_RE, required=False, max_length=21,
         error_messages={'invalid': _CODIGO_LOTE_ERRO},
     )
     lote = forms.RegexField(
-        label='Lote', regex=_CODIGO_LOTE_RE, required=False, max_length=10,
+        label='Lote', regex=_CODIGO_LOTE_RE, required=False, max_length=21,
         error_messages={'invalid': _CODIGO_LOTE_ERRO},
+    )
+    QUADRA_LOTE_CHOICES = [('', 'Todos'), ('revisar', 'A revisar')]
+    quadra_lote = forms.ChoiceField(
+        label='Quadra e lote', required=False, choices=QUADRA_LOTE_CHOICES,
     )
     area_min = forms.DecimalField(label='Área mínima (m²)', required=False, min_value=0, decimal_places=2)
     area_max = forms.DecimalField(label='Área máxima (m²)', required=False, min_value=0, decimal_places=2)
@@ -761,6 +809,13 @@ class ImovelFiltroForm(forms.Form):
         return (r'(^|[^0-9a-z])(' + '|'.join(prefixos) + r')\.?\s*0*'
                 + re.escape(codigo) + r'([^0-9a-z]|$)')
 
+    @staticmethod
+    def _regex_campo(codigo):
+        """Regex (case-insensitive) do valor exato do campo quadra/lote,
+        ignorando zeros à esquerda ('05' = '5')."""
+        codigo = codigo.lstrip('0') or '0'
+        return r'^\s*0*' + re.escape(codigo) + r'\s*$'
+
     def filtrar(self, queryset):
         """Aplica os filtros válidos ao queryset (já limitado ao escopo do usuário)."""
         from django.db.models import Q
@@ -778,12 +833,21 @@ class ImovelFiltroForm(forms.Form):
             queryset = queryset.filter(loteamento=dados['loteamento'])
         if dados.get('disponivel'):
             queryset = queryset.filter(disponivel=(dados['disponivel'] == 'true'))
+        # D36: quadra/lote pelo campo próprio (sem diferenciar maiúsculas nem
+        # zeros à esquerda); imóvel ainda sem o campo preenchido cai na busca
+        # pela identificação antiga.
         if dados.get('quadra'):
-            queryset = queryset.filter(identificacao__iregex=self._regex_codigo(
-                ('quadra', 'qd', 'q'), dados['quadra']))
+            queryset = queryset.filter(
+                Q(quadra__iregex=self._regex_campo(dados['quadra']))
+                | Q(quadra='', identificacao__iregex=self._regex_codigo(
+                    ('quadra', 'qd', 'q'), dados['quadra'])))
         if dados.get('lote'):
-            queryset = queryset.filter(identificacao__iregex=self._regex_codigo(
-                ('lote', 'lt', 'l'), dados['lote']))
+            queryset = queryset.filter(
+                Q(lote__iregex=self._regex_campo(dados['lote']))
+                | Q(lote='', identificacao__iregex=self._regex_codigo(
+                    ('lote', 'lt', 'l'), dados['lote'])))
+        if dados.get('quadra_lote') == 'revisar':
+            queryset = queryset.filter(Imovel.q_quadra_lote_a_revisar())
         if dados.get('area_min') is not None:
             queryset = queryset.filter(area__gte=dados['area_min'])
         if dados.get('area_max') is not None:
