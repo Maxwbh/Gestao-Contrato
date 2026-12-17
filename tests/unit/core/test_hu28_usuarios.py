@@ -249,14 +249,14 @@ class TestCicloVida:
         from tests.fixtures.factories import UserFactory, AcessoUsuarioFactory
         alvo = UserFactory()
         AcessoUsuarioFactory(usuario=alvo, contabilidade=cont, imobiliaria=im_a)
-        client.force_login(UserFactory(is_staff=True))
+        client.force_login(UserFactory(is_staff=True, is_superuser=True))
         client.post(reverse('core:desativar_usuario', args=[alvo.pk]))
         alvo.refresh_from_db()
         assert alvo.is_active is False
 
     def test_nao_desativa_a_si(self, client):
         from tests.fixtures.factories import UserFactory
-        staff = UserFactory(is_staff=True)
+        staff = UserFactory(is_staff=True, is_superuser=True)
         client.force_login(staff)
         client.post(reverse('core:desativar_usuario', args=[staff.pk]))
         staff.refresh_from_db()

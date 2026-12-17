@@ -414,7 +414,7 @@ class CompradorForm(forms.ModelForm):
     def _configurar_vinculo_imobiliaria(self):
         """No cadastro: uma imobiliária no escopo → vínculo automático; várias
         → campo de escolha limitado ao escopo; nenhuma (usuário comum) → o
-        cadastro é recusado. Staff/superuser escolhem livremente (opcional).
+        cadastro é recusado. O superusuário escolhe livremente (opcional; D30).
         Na edição o vínculo não muda por aqui."""
         from .models import get_imobiliarias_usuario, usuario_tem_permissao_total
 
@@ -1491,7 +1491,7 @@ class AcessoUsuarioForm(forms.ModelForm):
         User = get_user_model()
         self.cadastrador = cadastrador
         # HU-28 RN-2: um gestor só concede acesso ao que ele mesmo acessa.
-        # Superuser/staff seguem vendo tudo (usuario_tem_permissao_total).
+        # Só o superusuário segue vendo tudo (usuario_tem_permissao_total — D30).
         from .models import (usuario_tem_permissao_total, usuarios_elegiveis_para_acesso,
                              get_contabilidades_usuario, get_imobiliarias_usuario)
         # D12: só usuários internos ativos do escopo (sem comprador do portal;

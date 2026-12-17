@@ -34,5 +34,6 @@ def test_nada_alem_de_titulo_url_e_tipo_e_guardado(client):
     _, html = _uid_da_pagina(client, UserFactory())
     # só o necessário para reabrir o item (sem CPF, valores ou outros dados)
     assert 'function limpo(item) { return {url: item.url, titulo: item.titulo, tipo: item.tipo || \'tela\'}; }' in html
-    # sair limpa as chaves deste usuário neste navegador
-    assert 'localStorage.removeItem(K_FAV); localStorage.removeItem(K_REC);' in html
+    # sair limpa as chaves neste navegador (regra em sair-limpa-navegacao.js)
+    assert 'js/sair-limpa-navegacao.js' in html
+    assert 'gcSaida.instalarLimpezaNaSaida(document' in html

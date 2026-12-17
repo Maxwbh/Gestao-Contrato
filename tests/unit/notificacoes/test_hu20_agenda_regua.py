@@ -163,7 +163,7 @@ class TestPreviaETeste:
         assert mail.outbox == []
 
     def test_teste_por_email_vai_para_o_operador(self, client, db):
-        staff = UserFactory(is_staff=True, email='operador@exemplo.com')
+        staff = UserFactory(is_staff=True, is_superuser=True, email='operador@exemplo.com')
         client.force_login(staff)
         resp = client.post(reverse('notificacoes:testar_regra'), {'item': 'padrao-antes'})
         assert resp.json()['sucesso'] is True
@@ -174,7 +174,7 @@ class TestPreviaETeste:
     def test_teste_respeita_o_modo_de_teste(self, client, settings, db):
         settings.TEST_MODE = True
         settings.TEST_RECIPIENT_EMAIL = 'teste@ambiente.com'
-        client.force_login(UserFactory(is_staff=True, email='operador@exemplo.com'))
+        client.force_login(UserFactory(is_staff=True, is_superuser=True, email='operador@exemplo.com'))
         resp = client.post(reverse('notificacoes:testar_regra'), {'item': 'padrao-antes'})
         dados = resp.json()
         assert dados['sucesso'] is True and 'modo de teste' in dados['mensagem']
@@ -183,7 +183,7 @@ class TestPreviaETeste:
     def test_teste_whatsapp_bloqueado_sem_telefone_de_teste(self, client, settings, db):
         settings.TEST_MODE = True
         regra = RegraNotificacaoFactory(tipo_notificacao=TipoNotificacao.WHATSAPP)
-        client.force_login(UserFactory(is_staff=True))
+        client.force_login(UserFactory(is_staff=True, is_superuser=True))
         with patch('notificacoes.services.ServicoWhatsApp._enviar_twilio') as envio:
             resp = client.post(reverse('notificacoes:testar_regra'), {'item': f'regra-{regra.pk}'})
         assert resp.status_code == 400
@@ -193,7 +193,7 @@ class TestPreviaETeste:
 
     def test_teste_sms_fora_do_modo_de_teste_nao_envia(self, client, db):
         regra = RegraNotificacaoFactory(tipo_notificacao=TipoNotificacao.SMS)
-        client.force_login(UserFactory(is_staff=True))
+        client.force_login(UserFactory(is_staff=True, is_superuser=True))
         with patch('core.tasks._enviar_pelo_canal') as envio:
             resp = client.post(reverse('notificacoes:testar_regra'), {'item': f'regra-{regra.pk}'})
         assert resp.status_code == 400

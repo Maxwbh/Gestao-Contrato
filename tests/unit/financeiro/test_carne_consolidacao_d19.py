@@ -74,7 +74,7 @@ def cenario_api(db):
 
 @pytest.fixture
 def staff_cli(db):
-    u = get_user_model().objects.create_user('d19_staff', password='x', is_staff=True)
+    u = get_user_model().objects.create_user('d19_staff', password='x', is_staff=True, is_superuser=True)
     c = Client()
     c.force_login(u)
     return c

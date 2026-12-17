@@ -494,13 +494,14 @@ def setup(request):
 def _bloqueia_dados_teste(request):
     """
     Ferramentas de dados de teste: liberadas apenas em DEBUG (dev/homologação)
-    ou para superuser/staff autenticado. Bloqueia acesso anônimo em produção
-    (evita popular/expor o banco). Retorna JsonResponse 403 quando bloqueia.
+    ou para o superusuário autenticado (D30: staff não é administrador
+    global). Bloqueia acesso anônimo em produção (evita popular/expor o banco).
+    Retorna JsonResponse 403 quando bloqueia.
     """
     from django.conf import settings as _s
     if getattr(_s, 'DEBUG', False):
         return None
-    if request.user.is_authenticated and (request.user.is_superuser or request.user.is_staff):
+    if usuario_tem_permissao_total(request.user):
         return None
     return JsonResponse({
         'status': 'error',
@@ -883,7 +884,7 @@ def limpar_dados_teste(request):
                 'message': 'Autenticação necessária. Faça login como admin.',
             }, status=401)
 
-        if not (request.user.is_superuser or request.user.is_staff):
+        if not usuario_tem_permissao_total(request.user):  # D30: só superusuário
             return JsonResponse({
                 'status': 'error',
                 'message': 'Acesso negado. Apenas administradores podem excluir dados.',
@@ -1286,7 +1287,7 @@ class CompradorDeleteView(LoginRequiredMixin, DeleteView):
 # =============================================================================
 
 def _imoveis_do_usuario(user):
-    """HU-22: imóveis ativos no escopo do usuário — todos para staff/superuser,
+    """HU-22: imóveis ativos no escopo do usuário — todos para o superusuário,
     senão só os das imobiliárias a que ele tem acesso."""
     qs = Imovel.objects.filter(ativo=True)
     if not usuario_tem_permissao_total(user):
@@ -2201,7 +2202,8 @@ def _usuarios_internos_do_escopo(user):
 
     Permissão total vê todos; os demais, só quem tem acesso ativo a alguma
     imobiliária do próprio escopo — e nunca um administrador global
-    (superusuário ou staff), que o administrador local não gerencia (D30).
+    nem usuário privilegiado (superusuário ou staff), que o administrador
+    local não gerencia (D30).
     """
     qs = get_user_model().objects.filter(acesso_comprador__isnull=True)
     if not usuario_tem_permissao_total(user):
@@ -2215,7 +2217,7 @@ def _acessos_do_escopo(user):
     """Acessos ativos cuja imobiliária está no escopo do gestor — HU-28.3.
 
     D30: para o administrador local, também ficam de fora os acessos de
-    administradores globais (superusuário ou staff): ele não os vê, não os
+    usuários privilegiados (superusuário ou staff): ele não os vê, não os
     altera e não os revoga, nem por POST montado à mão (404).
     """
     qs = AcessoUsuario.objects.filter(ativo=True)
@@ -2783,12 +2785,12 @@ def api_listar_acessos_usuario(request, usuario_id):
 def pagina_dados_teste(request):
     """
     Página HTML para gerar/limpar dados de teste.
-    Apenas administradores (is_staff ou is_superuser) podem acessar.
+    Apenas o superusuário (administrador global — D30) pode acessar.
 
     Renderiza a mesma tela de `/setup/` (passo-a-passo) para manter
     uma única UI para as duas rotas.
     """
-    if not (request.user.is_staff or request.user.is_superuser):
+    if not usuario_tem_permissao_total(request.user):
         messages.error(request, 'Acesso negado. Apenas administradores podem acessar esta página.')
         return redirect('core:dashboard')
 
@@ -3033,8 +3035,9 @@ def api_poligono_imovel(request, pk):
         ]
         return JsonResponse({'imovel_id': pk, 'vertices': data})
 
-    # POST — substitui vértices
-    if not request.user.is_staff and not request.user.is_superuser:
+    # POST — substitui vértices. D30: exige a permissão de alterar imóvel
+    # (superusuário tem todas); o imóvel já está restrito ao escopo acima.
+    if not request.user.has_perm('core.change_imovel'):
         return JsonResponse({'erro': 'Sem permissão para editar polígonos.'}, status=403)
 
     try:
@@ -3065,7 +3068,7 @@ def api_poligono_imovel(request, pk):
 def api_overlay_loteamento(request, nome):
     """
     GET  → JSON com dados do overlay ativo para o loteamento.
-    POST → cria/atualiza overlay (staff/superuser; multipart com campos + arquivo).
+    POST → cria/atualiza overlay (superusuário — D30; multipart com campos + arquivo).
     M-14: Planta baixa como overlay no mapa.
     """
     import urllib.parse
@@ -3085,7 +3088,7 @@ def api_overlay_loteamento(request, nome):
             }
         })
 
-    if not (request.user.is_staff or request.user.is_superuser):
+    if not usuario_tem_permissao_total(request.user):
         return JsonResponse({'erro': 'Sem permissão.'}, status=403)
 
     if request.method == 'POST':
@@ -3124,8 +3127,8 @@ def api_overlay_loteamento(request, nome):
 
 @login_required
 def configuracoes_sistema(request):
-    """Hub centralizado de configurações globais da plataforma. Restrito a staff."""
-    if not (request.user.is_staff or request.user.is_superuser):
+    """Hub centralizado de configurações globais da plataforma. Só superusuário (D30)."""
+    if not usuario_tem_permissao_total(request.user):
         from django.core.exceptions import PermissionDenied
         raise PermissionDenied
     from django.conf import settings as django_settings
@@ -3606,8 +3609,12 @@ def ia_limite_toggle(request, pk):
 
 @login_required
 def auditoria_log(request):
-    """GET /auditoria/ — lista os últimos 200 eventos de auditoria."""
-    if not (request.user.is_staff or request.user.is_superuser):
+    """GET /auditoria/ — lista os últimos 200 eventos de auditoria.
+
+    D30: superusuário ou quem recebeu a permissão Django de ver o log
+    (`core.view_logauditoria`) — base para um perfil de auditoria.
+    """
+    if not request.user.has_perm('core.view_logauditoria'):
         from django.core.exceptions import PermissionDenied
         raise PermissionDenied
 
@@ -3972,7 +3979,7 @@ def _imobiliarias_vinculo_api(user, data):
 
     `imobiliarias` (lista de ids) ou `imobiliaria_id`, sempre dentro do escopo
     do usuário. Sem informar: automático se o usuário tem uma só; obrigatório
-    se tem várias. Staff/superuser podem cadastrar sem vínculo.
+    se tem várias. Só o superusuário pode cadastrar sem vínculo (D30).
     """
     escopo = get_imobiliarias_usuario(user)
     ids = data.get('imobiliarias')

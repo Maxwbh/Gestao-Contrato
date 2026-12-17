@@ -17,7 +17,7 @@ recebidas ficam em ``MensagemAtendimentoWhatsApp``.
 
 Permissão: assumir, transferir e encerrar exigem ``AcessoUsuario`` ativo com
 ``pode_atender_whatsapp`` na imobiliária do atendimento (administração global:
-superuser/staff, pode tudo).
+superusuário, pode tudo; staff segue os seus acessos — D30).
 """
 import datetime
 import logging

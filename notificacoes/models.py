@@ -41,7 +41,7 @@ class NotificacaoQuerySet(models.QuerySet):
         """
         D18 (HU-20): escopo de visualização pela organização gravada na criação.
 
-        - staff/superuser: todas;
+        - superusuário: todas (staff segue o escopo dos seus acessos — D30);
         - com imobiliária: quem tem acesso a essa imobiliária;
         - só com contabilidade: quem tem acesso a essa contabilidade
           (AcessoUsuario ativo nela — ``get_contabilidades_usuario``);

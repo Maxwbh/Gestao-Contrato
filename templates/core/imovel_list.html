@@ -400,7 +400,7 @@ function popupHtml(d) {
             <a href="${wazeUrl}" target="_blank" rel="noopener" class="btn btn-sm btn-outline-info py-0 px-2" title="Navegar com Waze">
                 <i class="fas fa-route me-1"></i>Waze
             </a>
-            {% if request.user.is_staff %}
+            {% if perms.core.change_imovel %}
             <button onclick="editarPoligono(${d.id}, '${escHtml(d.nome.replace(/\\/g, '\\\\').replace(/'/g, "\\'"))}', '${d.poligonoUrl}')"
                     class="btn btn-sm btn-outline-warning py-0 px-2" title="${poligonosData[d.id] ? 'Editar polígono existente' : 'Desenhar polígono'}">
                 <i class="fas fa-draw-polygon me-1"></i>${poligonosData[d.id] ? 'Editar' : 'Polígono'}

@@ -256,7 +256,7 @@ class TestAcessoUsuarioDeleteView:
 
     def test_post_authenticated_soft_deletes(self):
         # HU-28: gerir acessos passou a exigir administrador.
-        user = UserFactory.create(is_staff=True)
+        user = UserFactory.create(is_staff=True, is_superuser=True)
         acesso = AcessoUsuarioFactory.create()
         client = make_client(user)
         response = client.post(reverse('core:excluir_acesso', args=[acesso.pk]))

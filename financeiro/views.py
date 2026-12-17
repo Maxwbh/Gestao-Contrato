@@ -32,7 +32,7 @@ from contratos.models import Contrato, StatusContrato, TipoCorrecao
 
 
 def _imobs_para_usuario(user):
-    """Retorna queryset de imobiliárias acessíveis ao usuário (todas para superuser/staff)."""
+    """Retorna queryset de imobiliárias acessíveis ao usuário (todas só para o superusuário — D30)."""
     if usuario_tem_permissao_total(user):
         return Imobiliaria.objects.filter(ativo=True)
     return get_imobiliarias_usuario(user)
@@ -46,7 +46,7 @@ def _imob_ids_restritos(user):
 
 
 def _contratos_do_usuario(user):
-    """Contratos das imobiliárias do usuário (todos para superuser/staff)."""
+    """Contratos das imobiliárias do usuário (todos só para o superusuário — D30)."""
     qs = Contrato.objects.all()
     imob_ids = _imob_ids_restritos(user)
     if imob_ids is not None:

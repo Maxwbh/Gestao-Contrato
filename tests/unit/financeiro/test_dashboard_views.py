@@ -14,7 +14,7 @@ from tests.fixtures.factories import UserFactory, ContratoFactory
 @pytest.fixture
 def usuario(db):
     # operador com acesso às imobiliárias do teste (isolamento por tenant)
-    return UserFactory(is_staff=True)
+    return UserFactory(is_staff=True, is_superuser=True)
 
 
 @pytest.fixture

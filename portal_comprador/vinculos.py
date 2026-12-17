@@ -308,7 +308,7 @@ def revogar(vinculo, usuario, motivo=''):
 # =============================================================================
 
 def pode_decidir_vinculos(user):
-    """Quem administra a imobiliária (perfil administrador ou staff)."""
+    """Quem administra a imobiliária (perfil administrador) ou o superusuário (D30)."""
     from core.models import pode_gerenciar_usuarios
     return pode_gerenciar_usuarios(user)
 

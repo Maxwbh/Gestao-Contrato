@@ -46,7 +46,7 @@ PDF_MOCK6 = pdf_minimo('MOCK6')
 @pytest.fixture
 def usuario(db, django_user_model):
     return django_user_model.objects.create_user(
-        username='hu_user', email='hu@test.com', password='pass123', is_staff=True
+        username='hu_user', email='hu@test.com', password='pass123', is_staff=True, is_superuser=True
     )
 
 

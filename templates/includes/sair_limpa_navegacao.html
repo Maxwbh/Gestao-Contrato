@@ -1,0 +1,12 @@
+{% load static %}<script src="{% static 'js/sair-limpa-navegacao.js' %}"></script>
+<script>
+(function() {
+    // D31: favoritos e recentes saem deste navegador ao sair (link ou formulário).
+    var armazenamento = null;
+    try { armazenamento = window.localStorage; } catch (e) {}
+    if (window.gcSaida) {
+        window.gcSaida.instalarLimpezaNaSaida(document, armazenamento,
+            '{% url "accounts:logout" %}', window.location.href);
+    }
+})();
+</script>

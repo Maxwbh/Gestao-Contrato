@@ -34,7 +34,7 @@
                             onclick="window.compradoresGridApi && window.compradoresGridApi.exportDataAsCsv({fileName:'compradores.csv', processCellCallback: cleanCsvCell})">
                         <i class="fas fa-file-csv me-1"></i>CSV
                     </button>
-                    {% if user.is_superuser or user.is_staff or user.perfil.is_admin %}
+                    {% if user.is_superuser or user.perfil.is_admin %}
                     <a href="{% url 'portal_gestao:vinculos' %}" class="btn btn-outline-primary btn-sm"
                        title="Pedidos de compradores para ver no portal os contratos dos seus cadastros">
                         <i class="fas fa-link"></i> Vínculos do portal

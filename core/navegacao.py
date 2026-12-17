@@ -11,7 +11,7 @@ renderizado nas duas larguras.
 Visibilidade (igual às condições do base.html):
 - `todos`: qualquer usuário autenticado;
 - `gestor_usuarios`: `pode_gerenciar_usuarios` (perfil da HU-28);
-- `permissao_total`: superuser/staff (seção Administração).
+- `permissao_total`: superusuário (seção Administração — D30).
 """
 from __future__ import annotations
 
@@ -107,7 +107,7 @@ TELAS = (
          'email smtp servidor', icone='fa-envelope'),
     Tela('whatsapp', 'WhatsApp', 'notificacoes:listar_config_whatsapp', 'Notificações',
          'whatsapp configuracao', icone='fa-comment-dots'),
-    # Administração (só superuser/staff)
+    # Administração (só superusuário — D30)
     Tela('configuracoes', 'Configurações do Sistema', 'core:configuracoes_sistema', 'Administração',
          'configuracoes sistema', visibilidade=PERMISSAO_TOTAL, icone='fa-sliders-h'),
     Tela('ia_custos', 'Custos de IA', 'core:ia_custos', 'Administração',
@@ -128,7 +128,7 @@ TELAS = (
 )
 
 # Atalhos do início da busca, por perfil. Só os perfis que já existem (HU-28):
-# todos, gestor de usuários (ADMIN) e administração do sistema (staff/superuser).
+# todos, gestor de usuários (ADMIN) e administração do sistema (superusuário).
 ATALHOS_TODOS = ('cobranca_hub', 'parcelas_vencidas', 'dashboard_financeiro', 'novo_contrato')
 ATALHOS_GESTOR = ('usuarios', 'acessos')
 ATALHOS_ADMIN = ('configuracoes', 'auditoria')

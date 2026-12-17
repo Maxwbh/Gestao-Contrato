@@ -1874,19 +1874,23 @@ class ConviteUsuario(models.Model):
 
 def usuario_tem_permissao_total(user):
     """
-    Verifica se o usuário tem permissão total no sistema.
-    Usuários com permissão total: superuser ou staff (admin)
+    Administração global irrestrita: só o superusuário (D30).
+
+    Staff (`is_staff`) não é administrador global: entra no Django admin
+    conforme as permissões Django concedidas e, no resto do sistema, o escopo
+    de dados vem dos seus `AcessoUsuario`, como qualquer usuário.
     """
-    if not user.is_authenticated:
+    if not getattr(user, 'is_authenticated', False):
         return False
-    return user.is_superuser or user.is_staff
+    return bool(user.is_superuser)
 
 
 def pode_gerenciar_usuarios(user) -> bool:
     """
     HU-28 RN-1: só administradores cadastram/gerenciam usuários — perfil ADMIN
-    ou permissão total (superuser/staff). O escopo do que ele concede continua
-    limitado às suas próprias contabilidades/imobiliárias (RN-2).
+    ou administração global (superusuário — D30; staff sozinho não basta). O
+    escopo do que ele concede continua limitado às suas próprias
+    contabilidades/imobiliárias (RN-2).
     """
     if not getattr(user, 'is_authenticated', False):
         return False
@@ -1907,7 +1911,7 @@ def get_contabilidades_usuario(user):
     if not user.is_authenticated:
         return Contabilidade.objects.none()
 
-    # Superuser ou admin tem acesso total
+    # Superusuário tem acesso total (staff não — D30)
     if usuario_tem_permissao_total(user):
         return Contabilidade.objects.filter(ativo=True)
 
@@ -1926,7 +1930,7 @@ def get_imobiliarias_usuario(user, contabilidade=None):
     if not user.is_authenticated:
         return Imobiliaria.objects.none()
 
-    # Superuser ou admin tem acesso total
+    # Superusuário tem acesso total (staff não — D30)
     if usuario_tem_permissao_total(user):
         qs = Imobiliaria.objects.filter(ativo=True)
         if contabilidade:
@@ -1947,10 +1951,10 @@ def get_imobiliarias_usuario(user, contabilidade=None):
 def compradores_visiveis(user, queryset=None):
     """D17: escopo único de visualização de compradores.
 
-    Staff/superuser veem todos. Os demais veem o comprador que tem vínculo
-    cadastral com alguma imobiliária do usuário OU contrato numa imobiliária
-    do usuário. Comprador sem vínculo e sem contrato só aparece para
-    staff/superuser. `queryset` (opcional) é restringido, não substituído.
+    Superusuário vê todos (staff não — D30). Os demais veem o comprador que
+    tem vínculo cadastral com alguma imobiliária do usuário OU contrato numa
+    imobiliária do usuário. Comprador sem vínculo e sem contrato só aparece
+    para o superusuário. `queryset` (opcional) é restringido, não substituído.
     """
     qs = Comprador.objects.all() if queryset is None else queryset
     if user is None or not getattr(user, 'is_authenticated', False):
@@ -1981,7 +1985,7 @@ def usuarios_elegiveis_para_acesso(gestor, incluir_desativados=False):
     - Administração global (`usuario_tem_permissao_total`): todos os usuários
       internos, inclusive superusuários.
     - Demais gestores: só usuários com acesso ativo a uma imobiliária do
-      próprio escopo, e nunca administradores globais (superusuário ou staff —
+      próprio escopo, e nunca usuários privilegiados (superusuário ou staff —
       D30). Convite pendente aparece (é identificado na tela por
       `has_usable_password`).
     """
@@ -2003,7 +2007,7 @@ def usuario_tem_acesso_imobiliaria(user, imobiliaria):
     if not user.is_authenticated:
         return False
 
-    # Superuser ou admin tem acesso total
+    # Superusuário tem acesso total (staff não — D30)
     if usuario_tem_permissao_total(user):
         return True
 
@@ -2019,7 +2023,7 @@ def usuario_tem_acesso_contabilidade(user, contabilidade):
     if not user.is_authenticated:
         return False
 
-    # Superuser ou admin tem acesso total
+    # Superusuário tem acesso total (staff não — D30)
     if usuario_tem_permissao_total(user):
         return True
 
@@ -2037,7 +2041,7 @@ def usuario_tem_acesso_contabilidade(user, contabilidade):
 def usuario_pode_editar(user, imobiliaria):
     """
     Verifica se o usuário pode criar/editar registros na imobiliária.
-    Superuser/staff sempre podem. Demais precisam de AcessoUsuario com pode_editar=True.
+    Superusuário sempre pode (D30). Demais precisam de AcessoUsuario com pode_editar=True.
     """
     if not user.is_authenticated:
         return False
@@ -2054,7 +2058,7 @@ def usuario_pode_editar(user, imobiliaria):
 def usuario_pode_excluir(user, imobiliaria):
     """
     Verifica se o usuário pode excluir registros na imobiliária.
-    Superuser/staff sempre podem. Demais precisam de AcessoUsuario com pode_excluir=True.
+    Superusuário sempre pode (D30). Demais precisam de AcessoUsuario com pode_excluir=True.
     """
     if not user.is_authenticated:
         return False

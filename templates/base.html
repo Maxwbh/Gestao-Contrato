@@ -84,7 +84,7 @@
         <li><a href="{% url 'notificacoes:listar_templates' %}"><i class="fas fa-file-alt left"></i> Templates de Mensagens</a></li>
         <li><a href="{% url 'notificacoes:listar_config_email' %}"><i class="fas fa-envelope left"></i> Servidores de E-mail</a></li>
         <li><a href="{% url 'notificacoes:listar_config_whatsapp' %}"><i class="fab fa-whatsapp left"></i> WhatsApp</a></li>
-        {% if user.is_staff or user.is_superuser %}
+        {% if user.is_superuser %}{# D30: administração global só do superusuário #}
         <li><div class="divider"></div></li>
         <li><span class="subheader menu-section-label">Administração</span></li>
         <li><a href="{% url 'core:configuracoes_sistema' %}"><i class="fas fa-sliders-h left"></i> Configurações do Sistema</a></li>
@@ -94,6 +94,9 @@
         <li><a href="{% url 'core:ia_workflow_list' %}"><i class="fas fa-project-diagram left"></i> Workflow IA</a></li>
         <li><a href="{% url 'core:auditoria_log' %}"><i class="fas fa-clipboard-list left"></i> Log de Auditoria</a></li>
         <li><a href="{% url 'core:pagina_dados_teste' %}"><i class="fas fa-database left"></i> Dados de Teste</a></li>
+        {% endif %}
+        {% if user.is_staff %}{# staff: Django admin conforme as permissões concedidas #}
+        {% if not user.is_superuser %}<li><div class="divider"></div></li>{% endif %}
         <li><a href="/admin/"><i class="fas fa-tools left"></i> Django Admin</a></li>
         {% endif %}
         {% if user.is_authenticated %}
@@ -192,7 +195,7 @@
                 <li>
                     <a class="dropdown-trigger" href="#!" data-target="dd-user">
                         <i class="fas fa-user-circle"></i> {{ user.first_name|default:user.username }}
-                        {% if user.is_staff or user.is_superuser %}<span id="ia-alerta-badge" class="badge-ia-alerta" style="display:none;background:#e53935;color:#fff;border-radius:10px;font-size:.65rem;padding:1px 5px;margin-left:3px;vertical-align:middle;"></span>{% endif %}
+                        {% if user.is_superuser %}<span id="ia-alerta-badge" class="badge-ia-alerta" style="display:none;background:#e53935;color:#fff;border-radius:10px;font-size:.65rem;padding:1px 5px;margin-left:3px;vertical-align:middle;"></span>{% endif %}
                         <i class="material-icons right">arrow_drop_down</i>
                     </a>
                 </li>
@@ -271,7 +274,7 @@
         <li><a href="{% url 'accounts:perfil' %}"><i class="fas fa-user"></i> Meu Perfil</a></li>
         <li><a href="{% url 'accounts:alterar_senha' %}"><i class="fas fa-key"></i> Alterar Senha</a></li>
         <li><a href="#!" id="dark-mode-toggle" title="Alternar modo escuro"><i class="dm-icon fas fa-moon" id="dm-icon"></i> Modo Escuro</a></li>
-        {% if user.is_staff or user.is_superuser %}
+        {% if user.is_superuser %}{# D30: administração global só do superusuário #}
         <li class="divider" tabindex="-1"></li>
         <li><span class="dropdown-header-item"><i class="fas fa-cog"></i> Administração</span></li>
         <li><a href="{% url 'core:configuracoes_sistema' %}"><i class="fas fa-sliders-h"></i> Configurações do Sistema</a></li>
@@ -281,6 +284,9 @@
         <li><a href="{% url 'core:ia_workflow_list' %}"><i class="fas fa-project-diagram"></i> Workflow IA</a></li>
         <li><a href="{% url 'core:auditoria_log' %}"><i class="fas fa-clipboard-list"></i> Log de Auditoria</a></li>
         <li><a href="{% url 'core:pagina_dados_teste' %}"><i class="fas fa-database"></i> Dados de Teste</a></li>
+        {% endif %}
+        {% if user.is_staff %}{# staff: Django admin conforme as permissões concedidas #}
+        {% if not user.is_superuser %}<li class="divider" tabindex="-1"></li>{% endif %}
         <li><a href="/admin/"><i class="fas fa-tools"></i> Django Admin</a></li>
         {% endif %}
         <li class="divider" tabindex="-1"></li>
@@ -801,7 +807,7 @@
 
     {% block extra_js %}{% endblock %}
 
-    {% if user.is_staff or user.is_superuser %}
+    {% if user.is_superuser %}
     <script>
     (function() {
         var badge = document.getElementById('ia-alerta-badge');
@@ -877,6 +883,7 @@
     </div>
     {% if user.is_authenticated %}{{ nav_atalhos|json_script:"busca-atalhos" }}{% endif %}
     <script src="{% static 'js/busca-atalhos.js' %}"></script>
+    {% include 'includes/sair_limpa_navegacao.html' %}
     <script>
     (function() {
         var overlay   = document.getElementById('busca-global-overlay');
@@ -945,12 +952,8 @@
                 registrarRecente({url: a.getAttribute('href'), titulo: a.textContent.trim(), tipo: 'tela'});
             });
         });
-        // Sair limpa favoritos e recentes deste navegador.
-        document.querySelectorAll('a[href="{% url "accounts:logout" %}"]').forEach(function(a) {
-            a.addEventListener('click', function() {
-                try { localStorage.removeItem(K_FAV); localStorage.removeItem(K_REC); } catch (e) {}
-            });
-        });
+        // D31: sair (link ou formulário) limpa favoritos e recentes deste
+        // navegador — regra em static/js/sair-limpa-navegacao.js.
 
         document.addEventListener('keydown', function(e) {
             // D29: Ctrl+K / Cmd+K e '/' abrem (ou focam) a busca, nunca com o

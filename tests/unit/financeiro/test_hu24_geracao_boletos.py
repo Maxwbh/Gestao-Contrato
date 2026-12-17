@@ -94,7 +94,7 @@ def base(db):
 
 @pytest.fixture
 def staff_cli(db):
-    u = User.objects.create_user('hu24staff', password='x', is_staff=True)
+    u = User.objects.create_user('hu24staff', password='x', is_staff=True, is_superuser=True)
     c = Client()
     c.force_login(u)
     return u, c

@@ -306,7 +306,7 @@ class TestCheckoutConciliacaoWebhook:
 class TestViewLinkPagamento:
     def _login(self, client):
         from django.contrib.auth import get_user_model
-        u = get_user_model().objects.create_user(username='op', password='x', is_staff=True)
+        u = get_user_model().objects.create_user(username='op', password='x', is_staff=True, is_superuser=True)
         client.force_login(u)
         return u
 

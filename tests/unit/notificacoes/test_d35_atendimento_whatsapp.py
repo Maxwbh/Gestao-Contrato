@@ -441,7 +441,7 @@ class TestConcessaoAuditada(TestCase):
         from core.models import LogAuditoria
         imob = ImobiliariaFactory()
         alvo = UserFactory()
-        staff = UserFactory(is_staff=True)
+        staff = UserFactory(is_staff=True, is_superuser=True)
         self.client.force_login(staff)
         r = self.client.post(reverse('core:criar_acesso'), {
             'usuario': alvo.pk, 'contabilidade': imob.contabilidade.pk,

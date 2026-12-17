@@ -64,7 +64,7 @@ def _mes_seguinte(d):
 
 @pytest.fixture
 def staff(db):
-    u = User.objects.create_user('comp_staff', password='x', is_staff=True)
+    u = User.objects.create_user('comp_staff', password='x', is_staff=True, is_superuser=True)
     c = Client()
     c.force_login(u)
     return c
