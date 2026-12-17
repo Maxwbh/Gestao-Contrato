@@ -11,7 +11,7 @@ from django.contrib import messages
 from django.http import JsonResponse, HttpResponse, FileResponse
 from django.utils import timezone
 from django.db import transaction
-from django.db.models import Sum, Count, Q, Min, F, Exists, OuterRef
+from django.db.models import Sum, Count, Q, F, Exists, OuterRef
 from django.db.models.functions import TruncMonth
 from django.views.generic import TemplateView
 from django.views.decorators.http import require_POST, require_GET
@@ -496,7 +496,8 @@ class DashboardFinanceiroView(LoginRequiredMixin, TemplateView):
 @login_required
 def api_dashboard_dados(request):
     """API para retornar dados do dashboard em JSON (para gráficos)"""
-    hoje = timezone.now().date()
+    from .services.valor_atualizado import q_saldo_em_aberto, q_vencidas_em_aberto
+    hoje = timezone.localdate()  # D32: data local, a mesma das outras telas
 
     # Filtro por imobiliária
     imobiliaria_id = request.GET.get('imobiliaria') or ''
@@ -524,8 +525,8 @@ def api_dashboard_dados(request):
     # Dados para gráficos de pizza — 2 aggregates em vez de 7 queries
     p_counts = parcelas_qs.aggregate(
         pagas=Count('id', filter=Q(pago=True)),
-        pendentes=Count('id', filter=Q(pago=False, data_vencimento__gte=hoje)),
-        vencidas=Count('id', filter=Q(pago=False, data_vencimento__lt=hoje)),
+        pendentes=Count('id', filter=q_saldo_em_aberto() & Q(data_vencimento__gte=hoje)),
+        vencidas=Count('id', filter=q_vencidas_em_aberto(hoje)),
     )
     status_parcelas = {
         'labels': ['Pagas', 'Pendentes', 'Vencidas'],
@@ -574,9 +575,8 @@ def api_dashboard_dados(request):
     inad_por_mes = {
         row['mes']: row
         for row in parcelas_qs.filter(
-            pago=False,
+            q_vencidas_em_aberto(hoje),
             data_vencimento__gte=inicio_12m,
-            data_vencimento__lt=hoje,
         ).annotate(mes=TruncMonth('data_vencimento')).values('mes').annotate(
             total=Sum('valor_atual'),
             quantidade=Count('id'),
@@ -598,7 +598,7 @@ def api_dashboard_dados(request):
     venc_por_mes = {
         row['mes']: row
         for row in parcelas_qs.filter(
-            pago=False,
+            q_saldo_em_aberto(),
             data_vencimento__gte=inicio_3m,
             data_vencimento__lte=fim_3m,
         ).annotate(mes=TruncMonth('data_vencimento')).values('mes').annotate(
@@ -618,7 +618,7 @@ def api_dashboard_dados(request):
         })
 
     # G-02: Inadimplência por faixa de atraso — 1 aggregate em vez de 4 queries
-    faixas_agg = parcelas_qs.filter(pago=False, data_vencimento__lt=hoje).aggregate(
+    faixas_agg = parcelas_qs.filter(q_vencidas_em_aberto(hoje)).aggregate(
         f30=Count('id', filter=Q(data_vencimento__gte=hoje - timedelta(days=30))),
         f60=Count('id', filter=Q(
             data_vencimento__gte=hoje - timedelta(days=60),
@@ -1611,31 +1611,18 @@ def dashboard_imobiliaria(request, imobiliaria_id):
         valor_pendente=Sum('valor', filter=Q(paga=False)),
     )
 
-    # Top 10 compradores com mais atraso — consulta única com annotate (evita N+1)
-    contratos_em_atraso = contratos.filter(status=StatusContrato.ATIVO).annotate(
-        qtd_parcelas_atraso=Count(
-            'parcelas',
-            filter=Q(parcelas__pago=False, parcelas__data_vencimento__lt=hoje)
-        ),
-        valor_atraso=Sum(
-            'parcelas__valor_atual',
-            filter=Q(parcelas__pago=False, parcelas__data_vencimento__lt=hoje)
-        ),
-        primeiro_vencimento_atraso=Min(
-            'parcelas__data_vencimento',
-            filter=Q(parcelas__pago=False, parcelas__data_vencimento__lt=hoje)
-        ),
-    ).filter(qtd_parcelas_atraso__gt=0).order_by('-valor_atraso').select_related('comprador')[:10]
-
+    # Top 10 compradores com mais atraso — D32: mesma seleção e mesmo cálculo
+    # do painel (total atualizado das vencidas, na data local de hoje).
+    from .services.valor_atualizado import contratos_com_maior_atraso
     compradores_atraso = [
         {
-            'comprador': c.comprador,
-            'contrato': c,
-            'qtd_parcelas': c.qtd_parcelas_atraso,
-            'valor_atraso': c.valor_atraso or Decimal('0.00'),
-            'dias_atraso': (hoje - c.primeiro_vencimento_atraso).days,
+            'comprador': item['contrato'].comprador,
+            'contrato': item['contrato'],
+            'qtd_parcelas': item['parcelas_atraso'],
+            'valor_atraso': item['valor_atraso'],
+            'dias_atraso': item['dias_atraso'],
         }
-        for c in contratos_em_atraso
+        for item in contratos_com_maior_atraso(parcelas_imob, timezone.localdate(), limite=10)
     ]
 
     context = {
@@ -3933,7 +3920,7 @@ def _titulos_competencia(imobs, imobiliaria_id, mes, ano, hoje):
     from datetime import date
     from django.db.models import Q
     from contratos.models import StatusContrato
-    from .models import Parcela, StatusBoleto
+    from .models import Parcela
 
     try:
         ultimo_dia = date(ano, mes, calendar.monthrange(ano, mes)[1])
@@ -3945,9 +3932,9 @@ def _titulos_competencia(imobs, imobiliaria_id, mes, ano, hoje):
         contrato__imobiliaria__in=imobs,
         data_vencimento__year=ano, data_vencimento__month=mes,
     ).exclude(
-        status_boleto=StatusBoleto.CANCELADO,
-    ).exclude(
-        # Contrato cancelado: o que ficou em aberto deixou de ser cobrável.
+        # D32: boleto cancelado não tira a parcela da competência (a parcela
+        # segue devida). Contrato cancelado: o que ficou em aberto deixou de
+        # ser cobrável.
         Q(contrato__status=StatusContrato.CANCELADO) & Q(pago=False),
     )
     if imobiliaria_id:
@@ -3959,7 +3946,8 @@ def _conciliacao_competencia(imobs, imobiliaria_id, mes, ano, hoje):
     """
     HU-26, RN-02: liquidação da competência (mês de vencimento).
 
-    Títulos com vencimento no mês, exceto cancelados. Liquidado = pago até a
+    Títulos com vencimento no mês, exceto os em aberto de contrato cancelado
+    (D32: boleto cancelado não tira a parcela). Liquidado = pago até a
     data de corte (último dia do mês ou hoje, o que vier primeiro), o que
     inclui antecipações; um estorno desfaz a baixa e devolve o título ao
     aberto. Liquidado e aberto usam a mesma base de valor (valor_atual), então
@@ -4425,7 +4413,7 @@ def _indicadores_conciliacao(s, qs_base):
             'titulo': 'Títulos da competência', 'valor': moeda(total), 'tom': '',
             'detalhe': _qtd_txt(comp['total_qtd'], 'título', 'títulos'),
             'corte': f'Vencimento de {periodo_txt}',
-            'formula': f'Soma dos títulos com vencimento de {periodo_txt}, exceto cancelados '
+            'formula': f'Soma dos títulos com vencimento de {periodo_txt}, exceto os em aberto de contrato cancelado '
                        f'= {moeda(total)}',
             'link': _lista('competencia'),
         },
@@ -5177,9 +5165,16 @@ def pagar_parcela_ajax(request, hid):
             parcela.data_pagamento_boleto = timezone.now()
             parcela.valor_pago_boleto = valor_pago
 
+        # D33: parcela paga invalida o link público na hora.
+        from .services.boleto_publico import invalidar_link
+        invalidar_link(parcela)
+
         # Parcela + histórico + quitação na mesma transação (como no formulário).
         with transaction.atomic():
             parcela.save()
+            # Cobrança registrada (Boleto-API): mesma transição para LIQUIDADA
+            # da baixa manual pelo formulário (Parcela.registrar_pagamento).
+            parcela.liquidar_cobranca_manual(valor_pago)
 
             # Registrar historico
             HistoricoPagamento.objects.create(
@@ -10463,6 +10458,21 @@ def _telefone_para_envio(request, parcela):
     return telefone
 
 
+def _valor_para_envio(parcela):
+    """
+    D32: valor da parcela nas mensagens de boleto (WhatsApp/SMS).
+
+    Parcela vencida e em aberto (vencimento antes de hoje, data local) vai com
+    o total atualizado (principal + multa + juros) — o mesmo da 2ª via e do
+    link público. Parcela a vencer vai com o valor nominal.
+    """
+    hoje = timezone.localdate()
+    if not parcela.pago and parcela.data_vencimento and parcela.data_vencimento < hoje:
+        from .services.valor_atualizado import valor_atualizado_parcela
+        return valor_atualizado_parcela(parcela, hoje).total
+    return parcela.valor_atual
+
+
 def _link_publico_boleto(parcela):
     """Link público completo do boleto (SITE_URL + token), '' se indisponível.
 
@@ -10568,7 +10578,7 @@ def enviar_boleto_whatsapp(request, hid):
         return JsonResponse({'sucesso': False, 'erro': 'Telefone não informado e comprador sem telefone cadastrado'}, status=400)
 
     vencimento = parcela.data_vencimento.strftime('%d/%m/%Y') if parcela.data_vencimento else '—'
-    valor = f"R$ {parcela.valor_atual:,.2f}".replace(',', 'X').replace('.', ',').replace('X', '.')
+    valor = f"R$ {_valor_para_envio(parcela):,.2f}".replace(',', 'X').replace('.', ',').replace('X', '.')
     nome = getattr(parcela.contrato.comprador, 'nome', 'Cliente')
     imob = parcela.contrato.imovel.imobiliaria.nome
     link = _link_publico_boleto(parcela)
@@ -10640,7 +10650,7 @@ def enviar_boleto_sms(request, hid):
     # SMS curto com link público (a linha digitável de 47 dígitos não cabe
     # em 160 chars com contexto — o link abre a página com PIX, linha e PDF)
     vencimento = parcela.data_vencimento.strftime('%d/%m/%Y') if parcela.data_vencimento else '—'
-    valor = f"R${parcela.valor_atual:.2f}"
+    valor = f"R${_valor_para_envio(parcela):.2f}"
     imob = parcela.contrato.imovel.imobiliaria.nome
     link = _link_publico_boleto(parcela)
     if link:
@@ -10857,6 +10867,7 @@ def simulador_antecipacao(request, contrato_id):
                 itens = preview['itens']
                 data_pagamento = timezone.now().date()
                 obs = f'Antecipação com {desconto_perc}% de desconto'
+                from .services.boleto_publico import invalidar_link
                 with transaction.atomic():
                     historicos = []
                     for item in itens:
@@ -10869,6 +10880,8 @@ def simulador_antecipacao(request, contrato_id):
                             p.status_boleto = StatusBoleto.PAGO
                             p.data_pagamento_boleto = timezone.now()
                             p.valor_pago_boleto = item['valor_antecipado']
+                        # D33: parcela paga invalida o link público na hora.
+                        invalidar_link(p)
                         historicos.append(HistoricoPagamento(
                             parcela=p,
                             data_pagamento=data_pagamento,
@@ -10884,7 +10897,8 @@ def simulador_antecipacao(request, contrato_id):
                     Parcela.objects.bulk_update(
                         [item['parcela'] for item in itens],
                         ['pago', 'data_pagamento', 'valor_pago', 'valor_desconto',
-                         'status_boleto', 'data_pagamento_boleto', 'valor_pago_boleto'],
+                         'status_boleto', 'data_pagamento_boleto', 'valor_pago_boleto',
+                         'token_publico'],
                     )
                     HistoricoPagamento.objects.bulk_create(historicos)
                     # HU-09: antecipação que zera o saldo quita o contrato

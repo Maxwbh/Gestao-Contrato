@@ -719,20 +719,7 @@ class Parcela(TimeStampedModel):
         invalidar_link(self)
         self.save()
 
-        # Cobrança registrada (Boleto-API): a baixa manual também transiciona o
-        # status normalizado — sem isso a parcela paga ficaria 'Registrada' para
-        # sempre no painel de conciliação. Os fluxos do banco (webhook/polling)
-        # transicionam ANTES de registrar o pagamento, então este bloco só age
-        # na baixa manual; respeita a máquina de estados (transição ilegal,
-        # ex. AGUARDANDO_CIP→LIQUIDADA, não é forçada).
-        if (self.status_cobranca
-                and self.status_cobranca != StatusCobranca.LIQUIDADA
-                and self.transicionar_cobranca(StatusCobranca.LIQUIDADA)):
-            EventoCobrancaApi.objects.create(
-                cobranca_id=self.cobranca_id or '', event='conciliacao.manual',
-                status_cobranca='liquidado', parcela=self, valor=valor_pago,
-                status='baixado', payload_raw='',
-            )
+        self.liquidar_cobranca_manual(valor_pago)
 
         # Quitação automática: paga a última parcela em aberto, o contrato passa
         # a QUITADO. Sem isso a listagem mostrava "100% pago" com status Ativo.
@@ -743,6 +730,25 @@ class Parcela(TimeStampedModel):
             _log.getLogger(__name__).exception(
                 'Falha ao sincronizar quitação do contrato %s', self.contrato_id)
 
+    def liquidar_cobranca_manual(self, valor_pago):
+        """
+        Cobrança registrada (Boleto-API): a baixa manual também transiciona o
+        status normalizado — sem isso a parcela paga ficaria 'Registrada' para
+        sempre no painel de conciliação. Os fluxos do banco (webhook/polling)
+        transicionam ANTES de registrar o pagamento, então isto só age na baixa
+        manual; respeita a máquina de estados (transição ilegal, ex.
+        AGUARDANDO_CIP→LIQUIDADA, não é forçada). Chamar depois de salvar a
+        parcela paga.
+        """
+        if (self.status_cobranca
+                and self.status_cobranca != StatusCobranca.LIQUIDADA
+                and self.transicionar_cobranca(StatusCobranca.LIQUIDADA)):
+            EventoCobrancaApi.objects.create(
+                cobranca_id=self.cobranca_id or '', event='conciliacao.manual',
+                status_cobranca='liquidado', parcela=self, valor=valor_pago,
+                status='baixado', payload_raw='',
+            )
+
     def cancelar_pagamento(self):
         """Cancela o pagamento da parcela"""
         self.pago = False
@@ -750,6 +756,8 @@ class Parcela(TimeStampedModel):
         self.valor_pago = None
         self.valor_juros = Decimal('0.00')
         self.valor_multa = Decimal('0.00')
+        # O desconto é da baixa desfeita: não pode reduzir a próxima cobrança.
+        self.valor_desconto = Decimal('0.00')
         self.save()
 
         # Reverte a quitação: com parcela em aberto o contrato volta a ATIVO.

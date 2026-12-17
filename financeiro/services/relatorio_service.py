@@ -161,7 +161,7 @@ class RelatorioService:
             dias_atraso = (hoje - parcela.data_vencimento).days if hoje > parcela.data_vencimento else 0
             # Desconto não entra no saldo em aberto: `valor_desconto` só é
             # gravado na baixa; numa parcela não paga é resíduo de pagamento
-            # estornado (`cancelar_pagamento` não o zera).
+            # estornado em dados anteriores ao `cancelar_pagamento` zerá-lo.
             valor_total = va.total
 
             item = ItemRelatorioPrestacao(
