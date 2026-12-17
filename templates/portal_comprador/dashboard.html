@@ -17,7 +17,8 @@
 <div class="alert-banner danger" role="alert">
     <i class="fas fa-exclamation-circle" style="margin-top:2px;" aria-hidden="true"></i>
     <div>
-        <strong>{{ stats_parcelas.vencidas }} parcela{{ stats_parcelas.vencidas|pluralize:" atrasada,s atrasadas" }}</strong><br>
+        <strong>{{ stats_parcelas.vencidas }} parcela{{ stats_parcelas.vencidas|pluralize:" atrasada,s atrasadas" }}</strong>
+        {% if vencido_atualizado.quantidade %}<span id="portal-vencido-total"> · {{ vencido_atualizado.total|moeda }} para pagar hoje</span>{% endif %}<br>
         <small>Regularize para evitar mais juros e multa.
             <a href="{% url 'portal_comprador:meus_boletos' %}?status=vencidos" style="color:inherit;text-decoration:underline;">Ver parcelas em atraso</a></small>
     </div>

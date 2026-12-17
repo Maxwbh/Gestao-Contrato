@@ -90,7 +90,7 @@
     <div class="col-12 col-md-6">
       <div class="card border-0 bg-dark text-white text-center py-2">
         <div class="fs-5 fw-bold" id="tot-total">{{ tot.valor_total|moeda }}</div>
-        <small>Total com juros e multa até hoje: {{ tot.valor_juros|moeda }} de juros, {{ tot.valor_multa|moeda }} de multa, {{ tot.valor_desconto|moeda }} de desconto</small>
+        <small>Total atualizado em {{ relatorio.data_referencia|date:"d/m/Y" }}: {{ tot.valor_principal|moeda }} de principal, {{ tot.valor_multa|moeda }} de multa, {{ tot.valor_juros|moeda }} de juros</small>
       </div>
     </div>
     <div class="col-6 col-md-3">
@@ -107,7 +107,8 @@
     </div>
   </div>
   <p class="small text-muted mb-3">Como é calculado: valor da parcela = valor atual sem encargos (é o que o painel financeiro soma).
-    Total = valor atual + juros + multa − desconto, calculados até hoje e arredondados em centavos.
+    Total = principal em aberto + multa + juros, calculados para {{ relatorio.data_referencia|date:"d/m/Y" }} e arredondados em centavos por parcela (o mesmo cálculo do painel, do portal e da 2ª via).
+    Entram as parcelas não pagas de contratos não cancelados, com ou sem boleto (cancelado ou ainda não emitido); cada parcela conta uma vez.
     Vencidas e a vencer usam o total com encargos.</p>
   {% endwith %}
 

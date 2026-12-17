@@ -255,7 +255,7 @@
                                     <th>Imovel</th>
                                     <th class="text-center">Parcelas em Atraso</th>
                                     <th class="text-center">Dias em Atraso</th>
-                                    <th class="text-end">Valor em Atraso</th>
+                                    <th class="text-end">Total atualizado em {{ vencido_atualizado.data_referencia|date:"d/m/Y" }}</th>
                                     <th class="text-center">Acoes</th>
                                 </tr>
                             </thead>
@@ -278,7 +278,13 @@
                                         </span>
                                     </td>
                                     <td class="text-end text-danger fw-bold">
+                                        {# D32: total atualizado (principal + multa + juros), igual aos cards e à lista. #}
                                         {{ item.valor_atraso|moeda }}
+                                        {% with c=item.composicao %}
+                                        <div class="atraso-composicao small text-muted fw-normal">
+                                            Principal {{ c.principal|moeda }} · Multa {{ c.multa|moeda }} · Juros {{ c.juros|moeda }}
+                                        </div>
+                                        {% endwith %}
                                     </td>
                                     <td class="text-center">
                                         <a href="{% url 'contratos:detalhe' item.contrato.pk|hashid %}"

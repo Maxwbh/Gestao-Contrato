@@ -872,20 +872,28 @@ class Parcela(TimeStampedModel):
                 digitos = digitos[:-1]                     # Sicoob: sequencial(7) + DV
         return digitos.lstrip('0') or '0'
 
-    def calcular_valores_hoje(self):
+    def calcular_valores_hoje(self, data_referencia=None):
         """
         Calcula os valores de multa, juros e desconto para pagamento hoje.
+
+        D32: usado para exibir valor (tela do boleto e link público). Multa e
+        juros vêm do cálculo compartilhado (`services.valor_atualizado`, em
+        centavos por componente) na data local de hoje — o mesmo valor do
+        painel, do portal, da 2ª via e do WhatsApp. Para parcela vencida,
+        `valor_total_hoje` é o total atualizado; o desconto só existe antes do
+        vencimento.
 
         Returns:
             dict: Dicionário com valores calculados e configurações
         """
-        from datetime import date
+        from .services.valor_atualizado import valor_atualizado_parcela
 
-        hoje = date.today()
+        hoje = data_referencia or timezone.localdate()
         config = self.contrato.get_config_boleto()
 
-        # Calcular juros e multa para hoje
-        juros_hoje, multa_hoje = self.calcular_juros_multa(data_referencia=hoje)
+        # Calcular juros e multa para hoje (zero para parcela paga)
+        va = valor_atualizado_parcela(self, hoje)
+        juros_hoje, multa_hoje = va.juros, va.multa
 
         # Calcular desconto (se aplicável - antes do vencimento)
         desconto_hoje = Decimal('0.00')
