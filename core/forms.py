@@ -477,8 +477,8 @@ class ImovelForm(forms.ModelForm):
         model = Imovel
         fields = [
             'imobiliaria', 'tipo', 'identificacao', 'loteamento',
-            # D36: quadra, lote e complemento (desmembramento)
-            'quadra', 'lote',
+            # D36: quadra, lote e complemento do lote (desmembramento)
+            'quadra', 'lote', 'complemento_lote',
             # Endereço estruturado
             'cep', 'logradouro', 'numero', 'complemento', 'bairro', 'cidade', 'estado',
             # Georreferenciamento
@@ -552,11 +552,12 @@ class ImovelForm(forms.ModelForm):
                 Column(Field('identificacao', wrapper_class='mb-2 campo-obrigatorio'), css_class='col-md-6'),
                 Column(Field('loteamento', wrapper_class='mb-2'), css_class='col-md-6'),
             ),
-            # D36: quadra, lote e complemento como campos próprios.
+            # D36: quadra, lote e complemento do lote como campos próprios
+            # (o complemento do endereço fica no card de endereço).
             Row(
                 Column(Field('quadra', wrapper_class='mb-2'), css_class='col-6 col-md-3'),
                 Column(Field('lote', wrapper_class='mb-2'), css_class='col-6 col-md-3'),
-                Column(Field('complemento', wrapper_class='mb-2'), css_class='col-md-6'),
+                Column(Field('complemento_lote', wrapper_class='mb-2'), css_class='col-md-6'),
             ),
             HTML('</div></div>'),
 
@@ -571,8 +572,9 @@ class ImovelForm(forms.ModelForm):
             '''),
             Row(
                 Column(Field('cep', wrapper_class='mb-2'), css_class='col-md-2'),
-                Column(Field('logradouro', wrapper_class='mb-2'), css_class='col-md-8'),
+                Column(Field('logradouro', wrapper_class='mb-2'), css_class='col-md-6'),
                 Column(Field('numero', wrapper_class='mb-2'), css_class='col-md-2'),
+                Column(Field('complemento', wrapper_class='mb-2'), css_class='col-md-2'),
             ),
             Row(
                 Column(Field('bairro', wrapper_class='mb-2'), css_class='col-md-4'),
@@ -710,8 +712,9 @@ class ImovelForm(forms.ModelForm):
         Duplicado = outro imóvel ativo da mesma imobiliária, com o mesmo
         loteamento (sem diferenciar maiúsculas/espaços), a mesma quadra e o
         mesmo lote (sem diferenciar maiúsculas nem zeros à esquerda: '09' = '9')
-        e o mesmo complemento. Desmembramento: o mesmo lote com complemento
-        diferente ("parte A", "parte B") é permitido. Só vale quando quadra e
+        e o mesmo complemento do lote. Desmembramento: o mesmo lote com
+        complemento do lote diferente ("A", "B", "parte A") é permitido. O
+        complemento do endereço (casa, apartamento) não conta. Só vale quando quadra e
         lote estão preenchidos; validação no formulário (não no banco) porque
         os dados antigos podem já ter repetições.
         """
@@ -724,19 +727,20 @@ class ImovelForm(forms.ModelForm):
             return dados
         loteamento = ' '.join((dados.get('loteamento') or '').split())
         chave = (normalizar_codigo(quadra), normalizar_codigo(lote),
-                 normalizar_complemento(dados.get('complemento')))
+                 normalizar_complemento(dados.get('complemento_lote')))
         candidatos = (Imovel.objects.filter(imobiliaria=imobiliaria, ativo=True,
                                             loteamento__iexact=loteamento)
                       .exclude(quadra='').exclude(lote=''))
         if self.instance.pk:
             candidatos = candidatos.exclude(pk=self.instance.pk)
-        for outro in candidatos.only('pk', 'identificacao', 'quadra', 'lote', 'complemento'):
+        for outro in candidatos.only('pk', 'identificacao', 'quadra', 'lote', 'complemento_lote'):
             if (normalizar_codigo(outro.quadra), normalizar_codigo(outro.lote),
-                    normalizar_complemento(outro.complemento)) == chave:
+                    normalizar_complemento(outro.complemento_lote)) == chave:
                 self.add_error('lote', (
-                    f'Já existe um imóvel com quadra {outro.quadra} e lote {outro.lote} '
-                    f'neste loteamento ({outro.identificacao}). Se for desmembramento, '
-                    'informe um complemento diferente (ex.: parte A, parte B).'
+                    f'Já existe um imóvel com quadra {outro.quadra} e lote '
+                    f'{outro.lote_com_complemento} neste loteamento ({outro.identificacao}). '
+                    'Se for desmembramento, informe um complemento do lote diferente '
+                    '(ex.: A, B).'
                 ))
                 break
         return dados
@@ -842,10 +846,16 @@ class ImovelFiltroForm(forms.Form):
                 | Q(quadra='', identificacao__iregex=self._regex_codigo(
                     ('quadra', 'qd', 'q'), dados['quadra'])))
         if dados.get('lote'):
-            queryset = queryset.filter(
+            cond_lote = (
                 Q(lote__iregex=self._regex_campo(dados['lote']))
                 | Q(lote='', identificacao__iregex=self._regex_codigo(
                     ('lote', 'lt', 'l'), dados['lote'])))
+            # D36 (rev. 2): "12-A" também acha o lote 12 com complemento do lote "A".
+            base, _, sufixo = dados['lote'].partition('-')
+            if sufixo:
+                cond_lote |= Q(lote__iregex=self._regex_campo(base),
+                               complemento_lote__iexact=sufixo)
+            queryset = queryset.filter(cond_lote)
         if dados.get('quadra_lote') == 'revisar':
             queryset = queryset.filter(Imovel.q_quadra_lote_a_revisar())
         if dados.get('area_min') is not None:
