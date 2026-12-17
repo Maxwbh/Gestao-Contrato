@@ -31,6 +31,8 @@ urlpatterns = [
     path('api/tasks/processar-bounces/', tasks.task_processar_bounces, name='task_processar_bounces'),
     path('api/tasks/limpar-sessoes/', tasks.task_limpar_sessoes, name='task_limpar_sessoes'),
     path('api/tasks/limpar-sessoes-whatsapp/', tasks.task_limpar_sessoes_whatsapp, name='task_limpar_sessoes_whatsapp'),
+    path('api/tasks/encerrar-atendimentos-whatsapp/', tasks.task_encerrar_atendimentos_whatsapp,
+         name='task_encerrar_atendimentos_whatsapp'),
     path('api/tasks/testar-notificacoes/', tasks.task_testar_notificacoes, name='task_testar_notificacoes'),
     path('api/tasks/atualizar-bloqueio-credito/', tasks.task_atualizar_bloqueio_credito, name='task_atualizar_bloqueio_credito'),
 

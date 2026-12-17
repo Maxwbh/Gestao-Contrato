@@ -1714,12 +1714,51 @@ def task_limpar_sessoes_whatsapp(request):
     try:
         call_command('limpar_sessoes_whatsapp', '--minutos', '30')
         result.add_message('Sessões WhatsApp inativas removidas.')
-        result.finish()
+        # D35: aproveita o agendamento para encerrar atendimentos inativos.
+        inativos = encerrar_atendimentos_whatsapp_inativos_sync()
+        for msg in inativos.messages:
+            result.add_message(msg)
+        for err in inativos.errors:
+            result.add_error(err)
+        result.finish(success=inativos.success)
     except Exception as e:
         result.add_error(str(e))
         result.finish(success=False)
         logger.exception('[task_limpar_sessoes_whatsapp] %s', e)
 
+    status_code = 200 if result.success else 500
+    return JsonResponse(result.to_dict(), status=status_code)
+
+
+def encerrar_atendimentos_whatsapp_inativos_sync():
+    """
+    D35 (HU-19): encerra atendimentos humanos do WhatsApp sem atividade dentro
+    do prazo ``WHATSAPP_ATENDIMENTO_INATIVIDADE_HORAS`` (padrão 24 h) e devolve
+    o robô ao atendimento automático.
+    """
+    from notificacoes.atendimento_whatsapp import encerrar_inativos, prazo_inatividade
+
+    result = TaskResult('encerrar_atendimentos_whatsapp')
+    try:
+        total = encerrar_inativos()
+        result.items_processed = total
+        horas = int(prazo_inatividade().total_seconds() // 3600)
+        result.add_message(
+            f'{total} atendimento(s) WhatsApp encerrado(s) por inatividade (prazo {horas} h).')
+        result.finish()
+    except Exception as e:
+        result.add_error(str(e))
+        result.finish(success=False)
+        logger.exception('[encerrar_atendimentos_whatsapp] %s', e)
+    return result
+
+
+@require_http_methods(["POST"])
+@task_api_rate_limit
+@task_auth_required
+def task_encerrar_atendimentos_whatsapp(request):
+    """Endpoint do encerramento por inatividade dos atendimentos WhatsApp (D35)."""
+    result = encerrar_atendimentos_whatsapp_inativos_sync()
     status_code = 200 if result.success else 500
     return JsonResponse(result.to_dict(), status=status_code)
 

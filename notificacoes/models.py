@@ -829,6 +829,191 @@ class SessaoConversaWhatsApp(TimeStampedModel):
 
 
 # =============================================================================
+# D35 (HU-19) — Atendimento humano no WhatsApp
+# =============================================================================
+
+class SituacaoAtendimento(models.TextChoices):
+    """
+    Situações do contato com a imobiliária. ``AUTOMATICO`` é a situação de
+    quem não tem atendimento aberto (o robô responde); as transições válidas
+    estão em ``notificacoes.atendimento_whatsapp.TRANSICOES``.
+    """
+    AUTOMATICO = 'AUTOMATICO', 'Atendimento automático'
+    AGUARDANDO = 'AGUARDANDO', 'Aguardando atendente'
+    EM_ATENDIMENTO = 'EM_ATENDIMENTO', 'Em atendimento'
+    ENCERRADO = 'ENCERRADO', 'Encerrado'
+
+
+SITUACOES_ABERTAS = (SituacaoAtendimento.AGUARDANDO, SituacaoAtendimento.EM_ATENDIMENTO)
+
+
+class AtendimentoWhatsAppQuerySet(models.QuerySet):
+    def abertos(self):
+        return self.filter(situacao__in=SITUACOES_ABERTAS)
+
+
+class AtendimentoWhatsApp(TimeStampedModel):
+    """
+    D35 (HU-19): pedido de atendimento humano feito pelo comprador no WhatsApp.
+
+    A chave do atendimento é imobiliária + canal (configuração de WhatsApp que
+    recebeu a mensagem) + telefone do comprador: enquanto houver um atendimento
+    aberto (aguardando atendente ou em atendimento) para essa chave, o robô não
+    responde àquele contato e as mensagens ficam registradas para o atendente.
+    Só um atendimento aberto por chave (restrição no banco).
+    """
+
+    MOTIVO_MANUAL = 'MANUAL'
+    MOTIVO_INATIVIDADE = 'INATIVIDADE'
+    MOTIVOS_ENCERRAMENTO = [
+        (MOTIVO_MANUAL, 'Encerrado pelo atendente'),
+        (MOTIVO_INATIVIDADE, 'Encerrado por inatividade'),
+    ]
+
+    imobiliaria = models.ForeignKey(
+        'core.Imobiliaria', on_delete=models.PROTECT,
+        related_name='atendimentos_whatsapp', verbose_name='Imobiliária',
+    )
+    configuracao = models.ForeignKey(
+        'notificacoes.ConfiguracaoWhatsApp', on_delete=models.SET_NULL,
+        null=True, blank=True, related_name='atendimentos',
+        verbose_name='Canal (configuração de WhatsApp)',
+    )
+    numero_whatsapp = models.CharField(
+        max_length=30, db_index=True, verbose_name='Número WhatsApp',
+    )
+    comprador = models.ForeignKey(
+        'core.Comprador', on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='atendimentos_whatsapp', verbose_name='Comprador',
+    )
+    contrato = models.ForeignKey(
+        'contratos.Contrato', on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='atendimentos_whatsapp', verbose_name='Contrato',
+    )
+    situacao = models.CharField(
+        max_length=20, choices=SituacaoAtendimento.choices,
+        default=SituacaoAtendimento.AGUARDANDO, db_index=True, verbose_name='Situação',
+    )
+    responsavel = models.ForeignKey(
+        'auth.User', on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='atendimentos_whatsapp', verbose_name='Responsável',
+    )
+    solicitado_em = models.DateTimeField(default=timezone.now, verbose_name='Solicitado em')
+    assumido_em = models.DateTimeField(null=True, blank=True, verbose_name='Assumido em')
+    encerrado_em = models.DateTimeField(null=True, blank=True, verbose_name='Encerrado em')
+    motivo_encerramento = models.CharField(
+        max_length=20, choices=MOTIVOS_ENCERRAMENTO, blank=True, default='',
+        verbose_name='Motivo do encerramento',
+    )
+    retomado_em = models.DateTimeField(
+        null=True, blank=True, verbose_name='Atendimento automático retomado em',
+    )
+    ultima_atividade_em = models.DateTimeField(
+        default=timezone.now, db_index=True, verbose_name='Última atividade',
+        help_text='Mensagem do comprador ou ação da equipe; base do encerramento por inatividade.',
+    )
+
+    objects = AtendimentoWhatsAppQuerySet.as_manager()
+
+    class Meta:
+        verbose_name = 'Atendimento WhatsApp'
+        verbose_name_plural = 'Atendimentos WhatsApp'
+        ordering = ['solicitado_em', 'id']
+        constraints = [
+            models.UniqueConstraint(
+                fields=['imobiliaria', 'configuracao', 'numero_whatsapp'],
+                condition=models.Q(situacao__in=['AGUARDANDO', 'EM_ATENDIMENTO']),
+                name='atendimento_wa_um_aberto_por_contato',
+            ),
+        ]
+
+    def __str__(self):
+        nome = self.comprador.nome if self.comprador_id else self.numero_whatsapp
+        return f'Atendimento {nome} — {self.get_situacao_display()}'
+
+    @property
+    def aberto(self):
+        return self.situacao in SITUACOES_ABERTAS
+
+    @property
+    def situacao_contato(self):
+        """Situação do contato: depois de retomado, volta ao automático."""
+        if self.situacao == SituacaoAtendimento.ENCERRADO and self.retomado_em:
+            return SituacaoAtendimento.AUTOMATICO
+        return self.situacao
+
+
+class EventoAtendimentoWhatsApp(models.Model):
+    """D35: histórico de cada atendimento (quem, quando, de/para, responsável)."""
+
+    SOLICITADO = 'SOLICITADO'
+    ASSUMIDO = 'ASSUMIDO'
+    TRANSFERIDO = 'TRANSFERIDO'
+    ENCERRADO_MANUAL = 'ENCERRADO_MANUAL'
+    ENCERRADO_INATIVIDADE = 'ENCERRADO_INATIVIDADE'
+    RETOMADO_AUTOMATICO = 'RETOMADO_AUTOMATICO'
+    TIPOS = [
+        (SOLICITADO, 'Atendimento solicitado pelo comprador'),
+        (ASSUMIDO, 'Atendimento assumido'),
+        (TRANSFERIDO, 'Atendimento transferido'),
+        (ENCERRADO_MANUAL, 'Encerrado pelo atendente'),
+        (ENCERRADO_INATIVIDADE, 'Encerrado por inatividade'),
+        (RETOMADO_AUTOMATICO, 'Atendimento automático retomado'),
+    ]
+
+    atendimento = models.ForeignKey(
+        AtendimentoWhatsApp, on_delete=models.CASCADE, related_name='eventos',
+        verbose_name='Atendimento',
+    )
+    tipo = models.CharField(max_length=30, choices=TIPOS, verbose_name='Evento')
+    de_situacao = models.CharField(
+        max_length=20, choices=SituacaoAtendimento.choices, verbose_name='De',
+    )
+    para_situacao = models.CharField(
+        max_length=20, choices=SituacaoAtendimento.choices, verbose_name='Para',
+    )
+    usuario = models.ForeignKey(
+        'auth.User', on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='+', verbose_name='Feito por',
+        help_text='Vazio: o próprio comprador ou o sistema.',
+    )
+    responsavel_anterior = models.ForeignKey(
+        'auth.User', on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='+', verbose_name='Responsável anterior',
+    )
+    responsavel = models.ForeignKey(
+        'auth.User', on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='+', verbose_name='Responsável',
+    )
+    criado_em = models.DateTimeField(default=timezone.now, verbose_name='Quando')
+
+    class Meta:
+        verbose_name = 'Evento de atendimento WhatsApp'
+        verbose_name_plural = 'Eventos de atendimento WhatsApp'
+        ordering = ['criado_em', 'id']
+
+    def __str__(self):
+        return f'{self.get_tipo_display()} ({self.criado_em:%d/%m/%Y %H:%M})'
+
+
+class MensagemAtendimentoWhatsApp(models.Model):
+    """D35: mensagem recebida do comprador enquanto o robô está pausado."""
+
+    atendimento = models.ForeignKey(
+        AtendimentoWhatsApp, on_delete=models.CASCADE, related_name='mensagens',
+        verbose_name='Atendimento',
+    )
+    tipo = models.CharField(max_length=10, default='text', verbose_name='Tipo')
+    texto = models.TextField(blank=True, default='', verbose_name='Texto')
+    recebida_em = models.DateTimeField(default=timezone.now, verbose_name='Recebida em')
+
+    class Meta:
+        verbose_name = 'Mensagem de atendimento WhatsApp'
+        verbose_name_plural = 'Mensagens de atendimento WhatsApp'
+        ordering = ['recebida_em', 'id']
+
+
+# =============================================================================
 # PROXY — Fila de Comprovantes Pendentes (C-11)
 # =============================================================================
 

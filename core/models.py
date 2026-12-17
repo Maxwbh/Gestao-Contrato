@@ -1621,6 +1621,12 @@ class AcessoUsuario(TimeStampedModel):
         verbose_name='Pode Excluir',
         help_text='Permite excluir registros'
     )
+    # D35 (HU-19): assumir, transferir e encerrar atendimentos do WhatsApp.
+    pode_atender_whatsapp = models.BooleanField(
+        default=False,
+        verbose_name='Pode atender no WhatsApp',
+        help_text='Permite assumir, transferir e encerrar atendimentos do WhatsApp desta imobiliária'
+    )
 
     ativo = models.BooleanField(default=True, verbose_name='Ativo')
 

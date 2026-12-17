@@ -1414,7 +1414,8 @@ class AcessoUsuarioForm(forms.ModelForm):
 
     class Meta:
         model = AcessoUsuario
-        fields = ['usuario', 'contabilidade', 'imobiliaria', 'pode_editar', 'pode_excluir']
+        fields = ['usuario', 'contabilidade', 'imobiliaria', 'pode_editar', 'pode_excluir',
+                  'pode_atender_whatsapp']
         widgets = {
             'usuario': forms.Select(attrs={'class': 'form-select'}),
             'contabilidade': forms.Select(attrs={'class': 'form-select'}),
@@ -1481,6 +1482,12 @@ class AcessoUsuarioForm(forms.ModelForm):
                 ),
                 Column(
                     Div(Field('pode_excluir'), css_class='form-check'),
+                    css_class='col-md-6'
+                ),
+            ),
+            Row(
+                Column(
+                    Div(Field('pode_atender_whatsapp'), css_class='form-check'),
                     css_class='col-md-6'
                 ),
             ),
