@@ -848,6 +848,8 @@
         .busca-rodape kbd { background:#F4F7FC; border:1px solid #DDE5F2; border-radius:3px; padding:1px 5px; color:#35425E; }
         .busca-sr { position:absolute; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden; clip:rect(0,0,0,0); border:0; }
         @media (max-width: 600px) { .busca-rodape .so-teclado { display:none; } }
+        /* D29: botão de busca do celular com alvo de toque de pelo menos 44 px */
+        nav .nav-busca-mobile { min-width:48px; min-height:48px; text-align:center; }
         body.dark-mode .busca-caixa { background:#111A33; color:#E6ECF8; }
         body.dark-mode .busca-topo input { color:#E6ECF8; background:transparent; }
         body.dark-mode .busca-secao { background:#0B1533; color:#A9B6D3; }
@@ -874,6 +876,7 @@
         </div>
     </div>
     {% if user.is_authenticated %}{{ nav_atalhos|json_script:"busca-atalhos" }}{% endif %}
+    <script src="{% static 'js/busca-atalhos.js' %}"></script>
     <script>
     (function() {
         var overlay   = document.getElementById('busca-global-overlay');
@@ -924,6 +927,7 @@
             setTimeout(function(){ input.focus(); }, 50);
         }
         function close() {
+            input.blur();
             overlay.style.display = 'none';
             input.value = '';
             if (ultimoFoco && ultimoFoco.focus) ultimoFoco.focus();
@@ -949,16 +953,15 @@
         });
 
         document.addEventListener('keydown', function(e) {
-            // F4-03: '/' also opens global search (when not typing in a field)
-            var _inField = ['INPUT','TEXTAREA','SELECT'].indexOf(document.activeElement && document.activeElement.tagName) !== -1;
-            if (e.key === '/' && !e.ctrlKey && !e.metaKey && !_inField) {
+            // D29: Ctrl+K / Cmd+K e '/' abrem (ou focam) a busca, nunca com o
+            // foco num campo de texto — regra em static/js/busca-atalhos.js.
+            var acao = window.gcAcaoAtalhoBusca
+                ? window.gcAcaoAtalhoBusca(e, overlay.style.display === 'flex', input) : null;
+            if (acao) {
                 e.preventDefault();
-                if (overlay.style.display === 'flex') close(); else open();
-                return;
-            }
-            if ((e.ctrlKey || e.metaKey) && e.key === 'k') {
-                e.preventDefault();
-                if (overlay.style.display === 'flex') close(); else open();
+                if (acao === 'abrir') open();
+                else if (acao === 'fechar') close();
+                else { input.focus(); input.select(); }
                 return;
             }
             if (overlay.style.display !== 'flex') return;
