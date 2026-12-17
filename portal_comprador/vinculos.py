@@ -20,7 +20,7 @@ from datetime import timedelta
 
 from django.contrib.auth.hashers import check_password, make_password
 from django.db import IntegrityError, transaction
-from django.db.models import Q
+from django.db.models import Q, Sum
 from django.utils import timezone
 
 from core.models import Comprador
@@ -31,6 +31,10 @@ CODIGO_VALIDADE = timedelta(minutes=10)
 CODIGO_MAX_TENTATIVAS = 5
 ENVIO_INTERVALO_MINIMO = timedelta(seconds=60)
 ENVIO_MAX_POR_VINCULO = 5
+# Os limites de envio e de tentativas valem por par (conta do portal, cadastro)
+# nesta janela, somando todos os vínculos do par — revogar um pedido pendente e
+# pedir de novo não zera os contadores.
+JANELA_LIMITES = timedelta(hours=24)
 
 _V = VinculoCadastroPortal
 
@@ -181,26 +185,42 @@ def solicitar_codigo(acesso, comprador_id, canal, usuario):
         raise ErroVinculo(
             'Esse cadastro não tem o contato escolhido. Peça a validação à imobiliária.')
 
-    vinculo = _vinculo_aberto(acesso, comprador, _V.STATUS_AGUARDANDO_CODIGO, usuario)
-    if vinculo.status != _V.STATUS_AGUARDANDO_CODIGO:
-        raise ErroVinculo('Este cadastro já está aguardando a validação da imobiliária.')
-    agora = timezone.now()
-    if vinculo.envios_codigo >= ENVIO_MAX_POR_VINCULO:
-        raise ErroVinculo(
-            'Limite de códigos atingido. Peça a validação à imobiliária.')
-    if vinculo.ultimo_envio_em and agora - vinculo.ultimo_envio_em < ENVIO_INTERVALO_MINIMO:
-        raise ErroVinculo('Aguarde um minuto antes de pedir outro código.')
-
     codigo = f'{secrets.randbelow(10 ** 6):06d}'
     contatos = contatos_mascarados(comprador)
-    vinculo.canal_codigo = canal
-    vinculo.destino_mascarado = contatos['email' if canal == _V.CANAL_EMAIL else 'whatsapp']
-    vinculo.codigo_hash = make_password(codigo)
-    vinculo.codigo_expira_em = agora + CODIGO_VALIDADE
-    vinculo.tentativas = 0
-    vinculo.envios_codigo += 1
-    vinculo.ultimo_envio_em = agora
-    vinculo.save()
+    with transaction.atomic():
+        # Serializa os pedidos da conta: dois pedidos simultâneos não passam
+        # juntos pelas verificações de intervalo e de limite.
+        AcessoComprador.objects.select_for_update().filter(pk=acesso.pk).first()
+        vinculo = _vinculo_aberto(acesso, comprador, _V.STATUS_AGUARDANDO_CODIGO, usuario)
+        vinculo = _V.objects.select_for_update().get(pk=vinculo.pk)
+        if vinculo.status != _V.STATUS_AGUARDANDO_CODIGO:
+            raise ErroVinculo('Este cadastro já está aguardando a validação da imobiliária.')
+        agora = timezone.now()
+        if vinculo.ultimo_envio_em and agora - vinculo.ultimo_envio_em < ENVIO_INTERVALO_MINIMO:
+            raise ErroVinculo('Aguarde um minuto antes de pedir outro código.')
+        if vinculo.ultimo_envio_em and vinculo.ultimo_envio_em < agora - JANELA_LIMITES:
+            # Janela vencida: os contadores deste vínculo deixam de contar.
+            vinculo.envios_codigo = 0
+            vinculo.tentativas = 0
+        envios, falhas = _uso_do_par(acesso.pk, comprador.pk, agora, excluir=vinculo.pk)
+        envios += vinculo.envios_codigo
+        falhas += vinculo.tentativas
+        if envios >= ENVIO_MAX_POR_VINCULO:
+            raise ErroVinculo(
+                'Limite de códigos atingido. Peça a validação à imobiliária.')
+        if falhas >= CODIGO_MAX_TENTATIVAS:
+            raise ErroVinculo(
+                'Tentativas esgotadas. Peça a validação à imobiliária.')
+
+        vinculo.canal_codigo = canal
+        vinculo.destino_mascarado = contatos['email' if canal == _V.CANAL_EMAIL else 'whatsapp']
+        vinculo.codigo_hash = make_password(codigo)
+        vinculo.codigo_expira_em = agora + CODIGO_VALIDADE
+        # As tentativas erradas não são zeradas pelo novo código: o limite
+        # vale para o par na janela, não para cada código.
+        vinculo.envios_codigo += 1
+        vinculo.ultimo_envio_em = agora
+        vinculo.save()
 
     minutos = int(CODIGO_VALIDADE.total_seconds() // 60)
     texto = (
@@ -222,6 +242,22 @@ def solicitar_codigo(acesso, comprador_id, canal, usuario):
         _invalidar_codigo(vinculo)
         raise ErroVinculo('Não foi possível enviar o código agora. Tente mais tarde.')
     return vinculo
+
+
+def _uso_do_par(acesso_id, comprador_id, agora, excluir=None):
+    """
+    (códigos enviados, tentativas erradas) do par conta/cadastro na janela,
+    somando todos os vínculos do par (inclusive revogados). As tentativas só
+    existem até 10 min depois do envio, então o último envio data a linha.
+    """
+    qs = _V.objects.filter(
+        acesso_id=acesso_id, comprador_id=comprador_id,
+        ultimo_envio_em__gte=agora - JANELA_LIMITES,
+    )
+    if excluir is not None:
+        qs = qs.exclude(pk=excluir)
+    tot = qs.aggregate(envios=Sum('envios_codigo'), falhas=Sum('tentativas'))
+    return tot['envios'] or 0, tot['falhas'] or 0
 
 
 def _invalidar_codigo(vinculo):
@@ -248,19 +284,25 @@ def _conferir_codigo(vinculo, codigo):
             vinculo.codigo_hash = ''
             vinculo.save(update_fields=['codigo_hash'])
             return 'O código expirou. Peça um novo código.'
-        if vinculo.tentativas >= CODIGO_MAX_TENTATIVAS:
-            return 'Tentativas esgotadas. Peça um novo código.'
+        # Tentativas erradas do par (conta, cadastro) na janela, somando os
+        # vínculos anteriores: revogar e pedir de novo não devolve tentativas.
+        _, falhas_outros = _uso_do_par(vinculo.acesso_id, vinculo.comprador_id,
+                                       timezone.now(), excluir=vinculo.pk)
+        if vinculo.tentativas + falhas_outros >= CODIGO_MAX_TENTATIVAS:
+            vinculo.codigo_hash = ''
+            vinculo.save(update_fields=['codigo_hash'])
+            return 'Tentativas esgotadas. Peça a validação à imobiliária.'
         codigo = re.sub(r'\D', '', codigo or '')
         if not codigo or not check_password(codigo, vinculo.codigo_hash):
             vinculo.tentativas += 1
             campos = ['tentativas']
-            if vinculo.tentativas >= CODIGO_MAX_TENTATIVAS:
+            restantes = CODIGO_MAX_TENTATIVAS - vinculo.tentativas - falhas_outros
+            if restantes <= 0:
                 vinculo.codigo_hash = ''
                 campos.append('codigo_hash')
             vinculo.save(update_fields=campos)
-            restantes = CODIGO_MAX_TENTATIVAS - vinculo.tentativas
             if restantes <= 0:
-                return 'Código incorreto. Tentativas esgotadas: peça um novo código.'
+                return 'Código incorreto. Tentativas esgotadas: peça a validação à imobiliária.'
             return f'Código incorreto. Restam {restantes} tentativa(s).'
         # O documento precisa continuar igual no momento da confirmação.
         q_doc = q_mesmo_documento(vinculo.acesso.comprador)

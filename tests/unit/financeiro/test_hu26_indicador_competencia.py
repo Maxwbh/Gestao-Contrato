@@ -95,7 +95,8 @@ class TestIndicadorCompetencia:
         # A carteira atual continua visível à parte, sem afetar o indicador.
         assert data['carteira'] >= 400000.0
 
-    def test_cancelados_ficam_fora(self, cliente, contrato):
+    def test_contrato_cancelado_fica_fora_boleto_cancelado_fica(self, cliente, contrato):
+        """D32: boleto cancelado com parcela em aberto continua na competência."""
         from contratos.models import StatusContrato
         from financeiro.models import StatusBoleto
         hoje = timezone.localdate()
@@ -112,8 +113,8 @@ class TestIndicadorCompetencia:
         _titulo(cancelado, comp + timedelta(days=3), '70000.00')
 
         data = _saude(cliente, contrato, comp.month, comp.year)
-        assert data['competencia']['total'] == 2000.0
-        assert data['pct_conciliado'] == 50
+        assert data['competencia']['total'] == 52000.0
+        assert data['pct_conciliado'] == 2  # 1.000 ÷ 52.000
 
     def test_corte_no_mes_corrente_e_hoje(self, cliente, contrato):
         """No mês corrente o corte é hoje: pagamento futuro não existe ainda."""
