@@ -1385,15 +1385,6 @@ class ImovelListView(LoginRequiredMixin, PaginacaoMixin, ListView):
 
         context['loteamentos'] = self._loteamentos
 
-        # M-14: overlays de planta baixa por loteamento (só nomes do escopo do usuário)
-        overlays = {}
-        for ov in LoteamentoOverlay.objects.filter(ativo=True, nome_loteamento__in=self._loteamentos):
-            overlays[ov.nome_loteamento] = {
-                'url': self.request.build_absolute_uri(ov.imagem.url),
-                'bounds': ov.bounds(),
-                'opacidade': ov.opacidade,
-            }
-        context['overlays_json'] = json.dumps(overlays)
         lot_sel = form.cleaned_data.get('loteamento')
         context['filtro_form'] = form
         context['filtros_ativos'] = form.filtros_ativos()
@@ -1417,8 +1408,8 @@ class ImovelListView(LoginRequiredMixin, PaginacaoMixin, ListView):
             bc('Cadastros'),
             bc('Imóveis'),
         ]
-        # HU-22: planta baixa só das imobiliárias do usuário (o dicionário
-        # montado acima casava apenas pelo nome do loteamento).
+        # M-14 / HU-22: overlays de planta baixa por loteamento, só das
+        # imobiliárias do usuário.
         context['overlays_json'] = json.dumps(
             _overlays_por_loteamento(self.request, context['loteamentos']))
         return context
@@ -3205,7 +3196,7 @@ def api_overlay_loteamento(request, nome):
         else:
             donas = list(
                 Imovel.objects.filter(loteamento__iexact=nome)
-                .values_list('imobiliaria_id', flat=True).distinct()[:2]
+                .values_list('imobiliaria_id', flat=True).order_by().distinct()[:2]
             )
             if len(donas) != 1:
                 return JsonResponse(
