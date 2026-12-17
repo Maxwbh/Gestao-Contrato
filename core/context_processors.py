@@ -105,7 +105,28 @@ def system_info(request) -> dict:
         'vapid_public_key': getattr(_s, 'VAPID_PUBLIC_KEY', ''),
         # Faixa "modo de teste" no base.html (D01)
         **_contexto_modo_teste(),
+        # Menu e busca (HU-27)
+        **_contexto_navegacao(request),
     }
+
+
+def _contexto_navegacao(request) -> dict:
+    """
+    HU-27: a visibilidade da gestão de usuários no menu segue o perfil da HU-28
+    (`pode_gerenciar_usuarios`), e os atalhos da busca seguem o perfil.
+    """
+    user = getattr(request, 'user', None)
+    if not getattr(user, 'is_authenticated', False):
+        return {'pode_gerenciar_usuarios': False, 'nav_atalhos': []}
+    try:
+        from core.models import pode_gerenciar_usuarios
+        from core.navegacao import atalhos_do_usuario
+        return {
+            'pode_gerenciar_usuarios': pode_gerenciar_usuarios(user),
+            'nav_atalhos': atalhos_do_usuario(user),
+        }
+    except Exception:
+        return {'pode_gerenciar_usuarios': False, 'nav_atalhos': []}
 
 
 def _contexto_modo_teste() -> dict:

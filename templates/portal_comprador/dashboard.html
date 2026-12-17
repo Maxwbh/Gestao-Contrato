@@ -3,6 +3,7 @@
 
 {% block title %}Início{% endblock %}
 {% block nav_inicio %}active{% endblock %}
+{% block extra_css %}{% include 'portal_comprador/_pagamento_css.html' %}{% endblock %}
 
 {% block content %}
 <!-- Saudação -->
@@ -13,13 +14,52 @@
 
 <!-- Alertas de atraso -->
 {% if stats_parcelas.vencidas %}
-<div class="alert-banner danger">
-    <i class="fas fa-exclamation-circle" style="margin-top:2px;"></i>
+<div class="alert-banner danger" role="alert">
+    <i class="fas fa-exclamation-circle" style="margin-top:2px;" aria-hidden="true"></i>
     <div>
         <strong>{{ stats_parcelas.vencidas }} parcela{{ stats_parcelas.vencidas|pluralize:" atrasada,s atrasadas" }}</strong><br>
-        <small>Regularize para evitar multas e juros.</small>
+        <small>Regularize para evitar mais juros e multa.
+            <a href="{% url 'portal_comprador:meus_boletos' %}?status=vencidos" style="color:inherit;text-decoration:underline;">Ver parcelas em atraso</a></small>
     </div>
 </div>
+{% endif %}
+
+<!-- HU-21: próxima obrigação (atraso primeiro) com contrato, vencimento e meios de pagamento -->
+{% if proxima_obrigacao %}
+{% with p=proxima_obrigacao %}
+<section class="portal-card obrigacao {% if p.situacao.codigo == 'VENCIDO' %}atraso{% endif %}" aria-labelledby="tituloObrigacao">
+    <div class="portal-card-header" {% if p.situacao.codigo == 'VENCIDO' %}style="background:#B42318;"{% endif %}>
+        <h2 id="tituloObrigacao" style="font-size:1rem;margin:0;font-weight:700;color:inherit;">
+            {% if p.situacao.codigo == 'VENCIDO' %}
+            <i class="fas fa-exclamation-triangle" style="margin-right:6px;" aria-hidden="true"></i>Pagamento em atraso
+            {% else %}
+            <i class="fas fa-calendar-check" style="margin-right:6px;" aria-hidden="true"></i>Próximo pagamento
+            {% endif %}
+        </h2>
+    </div>
+    <div class="portal-card-body">
+        <div class="bol-contrato">Contrato {{ p.contrato.numero_contrato }}</div>
+        <div class="bol-desc">{{ p.contrato.imovel.identificacao|default:p.contrato.imovel.loteamento|truncatechars:40 }} · Parcela {{ p.numero_parcela }} de {{ p.contrato.numero_parcelas }}</div>
+        <div style="display:flex;justify-content:space-between;align-items:flex-end;gap:12px;margin-top:10px;flex-wrap:wrap;">
+            <div>
+                <div class="bol-desc">{% if p.situacao.codigo == 'VENCIDO' %}Venceu em{% else %}Vence em{% endif %}</div>
+                <strong style="{% if p.situacao.codigo == 'VENCIDO' %}color:#B42318;{% endif %}">{{ p.data_vencimento|date:"d/m/Y" }}</strong>
+                <span class="situacao-tag {{ p.situacao.cor }}" style="margin-left:4px;">{{ p.situacao.rotulo }}</span>
+            </div>
+            <div style="text-align:right;">
+                <div class="bol-desc">{% if p.valores_hoje %}Valor para pagar hoje{% else %}Valor{% endif %}</div>
+                <div class="valor-grande">{% if p.valores_hoje %}{{ p.valores_hoje.valor_total_hoje|moeda }}{% else %}{{ p.valor_atual|moeda }}{% endif %}</div>
+            </div>
+        </div>
+        {% include 'portal_comprador/_pagamento_parcela.html' with parcela=p %}
+        {% if stats_parcelas.vencidas > 1 %}
+        <a class="pg-btn" style="margin-top:10px;" href="{% url 'portal_comprador:meus_boletos' %}?status=vencidos">
+            Ver as {{ stats_parcelas.vencidas }} parcelas em atraso
+        </a>
+        {% endif %}
+    </div>
+</section>
+{% endwith %}
 {% endif %}
 
 <!-- KPIs -->
@@ -41,6 +81,30 @@
         <div class="lbl">Vencidas</div>
     </div>
 </div>
+
+<!-- Em atraso -->
+{% if parcelas_atrasadas %}
+<div class="portal-card">
+    <div class="portal-card-header" style="background:#B42318;">
+        <i class="fas fa-exclamation-triangle" style="margin-right:6px;"></i>Em Atraso
+    </div>
+    {% for parcela in parcelas_atrasadas %}
+    <div class="parcela-item">
+        <div class="parcela-icon vencida">
+            <i class="fas fa-times-circle"></i>
+        </div>
+        <div class="parcela-info">
+            <div class="contrato">{{ parcela.contrato.numero_contrato }} — {{ parcela.contrato.imovel.identificacao|default:parcela.contrato.imovel.loteamento|truncatechars:30 }}</div>
+            <div class="desc">Parcela {{ parcela.numero_parcela }}</div>
+            <div class="data" style="color:#B42318;">Venceu {{ parcela.data_vencimento|date:"d/m/Y" }}</div>
+        </div>
+        <div class="parcela-valor vencida">
+            {% if parcela.valores_hoje %}{{ parcela.valores_hoje.valor_total_hoje|moeda }}<div style="font-size:.7rem;font-weight:400;">hoje, com encargos</div>{% else %}{{ parcela.valor_atual|moeda }}{% endif %}
+        </div>
+    </div>
+    {% endfor %}
+</div>
+{% endif %}
 
 <!-- Próximas a vencer -->
 {% if proximas_parcelas %}
@@ -70,30 +134,6 @@
         </a>
     </div>
     {% endif %}
-</div>
-{% endif %}
-
-<!-- Em atraso -->
-{% if parcelas_atrasadas %}
-<div class="portal-card">
-    <div class="portal-card-header" style="background:#B42318;">
-        <i class="fas fa-exclamation-triangle" style="margin-right:6px;"></i>Em Atraso
-    </div>
-    {% for parcela in parcelas_atrasadas %}
-    <div class="parcela-item">
-        <div class="parcela-icon vencida">
-            <i class="fas fa-times-circle"></i>
-        </div>
-        <div class="parcela-info">
-            <div class="contrato">{{ parcela.contrato.numero_contrato }} — {{ parcela.contrato.imovel.identificacao|default:parcela.contrato.imovel.loteamento|truncatechars:30 }}</div>
-            <div class="desc">Parcela {{ parcela.numero_parcela }}</div>
-            <div class="data" style="color:#B42318;">Venceu {{ parcela.data_vencimento|date:"d/m/Y" }}</div>
-        </div>
-        <div class="parcela-valor vencida">
-            {{ parcela.valor_atual|moeda }}
-        </div>
-    </div>
-    {% endfor %}
 </div>
 {% endif %}
 
@@ -130,3 +170,5 @@
 </div>
 {% endif %}
 {% endblock %}
+
+{% block extra_js %}{% include 'portal_comprador/_pagamento_js.html' %}{% endblock %}

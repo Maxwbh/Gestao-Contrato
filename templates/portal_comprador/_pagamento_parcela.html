@@ -1,0 +1,42 @@
+{% load format_filters %}
+{# HU-21: meios de pagamento válidos de uma parcela do comprador. Espera `parcela` preparada pela view (situacao, valores_hoje, tem_pdf). #}
+{% with s=parcela.situacao %}
+<div class="pg-bloco" data-pagamento="{{ parcela.pk }}">
+  {% if s.codigo == 'VENCIDO' %}
+    <p class="pg-nota">
+      O boleto original venceu. Gere a 2ª via com o valor de hoje{% if parcela.valores_hoje %} ({{ parcela.valores_hoje.valor_total_hoje|moeda }}, com juros e multa){% endif %}.
+    </p>
+    <button type="button" class="pg-btn pg-btn-alerta" data-segunda-via="{{ parcela.pk }}">
+      <i class="fas fa-file-invoice-dollar" aria-hidden="true"></i><span>Gerar 2ª via atualizada (PDF)</span>
+    </button>
+  {% elif s.codigo == 'EM_ABERTO' %}
+    {% if parcela.pix_copia_cola %}
+      <label class="pg-rotulo" for="pix-{{ parcela.pk }}">Pix copia e cola</label>
+      <textarea class="pg-codigo" id="pix-{{ parcela.pk }}" rows="3" readonly>{{ parcela.pix_copia_cola }}</textarea>
+      <button type="button" class="pg-btn pg-btn-sucesso" data-copiar="pix-{{ parcela.pk }}" data-nome="Código Pix">
+        <i class="far fa-copy" aria-hidden="true"></i><span>Copiar código Pix</span>
+      </button>
+    {% endif %}
+    {% if parcela.linha_digitavel %}
+      <label class="pg-rotulo" for="linha-{{ parcela.pk }}">Linha digitável</label>
+      <textarea class="pg-codigo" id="linha-{{ parcela.pk }}" rows="2" readonly>{{ parcela.linha_digitavel }}</textarea>
+      <button type="button" class="pg-btn" data-copiar="linha-{{ parcela.pk }}" data-nome="Linha digitável">
+        <i class="far fa-copy" aria-hidden="true"></i><span>Copiar linha digitável</span>
+      </button>
+    {% endif %}
+    {% if parcela.tem_pdf %}
+      <a class="pg-btn pg-btn-primario" style="margin-top:8px;" href="{% url 'portal_comprador:download_boleto' parcela.pk %}">
+        <i class="fas fa-file-pdf" aria-hidden="true"></i>Baixar boleto (PDF)
+      </a>
+    {% endif %}
+    {% if not parcela.pix_copia_cola and not parcela.linha_digitavel and not parcela.tem_pdf %}
+      <p class="pg-nota">O boleto foi emitido, mas os dados para pagamento ainda não estão disponíveis aqui. Fale com a imobiliária.</p>
+    {% endif %}
+  {% elif s.codigo == 'NAO_EMITIDO' %}
+    <p class="pg-nota">O boleto desta parcela ainda não foi emitido. As formas de pagamento aparecem aqui quando for.</p>
+  {% else %}
+    <p class="pg-nota"><strong>{{ s.titulo }}.</strong> {{ s.mensagem }}</p>
+  {% endif %}
+  <p class="pg-aviso" role="status" aria-live="polite"></p>
+</div>
+{% endwith %}

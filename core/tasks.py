@@ -330,12 +330,134 @@ def _enviar_pelo_canal(tipo_notificacao, destinatario, assunto, mensagem):
         ServicoWhatsApp.enviar(destinatario=destinatario, mensagem=mensagem)
 
 
+def _parcelas_para_envio(data_alvo):
+    """
+    Parcelas que a régua considera para uma data de vencimento.
+
+    Única seleção usada pelo processamento (régua configurada e padrões) e pela
+    estimativa de destinatários da tela da régua (HU-20).
+    """
+    from financeiro.models import Parcela, TipoParcela
+    return Parcela.objects.filter(
+        pago=False, tipo_parcela=TipoParcela.NORMAL, data_vencimento=data_alvo,
+    ).select_related('contrato', 'contrato__comprador', 'contrato__imobiliaria')
+
+
+def dias_padrao_regua():
+    """Dias dos padrões usados quando não há regra ativa: (antes, depois)."""
+    return (
+        getattr(settings, 'NOTIFICACAO_DIAS_ANTECEDENCIA', 5),
+        getattr(settings, 'NOTIFICACAO_DIAS_INADIMPLENCIA', 3),
+    )
+
+
+def _mensagem_regra(regra, parcela, data_alvo):
+    """Assunto e texto de uma regra da régua para a parcela (envio e prévia)."""
+    from notificacoes.models import TipoGatilho, TipoNotificacao
+
+    PREFIXO = f'[REGRA-{regra.id}]'
+    comprador = parcela.contrato.comprador
+    imob_nome = getattr(parcela.contrato.imobiliaria, 'nome', 'Gestão de Contratos')
+    if regra.tipo_gatilho == TipoGatilho.ANTES_VENCIMENTO:
+        dias_para_vencer = regra.dias_offset
+        assunto = (
+            f"{PREFIXO} Parcela {parcela.numero_parcela} vence em "
+            f"{dias_para_vencer} dia(s) — {data_alvo.strftime('%d/%m/%Y')}"
+        )
+        mensagem = (
+            f"Olá {comprador.nome},\n\n"
+            f"Lembramos que a parcela {parcela.numero_parcela}/{parcela.contrato.numero_parcelas} "
+            f"do contrato {parcela.contrato.numero_contrato} vence em "
+            f"{data_alvo.strftime('%d/%m/%Y')}.\n\n"
+            f"Valor: R$ {parcela.valor_atual:,.2f}\n\n"
+            f"Por favor, efetue o pagamento até a data de vencimento.\n\n"
+            f"Atenciosamente,\n{imob_nome}"
+        )
+    else:
+        dias_atraso = regra.dias_offset
+        assunto = (
+            f"{PREFIXO} Parcela {parcela.numero_parcela} em atraso há "
+            f"{dias_atraso} dia(s) — {data_alvo.strftime('%d/%m/%Y')}"
+        )
+        mensagem = (
+            f"Olá {comprador.nome},\n\n"
+            f"A parcela {parcela.numero_parcela}/{parcela.contrato.numero_parcelas} "
+            f"do contrato {parcela.contrato.numero_contrato} encontra-se em atraso.\n\n"
+            f"Vencimento: {data_alvo.strftime('%d/%m/%Y')} ({dias_atraso} dia(s) em atraso)\n"
+            f"Valor original: R$ {parcela.valor_atual:,.2f}\n\n"
+            f"Por favor, regularize sua situação para evitar acréscimo de juros e multa.\n\n"
+            f"Atenciosamente,\n{imob_nome}"
+        )
+
+    # Se o template customizado estiver configurado, renderizar
+    if regra.template:
+        ctx = {
+            'NOMECOMPRADOR': comprador.nome,
+            'NUMEROPARCELA': parcela.numero_parcela,
+            'TOTALPARCELAS': parcela.contrato.numero_parcelas,
+            'VALORPARCELA': f"R$ {parcela.valor_atual:,.2f}",
+            'DATAVENCIMENTO': data_alvo.strftime('%d/%m/%Y'),
+            'NUMEROCONTRATO': parcela.contrato.numero_contrato,
+            'NOMEIMOBILIARIA': imob_nome,
+        }
+        subj_r, body_r, _, whatsapp_r = regra.template.renderizar(ctx)
+        if regra.tipo_notificacao == TipoNotificacao.WHATSAPP and whatsapp_r:
+            body_r = whatsapp_r
+        if subj_r:
+            assunto = f"{PREFIXO} {subj_r}"
+        if body_r:
+            mensagem = body_r
+    return assunto, mensagem
+
+
+def _mensagem_vencimento_padrao(parcela, dias_antecedencia):
+    """Assunto e texto do aviso padrão de vencimento (envio e prévia)."""
+    comprador = parcela.contrato.comprador
+    imob_nome = getattr(parcela.contrato.imobiliaria, 'nome', 'Gestão de Contratos')
+    assunto = (
+        f"[VENCIMENTO] Parcela {parcela.numero_parcela} vence em "
+        f"{dias_antecedencia} dia(s) — {parcela.data_vencimento.strftime('%d/%m/%Y')}"
+    )
+    mensagem = (
+        f"Olá {comprador.nome},\n\n"
+        f"Lembramos que a parcela {parcela.numero_parcela}/{parcela.contrato.numero_parcelas} "
+        f"do contrato {parcela.contrato.numero_contrato} vence em "
+        f"{parcela.data_vencimento.strftime('%d/%m/%Y')}.\n\n"
+        f"Valor: R$ {parcela.valor_atual:,.2f}\n\n"
+        f"Por favor, efetue o pagamento até a data de vencimento.\n\n"
+        f"Atenciosamente,\n{imob_nome}"
+    )
+    return assunto, mensagem
+
+
+def _mensagem_inadimplencia_padrao(parcela, dias_atraso):
+    """Assunto e texto do aviso padrão de inadimplência (envio e prévia)."""
+    comprador = parcela.contrato.comprador
+    imob_nome = getattr(parcela.contrato.imobiliaria, 'nome', 'Gestão de Contratos')
+    assunto = (
+        f"[INADIMPLENCIA] Parcela {parcela.numero_parcela} em atraso há {dias_atraso} dia(s) "
+        f"— {parcela.data_vencimento.strftime('%d/%m/%Y')}"
+    )
+    mensagem = (
+        f"Olá {comprador.nome},\n\n"
+        f"Verificamos que a parcela {parcela.numero_parcela}/{parcela.contrato.numero_parcelas} "
+        f"do contrato {parcela.contrato.numero_contrato} encontra-se em atraso.\n\n"
+        f"Vencimento: {parcela.data_vencimento.strftime('%d/%m/%Y')} "
+        f"({dias_atraso} dia(s) em atraso)\n"
+        f"Valor original: R$ {parcela.valor_atual:,.2f}\n\n"
+        f"Por favor, regularize sua situação o quanto antes para evitar "
+        f"acréscimo de juros e multa.\n\n"
+        f"Em caso de dúvidas, entre em contato conosco.\n\n"
+        f"Atenciosamente,\n{imob_nome}"
+    )
+    return assunto, mensagem
+
+
 def _processar_regra(regra, result):
     """
     N-03: Executa uma RegrarNotificacao: encontra as parcelas na data-alvo e envia.
     """
-    from financeiro.models import Parcela, TipoParcela
-    from notificacoes.models import TipoGatilho, TipoNotificacao
+    from notificacoes.models import TipoGatilho
     from datetime import date, timedelta
 
     hoje = date.today()
@@ -348,9 +470,7 @@ def _processar_regra(regra, result):
         data_alvo = hoje - timedelta(days=regra.dias_offset)
         label = f"D+{regra.dias_offset}"
 
-    parcelas = list(Parcela.objects.filter(
-        pago=False, tipo_parcela=TipoParcela.NORMAL, data_vencimento=data_alvo,
-    ).select_related('contrato', 'contrato__comprador', 'contrato__imobiliaria'))
+    parcelas = list(_parcelas_para_envio(data_alvo))
 
     result.add_message(
         f"Regra '{regra.nome}' ({label}): {len(parcelas)} parcelas em {data_alvo}"
@@ -377,56 +497,7 @@ def _processar_regra(regra, result):
             if parcela.id in _ja_notificadas_hoje:
                 continue
 
-            imob_nome = getattr(parcela.contrato.imobiliaria, 'nome', 'Gestão de Contratos')
-            if regra.tipo_gatilho == TipoGatilho.ANTES_VENCIMENTO:
-                dias_para_vencer = regra.dias_offset
-                assunto = (
-                    f"{PREFIXO} Parcela {parcela.numero_parcela} vence em "
-                    f"{dias_para_vencer} dia(s) — {data_alvo.strftime('%d/%m/%Y')}"
-                )
-                mensagem = (
-                    f"Olá {comprador.nome},\n\n"
-                    f"Lembramos que a parcela {parcela.numero_parcela}/{parcela.contrato.numero_parcelas} "
-                    f"do contrato {parcela.contrato.numero_contrato} vence em "
-                    f"{data_alvo.strftime('%d/%m/%Y')}.\n\n"
-                    f"Valor: R$ {parcela.valor_atual:,.2f}\n\n"
-                    f"Por favor, efetue o pagamento até a data de vencimento.\n\n"
-                    f"Atenciosamente,\n{imob_nome}"
-                )
-            else:
-                dias_atraso = regra.dias_offset
-                assunto = (
-                    f"{PREFIXO} Parcela {parcela.numero_parcela} em atraso há "
-                    f"{dias_atraso} dia(s) — {data_alvo.strftime('%d/%m/%Y')}"
-                )
-                mensagem = (
-                    f"Olá {comprador.nome},\n\n"
-                    f"A parcela {parcela.numero_parcela}/{parcela.contrato.numero_parcelas} "
-                    f"do contrato {parcela.contrato.numero_contrato} encontra-se em atraso.\n\n"
-                    f"Vencimento: {data_alvo.strftime('%d/%m/%Y')} ({dias_atraso} dia(s) em atraso)\n"
-                    f"Valor original: R$ {parcela.valor_atual:,.2f}\n\n"
-                    f"Por favor, regularize sua situação para evitar acréscimo de juros e multa.\n\n"
-                    f"Atenciosamente,\n{imob_nome}"
-                )
-
-            # Se o template customizado estiver configurado, renderizar
-            if regra.template:
-                ctx = {
-                    'NOMECOMPRADOR': comprador.nome,
-                    'NUMEROPARCELA': parcela.numero_parcela,
-                    'TOTALPARCELAS': parcela.contrato.numero_parcelas,
-                    'VALORPARCELA': f"R$ {parcela.valor_atual:,.2f}",
-                    'DATAVENCIMENTO': data_alvo.strftime('%d/%m/%Y'),
-                    'NUMEROCONTRATO': parcela.contrato.numero_contrato,
-                    'NOMEIMOBILIARIA': imob_nome,
-                }
-                subj_r, body_r, _, whatsapp_r = regra.template.renderizar(ctx)
-                if regra.tipo_notificacao == TipoNotificacao.WHATSAPP and whatsapp_r:
-                    body_r = whatsapp_r
-                if subj_r:
-                    assunto = f"{PREFIXO} {subj_r}"
-                if body_r:
-                    mensagem = body_r
+            assunto, mensagem = _mensagem_regra(regra, parcela, data_alvo)
 
             notif = _registrar_notificacao(
                 parcela, regra.tipo_notificacao, destinatario, assunto, mensagem
@@ -453,7 +524,6 @@ def enviar_notificacoes_sync():
     Se existirem RegraNotificacao ativas do tipo ANTES, usa a régua configurável.
     Caso contrário, usa o comportamento padrão (D-5 via settings).
     """
-    from financeiro.models import Parcela, TipoParcela
     from notificacoes.models import TipoNotificacao, RegraNotificacao, TipoGatilho
     from notificacoes.services import ServicoEmail
     from datetime import date, timedelta
@@ -475,15 +545,11 @@ def enviar_notificacoes_sync():
             # Usando data exata evita: (a) envio no dia do vencimento ("0 dias"),
             # (b) envio repetido todos os dias enquanto parcela estiver na janela.
             PREFIXO = '[VENCIMENTO]'
-            dias_antecedencia = getattr(settings, 'NOTIFICACAO_DIAS_ANTECEDENCIA', 5)
+            dias_antecedencia = dias_padrao_regua()[0]
             hoje = date.today()
             data_alvo = hoje + timedelta(days=dias_antecedencia)
 
-            parcelas = list(Parcela.objects.filter(
-                pago=False,
-                tipo_parcela=TipoParcela.NORMAL,
-                data_vencimento=data_alvo,
-            ).select_related('contrato', 'contrato__comprador', 'contrato__imobiliaria'))
+            parcelas = list(_parcelas_para_envio(data_alvo))
 
             result.add_message(
                 f"N-01 (padrão): {len(parcelas)} parcelas vencendo em "
@@ -509,21 +575,9 @@ def enviar_notificacoes_sync():
                     if parcela.id in _n01_ja_hoje:
                         continue
 
-                    assunto = (
-                        f"{PREFIXO} Parcela {parcela.numero_parcela} vence em "
-                        f"{dias_antecedencia} dia(s) — {parcela.data_vencimento.strftime('%d/%m/%Y')}"
-                    )
+                    assunto, mensagem = _mensagem_vencimento_padrao(parcela, dias_antecedencia)
                     imob = parcela.contrato.imobiliaria
                     imob_nome = getattr(imob, 'nome', 'Gestão de Contratos')
-                    mensagem = (
-                        f"Olá {comprador.nome},\n\n"
-                        f"Lembramos que a parcela {parcela.numero_parcela}/{parcela.contrato.numero_parcelas} "
-                        f"do contrato {parcela.contrato.numero_contrato} vence em "
-                        f"{parcela.data_vencimento.strftime('%d/%m/%Y')}.\n\n"
-                        f"Valor: R$ {parcela.valor_atual:,.2f}\n\n"
-                        f"Por favor, efetue o pagamento até a data de vencimento.\n\n"
-                        f"Atenciosamente,\n{imob_nome}"
-                    )
                     html_msg = _html_email(
                         titulo='Lembrete de Vencimento',
                         cor_header='#2980b9',
@@ -578,7 +632,6 @@ def enviar_inadimplentes_sync():
     Se existirem RegraNotificacao ativas do tipo APOS, usa a régua configurável.
     Caso contrário, usa o comportamento padrão (>= D+3 via settings).
     """
-    from financeiro.models import Parcela, TipoParcela
     from notificacoes.models import TipoNotificacao, RegraNotificacao, TipoGatilho
     from notificacoes.services import ServicoEmail
     from datetime import date, timedelta
@@ -600,15 +653,11 @@ def enviar_inadimplentes_sync():
             # Usa data_vencimento=data_corte para disparar UMA VEZ no dia exato,
             # evitando reenvio diário para parcelas com atraso acumulado.
             PREFIXO = '[INADIMPLENCIA]'
-            dias_carencia = getattr(settings, 'NOTIFICACAO_DIAS_INADIMPLENCIA', 3)
+            dias_carencia = dias_padrao_regua()[1]
             hoje = date.today()
             data_corte = hoje - timedelta(days=dias_carencia)
 
-            parcelas = list(Parcela.objects.filter(
-                pago=False,
-                tipo_parcela=TipoParcela.NORMAL,
-                data_vencimento=data_corte,
-            ).select_related('contrato', 'contrato__comprador', 'contrato__imobiliaria'))
+            parcelas = list(_parcelas_para_envio(data_corte))
 
             result.add_message(
                 f"N-02 (padrão): {len(parcelas)} parcelas em atraso (D+{dias_carencia})"
@@ -634,24 +683,9 @@ def enviar_inadimplentes_sync():
                         continue
 
                     dias_atraso = (hoje - parcela.data_vencimento).days
-                    assunto = (
-                        f"{PREFIXO} Parcela {parcela.numero_parcela} em atraso há {dias_atraso} dia(s) "
-                        f"— {parcela.data_vencimento.strftime('%d/%m/%Y')}"
-                    )
+                    assunto, mensagem = _mensagem_inadimplencia_padrao(parcela, dias_atraso)
                     imob = parcela.contrato.imobiliaria
                     imob_nome = getattr(imob, 'nome', 'Gestão de Contratos')
-                    mensagem = (
-                        f"Olá {comprador.nome},\n\n"
-                        f"Verificamos que a parcela {parcela.numero_parcela}/{parcela.contrato.numero_parcelas} "
-                        f"do contrato {parcela.contrato.numero_contrato} encontra-se em atraso.\n\n"
-                        f"Vencimento: {parcela.data_vencimento.strftime('%d/%m/%Y')} "
-                        f"({dias_atraso} dia(s) em atraso)\n"
-                        f"Valor original: R$ {parcela.valor_atual:,.2f}\n\n"
-                        f"Por favor, regularize sua situação o quanto antes para evitar "
-                        f"acréscimo de juros e multa.\n\n"
-                        f"Em caso de dúvidas, entre em contato conosco.\n\n"
-                        f"Atenciosamente,\n{imob_nome}"
-                    )
                     html_msg = _html_email(
                         titulo='Aviso de Inadimplência',
                         cor_header='#c0392b',

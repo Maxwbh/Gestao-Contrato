@@ -1,0 +1,12 @@
+{# HU-18: indicador do painel com data de corte, fórmula em texto e link para as parcelas de origem (mesmo padrão da Conciliação & Saúde). #}
+{% load format_filters %}
+<div class="kpi-col"><div class="kpi-card p-3 h-100 d-flex flex-column{% if ind.tom == 'danger' %} kpi-danger{% elif ind.tom == 'primary' %} kpi-primary{% endif %}" id="ind-{{ ind.chave }}">
+  <span class="kpi-label">{{ ind.titulo }}</span>
+  <div class="kpi-value{% if ind.tom == 'danger' %} text-danger{% elif ind.tom == 'success' %} text-success{% elif ind.tom == 'primary' %} text-primary{% endif %}">{{ ind.valor|moeda }}</div>
+  <div class="small text-muted mt-1">{{ ind.detalhe }}</div>
+  <dl class="ind-dl mt-2 mb-2">
+    <dt>Período</dt><dd>{{ ind.corte }}</dd>
+    <dt>Como é calculado</dt><dd>{{ ind.formula }}</dd>
+  </dl>
+  <a class="ind-link small mt-auto" href="{{ ind.link }}">Ver as parcelas deste valor <i class="fas fa-arrow-right" aria-hidden="true"></i></a>
+</div></div>

@@ -118,6 +118,20 @@ def _voltar_url(request, default):
     return default
 
 
+def _voltar_interno(request, url):
+    """
+    HU-18: endereço de retorno vindo da querystring (`?voltar=`), aceito só
+    se for caminho interno deste site; senão, ''.
+    """
+    from django.utils.http import url_has_allowed_host_and_scheme
+    if not url or not url.startswith('/') or url.startswith('//'):
+        return ''
+    if not url_has_allowed_host_and_scheme(url, allowed_hosts={request.get_host()},
+                                           require_https=request.is_secure()):
+        return ''
+    return url
+
+
 class DashboardFinanceiroView(LoginRequiredMixin, TemplateView):
     """Dashboard Financeiro por Imobiliária"""
     template_name = 'financeiro/dashboard.html'
@@ -213,22 +227,38 @@ class DashboardFinanceiroView(LoginRequiredMixin, TemplateView):
         context['valor_a_receber'] = parcela_agg['valor_a_receber'] or Decimal('0.00')
         context['valor_em_atraso'] = parcela_agg['valor_em_atraso'] or Decimal('0.00')
 
-        # Períodos para filtros
-        primeiro_dia_mes = hoje.replace(day=1)
+        # HU-18 (revisão de UX): competência = mês de VENCIMENTO dos títulos
+        # (mesma regra da cobrança/conciliação, `resolver_competencia`), mês
+        # inteiro. Sem `mes`/`ano`, a competência atual.
+        from .services.geracao_boletos_service import CompetenciaInvalida, resolver_competencia
+        try:
+            mes_comp, ano_comp = resolver_competencia(
+                self.request.GET.get('mes'), self.request.GET.get('ano'), hoje=hoje)
+        except CompetenciaInvalida as exc:
+            context['erro_competencia'] = str(exc)
+            mes_comp, ano_comp = hoje.month, hoje.year
+        primeiro_dia_mes = hoje.replace(year=ano_comp, month=mes_comp, day=1)
+        ultimo_dia_mes = primeiro_dia_mes + relativedelta(months=1) - timedelta(days=1)
         ultimo_dia_mes_passado = primeiro_dia_mes - timedelta(days=1)
         primeiro_dia_mes_passado = ultimo_dia_mes_passado.replace(day=1)
         seis_meses_atras = hoje - relativedelta(months=6)
         primeiro_dia_ano = hoje.replace(month=1, day=1)
 
-        # Parcelas do mês atual
+        # Títulos da competência selecionada (mês inteiro)
         context['parcelas_mes_atual'] = self._get_estatisticas_periodo(
-            parcelas_qs, primeiro_dia_mes, hoje
+            parcelas_qs, primeiro_dia_mes, ultimo_dia_mes
         )
 
-        # Parcelas do mês passado
+        # Competência anterior
         context['parcelas_mes_passado'] = self._get_estatisticas_periodo(
             parcelas_qs, primeiro_dia_mes_passado, ultimo_dia_mes_passado
         )
+        context['periodos'] = {
+            'competencia': (primeiro_dia_mes, ultimo_dia_mes),
+            'anterior': (primeiro_dia_mes_passado, ultimo_dia_mes_passado),
+            'seis_meses': (seis_meses_atras, hoje),
+            'ano': (primeiro_dia_ano, hoje),
+        }
 
         # Parcelas últimos 6 meses
         context['parcelas_6_meses'] = self._get_estatisticas_periodo(
@@ -291,7 +321,100 @@ class DashboardFinanceiroView(LoginRequiredMixin, TemplateView):
         context['imobiliarias'] = imobiliarias
         context['imobiliaria_selecionada'] = imobiliaria_selecionada
 
+        # HU-18 (revisão de UX): filtros, data do cálculo e indicadores com
+        # fórmula, data de corte e link para as parcelas de origem.
+        context['competencia'] = {
+            'mes': mes_comp, 'ano': ano_comp,
+            'texto': f'{mes_comp:02d}/{ano_comp}',
+            'inicio': primeiro_dia_mes, 'fim': ultimo_dia_mes,
+        }
+        context['meses_opcoes'] = [(m, f'{m:02d}') for m in range(1, 13)]
+        context['anos_opcoes'] = list(range(hoje.year - 5, hoje.year + 3))
+        context['calculado_em'] = timezone.localtime()
+        context['indicadores'] = self._indicadores(
+            context, imobiliaria_selecionada, hoje, primeiro_dia_mes, ultimo_dia_mes)
+
         return context
+
+    def _indicadores(self, ctx, imobiliaria, hoje, inicio, fim):
+        """
+        HU-18: valores financeiros com a mesma base das listas de detalhe.
+
+        Cada link abre a lista de parcelas com os mesmos filtros (imobiliária,
+        situação e período de vencimento) e leva `voltar` com o endereço deste
+        painel, para retornar à mesma imobiliária e competência. A soma da
+        lista (valor atual das parcelas, sem juros e multa) é o valor do card.
+        """
+        from urllib.parse import urlencode
+        from django.urls import reverse
+
+        base = reverse('financeiro:listar_parcelas')
+        voltar = self.request.get_full_path()
+
+        def link(**filtros):
+            params = {k: v for k, v in filtros.items() if v}
+            if imobiliaria:
+                params['imobiliaria'] = imobiliaria.pk
+            params['voltar'] = voltar
+            return f'{base}?{urlencode(params)}'
+
+        periodo = {'data_inicio': inicio.isoformat(), 'data_fim': fim.isoformat()}
+        comp = ctx['parcelas_mes_atual']
+        comp_txt = ctx['competencia']['texto']
+        hoje_txt = hoje.strftime('%d/%m/%Y')
+        return [
+            {
+                'chave': 'vencido_carteira', 'tom': 'danger',
+                'titulo': 'Vencido em aberto (carteira)',
+                'valor': ctx['valor_em_atraso'],
+                'detalhe': f"{ctx['parcelas_vencidas']} parcela(s) vencida(s) sem pagamento",
+                'corte': f'Vencimento antes de {hoje_txt}',
+                'formula': 'Soma do valor atual das parcelas não pagas com vencimento '
+                           'antes de hoje. Não inclui juros e multa.',
+                'link': link(status='vencidas'),
+            },
+            {
+                'chave': 'vencido_competencia', 'tom': 'danger',
+                'titulo': f'Vencido da competência {comp_txt}',
+                'valor': comp['valor_vencido'],
+                'detalhe': f"{comp['vencidas']} parcela(s) vencida(s) sem pagamento",
+                'corte': f'Vencimento de {inicio:%d/%m/%Y} a {fim:%d/%m/%Y} e antes de {hoje_txt}',
+                'formula': 'Soma do valor atual das parcelas não pagas da competência '
+                           'já vencidas. Não inclui juros e multa.',
+                'link': link(status='vencidas', **periodo),
+            },
+            {
+                'chave': 'esperado_competencia', 'tom': 'primary',
+                'titulo': f'Previsto na competência {comp_txt}',
+                'valor': comp['valor_esperado'],
+                'detalhe': f"{comp['total']} parcela(s), {comp['pagas']} paga(s)",
+                'corte': f'Vencimento de {inicio:%d/%m/%Y} a {fim:%d/%m/%Y}',
+                'formula': 'Soma do valor atual de todas as parcelas com vencimento '
+                           'na competência, pagas ou não.',
+                'link': link(**periodo),
+            },
+            {
+                'chave': 'recebido_competencia', 'tom': 'success',
+                'titulo': f'Recebido dos títulos de {comp_txt}',
+                'valor': comp['valor_recebido'],
+                'detalhe': f"{comp['pagas']} parcela(s) paga(s)",
+                'corte': f'Vencimento de {inicio:%d/%m/%Y} a {fim:%d/%m/%Y}, pagamentos até {hoje_txt}',
+                'formula': 'Soma do valor pago das parcelas da competência já pagas. '
+                           'Não é o recebido no mês: um título de outra competência pago '
+                           'neste mês fica de fora.',
+                'link': link(status='pagas', **periodo),
+            },
+            {
+                'chave': 'saldo_carteira', 'tom': 'warning',
+                'titulo': 'Em aberto (carteira)',
+                'valor': ctx['valor_a_receber'],
+                'detalhe': f"{ctx['parcelas_pendentes']} parcela(s) sem pagamento",
+                'corte': f'Situação em {hoje_txt}',
+                'formula': 'Soma do valor atual de todas as parcelas não pagas, '
+                           'vencidas ou a vencer.',
+                'link': link(status='pendentes'),
+            },
+        ]
 
     def _get_estatisticas_periodo(self, parcelas_qs, data_inicio, data_fim):
         """Retorna estatísticas de parcelas em um período — 1 aggregate em vez de 6 queries"""
@@ -306,6 +429,7 @@ class DashboardFinanceiroView(LoginRequiredMixin, TemplateView):
             vencidas=Count('id', filter=Q(pago=False, data_vencimento__lt=hoje)),
             valor_esperado=Sum('valor_atual'),
             valor_recebido=Sum('valor_pago', filter=Q(pago=True)),
+            valor_vencido=Sum('valor_atual', filter=Q(pago=False, data_vencimento__lt=hoje)),
         )
         return {
             'total': resultado['total'],
@@ -314,6 +438,7 @@ class DashboardFinanceiroView(LoginRequiredMixin, TemplateView):
             'vencidas': resultado['vencidas'],
             'valor_esperado': resultado['valor_esperado'] or Decimal('0.00'),
             'valor_recebido': resultado['valor_recebido'] or Decimal('0.00'),
+            'valor_vencido': resultado['valor_vencido'] or Decimal('0.00'),
         }
 
     def _get_contratos_mais_atraso(self, contratos_qs, limite=10):
@@ -617,7 +742,8 @@ def listar_parcelas(request):
     # Filtro por Imobiliária
     imobiliaria_id = request.GET.get('imobiliaria', '')
     if imobiliaria_id:
-        parcelas = parcelas.filter(contrato__imovel__imobiliaria_id=imobiliaria_id)
+        # HU-18: mesma base do painel e dos relatórios (imobiliária do contrato)
+        parcelas = parcelas.filter(contrato__imobiliaria_id=_int_ou_none(imobiliaria_id))
 
     # Filtro por Comprador
     comprador_id = request.GET.get('comprador', '')
@@ -657,10 +783,15 @@ def listar_parcelas(request):
         total=Count('id'),
         valor_total=Sum('valor_atual'),
         vencidas=Count('id', filter=Q(pago=False, data_vencimento__lt=hoje)),
+        valor_pago=Sum('valor_pago', filter=Q(pago=True)),
     )
     total_parcelas = parcela_stats['total']
     valor_total = parcela_stats['valor_total'] or Decimal('0.00')
     parcelas_vencidas_count = parcela_stats['vencidas']
+    # HU-18: soma conferível com o painel; `voltar` traz de volta ao painel
+    # com a mesma imobiliária e competência (só endereço interno).
+    valor_pago_total = parcela_stats['valor_pago'] or Decimal('0.00')
+    voltar_painel = _voltar_interno(request, request.GET.get('voltar', ''))
 
     # Paginação
     per_page = request.GET.get('per_page', '25')
@@ -723,6 +854,8 @@ def listar_parcelas(request):
         'total_parcelas': total_parcelas,
         'valor_total': valor_total,
         'parcelas_vencidas_count': parcelas_vencidas_count,
+        'valor_pago_total': valor_pago_total,
+        'voltar_painel': voltar_painel,
         'sort_field': sort_field,
         'sort_order': sort_order,
     }
@@ -7650,6 +7783,52 @@ def _dias_previsao_reajustes(valor, padrao=60):
     return max(1, min(dias, 3650))
 
 
+def _status_relatorio_a_pagar(request):
+    """
+    HU-18: situação do relatório "a pagar" (`status=vencidas|a_vencer`; o antigo
+    `apenas_vencidas=true` equivale a vencidas). Mesmo valor na tela e na exportação.
+    """
+    from .services import StatusParcela
+    status = (request.GET.get('status') or '').strip()
+    if request.GET.get('apenas_vencidas') == 'true':
+        status = 'vencidas'
+    try:
+        return StatusParcela(status)
+    except ValueError:
+        return StatusParcela.TODAS
+
+
+def _querystring_filtros(filtros):
+    """HU-18: querystring da exportação a partir dos filtros ativos da tela."""
+    from urllib.parse import urlencode
+    nomes = {'contrato_id': 'contrato', 'imobiliaria_id': 'imobiliaria'}
+    return urlencode({nomes.get(k, k): v for k, v in filtros.items() if v not in (None, '', False)})
+
+
+def _filtrar_posicao_por_status(relatorio, status):
+    """
+    HU-18: filtro de situação da posição de contratos, igual na tela e na
+    exportação; os totais são refeitos sobre as linhas que ficaram.
+    """
+    from .services import RelatorioService
+    if status:
+        relatorio['itens'] = [i for i in relatorio['itens'] if i.get('status') == status]
+        relatorio['totalizadores'] = RelatorioService.totalizar_posicao(relatorio['itens'])
+        relatorio['quantidade_itens'] = len(relatorio['itens'])
+    return relatorio
+
+
+def _filtrar_previsao_por_imobiliaria(relatorio, imobiliaria_id):
+    """HU-18: filtro de imobiliária da previsão de reajustes (tela e exportação)."""
+    from .services import RelatorioService
+    if imobiliaria_id:
+        relatorio['itens'] = [i for i in relatorio['itens']
+                              if str(i.get('imobiliaria_id')) == str(imobiliaria_id)]
+        relatorio['totalizadores'] = RelatorioService.totalizar_previsao(relatorio['itens'])
+        relatorio['quantidade_itens'] = len(relatorio['itens'])
+    return relatorio
+
+
 def _filtros_relatorio_escopo(user):
     """HU-18: listas dos filtros dos relatórios restritas ao escopo do usuário."""
     imobiliarias = _imobs_para_usuario(user)
@@ -7701,11 +7880,12 @@ class RelatorioPrestacoesAPagarView(LoginRequiredMixin, TemplateView):
         imobiliaria_id = self.request.GET.get('imobiliaria')
         data_inicio = self.request.GET.get('data_inicio')
         data_fim = self.request.GET.get('data_fim')
-        apenas_vencidas = self.request.GET.get('apenas_vencidas') == 'true'
 
         # Criar filtro
         filtro = FiltroRelatorio()
         filtro.imobiliaria_ids = _imob_ids_restritos(self.request.user)
+        # HU-18: situação (vencidas / a vencer) — antes lida e ignorada
+        filtro.status = _status_relatorio_a_pagar(self.request)
         if contrato_id:
             filtro.contrato_id = _int_ou_none(contrato_id)
         if imobiliaria_id:
@@ -7735,8 +7915,10 @@ class RelatorioPrestacoesAPagarView(LoginRequiredMixin, TemplateView):
             'imobiliaria_id': imobiliaria_id,
             'data_inicio': data_inicio,
             'data_fim': data_fim,
-            'apenas_vencidas': apenas_vencidas,
+            'status': '' if filtro.status.value == 'todas' else filtro.status.value,
         }
+        # HU-18: a exportação recebe exatamente os filtros da tela
+        context['filtros_qs'] = _querystring_filtros(context['filtros'])
 
         # Listas para os filtros (restritas ao escopo do usuário)
         imobiliarias, contratos = _filtros_relatorio_escopo(self.request.user)
@@ -7796,6 +7978,7 @@ class RelatorioPrestacoesPageasView(LoginRequiredMixin, TemplateView):
             'data_inicio': data_inicio,
             'data_fim': data_fim,
         }
+        context['filtros_qs'] = _querystring_filtros(context['filtros'])
 
         # Listas para os filtros (restritas ao escopo do usuário)
         imobiliarias, contratos = _filtros_relatorio_escopo(self.request.user)
@@ -7830,12 +8013,8 @@ class RelatorioPosicaoContratosView(LoginRequiredMixin, TemplateView):
         service = RelatorioService()
         relatorio = service.gerar_relatorio_posicao_contratos(filtro)
 
-        # Filtrar por status se necessário
-        if status:
-            relatorio['itens'] = [
-                item for item in relatorio['itens']
-                if item.get('status') == status
-            ]
+        # Filtrar por status se necessário (mesma regra da exportação)
+        _filtrar_posicao_por_status(relatorio, status)
 
         context['relatorio'] = relatorio
         # HU-18: tabela paginada
@@ -7872,12 +8051,8 @@ class RelatorioPrevisaoReajustesView(LoginRequiredMixin, TemplateView):
         relatorio = service.gerar_relatorio_previsao_reajustes(
             dias_antecedencia, imobiliaria_ids=_imob_ids_restritos(self.request.user))
 
-        # Filtrar por imobiliária se necessário
-        if imobiliaria_id:
-            relatorio['itens'] = [
-                item for item in relatorio['itens']
-                if str(item.get('imobiliaria_id')) == imobiliaria_id
-            ]
+        # Filtrar por imobiliária se necessário (mesma regra da exportação)
+        _filtrar_previsao_por_imobiliaria(relatorio, imobiliaria_id)
 
         context['relatorio'] = relatorio
         # HU-18: tabela paginada
@@ -7938,16 +8113,22 @@ def exportar_relatorio(request, tipo):
     # Gerar relatório
     service = RelatorioService()
 
+    # HU-18: os mesmos filtros da tela (situação do "a pagar", situação da
+    # posição e imobiliária da previsão), para a exportação bater com a tela.
     if tipo == 'prestacoes_a_pagar':
+        filtro.status = _status_relatorio_a_pagar(request)
         relatorio = service.gerar_relatorio_prestacoes_a_pagar(filtro)
     elif tipo == 'prestacoes_pagas':
         relatorio = service.gerar_relatorio_prestacoes_pagas(filtro)
     elif tipo == 'posicao_contratos':
-        relatorio = service.gerar_relatorio_posicao_contratos(filtro)
+        relatorio = _filtrar_posicao_por_status(
+            service.gerar_relatorio_posicao_contratos(filtro), request.GET.get('status'))
     elif tipo == 'previsao_reajustes':
         dias = _dias_previsao_reajustes(request.GET.get('dias'))
-        relatorio = service.gerar_relatorio_previsao_reajustes(
-            dias, imobiliaria_ids=_imob_ids_restritos(request.user))
+        relatorio = _filtrar_previsao_por_imobiliaria(
+            service.gerar_relatorio_previsao_reajustes(
+                dias, imobiliaria_ids=_imob_ids_restritos(request.user)),
+            imobiliaria_id)
     else:
         return HttpResponse('Tipo de relatório inválido', status=400)
 
@@ -11166,10 +11347,19 @@ def boleto_publico(request, token):
         return _HR('Muitos acessos. Tente novamente em até 1 hora.', status=429)
     _cache.set(_rl_key, _count + 1, timeout=3700)
 
-    parcela = get_object_or_404(
-        Parcela.objects.select_related('contrato', 'contrato__comprador', 'contrato__imobiliaria'),
-        token_publico=token
+    parcela = (
+        Parcela.objects
+        .select_related('contrato', 'contrato__comprador', 'contrato__imobiliaria')
+        .filter(token_publico=token)
+        .first()
     )
+    if parcela is None:
+        # HU-13: link inexistente ou substituído por um novo. Não diz de quem é
+        # nem se já existiu: só orienta a pedir o link atual.
+        response = render(request, 'financeiro/boleto_link_invalido.html', status=404)
+        response['X-Robots-Tag'] = 'noindex, nofollow'
+        response['Cache-Control'] = 'private, no-store'
+        return response
 
     # S-01 — verificar expiração
     if parcela.token_esta_expirado():
@@ -11192,21 +11382,19 @@ def boleto_publico(request, token):
     except Exception:
         pass  # log nunca bloqueia a resposta
 
-    if not parcela.tem_boleto:
-        response = render(request, 'financeiro/boleto_publico.html', {
-            'sem_boleto': True,
-            'imobiliaria': imobiliaria,
-        })
-    else:
-        valores_hoje = parcela.calcular_valores_hoje()
-        response = render(request, 'financeiro/boleto_publico.html', {
-            'parcela': parcela,
-            'contrato': contrato,
-            'imobiliaria': imobiliaria,
-            'comprador_nome': contrato.comprador.nome,
-            'valores_hoje': valores_hoje,
-            'token': token,
-        })
+    # HU-13: a página diz se o boleto pode ser pago e, se não puder, por quê
+    # (pago, cancelado, contrato encerrado, ainda não emitido).
+    from .services.boleto_publico import situacao_publica
+    situacao = situacao_publica(parcela)
+    response = render(request, 'financeiro/boleto_publico.html', {
+        'parcela': parcela,
+        'contrato': contrato,
+        'imobiliaria': imobiliaria,
+        'comprador_nome': contrato.comprador.nome,
+        'situacao': situacao,
+        'valores_hoje': parcela.calcular_valores_hoje() if situacao['pode_pagar'] else None,
+        'token': token,
+    })
 
     # S-06 — headers de segurança
     response['X-Robots-Tag'] = 'noindex, nofollow'
@@ -11232,15 +11420,15 @@ def download_boleto_publico(request, token):
 
     # HU-13: boleto pago ou cancelado não é servido — o link antigo não pode
     # levar a um pagamento indevido.
-    from .models import StatusBoleto, StatusCobranca
-    if (parcela.pago or parcela.status_boleto == StatusBoleto.PAGO
-            or parcela.status_cobranca == StatusCobranca.LIQUIDADA):
+    from .services.boleto_publico import (
+        boleto_esta_cancelado, contrato_encerrado, parcela_esta_paga,
+    )
+    if parcela_esta_paga(parcela):
         response = HttpResponse(
             'Este boleto já foi pago. Não é necessário pagá-lo novamente.', status=410)
         response['X-Robots-Tag'] = 'noindex, nofollow'
         return response
-    if (parcela.status_boleto in (StatusBoleto.CANCELADO, StatusBoleto.BAIXADO)
-            or parcela.status_cobranca in (StatusCobranca.BAIXADA, StatusCobranca.ESTORNADA)):
+    if boleto_esta_cancelado(parcela) or contrato_encerrado(parcela):
         response = HttpResponse(
             'Este boleto foi cancelado e não deve ser pago. '
             'Entre em contato com a imobiliária para obter um boleto válido.', status=410)

@@ -1,0 +1,79 @@
+{# HU-21: cópia com confirmação e alternativa manual; 2ª via com aviso na própria tela. #}
+<script>
+(function () {
+  function aviso(btn, texto, tipo) {
+    var bloco = btn.closest('.pg-bloco');
+    var el = bloco && bloco.querySelector('.pg-aviso');
+    if (!el) return;
+    el.textContent = texto;
+    el.className = 'pg-aviso ' + (tipo || '');
+  }
+
+  function copiar(btn) {
+    var campo = document.getElementById(btn.getAttribute('data-copiar'));
+    var nome = btn.getAttribute('data-nome');
+    var rotulo = btn.querySelector('span');
+    var original = rotulo.textContent;
+    var texto = campo.value.trim();
+
+    function ok() {
+      rotulo.textContent = 'Copiado';
+      aviso(btn, nome + ' copiado. Cole no aplicativo do seu banco.', 'ok');
+      setTimeout(function () { rotulo.textContent = original; }, 2500);
+    }
+    function manual() {
+      campo.focus();
+      campo.select();
+      try { campo.setSelectionRange(0, campo.value.length); } catch (e) { /* ignora */ }
+      aviso(btn, 'Não foi possível copiar automaticamente. O código já está selecionado: ' +
+                 'toque e segure sobre ele e escolha “Copiar”.', 'erro');
+    }
+    function legado() {
+      try {
+        campo.focus(); campo.select();
+        if (document.execCommand && document.execCommand('copy')) { ok(); return; }
+      } catch (e) { /* segue para a cópia manual */ }
+      manual();
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText && window.isSecureContext) {
+      navigator.clipboard.writeText(texto).then(ok).catch(legado);
+    } else {
+      legado();
+    }
+  }
+
+  function segundaVia(btn) {
+    var id = btn.getAttribute('data-segunda-via');
+    var rotulo = btn.querySelector('span');
+    var original = rotulo.textContent;
+    btn.disabled = true;
+    rotulo.textContent = 'Gerando a 2ª via…';
+    aviso(btn, 'Gerando a 2ª via. O download começa em seguida.', '');
+    fetch('{% url "portal_comprador:api_portal_segunda_via" 0 %}'.replace('/0/', '/' + id + '/'), {
+      method: 'POST',
+      headers: {'X-CSRFToken': '{{ csrf_token }}', 'Content-Type': 'application/json'},
+    })
+      .then(function (r) { return r.json(); })
+      .then(function (data) {
+        if (data.sucesso && data.url_download) {
+          window.location.href = data.url_download;
+          setTimeout(function () { btn.disabled = false; rotulo.textContent = original; }, 3000);
+        } else {
+          aviso(btn, 'Não foi possível gerar a 2ª via: ' + (data.erro || 'tente novamente em instantes') + '.', 'erro');
+          btn.disabled = false; rotulo.textContent = original;
+        }
+      })
+      .catch(function () {
+        aviso(btn, 'Sem conexão no momento. Verifique a internet e tente novamente.', 'erro');
+        btn.disabled = false; rotulo.textContent = original;
+      });
+  }
+
+  document.addEventListener('click', function (ev) {
+    var b = ev.target.closest('[data-copiar]');
+    if (b) { copiar(b); return; }
+    b = ev.target.closest('[data-segunda-via]');
+    if (b) { segundaVia(b); }
+  });
+})();
+</script>
