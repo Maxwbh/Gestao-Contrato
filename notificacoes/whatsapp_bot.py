@@ -238,8 +238,9 @@ class WhatsAppBotService:
             config_wa, telefone, self._imobiliarias_da_conversa(sessao))
         if atendimento is None:
             return False
-        registrar_mensagem(atendimento, mensagem, tipo_msg)
-        return True
+        # Registra só se o atendimento continuar aberto (pode ter sido
+        # encerrado no meio); senão a mensagem segue para o robô.
+        return registrar_mensagem(atendimento, mensagem, tipo_msg)
 
     # -------------------------------------------------------------------------
     # H-10: IA — controle e dispatcher

@@ -42,6 +42,7 @@ from notificacoes.models import (
     EventoAtendimentoWhatsApp as Evento,
     JustificativaEncerramento,
     MensagemAtendimentoWhatsApp,
+    SITUACOES_ABERTAS,
     SituacaoAtendimento as S,
     UltimaInteracaoAtendimento as Ultima,
 )
@@ -251,14 +252,24 @@ def registrar_mensagem(atendimento, texto, tipo_msg='text'):
     Guarda a mensagem do comprador para o atendente e renova a atividade. O
     comprador passa a ser quem falou por último: a equipe deve responder, e o
     atendimento não é encerrado por inatividade enquanto isso.
+
+    Devolve ``True`` se registrou. Se o atendimento foi encerrado enquanto a
+    mensagem chegava, não registra e devolve ``False`` (a mensagem segue para
+    o robô).
     """
-    agora = timezone.now()
-    MensagemAtendimentoWhatsApp.objects.create(
-        atendimento=atendimento, tipo=(tipo_msg or 'text')[:10],
-        texto=(texto or '')[:_TAMANHO_MAX_MENSAGEM], recebida_em=agora,
-    )
-    AtendimentoWhatsApp.objects.filter(pk=atendimento.pk).update(
-        ultima_atividade_em=agora, ultima_interacao=Ultima.COMPRADOR)
+    with transaction.atomic():
+        at = AtendimentoWhatsApp.objects.select_for_update().filter(
+            pk=atendimento.pk, situacao__in=SITUACOES_ABERTAS).first()
+        if at is None:
+            return False
+        agora = timezone.now()
+        MensagemAtendimentoWhatsApp.objects.create(
+            atendimento=at, tipo=(tipo_msg or 'text')[:10],
+            texto=(texto or '')[:_TAMANHO_MAX_MENSAGEM], recebida_em=agora,
+        )
+        AtendimentoWhatsApp.objects.filter(pk=at.pk).update(
+            ultima_atividade_em=agora, ultima_interacao=Ultima.COMPRADOR)
+    return True
 
 
 # -----------------------------------------------------------------------------

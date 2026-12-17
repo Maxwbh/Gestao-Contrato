@@ -149,7 +149,8 @@ def _ja_notificadas(item, parcela_ids, user, hoje):
     qs = Notificacao.objects.visiveis_para(user).filter(
         parcela_id__in=parcela_ids,
         assunto__startswith=item.prefixo,
-        status__in=[StatusNotificacao.PENDENTE, StatusNotificacao.ENVIADA],
+        status__in=[StatusNotificacao.PENDENTE, StatusNotificacao.ENVIADA,
+                    StatusNotificacao.BLOQUEADA],
     )
     if not item.uma_vez_por_parcela:
         qs = qs.filter(data_agendamento__date=hoje)
