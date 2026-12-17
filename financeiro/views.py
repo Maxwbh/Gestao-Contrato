@@ -5520,11 +5520,12 @@ def api_gerar_boletos_parcelas(request):
     gerados, bloqueados, erros = 0, 0, 0
     detalhes = []
 
-    # Pre-fetch todas as parcelas em 1 query em vez de N .get() individuais
+    # Pre-fetch todas as parcelas em 1 query em vez de N .get() individuais.
+    # Isolamento: parcela de outra imobiliária é tratada como inexistente.
     _parcelas_map = {
         p.id: p for p in Parcela.objects.select_related(
             'contrato', 'contrato__imovel', 'contrato__imovel__imobiliaria'
-        ).filter(pk__in=parcela_ids)
+        ).filter(pk__in=parcela_ids, contrato__in=_contratos_do_usuario(request.user))
     }
 
     for parcela_id in parcela_ids:
@@ -5625,9 +5626,10 @@ def api_gerar_boletos_lote(request):
         total_bloqueados = 0
         total_erros = 0
 
-        # Pre-fetch todos os contratos ativos em 1 query em vez de N .get() individuais
+        # Pre-fetch todos os contratos ativos em 1 query em vez de N .get() individuais.
+        # Isolamento: contrato de outra imobiliária é tratado como inexistente.
         _contratos_map = {
-            c.id: c for c in Contrato.objects.filter(
+            c.id: c for c in _contratos_do_usuario(request.user).filter(
                 pk__in=contrato_ids, status=StatusContrato.ATIVO
             )
         }
