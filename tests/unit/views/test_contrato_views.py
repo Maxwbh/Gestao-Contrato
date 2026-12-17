@@ -177,7 +177,8 @@ class TestPagamentoIntermediaria:
             url,
             data={
                 'valor_pago': str(intermediaria.valor),
-                'data_pagamento': date.today().isoformat()
+                'data_pagamento': date.today().isoformat(),
+                'forma_pagamento': 'DINHEIRO',
             },
             content_type='application/json'
         )

@@ -277,6 +277,15 @@
                     <input type="date" class="form-control" id="pagarData">
                 </div>
                 <div class="mb-3">
+                    <label class="form-label" for="pagarForma">Forma de pagamento <span class="text-danger">*</span></label>
+                    <select class="form-select" id="pagarForma" required>
+                        <option value="">Selecione...</option>
+                        {% for valor, rotulo in formas_pagamento %}
+                        <option value="{{ valor }}">{{ rotulo }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="mb-3">
                     <label class="form-label">Observações</label>
                     <textarea class="form-control" id="pagarObs" rows="2"></textarea>
                 </div>
@@ -531,6 +540,7 @@
             document.getElementById('pagarValor').value = btn.dataset.valor;
             document.getElementById('pagarData').value = new Date().toISOString().slice(0, 10);
             document.getElementById('pagarObs').value = '';
+            document.getElementById('pagarForma').value = '';
             document.getElementById('pagarAlert').classList.add('d-none');
             modalPagar.show();
         });
@@ -542,10 +552,12 @@
         const data = document.getElementById('pagarData').value;
         if (!valor || valor <= 0) { showAlert('pagarAlert', 'Informe um valor pago maior que zero.'); return; }
         if (!data) { showAlert('pagarAlert', 'Informe a data do pagamento.'); return; }
+        const forma = document.getElementById('pagarForma').value;
+        if (!forma) { showAlert('pagarAlert', 'Informe a forma de pagamento.'); return; }
 
         lock(this, 'Registrando...');
         postJSON(`/contratos/intermediarias/${id}/pagar/`, {
-            valor_pago: valor, data_pagamento: data,
+            valor_pago: valor, data_pagamento: data, forma_pagamento: forma,
             observacoes: document.getElementById('pagarObs').value,
         })
             .then(d => {
