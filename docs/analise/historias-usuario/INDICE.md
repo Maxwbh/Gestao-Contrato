@@ -1,7 +1,7 @@
 # Histórias de Usuário — Índice Geral
 
 > Gestão de Contratos Imobiliários — Todas as HUs organizadas por módulo e fluxo.
-> Última atualização: 2026-12-13
+> Última atualização: 2026-12-14
 
 ---
 
@@ -40,6 +40,8 @@
 | D18 | Escopo das notificações pela origem | HU-20 |
 | D19 | `pypdf` e carnê consolidado com os PDFs registrados | HU-07 |
 
+**12/2026 · hml · Revisão de UX, entrega 1 (Prevenção de erros)** — propostas de UX aplicadas às HUs 02, 04, 05, 09, 10, 17 e 28. Cada uma ganhou a seção "Experiência de uso (Revisão de UX — entrega 1)", com critérios de aceite de UX, o aceite de UX proposto, o cenário funcional a conferir e os itens fora do escopo. Nenhuma regra de negócio mudou. Pagamento parcial, crédito e estorno seguem na HU-29; perfis predefinidos além de ADMIN/COMUM aguardam decisão. Na [conferência com o código](../conferencia-ux-codigo.md), os bugs 41, 46, 47 e 48 passam a "Em andamento (UX entrega 1)".
+
 A coluna anterior reproduz o índice antes da revisão. O resumo geral indicava implementação parcial das HUs 19 e 22, embora o índice exibisse ✅ para ambas. Os itens marcados nas histórias e os relatos de testes são históricos. Cada história começa com a proposta e o cenário a conferir. As propostas dependem de validação funcional.
 
 Para encerrar a revisão de cada HU, registrar o commit avaliado, as regras verificadas, o teste executado e seu resultado. Identificar divergências e indicar se a correção cabe ao código ou à especificação. Atualizar a história e os dois índices juntos. A homologação funcional é uma etapa separada.
@@ -47,22 +49,22 @@ Para encerrar a revisão de cada HU, registrar o commit avaliado, as regras veri
 | ID | Arquivo | Nome | Módulo | Anterior | Alteração documental | Status atual |
 |---|---|---|---|---|---|---|
 | [HU-01](HU-01.md) | `HU-01.md` | Criação de Contrato (Wizard) | `contratos` | ✅ | Retomada do cadastro após interrupção; escopo do comprador (D17) | 🟠 Precisa de revisão com o código |
-| [HU-02](HU-02.md) | `HU-02.md` | Geração de Parcelas | `financeiro` | ✅ | Correção do fechamento de PRICE e SAC | 🟠 Precisa de revisão com o código |
+| [HU-02](HU-02.md) | `HU-02.md` | Geração de Parcelas | `financeiro` | ✅ | Correção do fechamento de PRICE e SAC; experiência de uso (UX entrega 1) | 🟠 Precisa de revisão com o código |
 | [HU-03](HU-03.md) | `HU-03.md` | Gerar Boleto Individual | `financeiro` | ✅ | Emissão local e registro bancário | 🟠 Precisa de revisão com o código |
-| [HU-04](HU-04.md) | `HU-04.md` | Pagamento de Parcela | `financeiro` | ✅ | Pagamento parcial e estorno movidos para a HU-29 (D02/D03) | 🟠 Precisa de revisão com o código |
-| [HU-05](HU-05.md) | `HU-05.md` | Reajuste de Parcelas | `financeiro` | ✅ | Prévia de reajuste | 🟠 Precisa de revisão com o código |
+| [HU-04](HU-04.md) | `HU-04.md` | Pagamento de Parcela | `financeiro` | ✅ | Pagamento parcial e estorno movidos para a HU-29 (D02/D03); experiência de uso (UX entrega 1) | 🟠 Precisa de revisão com o código |
+| [HU-05](HU-05.md) | `HU-05.md` | Reajuste de Parcelas | `financeiro` | ✅ | Prévia de reajuste; experiência de uso (UX entrega 1) | 🟠 Precisa de revisão com o código |
 | [HU-06](HU-06.md) | `HU-06.md` | Bloqueio de Boleto por Reajuste | `contratos`/`financeiro` | ✅ | Orientação sobre bloqueio | 🟠 Precisa de revisão com o código |
 | [HU-07](HU-07.md) | `HU-07.md` | Gerar Carnê (Lote de Boletos) | `financeiro` | ✅ | Retomada de carnê incompleto; carnê consolidado com `pypdf` (D19) | 🟠 Precisa de revisão com o código |
 | [HU-08](HU-08.md) | `HU-08.md` | Segunda Via de Boleto | `financeiro` | ✅ | Reimpressão e reemissão | 🟠 Precisa de revisão com o código |
-| [HU-09](HU-09.md) | `HU-09.md` | Quitação Manual / Antecipação | `financeiro` | ✅ | Memória de cálculo da antecipação | 🟠 Precisa de revisão com o código |
-| [HU-10](HU-10.md) | `HU-10.md` | Quitação via OFX (Extrato Bancário) | `financeiro` | ✅ | Correspondência ambígua no OFX; janela de ±5 dias e critérios P1–P5 (D04/D05) | 🟠 Precisa de revisão com o código |
+| [HU-09](HU-09.md) | `HU-09.md` | Quitação Manual / Antecipação | `financeiro` | ✅ | Memória de cálculo da antecipação; experiência de uso (UX entrega 1) | 🟠 Precisa de revisão com o código |
+| [HU-10](HU-10.md) | `HU-10.md` | Quitação via OFX (Extrato Bancário) | `financeiro` | ✅ | Correspondência ambígua no OFX; janela de ±5 dias e critérios P1–P5 (D04/D05); experiência de uso (UX entrega 1) | 🟠 Precisa de revisão com o código |
 | [HU-11](HU-11.md) | `HU-11.md` | Calcular Rescisão Contratual | `contratos` | ✅ | Etapas da rescisão | 🟠 Precisa de revisão com o código |
 | [HU-12](HU-12.md) | `HU-12.md` | Calcular Cessão de Direitos | `contratos` | ✅ | Histórico de titulares na cessão | 🟠 Precisa de revisão com o código |
 | [HU-13](HU-13.md) | `HU-13.md` | Link Público de Boleto | `financeiro` | ✅ | Revogação e renovação do link público | 🟠 Precisa de revisão com o código |
 | [HU-14](HU-14.md) | `HU-14.md` | Gestão de Prestações Intermediárias | `contratos` | ✅ | Intermediárias no saldo financiado; preservação dos reajustes (D15) | 🟠 Precisa de revisão com o código |
 | [HU-15](HU-15.md) | `HU-15.md` | Importação de Índices Econômicos | `contratos` | ✅ | Retificação de índice econômico; permissões por operação (D14) | 🟠 Precisa de revisão com o código |
 | [HU-16](HU-16.md) | `HU-16.md` | CNAB — Remessa e Retorno Bancário | `financeiro` | ✅ | Reprocessamento de retorno por registro; nosso número duplicado (D16) | 🟠 Precisa de revisão com o código |
-| [HU-17](HU-17.md) | `HU-17.md` | Renegociação de Parcelas | `financeiro` | ✅ | Comparação da renegociação | 🟠 Precisa de revisão com o código |
+| [HU-17](HU-17.md) | `HU-17.md` | Renegociação de Parcelas | `financeiro` | ✅ | Comparação da renegociação; experiência de uso (UX entrega 1) | 🟠 Precisa de revisão com o código |
 | [HU-18](HU-18.md) | `HU-18.md` | Relatórios Financeiros e Dashboard | `financeiro` | ✅ | Dicionário dos indicadores | 🟠 Precisa de revisão com o código |
 | [HU-19](HU-19.md) | `HU-19.md` | Chatbot WhatsApp — Atendimento Automático | `notificacoes` | ✅ | Transferência do chatbot para atendimento humano | 🟠 Precisa de revisão com o código |
 | [HU-20](HU-20.md) | `HU-20.md` | Notificações e Cobrança Automática | `notificacoes` | ✅ | Preferências e repetição de notificações; modo de teste pelo `.env` (D01); escopo pela origem (D18) | 🟠 Precisa de revisão com o código |
@@ -73,7 +75,7 @@ Para encerrar a revisão de cada HU, registrar o commit avaliado, as regras veri
 | [HU-25](HU-25.md) | `HU-25.md` | Hub "Cobrança do Mês" — assistente de ciclo mensal (passo a passo) | `financeiro` | ✅ | Etapas do assistente por canal; competência compartilhada (D08) | 🟠 Precisa de revisão com o código |
 | [HU-26](HU-26.md) | `HU-26.md` | Painel de Conciliação & Saúde da Cobrança | `financeiro` | ✅ | Competência, carteira e limites de atraso; carteira a vencer e indicadores (D08/D09) | 🟠 Precisa de revisão com o código |
 | [HU-27](HU-27.md) | `HU-27.md` | Reorganização do Menu (navegação orientada à rotina da Contadora) | `core` (base.html) | ✅ | Navegação por rotina e perfil | 🟠 Precisa de revisão com o código |
-| [HU-28](HU-28.md) | `HU-28.md` | Cadastro e Gestão de Usuários do Sistema (Comprador × Usuário Interno) | `accounts` · `core` (AcessoUsuario) · `portal_comprador` | ⬜ | Revogação local e desativação global; convite, auditoria e lista de usuários (D10–D13) | 🟠 Precisa de revisão com o código |
+| [HU-28](HU-28.md) | `HU-28.md` | Cadastro e Gestão de Usuários do Sistema (Comprador × Usuário Interno) | `accounts` · `core` (AcessoUsuario) · `portal_comprador` | ⬜ | Revogação local e desativação global; convite, auditoria e lista de usuários (D10–D13); experiência de uso (UX entrega 1) | 🟠 Precisa de revisão com o código |
 | [HU-29](HU-29.md) | `HU-29.md` | Pagamento Parcial e Estorno | `financeiro` | — | Nova HU: pagamento parcial e estorno (D02/D03) | ⏳ Implementação futura — não implementado |
 
 ---
