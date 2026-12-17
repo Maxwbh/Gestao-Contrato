@@ -138,7 +138,9 @@ class DashboardFinanceiroView(LoginRequiredMixin, TemplateView):
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
-        hoje = timezone.now().date()
+        # D32: data de referência única (data local de hoje), a mesma da
+        # listagem, do portal e da carteira.
+        hoje = timezone.localdate()
 
         # Filtro por imobiliária — HU-18: só as imobiliárias do usuário
         # (staff/superuser veem todas); `?imobiliaria=` de outra é ignorado.
@@ -249,6 +251,23 @@ class DashboardFinanceiroView(LoginRequiredMixin, TemplateView):
             parcelas_qs, primeiro_dia_mes, ultimo_dia_mes
         )
 
+        # D32: vencido atualizado (principal + multa + juros até hoje), pelo
+        # cálculo compartilhado com a listagem, o portal e a carteira.
+        from .services.valor_atualizado import (
+            ValorAtualizado, parcelas_para_calculo, valor_atualizado_parcela,
+        )
+        venc_carteira = ValorAtualizado(data_referencia=hoje)
+        venc_competencia = ValorAtualizado(data_referencia=hoje)
+        vencidas_qs = parcelas_para_calculo(
+            parcelas_qs.filter(pago=False, data_vencimento__lt=hoje))
+        for p in vencidas_qs.iterator(chunk_size=2000):
+            v = valor_atualizado_parcela(p, hoje)
+            venc_carteira += v
+            if primeiro_dia_mes <= p.data_vencimento <= ultimo_dia_mes:
+                venc_competencia += v
+        context['vencido_atualizado'] = venc_carteira
+        context['vencido_competencia_atualizado'] = venc_competencia
+
         # Competência anterior
         context['parcelas_mes_passado'] = self._get_estatisticas_periodo(
             parcelas_qs, primeiro_dia_mes_passado, ultimo_dia_mes_passado
@@ -342,8 +361,10 @@ class DashboardFinanceiroView(LoginRequiredMixin, TemplateView):
 
         Cada link abre a lista de parcelas com os mesmos filtros (imobiliária,
         situação e período de vencimento) e leva `voltar` com o endereço deste
-        painel, para retornar à mesma imobiliária e competência. A soma da
-        lista (valor atual das parcelas, sem juros e multa) é o valor do card.
+        painel, para retornar à mesma imobiliária e competência. Nos cards de
+        vencido o valor é o atualizado (D32: principal + multa + juros na data
+        de hoje), o mesmo total que a lista mostra; nos demais, a soma do valor
+        atual das parcelas.
         """
         from urllib.parse import urlencode
         from django.urls import reverse
@@ -364,23 +385,27 @@ class DashboardFinanceiroView(LoginRequiredMixin, TemplateView):
         hoje_txt = hoje.strftime('%d/%m/%Y')
         return [
             {
+                # D32: valor atualizado, com a composição visível no card.
                 'chave': 'vencido_carteira', 'tom': 'danger',
                 'titulo': 'Vencido em aberto (carteira)',
-                'valor': ctx['valor_em_atraso'],
+                'valor': ctx['vencido_atualizado'].total,
+                'composicao': ctx['vencido_atualizado'],
                 'detalhe': f"{ctx['parcelas_vencidas']} parcela(s) vencida(s) sem pagamento",
                 'corte': f'Vencimento antes de {hoje_txt}',
-                'formula': 'Soma do valor atual das parcelas não pagas com vencimento '
-                           'antes de hoje. Não inclui juros e multa.',
+                'formula': 'Valor atualizado: principal em aberto das parcelas não pagas '
+                           f'com vencimento antes de hoje, mais multa e juros até {hoje_txt}.',
                 'link': link(status='vencidas'),
             },
             {
                 'chave': 'vencido_competencia', 'tom': 'danger',
                 'titulo': f'Vencido da competência {comp_txt}',
-                'valor': comp['valor_vencido'],
+                'valor': ctx['vencido_competencia_atualizado'].total,
+                'composicao': ctx['vencido_competencia_atualizado'],
                 'detalhe': f"{comp['vencidas']} parcela(s) vencida(s) sem pagamento",
                 'corte': f'Vencimento de {inicio:%d/%m/%Y} a {fim:%d/%m/%Y} e antes de {hoje_txt}',
-                'formula': 'Soma do valor atual das parcelas não pagas da competência '
-                           'já vencidas. Não inclui juros e multa.',
+                'formula': 'Valor atualizado: principal em aberto das parcelas não pagas '
+                           'da competência já vencidas, mais multa e juros até '
+                           f'{hoje_txt}.',
                 'link': link(status='vencidas', **periodo),
             },
             {
@@ -418,7 +443,7 @@ class DashboardFinanceiroView(LoginRequiredMixin, TemplateView):
 
     def _get_estatisticas_periodo(self, parcelas_qs, data_inicio, data_fim):
         """Retorna estatísticas de parcelas em um período — 1 aggregate em vez de 6 queries"""
-        hoje = timezone.now().date()
+        hoje = timezone.localdate()
         resultado = parcelas_qs.filter(
             data_vencimento__gte=data_inicio,
             data_vencimento__lte=data_fim,
@@ -701,6 +726,10 @@ def listar_parcelas(request):
         parcelas = parcelas.filter(contrato__imobiliaria_id__in=imob_ids)
         contas_bancarias = contas_bancarias.filter(imobiliaria_id__in=imob_ids)
 
+    # D32: data de referência única (data local de hoje), a mesma do painel,
+    # do portal e da carteira — situação e valor atualizado usam esta data.
+    hoje = timezone.localdate()
+
     # Filtro por Status de Pagamento
     status = request.GET.get('status', '')
     if status == 'pagas':
@@ -708,9 +737,9 @@ def listar_parcelas(request):
     elif status == 'pendentes':
         parcelas = parcelas.filter(pago=False)
     elif status == 'vencidas':
-        parcelas = parcelas.filter(pago=False, data_vencimento__lt=timezone.now().date())
+        parcelas = parcelas.filter(pago=False, data_vencimento__lt=hoje)
     elif status == 'a_vencer':
-        parcelas = parcelas.filter(pago=False, data_vencimento__gte=timezone.now().date())
+        parcelas = parcelas.filter(pago=False, data_vencimento__gte=hoje)
 
     # Filtro por Status do Boleto
     status_boleto_filtro = request.GET.get('status_boleto', '')
@@ -778,7 +807,6 @@ def listar_parcelas(request):
         )
 
     # Estatísticas — 1 aggregate em vez de 3 queries
-    hoje = timezone.now().date()
     parcela_stats = parcelas.aggregate(
         total=Count('id'),
         valor_total=Sum('valor_atual'),
@@ -792,6 +820,17 @@ def listar_parcelas(request):
     # com a mesma imobiliária e competência (só endereço interno).
     valor_pago_total = parcela_stats['valor_pago'] or Decimal('0.00')
     voltar_painel = _voltar_interno(request, request.GET.get('voltar', ''))
+
+    # D32: valor atualizado das vencidas da lista filtrada (principal + multa
+    # + juros em `hoje`), pelo cálculo compartilhado com o painel. Só quando a
+    # lista é de vencidas: é o total que o card do painel mostra.
+    from .services.valor_atualizado import (
+        parcelas_para_calculo, valor_atualizado, valor_atualizado_parcela,
+    )
+    vencidas_atualizado = None
+    if status == 'vencidas':
+        vencidas_atualizado = valor_atualizado(
+            parcelas_para_calculo(parcelas.order_by()).iterator(chunk_size=2000), hoje)
 
     # Paginação
     per_page = request.GET.get('per_page', '25')
@@ -807,14 +846,17 @@ def listar_parcelas(request):
     except Exception:
         page_obj = paginator.get_page(1)
 
-    # Calcular juros/multa dinâmico para parcelas vencidas não pagas na página atual
+    # Juros/multa do dia das vencidas não pagas da página atual — D32: mesmo
+    # cálculo (e arredondamento) do painel, do portal e da carteira.
     for p in page_obj:
         if not p.pago and p.data_vencimento < hoje:
-            juros, multa = p.calcular_juros_multa(hoje)
-            p.juros_dinamico = juros
-            p.multa_dinamico = multa
-            p.total_com_encargos = p.valor_atual + juros + multa
+            va = valor_atualizado_parcela(p, hoje)
+            p.valor_atualizado = va
+            p.juros_dinamico = va.juros
+            p.multa_dinamico = va.multa
+            p.total_com_encargos = va.total
         else:
+            p.valor_atualizado = None
             p.juros_dinamico = None
             p.multa_dinamico = None
             p.total_com_encargos = None
@@ -839,6 +881,7 @@ def listar_parcelas(request):
         # Estatísticas
         'total_parcelas': total_parcelas,
         'valor_total': valor_total,
+        'vencidas_atualizado': vencidas_atualizado,
         'parcelas_vencidas_count': parcelas_vencidas_count,
         'valor_pago_total': valor_pago_total,
         'voltar_painel': voltar_painel,

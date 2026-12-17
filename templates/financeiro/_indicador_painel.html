@@ -4,6 +4,19 @@
   <span class="kpi-label">{{ ind.titulo }}</span>
   <div class="kpi-value{% if ind.tom == 'danger' %} text-danger{% elif ind.tom == 'success' %} text-success{% elif ind.tom == 'primary' %} text-primary{% endif %}">{{ ind.valor|moeda }}</div>
   <div class="small text-muted mt-1">{{ ind.detalhe }}</div>
+  {% if ind.composicao %}{% with c=ind.composicao %}
+  {# D32: composição do valor atualizado (principal + multa + juros) na data de referência. #}
+  <details class="ind-composicao mt-2" id="comp-{{ ind.chave }}">
+    <summary>Ver composição do valor</summary>
+    <dl class="ind-comp-dl mb-0">
+      <dt>Principal em aberto</dt><dd>{{ c.principal|moeda }}</dd>
+      <dt>Multa</dt><dd>{{ c.multa|moeda }}</dd>
+      <dt>Juros</dt><dd>{{ c.juros|moeda }}</dd>
+      <dt class="ind-comp-total">Total atualizado</dt><dd class="ind-comp-total">{{ c.total|moeda }}</dd>
+    </dl>
+    <p class="ind-comp-ref mb-0">Calculado para {{ c.data_referencia|date:"d/m/Y" }}.</p>
+  </details>
+  {% endwith %}{% endif %}
   <dl class="ind-dl mt-2 mb-2">
     <dt>Período</dt><dd>{{ ind.corte }}</dd>
     <dt>Como é calculado</dt><dd>{{ ind.formula }}</dd>

@@ -100,12 +100,16 @@ def _preparar_pagamento(parcelas, hoje):
     Anexa a cada parcela o que a tela precisa para pagar (HU-21): a situação
     (mesma regra do link público, HU-13), o valor de hoje quando vencida e se há
     PDF para baixar.
+
+    D32: o valor de hoje da vencida (principal + multa + juros) vem do cálculo
+    compartilhado com o painel, a listagem e a carteira, na data `hoje`.
     """
     from financeiro.services.boleto_publico import situacao_publica
+    from financeiro.services.valor_atualizado import valor_atualizado_parcela
     for p in parcelas:
         p.situacao = situacao_publica(p, hoje)
-        p.valores_hoje = (
-            p.calcular_valores_hoje() if p.situacao['codigo'] == 'VENCIDO' else None
+        p.valor_atualizado = (
+            valor_atualizado_parcela(p, hoje) if p.situacao['codigo'] == 'VENCIDO' else None
         )
         p.tem_pdf = bool(getattr(p, 'tem_pdf_db', False)) or bool(p.boleto_pdf)
     return parcelas
@@ -275,7 +279,7 @@ def dashboard(request):
         messages.error(request, 'Acesso não autorizado.')
         return redirect('portal_comprador:login')
 
-    hoje = timezone.now().date()
+    hoje = timezone.localdate()  # D32: mesma data de referência das outras telas
 
     # Contratos do comprador
     contratos = Contrato.objects.filter(
@@ -445,7 +449,7 @@ def meus_boletos(request):
         messages.error(request, 'Acesso não autorizado.')
         return redirect('portal_comprador:login')
 
-    hoje = timezone.now().date()
+    hoje = timezone.localdate()  # D32: mesma data de referência das outras telas
 
     # Filtros
     status_filtro = request.GET.get('status', 'todos')
@@ -1140,19 +1144,17 @@ def api_portal_segunda_via(request, parcela_id):
     if erro:
         return JsonResponse({'sucesso': False, 'erro': erro}, status=status)
 
-    hoje = timezone.localdate()
-    valor_juros = valor_multa = Decimal('0.00')
-    if hoje > parcela.data_vencimento:
-        valor_juros, valor_multa = parcela.calcular_juros_multa(hoje)
-    valor_total = parcela.valor_atual + valor_juros + valor_multa
+    # D32: mesmo cálculo (e arredondamento) das telas do portal e do painel.
+    from financeiro.services.valor_atualizado import valor_atualizado_parcela
+    va = valor_atualizado_parcela(parcela, timezone.localdate())
 
     return JsonResponse({
         'sucesso': True,
         'nosso_numero': parcela.nosso_numero,
-        'valor_original': float(parcela.valor_atual),
-        'valor_juros': float(valor_juros),
-        'valor_multa': float(valor_multa),
-        'valor_total': float(valor_total),
+        'valor_original': float(va.principal),
+        'valor_juros': float(va.juros),
+        'valor_multa': float(va.multa),
+        'valor_total': float(va.total),
         'url_download': reverse('portal_comprador:download_segunda_via', args=[parcela.pk]),
     })
 

@@ -47,10 +47,11 @@
                 <span class="situacao-tag {{ p.situacao.cor }}" style="margin-left:4px;">{{ p.situacao.rotulo }}</span>
             </div>
             <div style="text-align:right;">
-                <div class="bol-desc">{% if p.valores_hoje %}Valor para pagar hoje{% else %}Valor{% endif %}</div>
-                <div class="valor-grande">{% if p.valores_hoje %}{{ p.valores_hoje.valor_total_hoje|moeda }}{% else %}{{ p.valor_atual|moeda }}{% endif %}</div>
+                <div class="bol-desc">{% if p.valor_atualizado %}Valor para pagar hoje{% else %}Valor{% endif %}</div>
+                <div class="valor-grande">{% if p.valor_atualizado %}{{ p.valor_atualizado.total|moeda }}{% else %}{{ p.valor_atual|moeda }}{% endif %}</div>
             </div>
         </div>
+        {% if p.valor_atualizado %}{% include 'portal_comprador/_composicao_valor.html' with va=p.valor_atualizado %}{% endif %}
         {% include 'portal_comprador/_pagamento_parcela.html' with parcela=p %}
         {% if stats_parcelas.vencidas > 1 %}
         <a class="pg-btn" style="margin-top:10px;" href="{% url 'portal_comprador:meus_boletos' %}?status=vencidos">
@@ -99,7 +100,7 @@
             <div class="data" style="color:#B42318;">Venceu {{ parcela.data_vencimento|date:"d/m/Y" }}</div>
         </div>
         <div class="parcela-valor vencida">
-            {% if parcela.valores_hoje %}{{ parcela.valores_hoje.valor_total_hoje|moeda }}<div style="font-size:.7rem;font-weight:400;">hoje, com encargos</div>{% else %}{{ parcela.valor_atual|moeda }}{% endif %}
+            {% if parcela.valor_atualizado %}{{ parcela.valor_atualizado.total|moeda }}<div style="font-size:.7rem;font-weight:400;">hoje, com multa e juros</div>{% else %}{{ parcela.valor_atual|moeda }}{% endif %}
         </div>
     </div>
     {% endfor %}

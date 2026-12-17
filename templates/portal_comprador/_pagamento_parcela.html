@@ -1,10 +1,10 @@
 {% load format_filters %}
-{# HU-21: meios de pagamento válidos de uma parcela do comprador. Espera `parcela` preparada pela view (situacao, valores_hoje, tem_pdf). #}
+{# HU-21: meios de pagamento válidos de uma parcela do comprador. Espera `parcela` preparada pela view (situacao, valor_atualizado, tem_pdf). #}
 {% with s=parcela.situacao %}
 <div class="pg-bloco" data-pagamento="{{ parcela.pk }}">
   {% if s.codigo == 'VENCIDO' %}
     <p class="pg-nota">
-      O boleto original venceu. Gere a 2ª via com o valor de hoje{% if parcela.valores_hoje %} ({{ parcela.valores_hoje.valor_total_hoje|moeda }}, com juros e multa){% endif %}.
+      O boleto original venceu. Gere a 2ª via com o valor de hoje{% if parcela.valor_atualizado %} ({{ parcela.valor_atualizado.total|moeda }}, com multa e juros){% endif %}.
     </p>
     <button type="button" class="pg-btn pg-btn-alerta" data-segunda-via="{{ parcela.pk }}">
       <i class="fas fa-file-invoice-dollar" aria-hidden="true"></i><span>Gerar 2ª via atualizada (PDF)</span>
