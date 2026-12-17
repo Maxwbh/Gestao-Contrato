@@ -175,6 +175,19 @@ def processar_reajustes_sync():
     return result
 
 
+def _dias_configurados(chave, padrao):
+    """
+    Dias da régua gravados na tela de configurações (ParametroSistema, global);
+    sem valor válido, o de settings.
+    """
+    from core.parametros import get_param
+    padrao = getattr(settings, chave, padrao)
+    try:
+        return int(get_param(chave, padrao))
+    except (TypeError, ValueError):
+        return int(padrao)
+
+
 def _notificacao_ja_enviada_hoje(parcela, motivo_prefixo):
     """
     Verifica se já existe Notificacao registrada para esta parcela hoje.
@@ -338,16 +351,20 @@ def _parcelas_para_envio(data_alvo):
     estimativa de destinatários da tela da régua (HU-20).
     """
     from financeiro.models import Parcela, TipoParcela
+    from notificacoes.models import STATUS_CONTRATO_SEM_COBRANCA
     return Parcela.objects.filter(
         pago=False, tipo_parcela=TipoParcela.NORMAL, data_vencimento=data_alvo,
+    ).exclude(
+        # Contrato cancelado (D09), suspenso ou quitado não é cobrado
+        contrato__status__in=STATUS_CONTRATO_SEM_COBRANCA,
     ).select_related('contrato', 'contrato__comprador', 'contrato__imobiliaria')
 
 
 def dias_padrao_regua():
     """Dias dos padrões usados quando não há regra ativa: (antes, depois)."""
     return (
-        getattr(settings, 'NOTIFICACAO_DIAS_ANTECEDENCIA', 5),
-        getattr(settings, 'NOTIFICACAO_DIAS_INADIMPLENCIA', 3),
+        _dias_configurados('NOTIFICACAO_DIAS_ANTECEDENCIA', 5),
+        _dias_configurados('NOTIFICACAO_DIAS_INADIMPLENCIA', 3),
     )
 
 
@@ -482,7 +499,7 @@ def _processar_regra(regra, result):
         _Notif.objects.filter(
             parcela_id__in=[p.id for p in parcelas],
             assunto__startswith=PREFIXO,
-            status__in=[_SN.PENDENTE, _SN.ENVIADA],
+            status__in=[_SN.PENDENTE, _SN.ENVIADA, _SN.BLOQUEADA],
             data_agendamento__date=date.today(),
         ).values_list('parcela_id', flat=True)
     )
@@ -562,7 +579,7 @@ def enviar_notificacoes_sync():
                 _Notif01.objects.filter(
                     parcela_id__in=[p.id for p in parcelas],
                     assunto__startswith=PREFIXO,
-                    status__in=[_SN01.PENDENTE, _SN01.ENVIADA],
+                    status__in=[_SN01.PENDENTE, _SN01.ENVIADA, _SN01.BLOQUEADA],
                     data_agendamento__date=date.today(),
                 ).values_list('parcela_id', flat=True)
             )
@@ -669,7 +686,7 @@ def enviar_inadimplentes_sync():
                 _Notif02.objects.filter(
                     parcela_id__in=[p.id for p in parcelas],
                     assunto__startswith=PREFIXO,
-                    status__in=[_SN02.PENDENTE, _SN02.ENVIADA],
+                    status__in=[_SN02.PENDENTE, _SN02.ENVIADA, _SN02.BLOQUEADA],
                 ).values_list('parcela_id', flat=True)
             )
 
@@ -830,7 +847,9 @@ def processar_fila_notificacoes():
     Retry automático: mantém PENDENTE até MAX_TENTATIVAS, depois marca ERRO.
     Deve ser chamado pelo cron (task_run_all) ou endpoint dedicado.
     """
-    from notificacoes.models import Notificacao, TipoNotificacao, StatusNotificacao
+    from notificacoes.models import (
+        ASSUNTO_COMPROVANTE_RECEBIDO, Notificacao, TipoNotificacao, StatusNotificacao,
+    )
     from notificacoes.modo_teste import EnvioBloqueadoModoTeste
     from notificacoes.services import ServicoSMS, ServicoWhatsApp
 
@@ -840,6 +859,8 @@ def processar_fila_notificacoes():
     try:
         pendentes = list(
             Notificacao.objects.filter(status=StatusNotificacao.PENDENTE)
+            # C-11: comprovante recebido é aviso interno na fila de revisão, não envio
+            .exclude(assunto__startswith=ASSUNTO_COMPROVANTE_RECEBIDO)
             .order_by('data_agendamento')
             .select_related('parcela', 'parcela__contrato')
         )
@@ -1714,12 +1735,51 @@ def task_limpar_sessoes_whatsapp(request):
     try:
         call_command('limpar_sessoes_whatsapp', '--minutos', '30')
         result.add_message('Sessões WhatsApp inativas removidas.')
-        result.finish()
+        # D35: aproveita o agendamento para encerrar atendimentos inativos.
+        inativos = encerrar_atendimentos_whatsapp_inativos_sync()
+        for msg in inativos.messages:
+            result.add_message(msg)
+        for err in inativos.errors:
+            result.add_error(err)
+        result.finish(success=inativos.success)
     except Exception as e:
         result.add_error(str(e))
         result.finish(success=False)
         logger.exception('[task_limpar_sessoes_whatsapp] %s', e)
 
+    status_code = 200 if result.success else 500
+    return JsonResponse(result.to_dict(), status=status_code)
+
+
+def encerrar_atendimentos_whatsapp_inativos_sync():
+    """
+    D35 (HU-19): encerra atendimentos humanos do WhatsApp sem atividade dentro
+    do prazo ``WHATSAPP_ATENDIMENTO_INATIVIDADE_HORAS`` (padrão 24 h) e devolve
+    o robô ao atendimento automático.
+    """
+    from notificacoes.atendimento_whatsapp import encerrar_inativos, prazo_inatividade
+
+    result = TaskResult('encerrar_atendimentos_whatsapp')
+    try:
+        total = encerrar_inativos()
+        result.items_processed = total
+        horas = int(prazo_inatividade().total_seconds() // 3600)
+        result.add_message(
+            f'{total} atendimento(s) WhatsApp encerrado(s) por inatividade (prazo {horas} h).')
+        result.finish()
+    except Exception as e:
+        result.add_error(str(e))
+        result.finish(success=False)
+        logger.exception('[encerrar_atendimentos_whatsapp] %s', e)
+    return result
+
+
+@require_http_methods(["POST"])
+@task_api_rate_limit
+@task_auth_required
+def task_encerrar_atendimentos_whatsapp(request):
+    """Endpoint do encerramento por inatividade dos atendimentos WhatsApp (D35)."""
+    result = encerrar_atendimentos_whatsapp_inativos_sync()
     status_code = 200 if result.success else 500
     return JsonResponse(result.to_dict(), status=status_code)
 

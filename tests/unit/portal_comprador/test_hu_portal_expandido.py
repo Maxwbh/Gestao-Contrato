@@ -393,3 +393,36 @@ class TestSimuladorAntecipacaoPortal:
         })
         parcela.refresh_from_db()
         assert parcela.pago is False
+
+
+@pytest.mark.django_db
+class TestUploadComprovanteContratoCancelado:
+    """Contrato cancelado não é cobrado (D09): o servidor recusa o comprovante."""
+
+    def _cancelar(self, ctx):
+        from contratos.models import StatusContrato
+        ctx['contrato'].status = StatusContrato.CANCELADO
+        ctx['contrato'].save(update_fields=['status'])
+        return ctx['contrato'].parcelas.order_by('numero_parcela').first()
+
+    def test_post_recusado(self, comprador_com_contrato):
+        ctx = comprador_com_contrato
+        parcela = self._cancelar(ctx)
+        url = reverse('portal_comprador:upload_comprovante', args=[parcela.pk])
+        resp = ctx['client'].post(url, data={
+            'valor_informado': '1000.00',
+            'data_pagamento_informada': '2025-02-01',
+            'forma_pagamento': 'PIX',
+            'comprovante': _arquivo_pdf_falso(),
+        })
+        assert resp.status_code == 302
+        assert resp.url == reverse('portal_comprador:meus_boletos')
+        assert not ComprovantePagamentoUpload.objects.filter(parcela=parcela).exists()
+
+    def test_get_nao_mostra_formulario(self, comprador_com_contrato):
+        ctx = comprador_com_contrato
+        parcela = self._cancelar(ctx)
+        url = reverse('portal_comprador:upload_comprovante', args=[parcela.pk])
+        resp = ctx['client'].get(url)
+        assert resp.status_code == 302
+        assert resp.url == reverse('portal_comprador:meus_boletos')
