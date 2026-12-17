@@ -1,0 +1,83 @@
+{% extends 'base.html' %}
+{% block title %}Desativar usuário — Gestão de Contratos{% endblock %}
+
+{% block content %}
+<div class="container py-4" style="max-width:680px">
+  <h3 class="mb-1"><i class="fas fa-user-slash me-2 text-danger" aria-hidden="true"></i>Desativar usuário</h3>
+  <p class="text-muted mb-3">Ação global: vale para todas as imobiliárias e contabilidades da pessoa.</p>
+
+  <div class="card mb-3">
+    <div class="card-body">
+      <dl class="row mb-0">
+        <dt class="col-sm-4">Usuário</dt>
+        <dd class="col-sm-8">{{ alvo.get_full_name|default:alvo.username }}
+          <span class="text-muted">({{ alvo.username }})</span></dd>
+        <dt class="col-sm-4">Perfil</dt>
+        <dd class="col-sm-8">{{ papel }}</dd>
+        <dt class="col-sm-4">Organização(ões)</dt>
+        <dd class="col-sm-8">
+          {% for org in organizacoes %}{{ org.nome }}{% if not forloop.last %}, {% endif %}
+          {% empty %}<span class="text-muted">nenhuma contabilidade vinculada</span>{% endfor %}
+        </dd>
+      </dl>
+    </div>
+  </div>
+
+  <h4 class="h6 mb-2">Perderá o acesso a {{ acessos|length }} imobiliária{{ acessos|length|pluralize:"s" }}</h4>
+  {% if acessos %}
+  <ul class="list-group mb-3" id="perde-acesso">
+    {% for ac in acessos %}
+    <li class="list-group-item d-flex flex-wrap justify-content-between align-items-center gap-2">
+      <span>
+        <i class="fas fa-building me-1 text-muted" aria-hidden="true"></i>{{ ac.imobiliaria.nome }}
+        <small class="text-muted d-block">{{ ac.contabilidade.nome }}</small>
+      </span>
+      {% if not e_o_proprio %}
+      <a href="{% url 'core:excluir_acesso' ac.pk %}" class="btn btn-sm btn-outline-secondary">
+        <i class="fas fa-user-minus me-1" aria-hidden="true"></i>Revogar só este acesso</a>
+      {% endif %}
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <p class="text-muted">Nenhum acesso ativo a imobiliárias.</p>
+  {% endif %}
+
+  {% if e_o_proprio %}
+  <div class="alert alert-danger" role="alert">
+    <i class="fas fa-ban me-1" aria-hidden="true"></i>Você não pode desativar a própria conta.
+  </div>
+  <a href="{% url 'core:listar_usuarios' %}" class="btn btn-outline-secondary">
+    <i class="fas fa-arrow-left me-1" aria-hidden="true"></i>Voltar para usuários</a>
+  {% elif ultimos_admin %}
+  <div class="alert alert-danger" role="alert">
+    <i class="fas fa-ban me-1" aria-hidden="true"></i><strong>Desativação bloqueada.</strong>
+    {{ alvo.username }} é o último administrador ativo de
+    {% for imob in ultimos_admin %}<strong>{{ imob.nome }}</strong>{% if not forloop.last %}, {% endif %}{% endfor %}.
+    Defina outro administrador para essa imobiliária antes de desativar a conta.
+  </div>
+  <a href="{% url 'core:listar_usuarios' %}" class="btn btn-outline-secondary">
+    <i class="fas fa-arrow-left me-1" aria-hidden="true"></i>Voltar para usuários</a>
+  {% else %}
+  <div class="alert alert-warning" role="alert">
+    <p class="mb-2"><i class="fas fa-exclamation-triangle me-1" aria-hidden="true"></i>
+      <strong>Consequência:</strong> {{ alvo.get_full_name|default:alvo.username }} não conseguirá
+      entrar no sistema, em nenhuma imobiliária.</p>
+    <ul class="mb-0 ps-3">
+      {% if convite_pendente %}<li>O link do convite pendente deixa de funcionar enquanto a conta estiver desativada.</li>{% endif %}
+      <li>Os vínculos não são apagados: ficam registrados e voltam a valer se a conta for reativada.</li>
+      <li>A desativação fica registrada no log de auditoria.</li>
+    </ul>
+  </div>
+  <p class="small text-muted">Para retirar a pessoa de apenas uma imobiliária, use
+    <strong>Revogar só este acesso</strong> na lista acima: a conta continua ativa nas demais.</p>
+  <form method="post" class="d-flex flex-wrap justify-content-between gap-2">
+    {% csrf_token %}
+    <a href="{% url 'core:listar_usuarios' %}" class="btn btn-outline-secondary">
+      <i class="fas fa-arrow-left me-1" aria-hidden="true"></i>Cancelar</a>
+    <button type="submit" class="btn btn-danger">
+      <i class="fas fa-user-slash me-1" aria-hidden="true"></i>Desativar {{ alvo.get_full_name|default:alvo.username }} em todas as imobiliárias</button>
+  </form>
+  {% endif %}
+</div>
+{% endblock %}

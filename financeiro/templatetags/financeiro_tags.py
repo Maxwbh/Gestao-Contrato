@@ -85,3 +85,31 @@ def percentual(valor):
     valor_formatado = '{:.2f}'.format(valor).replace('.', ',')
 
     return f'{valor_formatado}%'
+
+
+@register.simple_tag(takes_context=True)
+def orientacoes_bloqueio_lote(context, grupos):
+    """
+    HU-06: orientação de bloqueio por reajuste para a geração em lote.
+
+    Para cada linha de contrato com parcelas bloqueadas, anexa à linha
+    `orientacao_bloqueio` (ciclo pendente, desde quando, quem pode liberar) e
+    devolve a lista para o resumo do painel. Não altera o lote: só lê.
+    """
+    from financeiro.services.bloqueio_reajuste import nova_cache, orientacao_contrato
+
+    request = context.get('request')
+    user = getattr(request, 'user', None)
+    if user is None:
+        return []
+    cache = nova_cache(user)
+    orientacoes = []
+    for grupo in grupos or []:
+        for row in grupo.get('contratos', []):
+            if not row.get('bloqueados'):
+                continue
+            o = orientacao_contrato(user, row['contrato'], cache=cache)
+            row['orientacao_bloqueio'] = o
+            if o:
+                orientacoes.append(o)
+    return orientacoes

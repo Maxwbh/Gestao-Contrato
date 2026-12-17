@@ -362,6 +362,258 @@ class GeracaoBoletosService:
         return qs
 
     # ------------------------------------------------------------------ #
+    # HU-24 — prévia do lote e revalidação na confirmação
+    # ------------------------------------------------------------------ #
+    @staticmethod
+    def conta_do_item(contrato, parcela=None, intermediaria=None, cache=None):
+        """
+        RN-11 / bug 27 da conferência: conta efetiva de um item do lote, pela
+        regra única `Parcela.conta_efetiva` (conta da parcela → conta do
+        contrato). Intermediária ainda sem parcela usa a conta do contrato.
+        Sem fallback para "qualquer conta ativa": None vai para a exclusão
+        "sem conta". `cache` (dict opcional) guarda a conta do contrato.
+        """
+        if intermediaria is not None:
+            parcela = intermediaria.parcela_vinculada
+        if parcela is not None and parcela.conta_bancaria_id:
+            return parcela.conta_efetiva()
+        if cache is None:
+            return contrato.get_conta_bancaria()
+        if contrato.pk not in cache:
+            cache[contrato.pk] = contrato.get_conta_bancaria()
+        return cache[contrato.pk]
+
+    @staticmethod
+    def descrever_conta(conta):
+        from financeiro.services.cnab_service import PROVIDERS_BOLETO_API
+        return {
+            'imobiliaria': conta.imobiliaria.nome,
+            'conta_id': conta.pk,
+            'conta': f'{conta.banco_nome} · ag. {conta.agencia} · c/c {conta.conta}',
+            'descricao': conta.descricao,
+            'tipo': 'api' if conta.provider in PROVIDERS_BOLETO_API else 'arquivo',
+        }
+
+    def montar_lote(self, escopo, imobiliarias, imobiliaria_id=None, contrato_ids=None,
+                    quantidade=1, incluir_intermediarias=True, mes=None, ano=None,
+                    conta=None):
+        """
+        HU-24: lote de geração dos escopos amplos (todos/imobiliaria/contratos).
+
+        Usa a mesma seleção da D08 (`selecionar_alvos`) para a prévia e para a
+        geração; nada é gravado. Cada item usa a sua conta efetiva (RN-11:
+        conta da parcela → conta do contrato) e o lote é agrupado por conta.
+        Com `conta` (escolhida na tela), só entram os itens cuja conta efetiva
+        é essa. Retorna:
+          alvos        [(contrato, conta, parcelas, intermediárias)] — um por
+                       contrato e conta, em ordem de conta (o que a geração percorre)
+          bloqueados   [(contrato, parcela, motivo)]
+          itens        chaves 'p<id>'/'i<id>' dos boletos que serão gerados
+          contas_itens {chave: id da conta} — a revalidação compara a conta
+          valor_total  soma dos itens
+          exclusoes    grupos do que fica de fora na competência
+          contas       por conta: boletos e valor (com o tipo API/arquivo)
+        Levanta CompetenciaInvalida (competência) e ValueError (escopo).
+        """
+        from financeiro.models import Parcela, StatusBoleto, TipoParcela
+
+        inicio, fim, fim_mes = janela_competencia(mes, ano, quantidade)
+        mes_c, ano_c = resolver_competencia(mes, ano)
+        contratos = list(self.resolver_contratos(
+            escopo, imobiliarias, imobiliaria_id=imobiliaria_id, contrato_ids=contrato_ids,
+        ).select_related('conta_bancaria_padrao__imobiliaria')
+         .order_by('imobiliaria__nome', 'numero_contrato'))
+
+        cache_contrato = {}
+        bloqueados = []
+        sem_conta = outra_conta = conta_inativa = 0
+        # conta.pk → {'conta': ContaBancaria, 'por_contrato': {contrato.pk: [contrato, parcelas, inter]}}
+        grupos = {}
+        for contrato in contratos:
+            eleg, bloq, inter = self.selecionar_alvos(
+                contrato, quantidade, inicio, fim, fim_mes,
+                incluir_intermediarias=incluir_intermediarias,
+            )
+            bloqueados.extend((contrato, p, motivo) for p, motivo in bloq)
+            itens_contrato = (
+                [(p, 0, self.conta_do_item(contrato, parcela=p, cache=cache_contrato))
+                 for p in eleg]
+                + [(it, 1, self.conta_do_item(contrato, intermediaria=it, cache=cache_contrato))
+                   for it in inter]
+            )
+            for item, eh_inter, c in itens_contrato:
+                if c is None:
+                    sem_conta += 1     # a geração não tem conta para emitir
+                    continue
+                if not c.ativo:
+                    conta_inativa += 1  # D25: conta desativada não emite boleto
+                    continue
+                if conta is not None and c.pk != conta.pk:
+                    outra_conta += 1   # conta efetiva diferente da escolhida
+                    continue
+                g = grupos.setdefault(c.pk, {'conta': c, 'por_contrato': {}})
+                linha = g['por_contrato'].setdefault(contrato.pk, [contrato, [], []])
+                linha[1 + eh_inter].append(item)
+
+        alvos, itens, contas = [], [], []
+        contas_itens = {}
+        valor_total = Decimal('0.00')
+        normais = intermediarias = 0
+        for g in sorted(grupos.values(),
+                        key=lambda g: (g['conta'].imobiliaria.nome, not g['conta'].principal,
+                                       g['conta'].pk)):
+            c = g['conta']
+            resumo = dict(self.descrever_conta(c), boletos=0, valor=Decimal('0.00'))
+            for contrato, eleg, inter in g['por_contrato'].values():
+                alvos.append((contrato, c, eleg, inter))
+                chaves = [f'p{p.pk}' for p in eleg] + [f'i{it.pk}' for it in inter]
+                valor = sum((x.valor_atual for x in eleg + inter), Decimal('0.00'))
+                itens.extend(chaves)
+                contas_itens.update(dict.fromkeys(chaves, c.pk))
+                normais += len(eleg)
+                intermediarias += len(inter)
+                resumo['boletos'] += len(chaves)
+                resumo['valor'] += valor
+                valor_total += valor
+            contas.append(resumo)
+
+        # Exclusões por grupo: parcelas normais com vencimento no mês da
+        # competência, nos contratos ativos do escopo.
+        ini_mes, fim_mes_c = limites_competencia(mes_c, ano_c)
+        qs_mes = Parcela.objects.filter(
+            contrato__in=[c.pk for c in contratos],
+            data_vencimento__range=(ini_mes, fim_mes_c),
+        ).exclude(tipo_parcela=TipoParcela.INTERMEDIARIA)
+        exclusoes = {
+            'parcelas_no_mes': qs_mes.count(),
+            'ja_geradas': qs_mes.filter(pago=False).exclude(
+                status_boleto=StatusBoleto.NAO_GERADO).count(),
+            'pagas': qs_mes.filter(pago=True).count(),
+            'bloqueadas': len(bloqueados),
+            'sem_conta': sem_conta,
+            'conta_inativa': conta_inativa,
+        }
+        if conta is not None:
+            exclusoes['outra_conta'] = outra_conta
+        return {
+            'mes': mes_c, 'ano': ano_c,
+            'alvos': alvos,
+            'bloqueados': bloqueados,
+            'itens': itens,
+            'contas_itens': contas_itens,
+            'total_boletos': len(itens),
+            'normais': normais,
+            'intermediarias': intermediarias,
+            'valor_total': valor_total,
+            'exclusoes': exclusoes,
+            'contas': contas,
+            'conta_filtro': self.descrever_conta(conta) if conta is not None else None,
+        }
+
+    @staticmethod
+    def lote_para_json(lote):
+        """Prévia serializável (o que a tela mostra e devolve na confirmação)."""
+        return {
+            'competencia': f"{lote['mes']:02d}/{lote['ano']}",
+            'total_boletos': lote['total_boletos'],
+            'normais': lote['normais'],
+            'intermediarias': lote['intermediarias'],
+            'valor_total': str(lote['valor_total']),
+            'itens': lote['itens'],
+            'contas_itens': lote['contas_itens'],
+            'exclusoes': lote['exclusoes'],
+            'contas': [dict(c, valor=str(c['valor'])) for c in lote['contas']],
+            'conta_filtro': lote.get('conta_filtro'),
+        }
+
+    @staticmethod
+    def comparar_lote(previa, lote):
+        """
+        HU-24: compara a prévia confirmada pelo operador com o lote recalculado
+        agora. Retorna None se nada mudou; senão, a diferença (o que saiu, o
+        que entrou, o que mudou de conta, valor antes e agora e o motivo de
+        cada saída). A conta de cada item (`contas_itens`) entra na comparação.
+        """
+        from financeiro.models import Parcela, StatusBoleto
+        from contratos.models import PrestacaoIntermediaria
+
+        previa = previa or {}
+        antes = set(previa.get('itens') or [])
+        agora = set(lote['itens'])
+        try:
+            valor_antes = Decimal(str(previa.get('valor_total')))
+        except Exception:
+            valor_antes = None
+        sairam, entraram = antes - agora, agora - antes
+        contas_antes = previa.get('contas_itens')
+        mudaram_conta = set()
+        if isinstance(contas_antes, dict):
+            contas_agora = lote['contas_itens']
+            mudaram_conta = {
+                k for k in antes & agora
+                if str(contas_antes.get(k)) != str(contas_agora.get(k))
+            }
+        if (not sairam and not entraram and not mudaram_conta
+                and valor_antes == lote['valor_total']):
+            return None
+
+        def _ids(chaves, prefixo):
+            res = []
+            for k in chaves:
+                if k.startswith(prefixo) and k[1:].isdigit():
+                    res.append(int(k[1:]))
+            return res
+
+        bloqueadas = {p.pk for _c, p, _m in lote['bloqueados']}
+        detalhes = []
+
+        def _conta_inativa(contrato, **item):
+            c = GeracaoBoletosService.conta_do_item(contrato, **item)
+            return c is not None and not c.ativo
+        for p in (Parcela.objects.filter(pk__in=_ids(sairam, 'p'))
+                  .select_related('contrato').order_by('contrato__numero_contrato', 'numero_parcela')):
+            if p.pago:
+                motivo = 'foi paga'
+            elif p.status_boleto != StatusBoleto.NAO_GERADO:
+                motivo = 'já tem boleto'
+            elif p.pk in bloqueadas:
+                motivo = 'ficou bloqueada por reajuste'
+            elif _conta_inativa(p.contrato, parcela=p):
+                motivo = 'a conta bancária foi desativada'
+            else:
+                motivo = 'saiu do lote'
+            detalhes.append(
+                f'Contrato {p.contrato.numero_contrato}, parcela {p.numero_parcela}: {motivo}.')
+        for it in (PrestacaoIntermediaria.objects.filter(pk__in=_ids(sairam, 'i'))
+                   .select_related('contrato', 'parcela_vinculada')):
+            if it.paga:
+                motivo = 'foi paga'
+            elif it.parcela_vinculada and it.parcela_vinculada.status_boleto != StatusBoleto.NAO_GERADO:
+                motivo = 'já tem boleto'
+            elif _conta_inativa(it.contrato, intermediaria=it):
+                motivo = 'a conta bancária foi desativada'
+            else:
+                motivo = 'saiu do lote'
+            detalhes.append(
+                f'Contrato {it.contrato.numero_contrato}, intermediária {it.numero_sequencial}: {motivo}.')
+        if entraram:
+            detalhes.append(f'{len(entraram)} boleto(s) passaram a ser elegíveis depois da prévia.')
+        if mudaram_conta:
+            detalhes.append(f'{len(mudaram_conta)} boleto(s) mudaram de conta bancária depois da prévia.')
+        if not sairam and not entraram and not mudaram_conta:
+            detalhes.append('O valor das parcelas mudou depois da prévia.')
+        return {
+            'sairam': len(sairam),
+            'entraram': len(entraram),
+            'mudaram_conta': len(mudaram_conta),
+            'total_antes': len(antes),
+            'total_agora': len(agora),
+            'valor_antes': str(valor_antes) if valor_antes is not None else None,
+            'valor_agora': str(lote['valor_total']),
+            'detalhes': detalhes[:30],
+        }
+
+    # ------------------------------------------------------------------ #
     # RN-14 — Notificação consolidada por canal
     # ------------------------------------------------------------------ #
     def _pdf_consolidado(self, parcelas):

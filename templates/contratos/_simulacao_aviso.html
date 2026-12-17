@@ -1,0 +1,22 @@
+{# HU-11/12 (UX): aviso de simulação — aparece na tela e na impressão. #}
+{# Parâmetros: titulo (ex.: "Simulação de rescisão — contrato permanece ativo"), detalhe. #}
+<div class="sim-print-only mb-2">
+  <strong>{{ contrato.imobiliaria.nome }}</strong> · Contrato {{ contrato.numero_contrato }} ·
+  Comprador: {{ contrato.comprador.nome }} · Imóvel: {{ contrato.imovel }}
+  {% if calculado_em %}<br>Impresso a partir da simulação feita em {{ calculado_em|date:"d/m/Y H:i" }}{% endif %}
+</div>
+<div class="sim-aviso mb-3" role="note" aria-label="Aviso de simulação">
+  <i class="fas fa-flask me-1" aria-hidden="true"></i>
+  <strong>{{ titulo }}</strong>
+  <span>
+    SIMULAÇÃO — nada foi alterado no contrato.
+    {{ detalhe }}
+  </span>
+  {% if contrato_nao_ativo %}
+  <span class="d-block mt-1">
+    <i class="fas fa-exclamation-triangle me-1" aria-hidden="true"></i>
+    Atenção: o contrato está <b>{{ contrato.get_status_display }}</b>.
+    Esta simulação pressupõe contrato ativo; confira antes de usar os valores.
+  </span>
+  {% endif %}
+</div>

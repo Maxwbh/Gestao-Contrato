@@ -1,7 +1,7 @@
 # Histórias de Usuário — Índice Geral
 
 > Gestão de Contratos Imobiliários — Todas as HUs organizadas por módulo e fluxo.
-> Última atualização: 2026-12-13
+> Última atualização: 2026-12-14
 
 ---
 
@@ -24,6 +24,8 @@
 
 **13/12/2026 · hml · base `089b03c`** — decisões funcionais D15–D19 aplicadas às HUs 01, 07, 14, 16, 20 e 23 (bloco de decisão, regras, critérios e cenários). A D17 não tem HU própria de cadastro de comprador e fica registrada na HU-01.
 
+**17/12/2026 · hml · novas HUs de loteamento e desmembramento** — a partir da decisão D36 e do parecer do responsável, criadas a HU-30 (cadastro de loteamentos: modelo `Loteamento`, `Imovel.loteamento` como chave estrangeira, migração dos nomes por imobiliária e planta baixa ligada ao loteamento) e a HU-31 (desmembramento de imóveis: lote original "Desmembrado", `imovel_origem`, `complemento_lote`, validação de áreas e sem dupla contagem). As duas são de implementação futura, com PR próprio, e dependem da HU-22 e do PR #361. Total: 31 histórias.
+
 | Decisão | Assunto | HU |
 |---|---|---|
 | D01 | Modo de teste das notificações pelo `.env` | HU-20, HU-24 |
@@ -39,42 +41,67 @@
 | D17 | Vínculo cadastral do comprador com a imobiliária e escopo de visualização | HU-01 (vale para o cadastro de comprador) |
 | D18 | Escopo das notificações pela origem | HU-20 |
 | D19 | `pypdf` e carnê consolidado com os PDFs registrados | HU-07 |
+| D20 | Conta da geração em massa: a da parcela ou, se não houver, a do contrato; geração por conta filtrada às parcelas dessa conta (bug 27) | HU-24, HU-25 |
+| D21 | Arquivo de resposta de outro banco bloqueado, sem processar nenhum registro | HU-16, HU-23 |
+| D22 | Liquidação com valor diferente do título: alerta, baixa pela regra atual; pagamento parcial na HU-29 | HU-16 |
+| D23 | Vencido e faixas de tempo de atraso pelo valor total com encargos (RN-04) | HU-26 |
+| D24 | Mapa FEBRABAN como referência dos motivos de recusa; divergências do BRCobrança pela documentação dele | HU-16 |
+| D25 | Conta bancária desativada bloqueia a geração em massa; a parcela aparece como exclusão | HU-24 |
+| D26 | Intermediária sem parcela na carteira: juros e multa como os de uma parcela de mesmo valor e vencimento | HU-26 |
+
+**12/2026 · hml · Revisão de UX, entrega 1 (Prevenção de erros)** — propostas de UX aplicadas às HUs 02, 04, 05, 09, 10, 17 e 28. Cada uma ganhou a seção "Experiência de uso (Revisão de UX — entrega 1)", com critérios de aceite de UX, o aceite de UX proposto, o cenário funcional a conferir e os itens fora do escopo. Nenhuma regra de negócio mudou. Pagamento parcial, crédito e estorno seguem na HU-29; perfis predefinidos além de ADMIN/COMUM aguardam decisão. Na [conferência com o código](../conferencia-ux-codigo.md), os bugs 41, 46, 47 e 48 passam a "Em andamento (UX entrega 1)".
 
 A coluna anterior reproduz o índice antes da revisão. O resumo geral indicava implementação parcial das HUs 19 e 22, embora o índice exibisse ✅ para ambas. Os itens marcados nas histórias e os relatos de testes são históricos. Cada história começa com a proposta e o cenário a conferir. As propostas dependem de validação funcional.
 
+**12/2026 · hml · Revisão de UX, entrega 4 (Comunicação e autonomia)** — propostas de UX aplicadas às HUs 13, 18, 19, 20, 21, 22 e 27. Cada uma ganhou a seção "Experiência de uso (Revisão de UX — entrega 4)", com critérios de aceite de UX, o aceite de UX proposto, o cenário funcional a conferir com os valores do exemplo, os itens fora do escopo, os bugs relacionados e o roteiro de homologação. Os blocos de decisão já existentes (D18 na HU-20) foram preservados. Nenhuma regra de negócio mudou, e as propostas não estão implementadas. Prazo e revogação dos links públicos (HU-13), política de nova tentativa e mudanças na régua de cobrança (HU-20), quem assume o atendimento humano no WhatsApp e o encerramento dele (HU-19), dicionário dos indicadores e definição de competência (HU-18), CPF repetido entre imobiliárias (HU-21), campos de quadra e lote e filtros no servidor (HU-22), favoritos, novos perfis e busca no celular (HU-27), além de pagamento parcial, crédito e estorno, dependem de decisão funcional. Na [conferência com o código](../conferencia-ux-codigo.md), os bugs 19, 20, 34 e 42 e o item da HU-27 do bug 50 passam a "Em andamento (UX entrega 4)"; os bugs 21, 33 e 35 seguem pendentes, à espera de decisão. A coluna "Alteração documental" da tabela abaixo recebe "experiência de uso (UX entrega 4)" nas HUs 13, 19, 20 e 21; nas HUs 18, 22 e 27 ela é registrada na integração com as entregas 1 e 2, que alteram linhas vizinhas.
+
+**16/12/2026 · hml · Revisão de UX, entrega 4 — decisão D27** — a cobrança automática deixa de fora parcelas de contrato cancelado, suspenso ou quitado (D27, HU-20: bloco de decisão, RN-10 e CT-13). Na conferência com o código, o bug 20 passa a "Em andamento (D27)" e o bug 21 (dias da régua editados na tela) entra na correção da régua; a linha dele passa a "Em andamento (UX entrega 4)" na integração com a entrega 2, que altera a linha vizinha. Na tabela de decisões, a linha "D27 — Cobrança automática só de contrato ativo — HU-20" entra depois da D26 na integração com a entrega 2, que acrescenta as linhas D20–D26.
+
+**17/12/2026 · hml · Revisão de UX, entrega 4 — decisões D28–D36** — decisões do responsável de 17/12/2026 aplicadas às HUs 13, 18, 19, 21, 22, 27 e 28 (bloco de decisão, regras, critérios, Definição de Pronto e cenários; na seção "Experiência de uso", os itens decididos saem de "fora do escopo" e os pontos relatados na implementação ficam em "Pendente de decisão"). D28: filtros do mapa no servidor, combináveis e sem recarregar a página (HU-22, RN-02 e RN-04). D29: botão de busca no celular e atalhos `Ctrl+K` e `/` no computador (HU-27). D30: "Acessos de Usuários" em Cadastros para o administrador local, restrito ao escopo, sem conceder administração global e com auditoria (HU-27 e HU-28). D31: favoritos e recentes no navegador, por usuário, provisoriamente (HU-27). D32: valor vencido atualizado, com composição e cálculo único (HU-18, com referência à D23 da HU-26). D33: prazo e invalidação dos links públicos de boleto (HU-13, RN-02). D34: CPF repetido entre imobiliárias, com vínculo verificado no portal (HU-21). D35: atendimento humano no WhatsApp (HU-19). D36: quadra e lote como campos próprios do imóvel; sem HU própria do cadastro de imóveis, fica registrada na HU-22. Na conferência com o código, os bugs 34 e 35 passam a "Em andamento (D35)" e "Em andamento (D34)"; o bug 33 passa a "Em andamento (D33)" na integração com a entrega 3, que altera a linha vizinha (bug 32). A coluna "Alteração documental" recebe as decisões nas HUs 13, 19 e 21; nas HUs 18, 22, 27 e 28 ela é registrada na integração com as entregas 1 e 2, que alteram linhas vizinhas ou a própria linha (HU-28). Na HU-28, o bloco da D30 fica depois da nota "Evidência pendente", porque a entrega 1 acrescenta o seu bloco no mesmo ponto do topo. Na tabela de decisões, as linhas D28–D36 (assunto e HU como acima) entram depois da D27 na integração com a entrega 2, que acrescenta as linhas D20–D26. Revisão 2 de D30–D36, aprovada no mesmo dia, registrada nos blocos "revisão 2" das HUs: D30, só o superusuário é administrador global e o `staff` age pelas permissões concedidas (HU-28, RN-16); D31, limpeza ao sair com link ou formulário (HU-27); D32, a parcela é a referência, com tabela do que compõe o saldo em aberto e o mesmo cálculo e a mesma seleção em painel, carteira, conciliação, portal, listagem, maior atraso, Prestações a Pagar, WhatsApp e 2ª via (HU-18, RN-09); D33, renovação autenticada do link vencido e relatório por imobiliária antes da implantação (HU-13, RN-07); D34, validação pelo administrador da imobiliária do cadastro, com intervenção global só com justificativa e auditoria, registro de quem, quando, papel e motivo, revogação e indicador de pendentes na lista de compradores (HU-21); D35, permissão inicial só para administradores, encerramento de quem aguarda atendente com motivo da lista, grupo "Comunicação" no menu com contador e inatividade só para quem aguarda o comprador (HU-19, RN-14); D36, campo próprio `complemento_lote`, com o cadastro de loteamentos e o desmembramento nas HU-30 e HU-31 (#363). Os pontos ainda abertos da implementação ficam em "Pendente de decisão" de cada HU.
+
 Para encerrar a revisão de cada HU, registrar o commit avaliado, as regras verificadas, o teste executado e seu resultado. Identificar divergências e indicar se a correção cabe ao código ou à especificação. Atualizar a história e os dois índices juntos. A homologação funcional é uma etapa separada.
+
+**12/2026 · hml · Revisão de UX, entrega 2 (Rotina da contadora)** — propostas de UX aplicadas às HUs 16, 23, 24, 25 e 26. Cada uma ganhou a seção "Experiência de uso (Revisão de UX — entrega 2)", com critérios de aceite de UX, o aceite de UX proposto, o cenário funcional a conferir, os itens fora do escopo e os bugs relacionados. Nenhuma regra de negócio mudou. Na HU-23, os estados do arquivo para o banco (gerado, baixado, enviado, confirmado e parcialmente confirmado) ficam como proposta de UX, condicionada ao aceite do responsável; ela resolve o bug 24. A conta usada na geração em massa (RN-11 da HU-24, bug 27) aguarda decisão; substituição bancária e prazo de links dependem de decisão funcional. Na [conferência com o código](../conferencia-ux-codigo.md), os bugs 22, 23, 24 e 43 passam a "Em andamento (UX entrega 2)".
+
+**14/12/2026 · hml · Revisão de UX, entrega 2 — decisões do responsável** — decisões D20–D24 aplicadas às HUs 16, 23, 24, 25 e 26 (bloco de decisão, regras, critérios e cenários; tabela acima). Registradas também as regras confirmadas pelo responsável: reprocessamento de arquivo "Processado parcialmente" sem repetir baixas (regra 1) e registro duplicado que não conta como erro (regra 2), na HU-16; título pago sem "entrada confirmada" prévia que não conta como respondido (regra 3), na HU-23. Os itens decididos saem de "Fora do escopo desta entrega". Na conferência com o código, o bug 27 passa a "Em andamento (D20)".
+
+**15/12/2026 · hml · Revisão de UX, entrega 2 — decisões D25 e D26** — conta desativada bloqueia a geração em massa (D25, HU-24, CT-23) e intermediária sem parcela entra na carteira com juros e multa de parcela de mesmo valor e vencimento (D26, HU-26).
 
 | ID | Arquivo | Nome | Módulo | Anterior | Alteração documental | Status atual |
 |---|---|---|---|---|---|---|
 | [HU-01](HU-01.md) | `HU-01.md` | Criação de Contrato (Wizard) | `contratos` | ✅ | Retomada do cadastro após interrupção; escopo do comprador (D17) | 🟠 Precisa de revisão com o código |
-| [HU-02](HU-02.md) | `HU-02.md` | Geração de Parcelas | `financeiro` | ✅ | Correção do fechamento de PRICE e SAC | 🟠 Precisa de revisão com o código |
+| [HU-02](HU-02.md) | `HU-02.md` | Geração de Parcelas | `financeiro` | ✅ | Correção do fechamento de PRICE e SAC; experiência de uso (UX entrega 1) | 🟠 Precisa de revisão com o código |
 | [HU-03](HU-03.md) | `HU-03.md` | Gerar Boleto Individual | `financeiro` | ✅ | Emissão local e registro bancário | 🟠 Precisa de revisão com o código |
-| [HU-04](HU-04.md) | `HU-04.md` | Pagamento de Parcela | `financeiro` | ✅ | Pagamento parcial e estorno movidos para a HU-29 (D02/D03) | 🟠 Precisa de revisão com o código |
-| [HU-05](HU-05.md) | `HU-05.md` | Reajuste de Parcelas | `financeiro` | ✅ | Prévia de reajuste | 🟠 Precisa de revisão com o código |
+| [HU-04](HU-04.md) | `HU-04.md` | Pagamento de Parcela | `financeiro` | ✅ | Pagamento parcial e estorno movidos para a HU-29 (D02/D03); experiência de uso (UX entrega 1) | 🟠 Precisa de revisão com o código |
+| [HU-05](HU-05.md) | `HU-05.md` | Reajuste de Parcelas | `financeiro` | ✅ | Prévia de reajuste; experiência de uso (UX entrega 1) | 🟠 Precisa de revisão com o código |
 | [HU-06](HU-06.md) | `HU-06.md` | Bloqueio de Boleto por Reajuste | `contratos`/`financeiro` | ✅ | Orientação sobre bloqueio | 🟠 Precisa de revisão com o código |
 | [HU-07](HU-07.md) | `HU-07.md` | Gerar Carnê (Lote de Boletos) | `financeiro` | ✅ | Retomada de carnê incompleto; carnê consolidado com `pypdf` (D19) | 🟠 Precisa de revisão com o código |
 | [HU-08](HU-08.md) | `HU-08.md` | Segunda Via de Boleto | `financeiro` | ✅ | Reimpressão e reemissão | 🟠 Precisa de revisão com o código |
-| [HU-09](HU-09.md) | `HU-09.md` | Quitação Manual / Antecipação | `financeiro` | ✅ | Memória de cálculo da antecipação | 🟠 Precisa de revisão com o código |
-| [HU-10](HU-10.md) | `HU-10.md` | Quitação via OFX (Extrato Bancário) | `financeiro` | ✅ | Correspondência ambígua no OFX; janela de ±5 dias e critérios P1–P5 (D04/D05) | 🟠 Precisa de revisão com o código |
+| [HU-09](HU-09.md) | `HU-09.md` | Quitação Manual / Antecipação | `financeiro` | ✅ | Memória de cálculo da antecipação; experiência de uso (UX entrega 1) | 🟠 Precisa de revisão com o código |
+| [HU-10](HU-10.md) | `HU-10.md` | Quitação via OFX (Extrato Bancário) | `financeiro` | ✅ | Correspondência ambígua no OFX; janela de ±5 dias e critérios P1–P5 (D04/D05); experiência de uso (UX entrega 1) | 🟠 Precisa de revisão com o código |
 | [HU-11](HU-11.md) | `HU-11.md` | Calcular Rescisão Contratual | `contratos` | ✅ | Etapas da rescisão | 🟠 Precisa de revisão com o código |
 | [HU-12](HU-12.md) | `HU-12.md` | Calcular Cessão de Direitos | `contratos` | ✅ | Histórico de titulares na cessão | 🟠 Precisa de revisão com o código |
-| [HU-13](HU-13.md) | `HU-13.md` | Link Público de Boleto | `financeiro` | ✅ | Revogação e renovação do link público | 🟠 Precisa de revisão com o código |
+| [HU-13](HU-13.md) | `HU-13.md` | Link Público de Boleto | `financeiro` | ✅ | Revogação e renovação do link público; experiência de uso (UX entrega 4); prazo e invalidação do link (D33) | 🟠 Precisa de revisão com o código |
 | [HU-14](HU-14.md) | `HU-14.md` | Gestão de Prestações Intermediárias | `contratos` | ✅ | Intermediárias no saldo financiado; preservação dos reajustes (D15) | 🟠 Precisa de revisão com o código |
 | [HU-15](HU-15.md) | `HU-15.md` | Importação de Índices Econômicos | `contratos` | ✅ | Retificação de índice econômico; permissões por operação (D14) | 🟠 Precisa de revisão com o código |
 | [HU-16](HU-16.md) | `HU-16.md` | CNAB — Remessa e Retorno Bancário | `financeiro` | ✅ | Reprocessamento de retorno por registro; nosso número duplicado (D16) | 🟠 Precisa de revisão com o código |
-| [HU-17](HU-17.md) | `HU-17.md` | Renegociação de Parcelas | `financeiro` | ✅ | Comparação da renegociação | 🟠 Precisa de revisão com o código |
+| [HU-17](HU-17.md) | `HU-17.md` | Renegociação de Parcelas | `financeiro` | ✅ | Comparação da renegociação; experiência de uso (UX entrega 1) | 🟠 Precisa de revisão com o código |
 | [HU-18](HU-18.md) | `HU-18.md` | Relatórios Financeiros e Dashboard | `financeiro` | ✅ | Dicionário dos indicadores | 🟠 Precisa de revisão com o código |
-| [HU-19](HU-19.md) | `HU-19.md` | Chatbot WhatsApp — Atendimento Automático | `notificacoes` | ✅ | Transferência do chatbot para atendimento humano | 🟠 Precisa de revisão com o código |
-| [HU-20](HU-20.md) | `HU-20.md` | Notificações e Cobrança Automática | `notificacoes` | ✅ | Preferências e repetição de notificações; modo de teste pelo `.env` (D01); escopo pela origem (D18) | 🟠 Precisa de revisão com o código |
-| [HU-21](HU-21.md) | `HU-21.md` | Portal do Comprador — Acesso e Autoatendimento Digital | `portal_comprador` | ✅ | Primeiro acesso e recuperação no portal | 🟠 Precisa de revisão com o código |
+| [HU-19](HU-19.md) | `HU-19.md` | Chatbot WhatsApp — Atendimento Automático | `notificacoes` | ✅ | Transferência do chatbot para atendimento humano; experiência de uso (UX entrega 4); atendimento humano com pausa do robô (D35) | 🟠 Precisa de revisão com o código |
+| [HU-20](HU-20.md) | `HU-20.md` | Notificações e Cobrança Automática | `notificacoes` | ✅ | Preferências e repetição de notificações; modo de teste pelo `.env` (D01); escopo pela origem (D18); experiência de uso (UX entrega 4); cobrança só de contrato ativo (D27) | 🟠 Precisa de revisão com o código |
+| [HU-21](HU-21.md) | `HU-21.md` | Portal do Comprador — Acesso e Autoatendimento Digital | `portal_comprador` | ✅ | Primeiro acesso e recuperação no portal; experiência de uso (UX entrega 4); CPF repetido com vínculo verificado (D34) | 🟠 Precisa de revisão com o código |
 | [HU-22](HU-22.md) | `HU-22.md` | Mapa Interativo de Lotes | `core` | ✅ | Lista alternativa ao mapa | 🟠 Precisa de revisão com o código |
-| [HU-23](HU-23.md) | `HU-23.md` | Ciclo Mensal de Cobrança CNAB — Remessa + Retorno (Fluxo da Contadora) | `financeiro` | ✅ | Separação do ciclo CNAB em seis entregas; nosso número duplicado (D16) | 🟠 Precisa de revisão com o código |
-| [HU-24](HU-24.md) | `HU-24.md` | Geração Mensal de Boletos — tela dedicada por escopo (Fluxo da Contadora) | `financeiro` | ✅ | Prévia financeira da geração mensal; competência e intermediárias (D06/D07/D08) | 🟠 Precisa de revisão com o código |
-| [HU-25](HU-25.md) | `HU-25.md` | Hub "Cobrança do Mês" — assistente de ciclo mensal (passo a passo) | `financeiro` | ✅ | Etapas do assistente por canal; competência compartilhada (D08) | 🟠 Precisa de revisão com o código |
-| [HU-26](HU-26.md) | `HU-26.md` | Painel de Conciliação & Saúde da Cobrança | `financeiro` | ✅ | Competência, carteira e limites de atraso; carteira a vencer e indicadores (D08/D09) | 🟠 Precisa de revisão com o código |
+| [HU-23](HU-23.md) | `HU-23.md` | Ciclo Mensal de Cobrança CNAB — Remessa + Retorno (Fluxo da Contadora) | `financeiro` | ✅ | Separação do ciclo CNAB em seis entregas; nosso número duplicado (D16); banco da resposta (D21); experiência de uso (UX entrega 2) | 🟠 Precisa de revisão com o código |
+| [HU-24](HU-24.md) | `HU-24.md` | Geração Mensal de Boletos — tela dedicada por escopo (Fluxo da Contadora) | `financeiro` | ✅ | Prévia financeira da geração mensal; competência e intermediárias (D06/D07/D08); conta da parcela (D20); experiência de uso (UX entrega 2) | 🟠 Precisa de revisão com o código |
+| [HU-25](HU-25.md) | `HU-25.md` | Hub "Cobrança do Mês" — assistente de ciclo mensal (passo a passo) | `financeiro` | ✅ | Etapas do assistente por canal; competência compartilhada (D08); conta da parcela (D20); experiência de uso (UX entrega 2) | 🟠 Precisa de revisão com o código |
+| [HU-26](HU-26.md) | `HU-26.md` | Painel de Conciliação & Saúde da Cobrança | `financeiro` | ✅ | Competência, carteira e limites de atraso; carteira a vencer e indicadores (D08/D09); vencido com encargos (D23); experiência de uso (UX entrega 2) | 🟠 Precisa de revisão com o código |
 | [HU-27](HU-27.md) | `HU-27.md` | Reorganização do Menu (navegação orientada à rotina da Contadora) | `core` (base.html) | ✅ | Navegação por rotina e perfil | 🟠 Precisa de revisão com o código |
-| [HU-28](HU-28.md) | `HU-28.md` | Cadastro e Gestão de Usuários do Sistema (Comprador × Usuário Interno) | `accounts` · `core` (AcessoUsuario) · `portal_comprador` | ⬜ | Revogação local e desativação global; convite, auditoria e lista de usuários (D10–D13) | 🟠 Precisa de revisão com o código |
+| [HU-28](HU-28.md) | `HU-28.md` | Cadastro e Gestão de Usuários do Sistema (Comprador × Usuário Interno) | `accounts` · `core` (AcessoUsuario) · `portal_comprador` | ⬜ | Revogação local e desativação global; convite, auditoria e lista de usuários (D10–D13); experiência de uso (UX entrega 1) | 🟠 Precisa de revisão com o código |
 | [HU-29](HU-29.md) | `HU-29.md` | Pagamento Parcial e Estorno | `financeiro` | — | Nova HU: pagamento parcial e estorno (D02/D03) | ⏳ Implementação futura — não implementado |
+| [HU-30](HU-30.md) | `HU-30.md` | Cadastro de Loteamentos | `core` | — | Nova HU: cadastro de loteamentos, migração dos nomes e planta baixa ligada ao loteamento (D36) | ⏳ Implementação futura — não implementado |
+| [HU-31](HU-31.md) | `HU-31.md` | Gestão do Desmembramento de Imóveis | `core` | — | Nova HU: desmembramento com lote original preservado e sem dupla contagem (D36) | ⏳ Implementação futura — não implementado |
+
+**12/2026 · hml · Revisão de UX, entrega 3 (Operação de contratos)** — propostas de UX aplicadas às HUs 01, 03, 06, 07, 08, 11, 12, 14 e 15. Cada uma ganhou a seção "Experiência de uso (Revisão de UX — entrega 3)", com critérios de aceite de UX, o aceite de UX proposto, o cenário funcional a conferir com os valores do exemplo, os itens fora do escopo, os bugs relacionados e o roteiro de homologação. A HU-01 traz também o fluxo do operador da imobiliária para testar com iniciantes. Nenhuma regra de negócio mudou, e as propostas não estão implementadas. Efetivação de rescisão e de cessão, substituição bancária na segunda via, pagamento parcial, crédito, estorno, prazo de links e novos perfis dependem de decisão funcional; o rascunho do contrato no servidor (HU-01) e o recálculo de contratos depois da retificação de um índice (HU-15) também. Na [conferência com o código](../conferencia-ux-codigo.md), os bugs 16, 30, 32, 38 e 49 e os itens das HUs 11 e 15 do bug 50 passam a "Em andamento (UX entrega 3)". A coluna "Alteração documental" da tabela acima recebe "experiência de uso (UX entrega 3)" nessas HUs na integração com as entregas 1 e 2, que alteram linhas vizinhas.
 
 ---
 
@@ -143,6 +170,8 @@ Para encerrar a revisão de cada HU, registrar o commit avaliado, as regras veri
 | Clustering de marcadores por proximidade | HU-22 |
 | Filtros de loteamento e status (client-side) | HU-22 |
 | Página dedicada por loteamento com KPIs | HU-22 |
+| Cadastro de loteamentos e migração dos nomes (implementação futura) | HU-30 |
+| Desmembramento de imóveis (implementação futura) | HU-31 |
 
 ---
 
@@ -234,6 +263,8 @@ HU-21 Portal do Comprador ──► auto-cadastro → dashboard → boletos → 
 | HU-27 | Navegação | — | `templates/base.html` — Cobrança no topo, separada de Financeiro |
 | HU-28 | `AcessoUsuario`, `AcessoComprador` | Gestão de vínculos e contas | `core/views.py`, `accounts/views.py`, `portal_comprador/views.py` |
 | HU-29 | `Parcela`, `HistoricoPagamento` | — (implementação futura) | — (implementação futura) |
+| HU-30 | `Loteamento`, `Imovel`, `LoteamentoOverlay` | — (implementação futura) | — (implementação futura) |
+| HU-31 | `Imovel` (`imovel_origem`, `complemento_lote`) | — (implementação futura) | — (implementação futura) |
 
 ---
 

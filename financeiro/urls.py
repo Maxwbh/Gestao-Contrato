@@ -30,6 +30,7 @@ urlpatterns = [
     # U-03: rotas com hashid
     path('parcelas/<str:hid>/', views.detalhe_parcela, name='detalhe_parcela'),
     path('parcelas/<str:hid>/pagar/', views.registrar_pagamento, name='registrar_pagamento'),
+    path('parcelas/<str:hid>/recibo/<str:pagamento_hid>/', views.recibo_pagamento, name='recibo_pagamento'),
     path('parcelas/<str:hid>/pagar-ajax/', views.pagar_parcela_ajax, name='pagar_parcela_ajax'),
     path('parcelas/<str:hid>/calcular-encargos/', views.api_calcular_encargos, name='api_calcular_encargos'),
     path('parcelas/<str:hid>/quickview/', views.api_parcela_quickview, name='api_parcela_quickview'),

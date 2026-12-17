@@ -1165,13 +1165,10 @@ def _conta_da_segunda_via(parcela):
     conta do contrato, a principal ativa e, por fim, qualquer conta ativa da
     imobiliária. Mesma ordem da 2ª via interna (financeiro).
     """
-    if parcela.conta_bancaria_id:
-        return parcela.conta_bancaria
-    contrato = parcela.contrato
-    conta = contrato.get_conta_bancaria()
+    conta = parcela.conta_efetiva()   # RN-11: parcela → contrato
     if conta:
         return conta
-    return contrato.imobiliaria.contas_bancarias.filter(ativo=True).first()
+    return parcela.contrato.imobiliaria.contas_bancarias.filter(ativo=True).first()
 
 
 def _parcela_segunda_via_do_comprador(cadastros, parcela_id):
@@ -1389,6 +1386,12 @@ def upload_comprovante(request, parcela_id):
         contrato__comprador_id__in=_cadastros_da_conta(request),
         pago=False,
     )
+    if parcela.contrato.status == StatusContrato.CANCELADO:
+        # Contrato cancelado não é cobrado (D09): não recebe comprovante.
+        messages.error(
+            request, 'O contrato foi encerrado e não recebe comprovante. Fale com a imobiliária.'
+        )
+        return redirect('portal_comprador:meus_boletos')
 
     pendente_existente = ComprovantePagamentoUpload.objects.filter(
         parcela=parcela,

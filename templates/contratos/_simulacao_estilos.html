@@ -1,0 +1,38 @@
+{# HU-11/12 (UX): estilos comuns às telas de simulação (rescisão e cessão). #}
+<style>
+  .sim-aviso {
+    border: 2px dashed #0891B2;
+    border-radius: 6px;
+    padding: .75rem 1rem;
+    background: #ecfeff;
+    color: #0c4a6e;
+  }
+  .sim-aviso > strong { display: block; font-size: 1.05rem; }
+  .sim-selo {
+    display: inline-block;
+    border: 1px solid currentColor;
+    border-radius: 4px;
+    padding: 0 .4rem;
+    font-size: .75rem;
+    font-weight: 700;
+    letter-spacing: .04em;
+    text-transform: uppercase;
+    vertical-align: middle;
+  }
+  .sim-print-only { display: none; }
+  .sim-tabela td:last-child { white-space: nowrap; }
+  .sim-acoes .btn:focus-visible,
+  .sim-form .btn:focus-visible,
+  .sim-form input:focus-visible { outline: 3px solid #0891B2; outline-offset: 2px; }
+  @media (max-width: 400px) {
+    .sim-tabela td { font-size: .85rem; }
+  }
+  @media print {
+    .app-navbar, .app-footer, .no-print { display: none !important; }
+    .sim-print-only { display: block !important; }
+    .sim-aviso { background: #fff !important; color: #000 !important; border-color: #000 !important; }
+    .card { border: 1px solid #000 !important; box-shadow: none !important; }
+    .card-header { background: #fff !important; color: #000 !important; border-bottom: 1px solid #000 !important; }
+    body { font-size: 12px; background: #fff !important; }
+  }
+</style>

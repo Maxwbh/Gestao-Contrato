@@ -108,18 +108,38 @@
                 <!-- Cards de Ultimo Valor por Tipo (FORA das abas) -->
                 <div class="row mb-4 g-2">
                     {% for stat in estatisticas_indices %}
-                    <div class="col-6 col-md-3 col-lg-2">
-                        <div class="card stat-card h-100 {% if stat.tipo == 'IPCA' %}border-primary{% elif stat.tipo == 'IGPM' %}border-success{% elif stat.tipo == 'INCC' %}border-info{% elif stat.tipo == 'IGPDI' %}border-secondary{% elif stat.tipo == 'INPC' %}border-danger{% elif stat.tipo == 'TR' %}border-dark{% else %}border-warning{% endif %}">
-                            <div class="card-body text-center py-2">
-                                <small class="text-muted d-block">{{ stat.tipo }}</small>
-                                {% if stat.ultimo %}
-                                <h6 class="{% if stat.tipo == 'IPCA' %}text-primary{% elif stat.tipo == 'IGPM' %}text-success{% elif stat.tipo == 'INCC' %}text-info{% elif stat.tipo == 'IGPDI' %}text-secondary{% elif stat.tipo == 'INPC' %}text-danger{% elif stat.tipo == 'TR' %}text-dark{% else %}text-warning{% endif %} mb-0">
-                                    {{ stat.ultimo.valor|floatformat:2 }}%
-                                </h6>
-                                <small class="text-muted">{{ stat.ultimo.periodo }}</small>
+                    <div class="col-12 col-sm-6 col-lg-3">
+                        <div class="card stat-card h-100 {% if stat.tipo == 'IPCA' %}border-primary{% elif stat.tipo == 'IGPM' %}border-success{% elif stat.tipo == 'INCC' %}border-info{% elif stat.tipo == 'IGPDI' %}border-secondary{% elif stat.tipo == 'INPC' %}border-danger{% elif stat.tipo == 'TR' %}border-dark{% else %}border-warning{% endif %}" data-indice-situacao="{{ stat.tipo }}">
+                            <div class="card-body py-2 small">
+                                <div class="d-flex justify-content-between align-items-baseline">
+                                    <strong>{{ stat.tipo }}</strong>
+                                    {% if stat.ultimo %}
+                                    <span class="fs-6 fw-semibold {% if stat.tipo == 'IPCA' %}text-primary{% elif stat.tipo == 'IGPM' %}text-success{% elif stat.tipo == 'INCC' %}text-info{% elif stat.tipo == 'IGPDI' %}text-secondary{% elif stat.tipo == 'INPC' %}text-danger{% elif stat.tipo == 'TR' %}text-dark{% else %}text-warning{% endif %}">{{ stat.ultimo.valor|floatformat:2 }}%</span>
+                                    {% endif %}
+                                </div>
+                                <div>Última competência: <strong>{% if stat.ultimo %}{{ stat.ultimo.periodo }}{% else %}nenhuma{% endif %}</strong></div>
+                                <div>Contratos afetados: <strong>{{ stat.contratos_afetados }}</strong> ativo{{ stat.contratos_afetados|pluralize }}</div>
+                                {% with t=stat.tentativa %}
+                                {% if t %}
+                                <div class="text-muted">Última tentativa: {{ t.data|date:"d/m/Y H:i" }}</div>
+                                {% if t.situacao == 'importado' %}
+                                <div class="text-success"><i class="fas fa-check-circle me-1" aria-hidden="true"></i>Importação concluída{% if stat.competencia_aguardada %}; próxima competência aguardada: {{ stat.competencia_aguardada }}{% endif %}</div>
+                                {% elif t.situacao == 'publicacao_pendente' %}
+                                <div class="text-warning-emphasis"><i class="fas fa-hourglass-half me-1" aria-hidden="true"></i>Publicação pendente: a fonte ainda não divulgou {{ t.competencia_aguardada|default:stat.competencia_aguardada }}. Não é erro.</div>
                                 {% else %}
-                                <small class="text-muted">-</small>
+                                <div class="text-danger"><i class="fas fa-times-circle me-1" aria-hidden="true"></i>{{ t.get_situacao_display }}: a fonte não respondeu como esperado. Nenhum dado foi gravado.</div>
                                 {% endif %}
+                                {% else %}
+                                <div class="text-muted">Última tentativa: nenhuma registrada{% if stat.competencia_aguardada %}; competência aguardada: {{ stat.competencia_aguardada }}{% endif %}</div>
+                                {% endif %}
+                                {% if perms_indices.importar and t.falhou or perms_indices.importar and t.situacao == 'publicacao_pendente' %}
+                                <button type="button" class="btn btn-sm {% if t.falhou %}btn-outline-danger{% else %}btn-outline-secondary{% endif %} mt-1"
+                                        data-bs-toggle="modal" data-bs-target="#modalImportar"
+                                        onclick="document.getElementById('tipoIndiceImportar').value='{{ stat.tipo }}'">
+                                    <i class="fas fa-redo me-1" aria-hidden="true"></i>Tentar novamente {{ stat.tipo }}
+                                </button>
+                                {% endif %}
+                                {% endwith %}
                             </div>
                         </div>
                     </div>

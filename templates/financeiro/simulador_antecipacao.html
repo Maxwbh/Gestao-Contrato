@@ -1,5 +1,6 @@
 {% extends 'base.html' %}
 {% load static %}
+{% load l10n %}
 {% load hashid_tags %}
 {% load format_filters %}
 
@@ -11,6 +12,8 @@
     .resumo-card { border-left: 4px solid #1D4ED8; }
     .economia-destaque { font-size: 1.5rem; font-weight: bold; color: #047857; }
     .linha-prevista { color: #5F6C88; font-style: italic; }
+    #formSimulador .form-check-input:focus-visible,
+    #formSimulador .form-control:focus-visible { outline: 2px solid #1D4ED8; outline-offset: 2px; }
 </style>
 {% endblock %}
 
@@ -18,9 +21,9 @@
 <div class="container-fluid py-4">
 
     <!-- Cabeçalho -->
-    <div class="d-flex justify-content-between align-items-center mb-4">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
         <div>
-            <h2><i class="fas fa-calculator"></i> Simulador de Antecipação</h2>
+            <h2><i class="fas fa-calculator" aria-hidden="true"></i> Simulador de Antecipação</h2>
             <p class="text-muted mb-0">
                 Contrato <strong>{{ contrato.numero_contrato }}</strong> —
                 {{ contrato.comprador.nome }}
@@ -28,14 +31,14 @@
             </p>
         </div>
         <a href="{% url 'contratos:detalhe' contrato.pk|hashid %}" class="btn btn-outline-secondary">
-            <i class="fas fa-arrow-left"></i> Voltar ao Contrato
+            <i class="fas fa-arrow-left" aria-hidden="true"></i> Voltar ao contrato
         </a>
     </div>
 
     {% if messages %}
     {% for msg in messages %}
-    <div class="alert alert-{{ msg.tags }} alert-dismissible fade show">
-        {{ msg }} <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    <div class="alert alert-{{ msg.tags }} alert-dismissible fade show" role="alert">
+        {{ msg }} <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Fechar aviso"></button>
     </div>
     {% endfor %}
     {% endif %}
@@ -45,60 +48,67 @@
         <div class="col-lg-7">
             <div class="card mb-4">
                 <div class="card-header bg-primary text-white">
-                    <i class="fas fa-list-check"></i> Parcelas disponíveis para antecipação
+                    <i class="fas fa-list-check" aria-hidden="true"></i> Parcelas disponíveis para antecipação
                     <span class="badge bg-light text-dark ms-1">{{ parcelas_disponiveis|length }}</span>
                 </div>
                 <div class="card-body p-0">
                     {% if parcelas_disponiveis %}
-                    <form method="post" id="formSimulador">
+                    <form method="post" id="formSimulador" novalidate>
                         {% csrf_token %}
                         <input type="hidden" name="action" id="actionInput" value="preview">
 
                         <div class="px-3 py-2 border-bottom bg-light">
-                            <div class="d-flex align-items-center gap-3">
+                            <div class="d-flex flex-wrap align-items-center gap-3">
                                 <div class="form-check mb-0">
                                     <input class="form-check-input" type="checkbox" id="selecionarTodos">
                                     <label class="form-check-label fw-semibold" for="selecionarTodos">
                                         Selecionar todas
                                     </label>
                                 </div>
-                                <div class="d-flex align-items-center gap-2 ms-auto">
-                                    <label class="fw-semibold mb-0">Desconto (%):</label>
-                                    <input type="number"
-                                           name="desconto"
-                                           id="descontoInput"
-                                           value="{{ desconto_perc }}"
-                                           min="0" max="100" step="0.01"
-                                           class="form-control form-control-sm"
-                                           style="width: 90px;"
-                                           required>
+                                <div class="ms-auto">
+                                    <div class="d-flex align-items-center gap-2">
+                                        <label class="fw-semibold mb-0" for="descontoInput">Desconto (%):</label>
+                                        <input type="number"
+                                               name="desconto"
+                                               id="descontoInput"
+                                               value="{% if erro_desconto %}{{ desconto_informado }}{% else %}{{ desconto_perc|unlocalize }}{% endif %}"
+                                               min="0" max="100" step="0.01" inputmode="decimal"
+                                               class="form-control form-control-sm{% if erro_desconto %} is-invalid{% endif %}"
+                                               style="width: 90px;"
+                                               aria-describedby="descontoAjuda descontoErro"
+                                               {% if erro_desconto %}aria-invalid="true"{% endif %}
+                                               required>
+                                    </div>
+                                    <div id="descontoErro" class="invalid-feedback {% if erro_desconto %}d-block{% endif %}" role="alert">{{ erro_desconto|default:'' }}</div>
+                                    <div id="descontoAjuda" class="form-text">De 0 a 100%, igual para todas as parcelas selecionadas.</div>
                                 </div>
                             </div>
                         </div>
 
                         <div class="table-responsive">
                             <table class="table table-sm table-hover mb-0">
+                                <caption class="visually-hidden">Parcelas em aberto. Os valores com desconto vêm do mesmo cálculo da prévia.</caption>
                                 <thead class="table-light">
                                     <tr>
-                                        <th class="text-center" style="width:40px;"></th>
+                                        <th class="text-center" style="width:40px;"><span class="visually-hidden">Selecionar</span></th>
                                         <th class="text-center">Parc.</th>
                                         <th>Vencimento</th>
-                                        <th class="text-end">Valor Atual</th>
-                                        <th class="text-end text-success" id="colDesconto">
-                                            Desconto (<span id="descontoLabel">{{ desconto_perc }}</span>%)
-                                        </th>
+                                        <th class="text-end">Valor atual</th>
+                                        <th class="text-end text-success">Desconto</th>
                                         <th class="text-end text-primary">Antecipado</th>
                                     </tr>
                                 </thead>
                                 <tbody id="tabelaParcelas">
                                     {% for p in parcelas_disponiveis %}
                                     <tr class="parcela-row {% if p.id|stringformat:'s' in parcelas_selecionadas_ids %}selecionada{% endif %}"
-                                        data-valor="{{ p.valor_atual }}">
+                                        data-id="{{ p.id|unlocalize }}">
                                         <td class="text-center">
                                             <input class="form-check-input parcela-check"
                                                    type="checkbox"
                                                    name="parcelas"
-                                                   value="{{ p.id }}"
+                                                   value="{{ p.id|unlocalize }}"
+                                                   id="parcela-{{ p.id|unlocalize }}"
+                                                   aria-label="Selecionar parcela {{ p.numero_parcela }}, vencimento {{ p.data_vencimento|date:'d/m/Y' }}"
                                                    {% if p.id|stringformat:'s' in parcelas_selecionadas_ids %}checked{% endif %}>
                                         </td>
                                         <td class="text-center">
@@ -118,7 +128,7 @@
                                 </tbody>
                                 <tfoot class="table-light fw-bold">
                                     <tr>
-                                        <td colspan="3" class="text-end">Total selecionado:</td>
+                                        <td colspan="3" class="text-end">Total selecionado (<span id="qtdSelecionada">0</span>):</td>
                                         <td class="text-end font-monospace" id="totalOriginal">R$ 0,00</td>
                                         <td class="text-end font-monospace text-success" id="totalDesconto">R$ 0,00</td>
                                         <td class="text-end font-monospace text-primary" id="totalAntecipado">R$ 0,00</td>
@@ -126,16 +136,17 @@
                                 </tfoot>
                             </table>
                         </div>
+                        <p class="small text-muted px-3 pt-2 mb-0" id="statusCalculo" aria-live="polite"></p>
 
                         <div class="p-3 border-top d-flex gap-2 justify-content-end">
                             <button type="submit" class="btn btn-primary" id="btnPreview">
-                                <i class="fas fa-eye"></i> Visualizar Prévia
+                                <i class="fas fa-calculator" aria-hidden="true"></i> Calcular antecipação
                             </button>
                         </div>
                     </form>
                     {% else %}
                     <div class="p-4 text-center text-muted">
-                        <i class="fas fa-check-circle fa-2x text-success mb-2"></i><br>
+                        <i class="fas fa-check-circle fa-2x text-success mb-2" aria-hidden="true"></i><br>
                         Todas as parcelas deste contrato já foram pagas.
                     </div>
                     {% endif %}
@@ -145,15 +156,28 @@
 
         <!-- Painel de resumo / preview -->
         <div class="col-lg-5">
+            {% if aviso_divergencia %}
+            <div class="alert alert-warning" role="alert">
+                <i class="fas fa-exclamation-triangle" aria-hidden="true"></i>
+                <strong>Pagamento não registrado.</strong> {{ aviso_divergencia }}
+            </div>
+            {% endif %}
+
             {% if preview and preview.itens %}
-            <div class="card mb-4 resumo-card">
+            <div class="card mb-4 resumo-card" id="painelPrevia">
                 <div class="card-header bg-success text-white">
-                    <i class="fas fa-calculator"></i> Prévia da Antecipação
+                    <i class="fas fa-calculator" aria-hidden="true"></i> Prévia da antecipação — nada foi gravado ainda
                 </div>
                 <div class="card-body">
-                    <div class="row text-center mb-3">
+                    <div class="alert alert-warning small d-none" id="previaDesatualizada" role="status">
+                        <i class="fas fa-exclamation-triangle" aria-hidden="true"></i>
+                        A seleção ou o desconto mudou. Clique em <strong>Calcular antecipação</strong>
+                        para atualizar a prévia antes de registrar o pagamento.
+                    </div>
+
+                    <div class="row text-center g-2 mb-3">
                         <div class="col-4">
-                            <div class="text-muted small">Total Original</div>
+                            <div class="text-muted small">Total original</div>
                             <div class="fw-bold font-monospace">{{ preview.total_original|moeda }}</div>
                         </div>
                         <div class="col-4">
@@ -161,19 +185,38 @@
                             <div class="fw-bold font-monospace text-danger">− {{ preview.economia|moeda }}</div>
                         </div>
                         <div class="col-4">
-                            <div class="text-muted small">A Pagar</div>
+                            <div class="text-muted small">A pagar</div>
                             <div class="fw-bold font-monospace text-primary">{{ preview.total_antecipado|moeda }}</div>
                         </div>
                     </div>
 
                     <div class="text-center mb-3 p-2 bg-light rounded">
-                        <div class="text-muted small">Economia Total</div>
+                        <div class="text-muted small">Economia do comprador</div>
                         <div class="economia-destaque">{{ preview.economia|moeda }}</div>
-                        <div class="text-muted small">em {{ preview.qtd }} parcela(s)</div>
+                        <div class="text-muted small">em {{ preview.qtd }} parcela(s) selecionada(s)</div>
                     </div>
+
+                    <dl class="row small mb-3">
+                        <dt class="col-sm-5">Validade</dt>
+                        <dd class="col-sm-7">
+                            Calculada em {{ preview.calculado_em|date:"d/m/Y \à\s H:i" }}.
+                            Vale para pagamento com data de hoje ({{ preview.data_simulacao|date:"d/m/Y" }}).
+                            Em outro dia, calcule de novo.
+                        </dd>
+                        <dt class="col-sm-5">Saldo restante</dt>
+                        <dd class="col-sm-7">
+                            {% if preview.saldo_restante_qtd %}
+                            Continuam em aberto <strong>{{ preview.saldo_restante_qtd }} parcela(s)</strong>,
+                            somando <strong>{{ preview.saldo_restante_valor|moeda }}</strong> (valor atual, sem desconto).
+                            {% else %}
+                            Nenhuma parcela fica em aberto: o contrato será quitado.
+                            {% endif %}
+                        </dd>
+                    </dl>
 
                     <div class="table-responsive mb-3">
                         <table class="table table-sm table-bordered mb-0">
+                            <caption class="small">Parcelas selecionadas</caption>
                             <thead class="table-light">
                                 <tr>
                                     <th>Parc.</th>
@@ -197,36 +240,46 @@
                         </table>
                     </div>
 
-                    <form method="post">
+                    <form method="post" id="formRegistrar">
                         {% csrf_token %}
                         <input type="hidden" name="action" value="aplicar">
-                        <input type="hidden" name="desconto" value="{{ preview.desconto_perc }}">
+                        <input type="hidden" name="desconto" value="{{ preview.desconto_perc|unlocalize }}">
+                        <input type="hidden" name="total_previsto" value="{{ preview.total_antecipado|unlocalize }}">
+                        <input type="hidden" name="qtd_prevista" value="{{ preview.qtd|unlocalize }}">
+                        <input type="hidden" name="data_simulacao" value="{{ preview.data_simulacao|date:'Y-m-d' }}">
                         {% for item in preview.itens %}
-                        <input type="hidden" name="parcelas" value="{{ item.parcela.id }}">
+                        <input type="hidden" name="parcelas" value="{{ item.parcela.id|unlocalize }}">
                         {% endfor %}
-                        <button type="submit" class="btn btn-success w-100"
-                                onclick="return confirm('Confirmar antecipação de {{ preview.qtd }} parcela(s) com {{ preview.desconto_perc }}% de desconto? Esta ação não pode ser desfeita.')">
-                            <i class="fas fa-check-circle"></i>
-                            Confirmar Antecipação — Pagar {{ preview.total_antecipado|moeda }}
+                        <button type="submit" class="btn btn-success w-100" id="btnRegistrar"
+                                data-confirmacao="Registrar pagamento de {{ preview.total_antecipado|moeda }} para {{ preview.qtd }} parcela(s), com {{ preview.desconto_perc }}% de desconto e data de hoje? As parcelas ficam pagas e esta ação não pode ser desfeita por esta tela.">
+                            <i class="fas fa-check-circle" aria-hidden="true"></i>
+                            Registrar pagamento de {{ preview.total_antecipado|moeda }}
                         </button>
                     </form>
+                    <a href="{% url 'financeiro:simulador_antecipacao' contrato.pk %}" class="btn btn-link w-100 mt-2">
+                        Descartar simulação (nada é gravado)
+                    </a>
                 </div>
+            </div>
+            {% elif preview %}
+            <div class="alert alert-info" role="status">
+                Selecione ao menos uma parcela e clique em <strong>Calcular antecipação</strong>.
             </div>
             {% else %}
             <div class="card">
                 <div class="card-header">
-                    <i class="fas fa-info-circle"></i> Como funciona
+                    <i class="fas fa-info-circle" aria-hidden="true"></i> Como funciona
                 </div>
                 <div class="card-body">
                     <ol class="mb-0">
                         <li class="mb-2">Selecione as parcelas que deseja antecipar.</li>
-                        <li class="mb-2">Informe o percentual de desconto a conceder.</li>
-                        <li class="mb-2">Clique em <strong>Visualizar Prévia</strong> para ver o resumo.</li>
-                        <li>Confirme para quitar as parcelas com o desconto aplicado.</li>
+                        <li class="mb-2">Informe o percentual de desconto a conceder (0 a 100%).</li>
+                        <li class="mb-2">Clique em <strong>Calcular antecipação</strong> para ver economia, parcelas e saldo restante. Nada é gravado nessa etapa.</li>
+                        <li>Confira e clique em <strong>Registrar pagamento de R$ …</strong>, com o valor exato da prévia.</li>
                     </ol>
                     <hr>
                     <div class="alert alert-info mb-0 small">
-                        <i class="fas fa-lightbulb"></i>
+                        <i class="fas fa-lightbulb" aria-hidden="true"></i>
                         O pagamento será registrado com <strong>data de hoje</strong> e
                         marcado como <em>antecipação</em> no histórico.
                     </div>
@@ -241,55 +294,107 @@
 {% block extra_js %}
 <script>
 (function () {
-    const checks = document.querySelectorAll('.parcela-check');
-    const checkTodos = document.getElementById('selecionarTodos');
-    const descontoInput = document.getElementById('descontoInput');
-    const descontoLabel = document.getElementById('descontoLabel');
+    // Os valores da tabela vêm do servidor (mesmo cálculo da prévia e da
+    // gravação, POST formato=json). Nenhuma conta de dinheiro é feita aqui.
+    var form = document.getElementById('formSimulador');
+    if (!form) return;
+    var checks = form.querySelectorAll('.parcela-check');
+    var checkTodos = document.getElementById('selecionarTodos');
+    var descontoInput = document.getElementById('descontoInput');
+    var descontoErro = document.getElementById('descontoErro');
+    var statusCalculo = document.getElementById('statusCalculo');
+    var btnRegistrar = document.getElementById('btnRegistrar');
+    var avisoDesatualizada = document.getElementById('previaDesatualizada');
+    var timer = null, seq = 0;
 
-    function fmt(v) {
-        return 'R$ ' + v.toLocaleString('pt-BR', { minimumFractionDigits: 2 });
+    function limparLinhas() {
+        form.querySelectorAll('.parcela-row').forEach(function (row) {
+            var marcada = row.querySelector('.parcela-check').checked;
+            row.classList.toggle('selecionada', marcada);
+            row.querySelector('.col-desconto').textContent = '—';
+            row.querySelector('.col-antecipado').textContent = '—';
+        });
     }
 
-    function recalcular() {
-        const perc = parseFloat(descontoInput.value) || 0;
-        descontoLabel.textContent = perc % 1 === 0 ? perc.toFixed(0) : perc.toFixed(2);
+    function mostrarErro(msg) {
+        descontoInput.classList.toggle('is-invalid', !!msg);
+        if (msg) { descontoInput.setAttribute('aria-invalid', 'true'); }
+        else { descontoInput.removeAttribute('aria-invalid'); }
+        descontoErro.textContent = msg || '';
+        descontoErro.classList.toggle('d-block', !!msg);
+    }
 
-        let totalOrig = 0, totalDesc = 0, totalAntec = 0;
-
-        document.querySelectorAll('.parcela-row').forEach(function (row) {
-            const check = row.querySelector('.parcela-check');
-            const valor = parseFloat(row.dataset.valor) || 0;
-            const descValor = Math.round(valor * perc) / 100;
-            const antecValor = valor - descValor;
-
-            row.querySelector('.col-desconto').textContent = check.checked ? fmt(descValor) : '—';
-            row.querySelector('.col-antecipado').textContent = check.checked ? fmt(antecValor) : '—';
-            row.classList.toggle('selecionada', check.checked);
-
-            if (check.checked) {
-                totalOrig += valor;
-                totalDesc += descValor;
-                totalAntec += antecValor;
-            }
+    function preencher(dados) {
+        limparLinhas();
+        dados.itens.forEach(function (item) {
+            var row = form.querySelector('.parcela-row[data-id="' + item.id + '"]');
+            if (!row) return;
+            row.querySelector('.col-desconto').textContent = item.desconto_valor_fmt;
+            row.querySelector('.col-antecipado').textContent = item.valor_antecipado_fmt;
         });
+        document.getElementById('qtdSelecionada').textContent = dados.qtd;
+        document.getElementById('totalOriginal').textContent = dados.total_original_fmt;
+        document.getElementById('totalDesconto').textContent = dados.economia_fmt;
+        document.getElementById('totalAntecipado').textContent = dados.total_antecipado_fmt;
+    }
 
-        document.getElementById('totalOriginal').textContent = fmt(totalOrig);
-        document.getElementById('totalDesconto').textContent = fmt(totalDesc);
-        document.getElementById('totalAntecipado').textContent = fmt(totalAntec);
+    function atualizar() {
+        var dados = new FormData(form);
+        dados.set('action', 'preview');
+        dados.set('formato', 'json');
+        var meu = ++seq;
+        statusCalculo.textContent = 'Calculando…';
+        fetch(window.location.pathname, { method: 'POST', body: dados, credentials: 'same-origin' })
+            .then(function (r) { return r.json(); })
+            .then(function (resp) {
+                if (meu !== seq) return;
+                if (!resp.sucesso) {
+                    mostrarErro(resp.erro);
+                    statusCalculo.textContent = '';
+                    return;
+                }
+                mostrarErro('');
+                preencher(resp);
+                statusCalculo.textContent = '';
+            })
+            .catch(function () {
+                if (meu !== seq) return;
+                statusCalculo.textContent = 'Não foi possível calcular agora. Use o botão Calcular antecipação.';
+            });
+    }
+
+    function aoMudar() {
+        limparLinhas();
+        // Prévia da direita deixa de valer: impede registrar valor diferente do mostrado.
+        if (btnRegistrar) {
+            btnRegistrar.disabled = true;
+            if (avisoDesatualizada) avisoDesatualizada.classList.remove('d-none');
+        }
+        clearTimeout(timer);
+        timer = setTimeout(atualizar, 300);
     }
 
     if (checkTodos) {
         checkTodos.addEventListener('change', function () {
-            checks.forEach(c => { c.checked = checkTodos.checked; });
-            recalcular();
+            checks.forEach(function (c) { c.checked = checkTodos.checked; });
+            aoMudar();
+        });
+    }
+    checks.forEach(function (c) { c.addEventListener('change', aoMudar); });
+    descontoInput.addEventListener('input', aoMudar);
+
+    var formRegistrar = document.getElementById('formRegistrar');
+    if (formRegistrar) {
+        formRegistrar.addEventListener('submit', function (e) {
+            if (btnRegistrar.disabled || !window.confirm(btnRegistrar.dataset.confirmacao)) {
+                e.preventDefault();
+                return;
+            }
+            btnRegistrar.disabled = true;
         });
     }
 
-    checks.forEach(c => c.addEventListener('change', recalcular));
-    if (descontoInput) descontoInput.addEventListener('input', recalcular);
-
-    // Inicializar
-    recalcular();
+    atualizar();
 })();
 </script>
 {% endblock %}

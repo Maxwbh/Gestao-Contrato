@@ -91,6 +91,19 @@
         return v === '' ? '' : v;
     }
 
+    // Valor de um campo (com ou sem máscara) como número, para cálculos na
+    // tela: "R$ 350.000,00" → 350000, "1.200" → 1200, "0,70 %" → 0.7.
+    // Valor cru do servidor ("350000.00", "0.70") é lido como decimal.
+    // Vazio ou inválido → NaN.
+    function paraNumero(v) {
+        var s = String(v == null ? '' : v).trim();
+        if (/^-?\d+(\.\d{1,2})?$/.test(s) || /^-?\d*\.\d{1,2}$/.test(s)) {
+            return parseFloat(s);
+        }
+        var limpo = rawParaFloat(s);
+        return limpo === '' ? NaN : parseFloat(limpo);
+    }
+
     // -----------------------------------------------------------------------
     // Inicialização de um campo
     // -----------------------------------------------------------------------
@@ -219,7 +232,8 @@
         init: initAll,
         initCampo: initCampo,
         limparForm: limparForm,
-        aplicarMascara: aplicarMascara
+        aplicarMascara: aplicarMascara,
+        paraNumero: paraNumero
     };
 
     // Inicializa quando o DOM estiver pronto

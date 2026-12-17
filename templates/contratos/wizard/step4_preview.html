@@ -1,35 +1,18 @@
 {% extends 'base.html' %}
 {% load format_filters %}
 
-{% block title %}Wizard — Etapa 4: Confirmar{% endblock %}
+{% block title %}Novo contrato — Etapa 4: Revisar e criar{% endblock %}
 
 {% block content %}
 <div class="row">
   <div class="col-12 col-lg-10 mx-auto">
 
-    <!-- Progress bar -->
-    <div class="card mb-3">
-      <div class="card-body py-2">
-        <div class="d-flex justify-content-between align-items-center mb-1">
-          <small class="text-muted">Etapa {{ step_num }} de 4</small>
-          <small class="text-muted">Confirmação</small>
-        </div>
-        <div class="progress" style="height: 8px;">
-          <div class="progress-bar bg-success" style="width: 100%;"></div>
-        </div>
-        <div class="d-flex justify-content-between mt-2">
-          <span class="badge bg-success">1. Dados Básicos</span>
-          <span class="badge bg-success">2. Juros</span>
-          <span class="badge bg-success">3. Intermediárias</span>
-          <span class="badge bg-primary">4. Confirmar</span>
-        </div>
-      </div>
-    </div>
+    {% include 'contratos/wizard/_progresso.html' %}
 
     <div class="card">
       <div class="card-header bg-success bg-opacity-10">
         <h5 class="mb-0">
-          <i class="fas fa-check-circle me-2 text-success"></i>Etapa 4: Revisar e Confirmar
+          <i class="fas fa-check-circle me-2 text-success" aria-hidden="true"></i>Etapa 4: Revisar e criar
         </h5>
       </div>
       <div class="card-body">
@@ -80,14 +63,9 @@
           <div class="col-md-4 mb-3">
             <div class="card h-100">
               <div class="card-body text-center">
-                {% if resumo.tipo_amortizacao == 'SAC' %}
-                <div class="text-muted small">1ª Prestação (SAC, estimada)</div>
+                <div class="text-muted small">1ª prestação</div>
                 <div class="fs-4 fw-bold text-success">{{ resumo.pmt_ciclo1|moeda }}</div>
                 <div class="small text-muted">Última: {{ resumo.pmt_ultimo|moeda }}</div>
-                {% else %}
-                <div class="text-muted small">PMT Ciclo 1 (Tabela Price, estimado)</div>
-                <div class="fs-4 fw-bold text-success">{{ resumo.pmt_ciclo1|moeda }}</div>
-                {% endif %}
               </div>
             </div>
           </div>
@@ -110,29 +88,150 @@
             <div class="card h-100">
               <div class="card-body text-center">
                 <div class="text-muted small">Intermediárias</div>
-                <div class="fs-4 fw-bold">{{ resumo.n_intermediarias }} (R$ {{ resumo.soma_intermediarias }})</div>
+                <div class="fs-4 fw-bold">{{ resumo.n_intermediarias }} ({{ resumo.soma_intermediarias|moeda }})</div>
               </div>
             </div>
           </div>
         </div>
 
+        {% with cmp=resumo.comparativo %}
+        {% if cmp %}
+        <!-- HU-02: Price × SAC — mesmo cálculo das parcelas que serão gravadas -->
+        <section class="card mb-4" id="comparativoAmortizacao" aria-labelledby="tituloComparativo">
+          <div class="card-header">
+            <h6 class="mb-0" id="tituloComparativo">
+              <i class="fas fa-balance-scale me-2" aria-hidden="true"></i>Tabela Price × SAC: quanto o comprador paga
+            </h6>
+          </div>
+          <div class="card-body p-0">
+            <div class="table-responsive">
+              <table class="table table-sm mb-0 align-middle">
+                <caption class="small px-3">
+                  Valores das parcelas que serão geradas, com a taxa do ciclo 1
+                  ({{ cmp.taxa_mensal }}% a.m.) e {{ cmp.numero_parcelas }} parcelas.
+                </caption>
+                <thead class="table-light">
+                  <tr>
+                    <th scope="col">Item</th>
+                    {% for s in cmp.sistemas %}
+                    <th scope="col" class="text-end{% if s.sistema == cmp.sistema_escolhido %} table-primary{% endif %}">
+                      {{ s.nome }}
+                      {% if s.sistema == cmp.sistema_escolhido %}<br><span class="badge bg-primary">escolhido neste contrato</span>{% endif %}
+                    </th>
+                    {% endfor %}
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <th scope="row" class="fw-normal">Entrada</th>
+                    {% for s in cmp.sistemas %}<td class="text-end font-monospace">{{ cmp.valor_entrada|moeda }}</td>{% endfor %}
+                  </tr>
+                  <tr>
+                    <th scope="row" class="fw-normal">Principal das prestações</th>
+                    {% for s in cmp.sistemas %}<td class="text-end font-monospace">{{ s.amortizacao_total|moeda }}</td>{% endfor %}
+                  </tr>
+                  <tr>
+                    <th scope="row" class="fw-normal">1ª prestação</th>
+                    {% for s in cmp.sistemas %}<td class="text-end font-monospace">{{ s.primeira|moeda }}</td>{% endfor %}
+                  </tr>
+                  <tr>
+                    <th scope="row" class="fw-normal">Última prestação</th>
+                    {% for s in cmp.sistemas %}
+                    <td class="text-end font-monospace">
+                      {{ s.ultima|moeda }}
+                      {% if s.ajuste_final %}<br><span class="badge bg-warning text-dark">inclui ajuste de {{ s.ajuste_final|moeda }}</span>{% endif %}
+                    </td>
+                    {% endfor %}
+                  </tr>
+                  <tr>
+                    <th scope="row" class="fw-normal">Juros estimados</th>
+                    {% for s in cmp.sistemas %}<td class="text-end font-monospace">{{ s.juros_total|moeda }}</td>{% endfor %}
+                  </tr>
+                  <tr class="fw-semibold">
+                    <th scope="row">Total das prestações</th>
+                    {% for s in cmp.sistemas %}<td class="text-end font-monospace">{{ s.total_prestacoes|moeda }}</td>{% endfor %}
+                  </tr>
+                  {% if cmp.soma_intermediarias %}
+                  <tr>
+                    <th scope="row" class="fw-normal">Intermediárias</th>
+                    {% for s in cmp.sistemas %}<td class="text-end font-monospace">{{ s.total_intermediarias|moeda }}</td>{% endfor %}
+                  </tr>
+                  {% endif %}
+                  <tr class="fw-bold table-light">
+                    <th scope="row">Desembolso total com entrada</th>
+                    {% for s in cmp.sistemas %}<td class="text-end font-monospace">{{ s.desembolso_total|moeda }}</td>{% endfor %}
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+            <p class="small text-muted px-3 pt-2 mb-2">
+              <i class="fas fa-info-circle me-1" aria-hidden="true"></i>
+              Juros estimados com a taxa do ciclo 1, a mesma usada para gerar as parcelas.
+              {% if resumo.taxas_outros_ciclos %}A tabela de juros prevê outra taxa em ciclos seguintes: o reajuste recalcula as prestações e os juros mudam.{% endif %}
+              O reajuste pelo índice de correção não está incluído.
+              A última prestação absorve a diferença de centavos dos arredondamentos e zera o saldo.
+            </p>
+
+            {% for s in cmp.sistemas %}
+            <details class="border-top px-3 py-2"{% if s.sistema == cmp.sistema_escolhido %} id="evolucaoSaldoEscolhido"{% endif %}>
+              <summary class="fw-semibold">
+                Evolução do saldo — {{ s.nome }}{% if s.sistema == cmp.sistema_escolhido %} (escolhido){% endif %}
+                <span class="text-muted fw-normal small">({{ cmp.numero_parcelas }} parcelas, saldo final {{ s.saldo_final|moeda }})</span>
+              </summary>
+              <div class="table-responsive mt-2" style="max-height: 420px; overflow-y: auto;">
+                <table class="table table-sm table-striped mb-0">
+                  <thead class="table-light" style="position: sticky; top: 0;">
+                    <tr>
+                      <th scope="col">Nº</th>
+                      <th scope="col" class="text-end">Prestação</th>
+                      <th scope="col" class="text-end">Amortização</th>
+                      <th scope="col" class="text-end">Juros</th>
+                      <th scope="col" class="text-end">Saldo devedor</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {% for l in s.tabela %}
+                    <tr{% if l.ajuste %} class="table-warning"{% endif %}>
+                      <td>{{ l.numero }}</td>
+                      <td class="text-end font-monospace">
+                        {{ l.prestacao|moeda }}
+                        {% if l.ajuste %}<br><span class="badge bg-warning text-dark">ajuste final de centavos: {{ l.ajuste|moeda }}</span>{% endif %}
+                      </td>
+                      <td class="text-end font-monospace">{{ l.amortizacao|moeda }}</td>
+                      <td class="text-end font-monospace">{{ l.juros|moeda }}</td>
+                      <td class="text-end font-monospace">{{ l.saldo|moeda }}</td>
+                    </tr>
+                    {% endfor %}
+                  </tbody>
+                </table>
+              </div>
+            </details>
+            {% endfor %}
+          </div>
+        </section>
+        {% endif %}
+        {% endwith %}
+
         <!-- Dados básicos resumo -->
         <div class="card mb-3">
           <div class="card-header d-flex justify-content-between align-items-center">
-            <span><i class="fas fa-file-alt me-2"></i><strong>Dados Básicos</strong></span>
+            <span><i class="fas fa-file-alt me-2" aria-hidden="true"></i><strong>Cliente, imóvel e valores</strong></span>
             <a href="{% url 'contratos:wizard' step='basico' %}" class="btn btn-sm btn-outline-secondary">
-              <i class="fas fa-edit me-1"></i>Editar
+              <i class="fas fa-edit me-1" aria-hidden="true"></i>Corrigir cliente, imóvel ou valores
             </a>
           </div>
           <div class="card-body">
             <div class="row">
+              <div class="col-md-4 mb-2"><small class="text-muted">Comprador:</small><br><strong>{{ partes.comprador.nome|default:"—" }}</strong></div>
+              <div class="col-md-4 mb-2"><small class="text-muted">Imóvel:</small><br><strong>{{ partes.imovel|default:"—" }}</strong></div>
+              <div class="col-md-4 mb-2"><small class="text-muted">Imobiliária:</small><br>{{ partes.imobiliaria.nome|default:"—" }}</div>
               <div class="col-md-4"><small class="text-muted">Contrato:</small><br><strong>{{ resumo.basico.numero_contrato }}</strong></div>
               <div class="col-md-4"><small class="text-muted">Data:</small><br>{{ resumo.basico.data_contrato }}</div>
               <div class="col-md-4"><small class="text-muted">1º Vencimento:</small><br>{{ resumo.basico.data_primeiro_vencimento }}</div>
               <div class="col-md-4 mt-2"><small class="text-muted">Tipo Correção:</small><br>{{ resumo.basico.tipo_correcao }}</div>
               <div class="col-md-4 mt-2"><small class="text-muted">Prazo Reajuste:</small><br>{{ resumo.basico.prazo_reajuste_meses }} meses</div>
               <div class="col-md-4 mt-2">
-                <small class="text-muted">Intermediárias reduzem PMT:</small><br>
+                <small class="text-muted">Reforços reduzem a prestação mensal:</small><br>
                 {% if resumo.reduzem_pmt %}<span class="badge bg-warning text-dark">Sim</span>{% else %}<span class="badge bg-secondary">Não</span>{% endif %}
                 &nbsp;
                 <small class="text-muted">Reajustadas:</small>
@@ -239,15 +338,18 @@
         </div>
 
         <!-- Action buttons -->
-        <div class="d-flex justify-content-between">
+        <div class="d-flex flex-wrap justify-content-between align-items-start gap-2">
           <a href="{% url 'contratos:wizard' step='intermediarias' %}" class="btn btn-outline-secondary">
-            <i class="fas fa-arrow-left me-2"></i>Voltar
+            <i class="fas fa-arrow-left me-2" aria-hidden="true"></i>Voltar: Parcelas adicionais
           </a>
-          <form method="post" action="{% url 'contratos:wizard' step='salvar' %}" id="formCriarContrato">
+          <form method="post" action="{% url 'contratos:wizard' step='salvar' %}" id="formCriarContrato" class="text-end">
             {% csrf_token %}
-            <button type="submit" class="btn btn-success btn-lg px-5" id="btnCriarContrato">
-              <i class="fas fa-save me-2"></i>Criar Contrato
+            {# HU-01: identifica o envio; reenviar leva ao contrato já criado #}
+            <input type="hidden" name="token_envio" value="{{ token_envio }}">
+            <button type="submit" class="btn btn-success btn-lg px-4" id="btnCriarContrato">
+              <i class="fas fa-save me-2" aria-hidden="true"></i>Criar contrato e gerar {{ resumo.numero_parcelas }} parcelas
             </button>
+            <div class="form-text">O contrato é criado uma única vez, mesmo que o botão seja clicado de novo.</div>
           </form>
         </div>
 

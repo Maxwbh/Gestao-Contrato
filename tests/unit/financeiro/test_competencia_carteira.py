@@ -379,15 +379,21 @@ class TestD08SelecaoCompartilhada:
         assert r.json()['estado']['a_gerar'] == 0
         assert r.json()['estado']['passo1'] == 'concluido'
 
-    def test_botao_encadeado_envia_a_competencia(self, contrato_fixo, staff):
-        """Bug HU-25: o "gerar e preparar remessa" não mandava mês/ano."""
+    def test_acao_principal_do_hub_leva_a_competencia(self, contrato_fixo, staff):
+        """Bug HU-25: o "gerar e preparar remessa" não mandava mês/ano.
+
+        Revisão de UX (HU-25): o botão encadeado, que gerava sem prévia, deu
+        lugar a "Continuar cobrança do mês", que abre a etapa pendente com a
+        imobiliária e a competência do hub.
+        """
         contrato, prox = self._cenario(contrato_fixo)
         r = staff.get(reverse('financeiro:cobranca_hub'),
                       {'imobiliaria': contrato.imobiliaria_id, 'mes': prox.month, 'ano': prox.year})
-        html = r.content.decode()
-        assert f'const MES = "{prox.month}"' in html
-        assert f'const ANO = "{prox.year}"' in html
-        assert 'mes: MES, ano: ANO' in html
+        html = r.content.decode().replace('&amp;', '&')
+        q = f'imobiliaria={contrato.imobiliaria_id}&mes={prox.month}&ano={prox.year}'
+        assert r.context['proximo_url'] == f"{reverse('financeiro:boletos_painel')}?{q}"
+        assert f'href="{reverse("financeiro:boletos_painel")}?{q}" class="btn btn-primary" id="btnContinuar"' in html
+        assert 'btnEncadear' not in html
 
     def test_passo3_conta_so_a_competencia(self, contrato_fixo, staff):
         from financeiro.models import ItemRemessa, StatusArquivoRemessa, StatusBoleto
@@ -562,7 +568,8 @@ class TestD09Carteira:
         assert ind['carteira_a_vencer'] == {'qtd': 3, 'valor': 6000.0}
         assert ind['boletos_a_vencer'] == {'qtd': 1, 'valor': 3000.0}
         assert ind['aguardando_geracao'] == {'qtd': 1, 'valor': 1000.0}
-        assert ind['vencidas'] == {'qtd': 1, 'valor': 500.0}
+        # Decisão 7: vencidas com juros e multa até hoje (500 + 2% + 1% a.m. × 3/30).
+        assert ind['vencidas'] == {'qtd': 1, 'valor': 510.5}
         assert ind['recebido'] == {'qtd': 1, 'valor': 700.0}
 
     def test_intermediaria_sem_parcela_entra_a_vencer(self, contrato_fixo, staff):

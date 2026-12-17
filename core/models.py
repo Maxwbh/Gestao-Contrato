@@ -1283,10 +1283,30 @@ class VerticePoligono(models.Model):
         return f"{self.imovel} — V{self.ordem} ({self.latitude}, {self.longitude})"
 
 
+def caminho_planta_overlay(instance, filename):
+    """HU-22: novos uploads de planta ficam numa pasta da imobiliária
+    (`loteamento/overlays/<id>/`). Arquivos antigos não são movidos."""
+    pasta = instance.imobiliaria_id or 'sem-imobiliaria'
+    return f'loteamento/overlays/{pasta}/{filename}'
+
+
 class LoteamentoOverlay(TimeStampedModel):
     """Planta baixa (imagem) georreferenciada para exibir como overlay no mapa de um loteamento.
     Os 4 campos lat/lng_sw/ne definem o retângulo de sobreposição (SW = sudoeste, NE = nordeste).
+
+    HU-22: a planta pertence a uma imobiliária (chave imobiliária + nome do
+    loteamento) — duas imobiliárias podem ter loteamentos de mesmo nome. Planta
+    sem imobiliária (legado de nome ambíguo) só aparece para staff/superuser.
     """
+    imobiliaria = models.ForeignKey(
+        'Imobiliaria',
+        on_delete=models.CASCADE,
+        related_name='overlays_loteamento',
+        null=True,
+        blank=True,
+        verbose_name='Imobiliária',
+        help_text='Imobiliária dona do loteamento. Sem imobiliária, a planta só aparece para administradores.',
+    )
     nome_loteamento = models.CharField(
         max_length=200,
         verbose_name='Nome do Loteamento',
@@ -1294,7 +1314,7 @@ class LoteamentoOverlay(TimeStampedModel):
         db_index=True,
     )
     imagem = models.ImageField(
-        upload_to='loteamento/overlays/',
+        upload_to=caminho_planta_overlay,
         verbose_name='Planta Baixa',
         help_text='Imagem da planta baixa (PNG/JPG). Recomendado: fundo transparente (PNG).',
     )
@@ -1313,6 +1333,9 @@ class LoteamentoOverlay(TimeStampedModel):
         verbose_name = 'Overlay de Loteamento'
         verbose_name_plural = 'Overlays de Loteamento'
         ordering = ['nome_loteamento']
+        indexes = [
+            models.Index(fields=['imobiliaria', 'nome_loteamento'], name='core_overlay_imob_nome_idx'),
+        ]
 
     def __str__(self):
         return f"Overlay — {self.nome_loteamento}"
@@ -1987,6 +2010,20 @@ def compradores_visiveis(user, queryset=None):
     return qs.filter(pk__in=ids)
 
 
+def overlays_visiveis(user, queryset=None):
+    """HU-22: plantas de loteamento (LoteamentoOverlay) no escopo do usuário.
+
+    Staff/superuser veem todas, inclusive as sem imobiliária. Os demais só as
+    das imobiliárias a que têm acesso. `queryset` (opcional) é restringido.
+    """
+    qs = LoteamentoOverlay.objects.all() if queryset is None else queryset
+    if user is None or not getattr(user, 'is_authenticated', False):
+        return qs.none()
+    if usuario_tem_permissao_total(user):
+        return qs
+    return qs.filter(imobiliaria__in=get_imobiliarias_usuario(user))
+
+
 def usuario_pode_ver_comprador(user, comprador) -> bool:
     """D17: True se o comprador está no escopo de `compradores_visiveis`."""
     pk = getattr(comprador, 'pk', comprador)
@@ -2245,7 +2282,8 @@ class LogAuditoria(models.Model):
         ('REAJUSTE_APLICADO',   'Reajuste aplicado'),
         ('REAJUSTE_DESFEITO',   'Reajuste desfeito'),
         ('CNAB_RETORNO',        'CNAB retorno processado'),
-        ('IMPORTACAO_IA',       'Importação via IA'),
+        ('REMESSA_ENVIADA',     'Arquivo marcado como enviado ao banco'),
+        ('IMPORTACAO_IA',      'Importação via IA'),
         ('EXPORTACAO',          'Exportação de relatório'),
         ('BLOQUEIO_CREDITO',    'Bloqueio de crédito ativado'),
         ('DESBLOQUEIO_CREDITO', 'Bloqueio de crédito removido'),

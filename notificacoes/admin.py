@@ -9,7 +9,7 @@ from django.utils.html import format_html
 from .models import (
     ConfiguracaoEmail, ConfiguracaoSMS, ConfiguracaoWhatsApp,
     Notificacao, TemplateNotificacao, RegraNotificacao, StatusNotificacao,
-    SessaoConversaWhatsApp, ComprovantePendente,
+    SessaoConversaWhatsApp, ComprovantePendente, ASSUNTO_COMPROVANTE_RECEBIDO,
 )
 from .models import AtendimentoWhatsApp, EventoAtendimentoWhatsApp
 from .tasks import reenviar_notificacao
@@ -342,7 +342,8 @@ class ComprovantePendenteAdmin(admin.ModelAdmin):
         return (
             super()
             .get_queryset(request)
-            .filter(assunto__startswith='Comprovante recebido', status=StatusNotificacao.PENDENTE)
+            .filter(assunto__startswith=ASSUNTO_COMPROVANTE_RECEBIDO,
+                    status=StatusNotificacao.PENDENTE)
             .select_related('parcela__contrato__comprador')
         )
 
