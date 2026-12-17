@@ -1139,7 +1139,9 @@ class BoletoService:
             tamanho_lote: boletos por chamada à API (recomendado 10-20, padrão 15)
 
         Returns:
-            dict: {'gerados': int, 'erros': list[str], 'parcelas_ok': list[int]}
+            dict: {'gerados': int, 'erros': list[str], 'parcelas_ok': list[int],
+                   'erros_por_parcela': {pk: motivo}} — o motivo de cada parcela
+                   não gerada (HU-07: a tela mostra qual falhou e por quê).
         """
         from collections import defaultdict
         from financeiro.models import StatusBoleto, Parcela as ParcelaModel
@@ -1147,6 +1149,11 @@ class BoletoService:
         gerados = 0
         erros = []
         parcelas_ok: list = []  # pks das parcelas efetivamente geradas
+        erros_por_parcela: dict = {}  # pk → motivo (HU-07)
+
+        def _falha(parcelas, motivo):
+            for p in parcelas:
+                erros_por_parcela.setdefault(p.pk, motivo)
         # O gateway /api/boleto/multi aceita até 200 boletos por chamada.
         if tamanho_lote is None:
             tamanho_lote = getattr(settings, 'BOLETO_MULTI_TAMANHO_LOTE', 200)
@@ -1161,6 +1168,7 @@ class BoletoService:
                     'gerar_boletos_lote: banco %s não suportado — parcela pk=%s ignorada',
                     getattr(conta, 'banco', '?'), parcela.pk,
                 )
+                _falha([parcela], f'Banco {getattr(conta, "banco", "?")} não suportado para emissão de boleto')
                 continue
             grupos[(banco_nome, conta.pk)].append(parcela)
             conta_por_pk[conta.pk] = conta
@@ -1181,6 +1189,7 @@ class BoletoService:
                     except Exception as exc:
                         msg = f'Parcela pk={parcela.pk}: {exc}'
                         erros.append(msg)
+                        _falha([parcela], f'Dados do boleto inválidos: {exc}')
                         logger.warning('gerar_boletos_lote: erro ao montar parcela pk=%s: %s', parcela.pk, exc)
 
                 if not lote_dados:
@@ -1215,6 +1224,7 @@ class BoletoService:
                     msg = f'gerar_boletos_lote [{banco_nome}]: conexão falhou: {exc}'
                     logger.error(msg)
                     erros.append(msg)
+                    _falha([p for p, _, _ in lote_dados], 'Serviço de emissão de boletos indisponível (falha de conexão)')
                     continue
 
                 if response.status_code != 200:
@@ -1224,6 +1234,8 @@ class BoletoService:
                     )
                     logger.error(msg)
                     erros.append(msg)
+                    _falha([p for p, _, _ in lote_dados],
+                           f'Serviço de emissão recusou o lote (HTTP {response.status_code})')
                     continue
 
                 # Parsear resposta — dois formatos possíveis:
@@ -1265,6 +1277,7 @@ class BoletoService:
 
                 if not pdf_combinado:
                     erros.append(f'gerar_boletos_lote [{banco_nome}]: PDF vazio')
+                    _falha([p for p, _, _ in lote_dados], 'Serviço de emissão devolveu o PDF vazio')
                     continue
 
                 logger.info(
@@ -1304,6 +1317,7 @@ class BoletoService:
                                 f'gerar_boletos_lote [{banco_nome}]: parcela pk={parcela.pk} '
                                 f'não confirmada — {motivo}'
                             )
+                            _falha([parcela], f'Boleto não confirmado pelo serviço de emissão: {motivo}')
                             logger.warning(
                                 'gerar_boletos_lote: parcela pk=%s sem confirmação no retorno (%s)',
                                 parcela.pk, motivo,
@@ -1341,7 +1355,8 @@ class BoletoService:
                 gerados += len(a_atualizar)
                 parcelas_ok.extend(p.pk for p in a_atualizar)
 
-        return {'gerados': gerados, 'erros': erros, 'parcelas_ok': parcelas_ok}
+        return {'gerados': gerados, 'erros': erros, 'parcelas_ok': parcelas_ok,
+                'erros_por_parcela': erros_por_parcela}
 
     def _chamar_api_boleto(self, banco_nome, dados_boleto):
         """

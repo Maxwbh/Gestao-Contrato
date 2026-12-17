@@ -55,6 +55,8 @@ urlpatterns = [
     # 3.27 — Régua de Cobrança (RegraNotificacao) CRUD
     path('regras/', views.listar_regras_notificacao, name='listar_regras'),
     path('regras/novo/', views.criar_regra_notificacao, name='criar_regra'),
+    path('regras/previa/', views.previa_regra_notificacao, name='previa_regra'),
+    path('regras/testar/', views.testar_regra_notificacao, name='testar_regra'),
     path('regras/<int:pk>/editar/', views.editar_regra_notificacao, name='editar_regra'),
     path('regras/<int:pk>/excluir/', views.excluir_regra_notificacao, name='excluir_regra'),
     path('regras/<int:pk>/toggle/', views.toggle_regra_notificacao, name='toggle_regra'),

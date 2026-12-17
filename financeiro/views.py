@@ -118,6 +118,20 @@ def _voltar_url(request, default):
     return default
 
 
+def _voltar_interno(request, url):
+    """
+    HU-18: endereço de retorno vindo da querystring (`?voltar=`), aceito só
+    se for caminho interno deste site; senão, ''.
+    """
+    from django.utils.http import url_has_allowed_host_and_scheme
+    if not url or not url.startswith('/') or url.startswith('//'):
+        return ''
+    if not url_has_allowed_host_and_scheme(url, allowed_hosts={request.get_host()},
+                                           require_https=request.is_secure()):
+        return ''
+    return url
+
+
 class DashboardFinanceiroView(LoginRequiredMixin, TemplateView):
     """Dashboard Financeiro por Imobiliária"""
     template_name = 'financeiro/dashboard.html'
@@ -213,22 +227,38 @@ class DashboardFinanceiroView(LoginRequiredMixin, TemplateView):
         context['valor_a_receber'] = parcela_agg['valor_a_receber'] or Decimal('0.00')
         context['valor_em_atraso'] = parcela_agg['valor_em_atraso'] or Decimal('0.00')
 
-        # Períodos para filtros
-        primeiro_dia_mes = hoje.replace(day=1)
+        # HU-18 (revisão de UX): competência = mês de VENCIMENTO dos títulos
+        # (mesma regra da cobrança/conciliação, `resolver_competencia`), mês
+        # inteiro. Sem `mes`/`ano`, a competência atual.
+        from .services.geracao_boletos_service import CompetenciaInvalida, resolver_competencia
+        try:
+            mes_comp, ano_comp = resolver_competencia(
+                self.request.GET.get('mes'), self.request.GET.get('ano'), hoje=hoje)
+        except CompetenciaInvalida as exc:
+            context['erro_competencia'] = str(exc)
+            mes_comp, ano_comp = hoje.month, hoje.year
+        primeiro_dia_mes = hoje.replace(year=ano_comp, month=mes_comp, day=1)
+        ultimo_dia_mes = primeiro_dia_mes + relativedelta(months=1) - timedelta(days=1)
         ultimo_dia_mes_passado = primeiro_dia_mes - timedelta(days=1)
         primeiro_dia_mes_passado = ultimo_dia_mes_passado.replace(day=1)
         seis_meses_atras = hoje - relativedelta(months=6)
         primeiro_dia_ano = hoje.replace(month=1, day=1)
 
-        # Parcelas do mês atual
+        # Títulos da competência selecionada (mês inteiro)
         context['parcelas_mes_atual'] = self._get_estatisticas_periodo(
-            parcelas_qs, primeiro_dia_mes, hoje
+            parcelas_qs, primeiro_dia_mes, ultimo_dia_mes
         )
 
-        # Parcelas do mês passado
+        # Competência anterior
         context['parcelas_mes_passado'] = self._get_estatisticas_periodo(
             parcelas_qs, primeiro_dia_mes_passado, ultimo_dia_mes_passado
         )
+        context['periodos'] = {
+            'competencia': (primeiro_dia_mes, ultimo_dia_mes),
+            'anterior': (primeiro_dia_mes_passado, ultimo_dia_mes_passado),
+            'seis_meses': (seis_meses_atras, hoje),
+            'ano': (primeiro_dia_ano, hoje),
+        }
 
         # Parcelas últimos 6 meses
         context['parcelas_6_meses'] = self._get_estatisticas_periodo(
@@ -291,7 +321,100 @@ class DashboardFinanceiroView(LoginRequiredMixin, TemplateView):
         context['imobiliarias'] = imobiliarias
         context['imobiliaria_selecionada'] = imobiliaria_selecionada
 
+        # HU-18 (revisão de UX): filtros, data do cálculo e indicadores com
+        # fórmula, data de corte e link para as parcelas de origem.
+        context['competencia'] = {
+            'mes': mes_comp, 'ano': ano_comp,
+            'texto': f'{mes_comp:02d}/{ano_comp}',
+            'inicio': primeiro_dia_mes, 'fim': ultimo_dia_mes,
+        }
+        context['meses_opcoes'] = [(m, f'{m:02d}') for m in range(1, 13)]
+        context['anos_opcoes'] = list(range(hoje.year - 5, hoje.year + 3))
+        context['calculado_em'] = timezone.localtime()
+        context['indicadores'] = self._indicadores(
+            context, imobiliaria_selecionada, hoje, primeiro_dia_mes, ultimo_dia_mes)
+
         return context
+
+    def _indicadores(self, ctx, imobiliaria, hoje, inicio, fim):
+        """
+        HU-18: valores financeiros com a mesma base das listas de detalhe.
+
+        Cada link abre a lista de parcelas com os mesmos filtros (imobiliária,
+        situação e período de vencimento) e leva `voltar` com o endereço deste
+        painel, para retornar à mesma imobiliária e competência. A soma da
+        lista (valor atual das parcelas, sem juros e multa) é o valor do card.
+        """
+        from urllib.parse import urlencode
+        from django.urls import reverse
+
+        base = reverse('financeiro:listar_parcelas')
+        voltar = self.request.get_full_path()
+
+        def link(**filtros):
+            params = {k: v for k, v in filtros.items() if v}
+            if imobiliaria:
+                params['imobiliaria'] = imobiliaria.pk
+            params['voltar'] = voltar
+            return f'{base}?{urlencode(params)}'
+
+        periodo = {'data_inicio': inicio.isoformat(), 'data_fim': fim.isoformat()}
+        comp = ctx['parcelas_mes_atual']
+        comp_txt = ctx['competencia']['texto']
+        hoje_txt = hoje.strftime('%d/%m/%Y')
+        return [
+            {
+                'chave': 'vencido_carteira', 'tom': 'danger',
+                'titulo': 'Vencido em aberto (carteira)',
+                'valor': ctx['valor_em_atraso'],
+                'detalhe': f"{ctx['parcelas_vencidas']} parcela(s) vencida(s) sem pagamento",
+                'corte': f'Vencimento antes de {hoje_txt}',
+                'formula': 'Soma do valor atual das parcelas não pagas com vencimento '
+                           'antes de hoje. Não inclui juros e multa.',
+                'link': link(status='vencidas'),
+            },
+            {
+                'chave': 'vencido_competencia', 'tom': 'danger',
+                'titulo': f'Vencido da competência {comp_txt}',
+                'valor': comp['valor_vencido'],
+                'detalhe': f"{comp['vencidas']} parcela(s) vencida(s) sem pagamento",
+                'corte': f'Vencimento de {inicio:%d/%m/%Y} a {fim:%d/%m/%Y} e antes de {hoje_txt}',
+                'formula': 'Soma do valor atual das parcelas não pagas da competência '
+                           'já vencidas. Não inclui juros e multa.',
+                'link': link(status='vencidas', **periodo),
+            },
+            {
+                'chave': 'esperado_competencia', 'tom': 'primary',
+                'titulo': f'Previsto na competência {comp_txt}',
+                'valor': comp['valor_esperado'],
+                'detalhe': f"{comp['total']} parcela(s), {comp['pagas']} paga(s)",
+                'corte': f'Vencimento de {inicio:%d/%m/%Y} a {fim:%d/%m/%Y}',
+                'formula': 'Soma do valor atual de todas as parcelas com vencimento '
+                           'na competência, pagas ou não.',
+                'link': link(**periodo),
+            },
+            {
+                'chave': 'recebido_competencia', 'tom': 'success',
+                'titulo': f'Recebido dos títulos de {comp_txt}',
+                'valor': comp['valor_recebido'],
+                'detalhe': f"{comp['pagas']} parcela(s) paga(s)",
+                'corte': f'Vencimento de {inicio:%d/%m/%Y} a {fim:%d/%m/%Y}, pagamentos até {hoje_txt}',
+                'formula': 'Soma do valor pago das parcelas da competência já pagas. '
+                           'Não é o recebido no mês: um título de outra competência pago '
+                           'neste mês fica de fora.',
+                'link': link(status='pagas', **periodo),
+            },
+            {
+                'chave': 'saldo_carteira', 'tom': 'warning',
+                'titulo': 'Em aberto (carteira)',
+                'valor': ctx['valor_a_receber'],
+                'detalhe': f"{ctx['parcelas_pendentes']} parcela(s) sem pagamento",
+                'corte': f'Situação em {hoje_txt}',
+                'formula': 'Soma do valor atual de todas as parcelas não pagas, '
+                           'vencidas ou a vencer.',
+                'link': link(status='pendentes'),
+            },
+        ]
 
     def _get_estatisticas_periodo(self, parcelas_qs, data_inicio, data_fim):
         """Retorna estatísticas de parcelas em um período — 1 aggregate em vez de 6 queries"""
@@ -306,6 +429,7 @@ class DashboardFinanceiroView(LoginRequiredMixin, TemplateView):
             vencidas=Count('id', filter=Q(pago=False, data_vencimento__lt=hoje)),
             valor_esperado=Sum('valor_atual'),
             valor_recebido=Sum('valor_pago', filter=Q(pago=True)),
+            valor_vencido=Sum('valor_atual', filter=Q(pago=False, data_vencimento__lt=hoje)),
         )
         return {
             'total': resultado['total'],
@@ -314,6 +438,7 @@ class DashboardFinanceiroView(LoginRequiredMixin, TemplateView):
             'vencidas': resultado['vencidas'],
             'valor_esperado': resultado['valor_esperado'] or Decimal('0.00'),
             'valor_recebido': resultado['valor_recebido'] or Decimal('0.00'),
+            'valor_vencido': resultado['valor_vencido'] or Decimal('0.00'),
         }
 
     def _get_contratos_mais_atraso(self, contratos_qs, limite=10):
@@ -617,7 +742,8 @@ def listar_parcelas(request):
     # Filtro por Imobiliária
     imobiliaria_id = request.GET.get('imobiliaria', '')
     if imobiliaria_id:
-        parcelas = parcelas.filter(contrato__imovel__imobiliaria_id=imobiliaria_id)
+        # HU-18: mesma base do painel e dos relatórios (imobiliária do contrato)
+        parcelas = parcelas.filter(contrato__imobiliaria_id=_int_ou_none(imobiliaria_id))
 
     # Filtro por Comprador
     comprador_id = request.GET.get('comprador', '')
@@ -657,10 +783,15 @@ def listar_parcelas(request):
         total=Count('id'),
         valor_total=Sum('valor_atual'),
         vencidas=Count('id', filter=Q(pago=False, data_vencimento__lt=hoje)),
+        valor_pago=Sum('valor_pago', filter=Q(pago=True)),
     )
     total_parcelas = parcela_stats['total']
     valor_total = parcela_stats['valor_total'] or Decimal('0.00')
     parcelas_vencidas_count = parcela_stats['vencidas']
+    # HU-18: soma conferível com o painel; `voltar` traz de volta ao painel
+    # com a mesma imobiliária e competência (só endereço interno).
+    valor_pago_total = parcela_stats['valor_pago'] or Decimal('0.00')
+    voltar_painel = _voltar_interno(request, request.GET.get('voltar', ''))
 
     # Paginação
     per_page = request.GET.get('per_page', '25')
@@ -688,7 +819,21 @@ def listar_parcelas(request):
             p.multa_dinamico = None
             p.total_com_encargos = None
 
+    # HU-06: bloqueio por reajuste visível na lista, antes de tentar gerar —
+    # ciclo pendente por parcela e, por contrato, quem pode liberar.
+    from financeiro.services import bloqueio_reajuste as _br
+    _ciclos = _br.ciclos_aplicados_por_contrato({p.contrato_id for p in page_obj if not p.pago})
+    _cache_perm = _br.nova_cache(request.user)
+    orientacoes_bloqueio = {}
+    for p in page_obj:
+        p.orientacao_bloqueio = _br.orientacao_parcela(
+            request.user, p, _ciclos.get(p.contrato_id, set()), cache=_cache_perm)
+        if p.orientacao_bloqueio:
+            orientacoes_bloqueio.setdefault(
+                (p.contrato_id, p.orientacao_bloqueio['ciclo']), p.orientacao_bloqueio)
+
     context = {
+        'orientacoes_bloqueio': list(orientacoes_bloqueio.values()),
         'parcelas': page_obj,
         'page_obj': page_obj,
         'paginator': paginator,
@@ -709,6 +854,8 @@ def listar_parcelas(request):
         'total_parcelas': total_parcelas,
         'valor_total': valor_total,
         'parcelas_vencidas_count': parcelas_vencidas_count,
+        'valor_pago_total': valor_pago_total,
+        'voltar_painel': voltar_painel,
         'sort_field': sort_field,
         'sort_order': sort_order,
     }
@@ -752,8 +899,13 @@ def detalhe_parcela(request, hid):
 
     from django.urls import reverse
     from core.breadcrumbs import bc, bc_dashboard
+    # HU-04: link para o recibo do último pagamento registrado
+    ultimo_pagamento = (parcela.historico_pagamentos.order_by('-data_pagamento', '-pk').first()
+                        if parcela.pago else None)
+
     context = {
         'parcela': parcela,
+        'ultimo_pagamento': ultimo_pagamento,
         'bloqueado_reajuste': bloqueado_reajuste,
         'motivo_bloqueio': motivo_bloqueio,
         'voltar_url': _voltar_url(request, reverse('financeiro:listar_parcelas')),
@@ -764,6 +916,13 @@ def detalhe_parcela(request, hid):
             bc(f'Parcela {parcela.numero_parcela}/{parcela.contrato.numero_parcelas}'),
         ],
     }
+    # HU-03: situação do boleto (gerado, aguardando o banco, registrado, recusado)
+    from financeiro.services.situacao_boleto import situacao_boleto
+    context['situacao_boleto'] = situacao_boleto(parcela)
+    # HU-06: ciclo pendente, quem pode liberar e o que continua disponível
+    if bloqueado_reajuste:
+        from financeiro.services.bloqueio_reajuste import orientacao_parcela
+        context['orientacao_bloqueio'] = orientacao_parcela(request.user, parcela)
     return render(request, 'financeiro/detalhe_parcela.html', context)
 
 
@@ -886,94 +1045,232 @@ def notificar_inadimplente(request, hid):
         return JsonResponse({'sucesso': False, 'erro': str(e)}, status=500)
 
 
+def _diferenca_pagamento(valor_pago, total_devido):
+    """
+    HU-04: diferença entre o valor informado e o total devido, com o texto que
+    a tela mostra antes da gravação ("R$ 25,00 abaixo do devido").
+
+    Só informa: o tratamento de pagamento parcial ou de crédito é da HU-29.
+    """
+    from core.templatetags.format_filters import moeda
+    if valor_pago is None:
+        return None, ''
+    diferenca = valor_pago - total_devido
+    if diferenca < 0:
+        return diferenca, f'{moeda(-diferenca)} abaixo do devido'
+    if diferenca > 0:
+        return diferenca, f'{moeda(diferenca)} acima do devido'
+    return diferenca, 'Igual ao total devido'
+
+
+def _parse_decimal_br(valor_str):
+    """'1.025,50' / '1025,50' / '1025.50' → Decimal; levanta ValueError se inválido."""
+    from decimal import InvalidOperation
+    s = (valor_str or '').strip().replace('R$', '').replace(' ', '')
+    if ',' in s:
+        s = s.replace('.', '').replace(',', '.')
+    try:
+        return Decimal(s)
+    except InvalidOperation:
+        raise ValueError('Valor pago inválido.')
+
+
+FORMAS_PAGAMENTO = [
+    ('DINHEIRO', 'Dinheiro'),
+    ('PIX', 'PIX'),
+    ('TRANSFERENCIA', 'Transferência Bancária'),
+    ('BOLETO', 'Boleto'),
+    ('CARTAO_CREDITO', 'Cartão de Crédito'),
+    ('CARTAO_DEBITO', 'Cartão de Débito'),
+    ('CHEQUE', 'Cheque'),
+]
+
+
 @login_required
 def registrar_pagamento(request, hid):
-    """Registra o pagamento de uma parcela"""
+    """
+    Registra o pagamento de uma parcela.
+
+    HU-04: a composição (valor original, juros, multa, desconto e total devido)
+    vem de `Parcela.composicao_pagamento`, a mesma conta usada na gravação; a
+    tela a atualiza pelo endpoint `api_calcular_encargos` ao mudar a data. O
+    formulário envia o total que o operador viu (`total_previsto`): se o total
+    recalculado na gravação for outro, nada é gravado e a tela pede nova
+    confirmação com a composição atualizada. Depois de gravar, abre o recibo.
+    """
     pk = _hid_to_pk(hid)
     from datetime import datetime
 
     parcela = get_object_or_404(Parcela.objects.select_related('contrato__imobiliaria'), pk=pk)
     verificar_acesso_tenant(request, parcela.contrato.imobiliaria)
 
-    FORMAS_PAGAMENTO = [
-        ('DINHEIRO', 'Dinheiro'),
-        ('PIX', 'PIX'),
-        ('TRANSFERENCIA', 'Transferência Bancária'),
-        ('BOLETO', 'Boleto'),
-        ('CARTAO_CREDITO', 'Cartão de Crédito'),
-        ('CARTAO_DEBITO', 'Cartão de Débito'),
-        ('CHEQUE', 'Cheque'),
-    ]
-
     if request.method == 'POST' and parcela.pago:
         # HU-04: parcela paga não recebe segundo pagamento (evita histórico duplicado)
         messages.warning(request, f'Parcela {parcela.numero_parcela} já está paga.')
         return redirect('financeiro:detalhe_parcela', hid=_encode_id(pk))
+
+    hoje = timezone.localdate()
+    # Bug 15 (parte): a data padrão nunca é futura. Para parcela a vencer, o
+    # padrão é hoje (pagamento antecipado); antes, o vencimento futuro fazia o
+    # envio padrão ser recusado como "data futura".
+    data_padrao = min(parcela.data_vencimento, hoje)
+    composicao = parcela.composicao_pagamento(data_padrao)
+    form_dados = {
+        'data_pagamento': data_padrao.isoformat(),
+        'valor_pago': f"{composicao['total_devido']:.2f}",
+        'forma_pagamento': 'DINHEIRO',
+        'observacoes': '',
+        'total_previsto': f"{composicao['total_devido']:.2f}",
+    }
+    total_mudou = None
 
     if request.method == 'POST':
         valor_pago_str = request.POST.get('valor_pago', '0')
         data_pagamento_str = request.POST.get('data_pagamento', '')
         observacoes = request.POST.get('observacoes', '')
         forma_pagamento = request.POST.get('forma_pagamento', 'DINHEIRO')
+        total_previsto_str = request.POST.get('total_previsto', '').strip()
         comprovante = request.FILES.get('comprovante')
+        # Preserva o que foi preenchido se a tela for reexibida
+        form_dados.update({
+            'data_pagamento': data_pagamento_str or form_dados['data_pagamento'],
+            'valor_pago': valor_pago_str,
+            'forma_pagamento': forma_pagamento,
+            'observacoes': observacoes,
+        })
 
         try:
-            valor_pago = Decimal(valor_pago_str.replace(',', '.'))
+            valor_pago = _parse_decimal_br(valor_pago_str)
 
             if data_pagamento_str:
                 data_pagamento = datetime.strptime(data_pagamento_str, '%Y-%m-%d').date()
             else:
-                data_pagamento = timezone.localdate()
-            if data_pagamento > timezone.localdate():
+                data_pagamento = hoje
+            if data_pagamento > hoje:
                 # HU-04 RN-01: data de pagamento não pode ser futura
                 raise ValueError('A data de pagamento não pode ser futura.')
 
-            # Calcular juros/multa para o HistoricoPagamento
-            valor_juros = Decimal('0.00')
-            valor_multa = Decimal('0.00')
-            if data_pagamento > parcela.data_vencimento:
-                valor_juros, valor_multa = parcela.calcular_juros_multa(data_pagamento)
+            composicao = parcela.composicao_pagamento(data_pagamento)
+            form_dados['total_previsto'] = f"{composicao['total_devido']:.2f}"
 
-            # Parcela + histórico na mesma transação: sem parcela paga sem histórico.
-            with transaction.atomic():
-                parcela.registrar_pagamento(
-                    valor_pago=valor_pago,
-                    data_pagamento=data_pagamento,
-                    observacoes=observacoes
+            # HU-04: o total mudou entre a prévia e a gravação → não grava um
+            # valor diferente do que o operador viu; pede nova confirmação.
+            if total_previsto_str:
+                try:
+                    total_previsto = _parse_decimal_br(total_previsto_str)
+                except ValueError:
+                    total_previsto = None
+                if total_previsto != composicao['total_devido']:
+                    total_mudou = {'antes': total_previsto, 'depois': composicao['total_devido']}
+
+            if total_mudou is None:
+                # Parcela + histórico na mesma transação: sem parcela paga sem histórico.
+                with transaction.atomic():
+                    parcela.registrar_pagamento(
+                        valor_pago=valor_pago,
+                        data_pagamento=data_pagamento,
+                        observacoes=observacoes
+                    )
+
+                    # Histórico com a mesma composição mostrada na prévia
+                    historico = HistoricoPagamento.objects.create(
+                        parcela=parcela,
+                        data_pagamento=data_pagamento,
+                        valor_pago=valor_pago,
+                        valor_parcela=composicao['valor_atual'],
+                        valor_juros=composicao['juros'],
+                        valor_multa=composicao['multa'],
+                        valor_desconto=composicao['desconto'],
+                        forma_pagamento=forma_pagamento,
+                        observacoes=observacoes,
+                        origem_pagamento='MANUAL',
+                    )
+                    if comprovante:
+                        historico.comprovante = comprovante
+                        historico.save(update_fields=['comprovante'])
+
+                registrar_auditoria(
+                    request, 'PAGAMENTO', 'Parcela', parcela.pk,
+                    f'Valor: R${valor_pago}'
                 )
-
-                # Criar registro no histórico com comprovante e forma de pagamento
-                historico = HistoricoPagamento.objects.create(
-                    parcela=parcela,
-                    data_pagamento=data_pagamento,
-                    valor_pago=valor_pago,
-                    valor_parcela=parcela.valor_atual,
-                    valor_juros=valor_juros,
-                    valor_multa=valor_multa,
-                    forma_pagamento=forma_pagamento,
-                    observacoes=observacoes,
-                    origem_pagamento='MANUAL',
+                from core.templatetags.format_filters import moeda
+                messages.success(
+                    request,
+                    f'Pagamento de {moeda(valor_pago)} registrado na parcela '
+                    f'{parcela.numero_parcela}/{parcela.contrato.numero_parcelas}.'
                 )
-                if comprovante:
-                    historico.comprovante = comprovante
-                    historico.save(update_fields=['comprovante'])
-
-            registrar_auditoria(
-                request, 'PAGAMENTO', 'Parcela', parcela.pk,
-                f'Valor: R${valor_pago}'
-            )
-            messages.success(request, 'Pagamento registrado com sucesso!')
-            return redirect('financeiro:detalhe_parcela', hid=_encode_id(pk))
+                return redirect('financeiro:recibo_pagamento',
+                                hid=_encode_id(pk), pagamento_hid=_encode_id(historico.pk))
         except Exception as e:
             logger.exception("Erro ao registrar pagamento parcela pk=%s: %s", pk, e)
-            messages.error(request, f'Erro ao registrar pagamento: {str(e)}')
+            messages.error(request, f'Pagamento não registrado: {str(e)}')
             parcela.refresh_from_db()  # descarta o estado em memória da transação desfeita
+
+    try:
+        valor_informado = _parse_decimal_br(form_dados['valor_pago'])
+    except ValueError:
+        valor_informado = None
+    diferenca, diferenca_texto = _diferenca_pagamento(valor_informado, composicao['total_devido'])
 
     context = {
         'parcela': parcela,
         'formas_pagamento': FORMAS_PAGAMENTO,
+        'composicao': composicao,
+        'form_dados': form_dados,
+        'diferenca': diferenca,
+        'diferenca_texto': diferenca_texto,
+        'valor_informado': valor_informado,
+        # valor para o <input type="number"> (ponto decimal, sem localização)
+        'valor_input': f'{valor_informado:.2f}' if valor_informado is not None else '',
+        'total_mudou': total_mudou,
+        'hoje': hoje,
     }
     return render(request, 'financeiro/registrar_pagamento.html', context)
+
+
+@login_required
+def recibo_pagamento(request, hid, pagamento_hid):
+    """
+    HU-04: recibo de um pagamento registrado, com a composição gravada e o
+    saldo do contrato. Página para imprimir ou salvar em PDF pelo navegador.
+    """
+    from django.http import Http404
+    from core.hashids_utils import decode_id
+    parcela = get_object_or_404(
+        Parcela.objects.select_related('contrato__imobiliaria', 'contrato__comprador', 'contrato__imovel'),
+        pk=_hid_to_pk(hid),
+    )
+    verificar_acesso_tenant(request, parcela.contrato.imobiliaria)
+    pagamento_pk = decode_id(pagamento_hid)
+    if pagamento_pk is None:
+        raise Http404
+    pagamento = get_object_or_404(HistoricoPagamento, pk=pagamento_pk, parcela=parcela)
+
+    total_devido = (pagamento.valor_parcela + pagamento.valor_juros
+                    + pagamento.valor_multa - pagamento.valor_desconto)
+    diferenca, diferenca_texto = _diferenca_pagamento(pagamento.valor_pago, total_devido)
+    contrato = parcela.contrato
+    em_aberto = contrato.parcelas.filter(pago=False)
+
+    from core.breadcrumbs import bc, bc_dashboard
+    context = {
+        'parcela': parcela,
+        'contrato': contrato,
+        'pagamento': pagamento,
+        'total_devido': total_devido,
+        'diferenca': diferenca,
+        'diferenca_texto': diferenca_texto,
+        'saldo_devedor': contrato.calcular_saldo_devedor(),
+        'parcelas_em_aberto': em_aberto.count(),
+        'valor_em_aberto': em_aberto.aggregate(t=Sum('valor_atual'))['t'] or Decimal('0.00'),
+        'breadcrumb': [
+            bc_dashboard(),
+            bc('Financeiro'),
+            bc('Parcelas', 'financeiro:listar_parcelas'),
+            bc(f'Recibo — parcela {parcela.numero_parcela}/{contrato.numero_parcelas}'),
+        ],
+    }
+    return render(request, 'financeiro/recibo_pagamento.html', context)
 
 
 @login_required
@@ -1414,7 +1711,9 @@ def gerar_boleto_parcela(request, hid):
         else:
             return JsonResponse({
                 'sucesso': False,
-                'erro': resultado.get('erro', 'Erro ao gerar boleto') if resultado else 'Erro desconhecido'
+                'erro': resultado.get('erro', 'Erro ao gerar boleto') if resultado else 'Erro desconhecido',
+                # HU-03: pedido em processamento no banco — a tela oferece a consulta
+                'aguardando_confirmacao': bool(resultado and resultado.get('aguardando_confirmacao')),
             }, status=400)
 
     except Exception as e:
@@ -1682,11 +1981,7 @@ def segunda_via_boleto(request, hid):
     if request.GET.get('download') == '1':
         # Obter conta bancária — a que EMITIU o boleto vem primeiro (a 2ª via
         # precisa do mesmo banco/convênio do título original)
-        conta_bancaria = parcela.conta_bancaria
-        if not conta_bancaria and hasattr(contrato, 'get_conta_bancaria'):
-            conta_bancaria = contrato.get_conta_bancaria()
-        if not conta_bancaria:
-            conta_bancaria = contrato.imobiliaria.contas_bancarias.filter(principal=True, ativo=True).first()
+        conta_bancaria = parcela.conta_efetiva()   # RN-11: parcela → contrato
         if not conta_bancaria:
             conta_bancaria = contrato.imobiliaria.contas_bancarias.filter(ativo=True).first()
 
@@ -1714,8 +2009,40 @@ def segunda_via_boleto(request, hid):
         'valor_multa': valor_multa,
         'valor_total': valor_total,
         'dias_atraso': (hoje - parcela.data_vencimento).days if hoje > parcela.data_vencimento else 0,
+        'mudancas': _mudancas_segunda_via(parcela, valor_total),
     }
     return render(request, 'financeiro/segunda_via_boleto.html', context)
+
+
+def _mudancas_segunda_via(parcela, valor_total):
+    """
+    HU-08: o que a 2ª via muda em relação ao boleto emitido, segundo o que
+    `BoletoService.gerar_segunda_via` faz hoje: mesmo nosso número (o mesmo
+    título, sem consumir a sequência da conta), mesmo vencimento impresso e
+    valor atualizado para hoje. Nada é enviado ao banco: não há substituição
+    bancária (decisão funcional pendente), então o boleto anterior continua
+    válido enquanto o título não for cancelado ou baixado.
+    """
+    from core.models import ProviderBoleto, PROVIDER_OFFLINE_LEGADO
+    valor_anterior = parcela.valor_boleto or parcela.valor_atual
+    anterior_valido = parcela.tem_boleto and parcela.status_boleto in (
+        StatusBoleto.GERADO, StatusBoleto.REGISTRADO, StatusBoleto.VENCIDO,
+    )
+    prov = parcela.provider or getattr(parcela.conta_bancaria, 'provider', '') or ''
+    registrado_por_api = bool(prov) and prov not in (ProviderBoleto.PYCOBRANCA, PROVIDER_OFFLINE_LEGADO)
+    return {
+        'tem_boleto': parcela.tem_boleto,
+        'nosso_numero': parcela.nosso_numero,
+        'mesmo_titulo': True,
+        'substitui_no_banco': False,
+        'muda_vencimento': False,
+        'valor_anterior': valor_anterior,
+        'valor_novo': valor_total,
+        'muda_valor': valor_total != valor_anterior,
+        'anterior_valido': anterior_valido,
+        'situacao_anterior': parcela.get_status_boleto_display(),
+        'registrado_por_api': registrado_por_api,
+    }
 
 
 @login_required
@@ -1804,7 +2131,13 @@ def cancelar_boleto(request, hid):
 def api_status_boleto(request, hid):
     """
     Retorna o status do boleto de uma parcela (para atualização via AJAX).
+
+    HU-03: inclui a situação em linguagem do operador (`situacao`: gerado,
+    aguardando confirmação do banco, registrado, recusado...). Com `?banco=1`,
+    também lê a cobrança no gateway (C6/Sicoob) — só leitura: a consulta não
+    grava nada nem emite outro título.
     """
+    from financeiro.services.situacao_boleto import consultar_no_banco, situacao_boleto
     pk = _hid_to_pk(hid)
     parcela = get_object_or_404(Parcela.objects.select_related('contrato__imobiliaria'), pk=pk)
     verificar_acesso_tenant(request, parcela.contrato.imobiliaria)
@@ -1818,7 +2151,14 @@ def api_status_boleto(request, hid):
             bloqueado = True
             motivo_bloqueio = _motivo
 
+    situacao = situacao_boleto(parcela)
+    quando = situacao.pop('quando', None)
+    situacao['quando'] = timezone.localtime(quando).strftime('%d/%m/%Y %H:%M') if quando else ''
+    consulta_banco = consultar_no_banco(parcela) if request.GET.get('banco') == '1' else None
+
     return JsonResponse({
+        'situacao': situacao,
+        'consulta_banco': consulta_banco,
         'parcela_id': parcela.id,
         'status': parcela.status_boleto,
         'status_display': parcela.get_status_boleto_display(),
@@ -2146,10 +2486,23 @@ def marcar_remessa_enviada(request, hid):
         }, status=400)
 
     arquivo.marcar_enviado(usuario=request.user)
+    # HU-23: o "enviado" é uma marcação manual do operador — fica auditada.
+    conta = arquivo.conta_bancaria
+    registrar_auditoria(
+        request, 'REMESSA_ENVIADA', 'ArquivoRemessa', arquivo.pk,
+        f'Arquivo {arquivo.nome_arquivo} (remessa {arquivo.numero_remessa}, '
+        f'{arquivo.quantidade_boletos} boleto(s)) marcado como enviado ao banco '
+        f'{conta.banco_nome}, conta {conta.agencia}/{conta.conta}.',
+        dados={
+            'imobiliaria_id': conta.imobiliaria_id,
+            'antes': {'status': 'GERADO'},
+            'depois': {'status': arquivo.status},
+        },
+    )
     return JsonResponse({
         'sucesso': True,
-        'mensagem': 'Remessa marcada como enviada',
-        'status': 'ENVIADO',
+        'mensagem': 'Arquivo marcado como enviado ao banco.',
+        'status': arquivo.status,
     })
 
 
@@ -2368,10 +2721,16 @@ def remessa_painel(request):
     from datetime import date as _date
     competencia_aviso = _date(ano_comp, mes_comp, 1)
 
-    # Histórico recente
-    arquivos_recentes = ArquivoRemessa.objects.select_related(
+    # HU-23: situação por conta na competência (pendências agrupadas: a
+    # preparar, gerados e não enviados, aguardando resposta, recusados).
+    contas_situacao, contas_sem_movimento = _progresso_por_conta(
+        imobs, imobiliaria_id, mes_comp, ano_comp, elegiveis_comp,
+    )
+
+    # Histórico recente (com a confirmação do banco por arquivo)
+    arquivos_recentes = _anotar_confirmacao(ArquivoRemessa.objects.select_related(
         'conta_bancaria', 'conta_bancaria__imobiliaria'
-    ).filter(conta_bancaria__imobiliaria__in=imobs).order_by('-data_geracao')[:10]
+    ).filter(conta_bancaria__imobiliaria__in=imobs)).order_by('-data_geracao')[:10]
 
     contratos_ativos = Contrato.objects.filter(
         status=StatusContrato.ATIVO, imobiliaria__in=imobs
@@ -2418,6 +2777,8 @@ def remessa_painel(request):
         'bancos_enviados': bancos_enviados,
         'remessas_enviadas_comp': remessas_enviadas_comp,
         'competencia_aviso': competencia_aviso,
+        'contas_situacao': contas_situacao,
+        'contas_sem_movimento': contas_sem_movimento,
         # Boleto-API: registrados via gateway, conciliação por webhook (fora do CNAB)
         'boleto_api_count': boleto_api_count,
         # RN-01: gerados com vencimento no passado — fora da remessa (explicar!)
@@ -2620,25 +2981,16 @@ def retorno_painel(request):
     if imobiliaria_id:
         retornos_qs = retornos_qs.filter(conta_bancaria__imobiliaria_id=imobiliaria_id)
 
-    # KPIs
-    from django.db.models import Sum as _Sum
-    agg = retornos_qs.aggregate(
-        liq=_Sum('registros_processados'),
-        tot=_Sum('total_registros'),
-        vlr=_Sum('valor_total_pago'),
-    )
+    # KPIs — mesma contagem da lista, da exportação e dos totais do arquivo
+    from .services.retorno_situacao import anotar_contadores, contar_situacoes
+    contagem = contar_situacoes(ItemRetorno.objects.filter(arquivo_retorno__in=retornos_qs))
     kpi_total_processados = retornos_qs.count()
-    kpi_boletos_liquidados = agg['liq'] or 0
-    kpi_total_registros = agg['tot'] or 0
-    kpi_taxa_sucesso = (
-        round(kpi_boletos_liquidados / kpi_total_registros * 100)
-        if kpi_total_registros > 0 else 0
-    )
-    kpi_valor_total_pago = agg['vlr'] or Decimal('0.00')
-    kpi_rejeicoes = ItemRetorno.objects.filter(
-        arquivo_retorno__in=retornos_qs,
-        tipo_ocorrencia='REJEICAO',
-    ).count()
+    kpi_boletos_liquidados = contagem['PAGAMENTO_RECEBIDO']
+    kpi_taxa_sucesso = contagem['percentual_sem_pendencia']
+    kpi_valor_total_pago = contagem['valor_recebido']
+    kpi_rejeicoes = contagem['RECUSADO']
+    kpi_divergencias = contagem['AGUARDANDO_ESCOLHA']
+    kpi_pendencias = contagem['pendencias']
 
     # Contas com remessas ENVIADO (elegíveis para receber retorno)
     contas_enviadas_ids = ArquivoRemessa.objects.filter(
@@ -2654,9 +3006,9 @@ def retorno_painel(request):
     ).select_related('imobiliaria').order_by('imobiliaria__nome', 'banco')
 
     # Histórico de retornos
-    historico = retornos_qs.select_related(
+    historico = anotar_contadores(retornos_qs.select_related(
         'conta_bancaria', 'conta_bancaria__imobiliaria', 'processado_por'
-    ).order_by('-data_upload')[:30]
+    )).order_by('-data_upload')[:30]
 
     context = {
         'kpi_total_processados': kpi_total_processados,
@@ -2664,6 +3016,9 @@ def retorno_painel(request):
         'kpi_taxa_sucesso': kpi_taxa_sucesso,
         'kpi_valor_total_pago': kpi_valor_total_pago,
         'kpi_rejeicoes': kpi_rejeicoes,
+        'kpi_divergencias': kpi_divergencias,
+        'kpi_pendencias': kpi_pendencias,
+        'kpi_total_registros': contagem['total'],
         'contas_com_enviado': contas_com_enviado,
         'historico': historico,
         'imobiliarias': imobs.order_by('nome'),
@@ -2709,7 +3064,8 @@ def remessa_painel_retorno_upload(request):
         if not resultado.get('sucesso'):
             return JsonResponse({'erro': resultado.get('erro', 'Erro ao processar retorno.')}, status=400)
 
-        rejeicoes = arquivo_retorno.itens.filter(tipo_ocorrencia='REJEICAO').count()
+        from .services.retorno_situacao import contar_situacoes
+        contagem = contar_situacoes(arquivo_retorno.itens.all())
 
         return JsonResponse({
             'sucesso': True,
@@ -2717,7 +3073,11 @@ def remessa_painel_retorno_upload(request):
             'total_registros': resultado['total_registros'],
             'registros_processados': resultado['registros_processados'],
             'registros_erro': resultado['registros_erro'],
-            'rejeicoes': rejeicoes,
+            'pagamentos_recebidos': contagem['PAGAMENTO_RECEBIDO'],
+            'rejeicoes': contagem['RECUSADO'],
+            'divergencias': contagem['AGUARDANDO_ESCOLHA'],
+            'valor_divergente': contagem['VALOR_DIVERGENTE'],
+            'aviso': resultado.get('aviso', ''),
             'valor_total_pago': str(resultado['valor_total_pago']),
             'detalhe_url': reverse('financeiro:detalhe_retorno', kwargs={'hid': _encode_id(arquivo_retorno.pk)}),
         })
@@ -2785,7 +3145,16 @@ def boletos_painel(request):
         ).select_related('imobiliaria')
     )
 
+    # RN-11 / bug 27: contas para filtrar o lote (parcelas cuja conta efetiva
+    # é a escolhida). Sem escolha, o lote é agrupado por conta.
+    contas_geracao = ContaBancaria.objects.filter(
+        imobiliaria__in=imobs, ativo=True,
+    ).select_related('imobiliaria').order_by('imobiliaria__nome', '-principal', 'banco')
+    if imobiliaria_id:
+        contas_geracao = contas_geracao.filter(imobiliaria_id=imobiliaria_id)
+
     context = {
+        'contas_geracao': list(contas_geracao),
         'grupos': conf['grupos'],
         'kpis': conf['kpis'],
         'imobiliarias': imobs.order_by('nome'),
@@ -2847,27 +3216,51 @@ def boletos_painel_gerar(request):
     service = GeracaoBoletosService()
 
     # ----- Resolver alvos por escopo (com validação de acesso — RN-10) -----
-    contratos_alvo = []          # lista de (contrato, [parcelas], [intermediarias])
+    contratos_alvo = []          # lista de (contrato, conta, [parcelas], [intermediarias])
     bloqueados = []              # [{parcela_id, contrato, motivo}]
 
     try:
         if escopo in ('todos', 'imobiliaria', 'contratos'):
-            qs = service.resolver_contratos(
+            # D07/D08: mesma seleção da prévia (normais + intermediárias pelo
+            # vencimento efetivo, no intervalo coberto). HU-24: a prévia e a
+            # confirmação usam o mesmo lote.
+            # RN-11 / bug 27: a conta escolhida na tela filtra o lote às
+            # parcelas cuja conta efetiva é essa; conta fora do acesso → 404.
+            conta_filtro = None
+            if data.get('conta_id'):
+                conta_filtro = get_object_or_404(
+                    ContaBancaria.objects.select_related('imobiliaria'),
+                    pk=data.get('conta_id'), imobiliaria__in=imobs,
+                )
+            lote = service.montar_lote(
                 escopo, imobs,
                 imobiliaria_id=data.get('imobiliaria_id'),
                 contrato_ids=data.get('contrato_ids'),
+                quantidade=quantidade,
+                incluir_intermediarias=incluir_intermediarias,
+                mes=data.get('mes'), ano=data.get('ano'),
+                conta=conta_filtro,
             )
-            for contrato in qs:
-                # D07/D08: mesma seleção da prévia (normais + intermediárias
-                # pelo vencimento efetivo, no intervalo coberto).
-                elegiveis, bloq, inter = service.selecionar_alvos(
-                    contrato, quantidade, venc_inicio, venc_fim, venc_fim_mes,
-                    incluir_intermediarias=incluir_intermediarias,
-                )
-                for p, motivo in bloq:
-                    bloqueados.append({'parcela_id': p.pk, 'contrato': contrato.numero_contrato, 'motivo': motivo})
-                if elegiveis or inter:
-                    contratos_alvo.append((contrato, elegiveis, inter))
+            if data.get('modo') == 'previa':
+                # Só calcula: nada é gerado nem gravado.
+                return JsonResponse({'sucesso': True, 'modo': 'previa',
+                                     'previa': service.lote_para_json(lote)})
+            if 'previa' in data:
+                # HU-24: revalida o lote no servidor. Se algo mudou desde a
+                # prévia, não gera: devolve a diferença e a nova prévia.
+                diferenca = service.comparar_lote(data.get('previa'), lote)
+                if diferenca:
+                    return JsonResponse({
+                        'sucesso': False,
+                        'lote_alterado': True,
+                        'erro': 'O lote mudou desde a prévia. Nada foi gerado. '
+                                'Confira a diferença e confirme de novo.',
+                        'diferenca': diferenca,
+                        'previa': service.lote_para_json(lote),
+                    }, status=409)
+            for contrato, p, motivo in lote['bloqueados']:
+                bloqueados.append({'parcela_id': p.pk, 'contrato': contrato.numero_contrato, 'motivo': motivo})
+            contratos_alvo.extend(lote['alvos'])
 
         elif escopo == 'parcela':
             parcela = get_object_or_404(
@@ -2882,7 +3275,8 @@ def boletos_painel_gerar(request):
             elif parcela.pago or parcela.status_boleto != StatusBoleto.NAO_GERADO:
                 return JsonResponse({'sucesso': False, 'erro': 'Parcela não elegível (paga ou já gerada).'}, status=400)
             else:
-                contratos_alvo.append((contrato, [parcela], []))
+                contratos_alvo.append(
+                    (contrato, service.conta_do_item(contrato, parcela=parcela), [parcela], []))
 
         elif escopo == 'intermediaria':
             from contratos.models import PrestacaoIntermediaria
@@ -2893,7 +3287,9 @@ def boletos_painel_gerar(request):
             verificar_acesso_tenant(request, inter.contrato.imobiliaria)
             if inter.paga:
                 return JsonResponse({'sucesso': False, 'erro': 'Intermediária já paga.'}, status=400)
-            contratos_alvo.append((inter.contrato, [], [inter]))
+            contratos_alvo.append((inter.contrato,
+                                   service.conta_do_item(inter.contrato, intermediaria=inter),
+                                   [], [inter]))
     except ValueError as e:
         return JsonResponse({'sucesso': False, 'erro': str(e)}, status=400)
 
@@ -2917,22 +3313,24 @@ def boletos_painel_gerar(request):
     # seguem no caminho individual (registro no banco via gateway).
     pares_cnab_lote = []   # [(parcela, conta, contrato)]
 
-    for contrato, parcelas, intermediarias in contratos_alvo:
+    # Notificação consolidada por contrato (RN-14): um contrato pode ter
+    # parcelas em mais de uma conta (vários grupos), mas o comprador recebe
+    # uma só mensagem.
+    geradas_por_contrato: dict = {}
+
+    for contrato, conta_bancaria, parcelas, intermediarias in contratos_alvo:
         imob_nome = contrato.imobiliaria.nome
-        geradas_contrato = []
         ultimo_mes_atualizado = False
 
-        # Resolver conta bancária principal da imobiliária (via FK direto no contrato)
-        conta_bancaria = contrato.imobiliaria.contas_bancarias.filter(
-            principal=True, ativo=True
-        ).first()
+        # RN-11 / bug 27: conta efetiva do grupo (parcela, depois contrato), a
+        # mesma mostrada na prévia. Sem conta, nada é gerado.
         if not conta_bancaria:
             total_erros += 1
             por_imob[imob_nome]['erros'] += 1
             erros.append({
                 'parcela_id': None,
                 'contrato': contrato.numero_contrato,
-                'erro': 'Nenhuma conta bancária principal configurada para esta imobiliária.',
+                'erro': 'Nenhuma conta bancária na parcela nem no contrato.',
             })
             continue
 
@@ -2963,7 +3361,7 @@ def boletos_painel_gerar(request):
                 if resultado and resultado.get('sucesso'):
                     total_gerados += 1
                     por_imob[imob_nome]['gerados'] += 1
-                    geradas_contrato.append(parcela)
+                    geradas_por_contrato.setdefault(contrato, []).append(parcela)
 
                     # S-04 — renovar token e expiração a cada nova geração
                     parcela.renovar_token()
@@ -3008,20 +3406,8 @@ def boletos_painel_gerar(request):
         if ultimo_mes_atualizado:
             contrato.save(update_fields=['ultimo_mes_boleto_gerado'])
 
-        # Notificação consolidada por canal (RN-14)
-        if geradas_contrato:
-            try:
-                service.notificar_lote(contrato, geradas_contrato)
-            except Exception:
-                logger.exception('HU-24: falha ao notificar lote do contrato %s', contrato.pk)
-            # Tipo carnê: expõe PDF consolidado por contrato (RN-13)
-            if tipo == 'carne':
-                carnes.append({
-                    'contrato': contrato.numero_contrato,
-                    'carne_url': reverse('financeiro:download_carne_pdf', kwargs={'contrato_id': contrato.id}),
-                })
-
     # ----- Geração em massa CNAB via /api/boleto/multi (feature multi boletos) -----
+    # gerar_boletos_lote agrupa por (banco, conta): um lote (PDF) por conta.
     if pares_cnab_lote and not _rate_limit_abort:
         from .services.boleto_service import BoletoService
         # tamanho do lote vem de BOLETO_MULTI_TAMANHO_LOTE (padrão 200 —
@@ -3030,7 +3416,6 @@ def boletos_painel_gerar(request):
             [(p, c) for p, c, _ in pares_cnab_lote])
         _erros_lote = resultado_lote.get('erros') or []
 
-        geradas_por_contrato: dict = {}
         for parcela, conta, contrato in pares_cnab_lote:
             imob_nome = contrato.imobiliaria.nome
             parcela.refresh_from_db()
@@ -3061,17 +3446,17 @@ def boletos_painel_gerar(request):
                     'erro': _erros_lote[0] if _erros_lote else 'Falha no lote /api/boleto/multi',
                 })
 
-        # Notificação consolidada por contrato (RN-14) + carnê (RN-13)
-        for contrato, geradas in geradas_por_contrato.items():
-            try:
-                service.notificar_lote(contrato, geradas)
-            except Exception:
-                logger.exception('HU-24: falha ao notificar lote do contrato %s', contrato.pk)
-            if tipo == 'carne':
-                carnes.append({
-                    'contrato': contrato.numero_contrato,
-                    'carne_url': reverse('financeiro:download_carne_pdf', kwargs={'contrato_id': contrato.id}),
-                })
+    # Notificação consolidada por contrato (RN-14) + carnê (RN-13)
+    for contrato, geradas in geradas_por_contrato.items():
+        try:
+            service.notificar_lote(contrato, geradas)
+        except Exception:
+            logger.exception('HU-24: falha ao notificar lote do contrato %s', contrato.pk)
+        if tipo == 'carne':
+            carnes.append({
+                'contrato': contrato.numero_contrato,
+                'carne_url': reverse('financeiro:download_carne_pdf', kwargs={'contrato_id': contrato.id}),
+            })
 
     return JsonResponse({
         'sucesso': True,
@@ -3131,6 +3516,128 @@ def _remessas_da_competencia(imobs, imobiliaria_id, mes, ano, status):
     return qs.distinct()
 
 
+def _anotar_confirmacao(qs):
+    """HU-23: anota total de títulos e respondidos pelo banco (estado_ui/confirmacao)."""
+    from django.db.models import Count, Q
+    return qs.annotate(
+        _n_itens=Count('itens', distinct=True),
+        _n_respondidos=Count('itens', filter=Q(itens__processado=True), distinct=True),
+    )
+
+
+def _progresso_por_conta(imobs, imobiliaria_id, mes, ano, elegiveis_remessa):
+    """
+    HU-25 / HU-23: progresso da competência por conta bancária.
+
+    Contas integradas por API (C6/Sicoob) têm confirmação automática e não
+    passam por arquivo; as demais mostram as etapas do arquivo para enviar ao
+    banco e da resposta do banco. `elegiveis_remessa` é a lista do passo 2
+    (boletos prontos para entrar num arquivo), já calculada por quem chama.
+    Retorna (linhas, contas_sem_movimento).
+    """
+    from collections import Counter
+    from django.db.models import Count, Q
+    from .models import ArquivoRemessa, ItemRemessa, Parcela, StatusArquivoRemessa, StatusBoleto
+    from .services.cnab_service import PROVIDERS_BOLETO_API
+
+    contas = ContaBancaria.objects.filter(imobiliaria__in=imobs, ativo=True).select_related('imobiliaria')
+    if imobiliaria_id:
+        contas = contas.filter(imobiliaria_id=imobiliaria_id)
+    contas = list(contas.order_by('imobiliaria__nome', 'banco', 'descricao'))
+    ids = [c.pk for c in contas]
+    q_mes = _q_vencimento_competencia(mes, ano)
+
+    a_preparar = Counter(p.conta_bancaria_id for p in elegiveis_remessa)
+    boletos = {
+        r['conta_bancaria_id']: r for r in
+        Parcela.objects.filter(q_mes, conta_bancaria_id__in=ids)
+        .exclude(status_boleto=StatusBoleto.NAO_GERADO)
+        .values('conta_bancaria_id')
+        .annotate(
+            total=Count('id'),
+            pagos=Count('id', filter=Q(pago=True)),
+            aguardando_pgto=Count('id', filter=Q(pago=False, status_boleto=StatusBoleto.REGISTRADO)),
+        )
+    }
+    remessas_ids = _remessas_da_competencia(
+        imobs, imobiliaria_id, mes, ano,
+        [StatusArquivoRemessa.GERADO, StatusArquivoRemessa.ENVIADO, StatusArquivoRemessa.PROCESSADO],
+    ).values('pk')
+    remessas = {}
+    for arq in _anotar_confirmacao(ArquivoRemessa.objects.filter(pk__in=remessas_ids)):
+        remessas.setdefault(arq.conta_bancaria_id, []).append(arq)
+    recusados = Counter(
+        ItemRemessa.objects.filter(
+            _q_vencimento_competencia(mes, ano, 'parcela__'),
+            status=ItemRemessa.Status.REJEITADO,
+            arquivo_remessa__conta_bancaria_id__in=ids,
+        ).values_list('arquivo_remessa__conta_bancaria_id', flat=True)
+    )
+
+    linhas, sem_movimento = [], 0
+    for conta in contas:
+        b = boletos.get(conta.pk, {})
+        arqs = remessas.get(conta.pk, [])
+        api = conta.provider in PROVIDERS_BOLETO_API
+        nao_enviados = [a for a in arqs if a.status == StatusArquivoRemessa.GERADO]
+        aguardando = [a for a in arqs if a.status == StatusArquivoRemessa.ENVIADO]
+        confirmados = [a for a in arqs if a.status == StatusArquivoRemessa.PROCESSADO]
+        n_preparar = a_preparar.get(conta.pk, 0)
+        n_recusados = recusados.get(conta.pk, 0)
+        if not (b or arqs or n_preparar or n_recusados):
+            sem_movimento += 1
+            continue
+
+        pendencias = []
+        if api:
+            etapa, passo = 'Integrada por API: confirmação automática', None
+            if b.get('aguardando_pgto'):
+                pendencias.append(f"{b['aguardando_pgto']} boleto(s) registrados aguardando pagamento")
+        elif n_preparar:
+            etapa, passo = 'Gerar o arquivo para enviar ao banco', 2
+        elif nao_enviados:
+            baixados = sum(1 for a in nao_enviados if a.data_download)
+            etapa, passo = 'Enviar o arquivo ao banco e marcar como enviado', 2
+            if baixados:
+                pendencias.append(f'{baixados} arquivo(s) baixado(s), falta marcar como enviado')
+        elif aguardando:
+            etapa, passo = 'Importar a resposta do banco', 3
+        else:
+            etapa, passo = 'Concluída', None
+        if n_preparar:
+            pendencias.append(f'{n_preparar} boleto(s) prontos para entrar num arquivo')
+        if nao_enviados:
+            pendencias.append(f'{len(nao_enviados)} arquivo(s) gerado(s) e não enviado(s)')
+        for a in aguardando:
+            resp, total = a.confirmacao
+            if resp:
+                pendencias.append(
+                    f'Arquivo {a.numero_remessa}: parcialmente confirmado ({resp} de {total})')
+            else:
+                pendencias.append(f'Arquivo {a.numero_remessa}: aguardando resposta do banco ({total} títulos)')
+        if n_recusados:
+            pendencias.append(f'{n_recusados} título(s) recusado(s) pelo banco')
+        linhas.append({
+            'conta': conta,
+            'imobiliaria': conta.imobiliaria.nome,
+            'banco_nome': conta.banco_nome,
+            'tipo': 'api' if api else 'arquivo',
+            'boletos_mes': b.get('total', 0),
+            'pagos': b.get('pagos', 0),
+            'a_preparar': n_preparar,
+            'arquivos_nao_enviados': len(nao_enviados),
+            'arquivos_aguardando': len(aguardando),
+            'arquivos_confirmados': len(confirmados),
+            'recusados': n_recusados,
+            'etapa': etapa,
+            'passo': passo,
+            'pendencias': pendencias,
+            'concluida': passo is None,
+        })
+    linhas.sort(key=lambda x: (x['concluida'], x['imobiliaria'], x['banco_nome']))
+    return linhas, sem_movimento
+
+
 def _competencia_erro_ctx(request, imobs, erro):
     """Contexto mínimo das telas do ciclo quando a competência é inválida."""
     return {
@@ -3174,6 +3681,7 @@ def _cobranca_estado(request):
         a_gerar, valor_gerar, bloqueados, contratos_pend = 0, Decimal('0.00'), 0, 0
 
     # Passo 2 — Gerar Remessa
+    elegiveis = []
     try:
         elegiveis = CNABService().obter_boletos_elegiveis_painel(
             imobiliarias=imobs, imobiliaria_id=imobiliaria_id, mes=mes, ano=ano, hoje=hoje,
@@ -3226,7 +3734,40 @@ def _cobranca_estado(request):
     recomendado = next((i + 1 for i, e in enumerate(estados) if e == 'pendente'), None)
     concluidos = sum(1 for e in estados if e == 'concluido')
 
+    # HU-25: "Continuar cobrança do mês" leva à primeira etapa não concluída
+    # (inclusive "aguardando envio", que não é 'pendente' mas exige ação).
+    # Com as 3 concluídas, o próximo passo é o fechamento (passo 4).
+    proximo = next((i + 1 for i, e in enumerate(estados) if e != 'concluido'), 4)
+    comp = f'{mes:02d}/{ano}'
+    if proximo == 1:
+        proxima_tarefa = f'Gerar {a_gerar} boleto(s) da competência {comp}.'
+    elif proximo == 2 and a_enviar_boletos:
+        proxima_tarefa = (f'Gerar {a_enviar_contas} arquivo(s) para enviar ao banco '
+                          f'({a_enviar_boletos} boleto(s)).')
+    elif proximo == 2:
+        proxima_tarefa = (f'Enviar ao banco {remessas_nao_enviadas} arquivo(s) já gerado(s) '
+                          f'e marcar como enviado.')
+    elif proximo == 3:
+        proxima_tarefa = (f'Importar a resposta do banco de {a_conciliar_arquivos} '
+                          f'arquivo(s) enviado(s).')
+    else:
+        proxima_tarefa = f'Conferir o fechamento de {comp}.'
+
+    contas_progresso, contas_sem_movimento = [], 0
+    try:
+        contas_progresso, contas_sem_movimento = _progresso_por_conta(
+            imobs, imobiliaria_id, mes, ano, elegiveis,
+        )
+    except Exception:
+        logger.exception('HU-25: falha ao montar o progresso por conta')
+
     return {
+        'proximo': proximo,
+        'proxima_tarefa': proxima_tarefa,
+        'contas': contas_progresso,
+        'contas_sem_movimento': contas_sem_movimento,
+        'contas_exigem_resposta': sum(
+            1 for c in contas_progresso if c['tipo'] == 'arquivo' and c['arquivos_aguardando']),
         'mes': mes, 'ano': ano,
         'passo1': p1, 'passo2': p2, 'passo3': p3,
         'recomendado': recomendado,
@@ -3256,6 +3797,8 @@ def cobranca_hub(request):
                       _competencia_erro_ctx(request, imobs, e))
     context = {
         'estado': estado,
+        'proximo_url': _cobranca_url_passo(
+            estado['proximo'], request.GET.get('imobiliaria') or '', estado['mes'], estado['ano']),
         'imobiliarias': imobs.order_by('nome'),
         'filtro_imobiliaria': request.GET.get('imobiliaria') or '',
         'filtro_mes': estado['mes'],
@@ -3263,6 +3806,20 @@ def cobranca_hub(request):
         'hoje': timezone.localdate(),
     }
     return render(request, 'financeiro/cobranca/hub.html', context)
+
+
+def _cobranca_url_passo(passo, imobiliaria_id, mes, ano):
+    """URL da tela de um passo do ciclo, com a imobiliária e a competência."""
+    from urllib.parse import urlencode
+    from django.urls import reverse
+    nomes = {
+        1: 'financeiro:boletos_painel',
+        2: 'financeiro:remessa_painel',
+        3: 'financeiro:retorno_painel',
+        4: 'financeiro:painel_conciliacao_saude',
+    }
+    q = urlencode({'imobiliaria': imobiliaria_id or '', 'mes': mes, 'ano': ano})
+    return f'{reverse(nomes[passo])}?{q}'
 
 
 @login_required
@@ -3274,6 +3831,13 @@ def api_cobranca_estado(request):
     except CompetenciaInvalida as e:
         return JsonResponse({'sucesso': False, 'erro': str(e)}, status=400)
     estado['valor_gerar'] = float(estado.get('valor_gerar') or 0)
+    estado['proximo_url'] = _cobranca_url_passo(
+        estado['proximo'], request.GET.get('imobiliaria') or '', estado['mes'], estado['ano'])
+    estado['contas'] = [
+        dict({k: v for k, v in c.items() if k != 'conta'},
+             conta_id=c['conta'].pk, conta_descricao=c['conta'].descricao)
+        for c in estado['contas']
+    ]
     return JsonResponse({'sucesso': True, 'estado': estado})
 
 
@@ -3281,19 +3845,16 @@ def api_cobranca_estado(request):
 # HU-26 — PAINEL DE CONCILIAÇÃO & SAÚDE DA COBRANÇA
 # =============================================================================
 
-def _conciliacao_competencia(imobs, imobiliaria_id, mes, ano, hoje):
+def _titulos_competencia(imobs, imobiliaria_id, mes, ano, hoje):
     """
-    HU-26, RN-02: liquidação da competência (mês de vencimento).
+    HU-26, RN-02: títulos da competência (mês de vencimento) e data de corte.
 
-    Títulos com vencimento no mês, exceto cancelados. Liquidado = pago até a
-    data de corte (último dia do mês ou hoje, o que vier primeiro), o que
-    inclui antecipações; um estorno desfaz a baixa e devolve o título ao
-    aberto. Liquidado e aberto usam a mesma base de valor (valor_atual), então
-    o percentual não mistura fluxo de caixa nem carteira de outros meses.
+    Devolve (queryset dos títulos, data de corte, Q de liquidado). É a base
+    do percentual e da lista de parcelas de origem do "Fechamento mensal".
     """
     import calendar
     from datetime import date
-    from django.db.models import Count, Q, Sum
+    from django.db.models import Q
     from contratos.models import StatusContrato
     from .models import Parcela, StatusBoleto
 
@@ -3314,8 +3875,22 @@ def _conciliacao_competencia(imobs, imobiliaria_id, mes, ano, hoje):
     )
     if imobiliaria_id:
         titulos = titulos.filter(contrato__imobiliaria_id=imobiliaria_id)
+    return titulos, corte, Q(pago=True, data_pagamento__lte=corte)
 
-    liquidado_q = Q(pago=True, data_pagamento__lte=corte)
+
+def _conciliacao_competencia(imobs, imobiliaria_id, mes, ano, hoje):
+    """
+    HU-26, RN-02: liquidação da competência (mês de vencimento).
+
+    Títulos com vencimento no mês, exceto cancelados. Liquidado = pago até a
+    data de corte (último dia do mês ou hoje, o que vier primeiro), o que
+    inclui antecipações; um estorno desfaz a baixa e devolve o título ao
+    aberto. Liquidado e aberto usam a mesma base de valor (valor_atual), então
+    o percentual não mistura fluxo de caixa nem carteira de outros meses.
+    """
+    from django.db.models import Count, Sum
+
+    titulos, corte, liquidado_q = _titulos_competencia(imobs, imobiliaria_id, mes, ano, hoje)
     zero = Decimal('0.00')
     agg = titulos.aggregate(
         total_qtd=Count('id'),
@@ -3339,6 +3914,8 @@ def _conciliacao_competencia(imobs, imobiliaria_id, mes, ano, hoje):
         'liquidado_valor': liquidado_valor, 'liquidado_qtd': liquidado_qtd,
         'aberto_valor': total_valor - liquidado_valor,
         'aberto_qtd': total_qtd - liquidado_qtd,
+        # Base dos números acima, para a lista de parcelas de origem.
+        '_titulos': titulos, '_liquidado_q': liquidado_q,
     }
 
 
@@ -3349,10 +3926,18 @@ STATUS_BOLETO_EMITIDO = (
     StatusBoleto.VENCIDO, StatusBoleto.PROTESTADO,
 )
 FAIXAS_ATRASO = ('a_vencer', 'd1_30', 'd31_60', 'd60_mais')
+# HU-26: rótulos explícitos e sem sobreposição (0 dias = a vencer; 30 fecha a
+# primeira faixa; 31 abre a segunda; 60 fecha a segunda; 61 abre a última).
 ROTULOS_FAIXA = {
-    'a_vencer': 'A vencer', 'd1_30': '1–30 dias', 'd31_60': '31–60 dias',
-    'd60_mais': '61+ dias', 'vencidas': 'Vencidas',
+    'a_vencer': 'A vencer (vence hoje ou depois)',
+    'd1_30': '1 a 30 dias de atraso',
+    'd31_60': '31 a 60 dias de atraso',
+    'd60_mais': '61 dias ou mais de atraso',
+    'vencidas': 'Vencidas (1 dia ou mais de atraso)',
+    'boletos_a_vencer': 'Boletos a vencer (com boleto emitido)',
 }
+# Recortes da carteira que só valem para quem já tem boleto emitido.
+FAIXAS_SO_COM_BOLETO = {'boletos_a_vencer': 'a_vencer'}
 
 
 def _faixa_atraso(vencimento, hoje):
@@ -3364,6 +3949,17 @@ def _faixa_atraso(vencimento, hoje):
     if dias <= 60:
         return 'd31_60'
     return 'd60_mais'
+
+
+def _encargos_em_centavos(parcela, data_ref):
+    """Juros + multa até `data_ref`, cada um arredondado a centavos (meio para
+    cima), como no registro do pagamento. Assim a soma da carteira bate,
+    centavo a centavo, com o total que a tela de pagamento mostra."""
+    from decimal import ROUND_HALF_UP
+    centavo = Decimal('0.01')
+    juros, multa = parcela.calcular_juros_multa(data_ref)
+    return (Decimal(juros).quantize(centavo, rounding=ROUND_HALF_UP)
+            + Decimal(multa).quantize(centavo, rounding=ROUND_HALF_UP))
 
 
 class _LinhaIntermediaria:
@@ -3381,6 +3977,13 @@ class _LinhaIntermediaria:
         self.data_vencimento = it.data_vencimento_efetiva
         self.valor_atual = it.valor_atual
         self.dias_atraso = max(0, (hoje - self.data_vencimento).days)
+        # Decisão 7: mesmo cálculo de juros e multa da parcela (RN-04), sobre
+        # uma parcela transitória com o valor e o vencimento da intermediária.
+        self.valor_encargos = _encargos_em_centavos(Parcela(
+            contrato=it.contrato, valor_atual=it.valor_atual,
+            data_vencimento=self.data_vencimento, pago=False,
+        ), hoje)
+        self.total_devido = self.valor_atual + self.valor_encargos
 
     def get_status_boleto_display(self):
         return 'Intermediária sem boleto'
@@ -3393,6 +3996,7 @@ class _CarteiraEmAberto:
         self.parcelas = parcelas
         self.intermediarias = sorted(intermediarias, key=lambda r: r.data_vencimento)
         self.hoje = hoje
+        self._vencidas = None
 
     def _intervalo(self, faixa):
         h = self.hoje
@@ -3405,11 +4009,19 @@ class _CarteiraEmAberto:
             'd60_mais': (None, d60),
         }.get(faixa, (None, None))
 
-    def filtrar(self, faixa=None):
+    def filtrar(self, faixa=None, so_com_boleto=False):
         """(queryset de parcelas, lista de intermediárias) na faixa; None = tudo.
-        Intervalo [desde, ate): `desde` incluso, `ate` excluso."""
+        Intervalo [desde, ate): `desde` incluso, `ate` excluso.
+        `so_com_boleto`: só parcelas com boleto emitido (a intermediária sem
+        parcela ainda não tem boleto). Uma faixa de FAIXAS_SO_COM_BOLETO
+        aplica esse recorte sobre a faixa de base."""
+        if faixa in FAIXAS_SO_COM_BOLETO:
+            faixa, so_com_boleto = FAIXAS_SO_COM_BOLETO[faixa], True
         desde, ate = self._intervalo(faixa)
         qs, inters = self.parcelas, self.intermediarias
+        if so_com_boleto:
+            qs = qs.filter(status_boleto__in=STATUS_BOLETO_EMITIDO)
+            inters = []
         if desde is not None:
             qs = qs.filter(data_vencimento__gte=desde)
             inters = [r for r in inters if r.data_vencimento >= desde]
@@ -3417,6 +4029,43 @@ class _CarteiraEmAberto:
             qs = qs.filter(data_vencimento__lt=ate)
             inters = [r for r in inters if r.data_vencimento < ate]
         return qs, inters
+
+    def vencidas_com_encargos(self):
+        """
+        Decisão 7 (RN-04): vencidas e faixas de atraso pelo valor total devido,
+        com juros e multa até a data de corte (`hoje`), pelo MESMO cálculo do
+        registro de pagamento (`Parcela.calcular_juros_multa`).
+
+        Uma única consulta (parcela + percentuais do contrato) e a soma em
+        Python; o resultado fica em cache. Devolve {faixa: {qtd, valor_atual,
+        encargos, valor}} para 'vencidas' e cada faixa de atraso.
+        """
+        if self._vencidas is not None:
+            return self._vencidas
+        zero = Decimal('0.00')
+        res = {f: {'qtd': 0, 'valor_atual': zero, 'encargos': zero, 'valor': zero}
+               for f in ('vencidas', 'd1_30', 'd31_60', 'd60_mais')}
+
+        def _somar(faixa, valor_atual, encargos):
+            for chave in ('vencidas', faixa):
+                d = res[chave]
+                d['qtd'] += 1
+                d['valor_atual'] += valor_atual
+                d['encargos'] += encargos
+                d['valor'] += valor_atual + encargos
+
+        qs, inters = self.filtrar('vencidas')
+        qs = qs.select_related('contrato').only(
+            'pk', 'valor_atual', 'data_vencimento', 'pago', 'contrato_id',
+            'contrato__percentual_multa', 'contrato__percentual_juros_mora',
+        )
+        for p in qs.iterator(chunk_size=2000):
+            _somar(_faixa_atraso(p.data_vencimento, self.hoje), p.valor_atual,
+                   _encargos_em_centavos(p, self.hoje))
+        for r in inters:
+            _somar(_faixa_atraso(r.data_vencimento, self.hoje), r.valor_atual, r.valor_encargos)
+        self._vencidas = res
+        return res
 
     def linhas(self, faixa=None, limite=None):
         """Linhas ordenadas por vencimento: (lista, total). Sem limite = todas."""
@@ -3431,6 +4080,10 @@ class _CarteiraEmAberto:
             if limite and len(lista) >= limite:
                 break
             r.bucket = _faixa_atraso(r.data_vencimento, self.hoje)
+            if not getattr(r, 'eh_intermediaria_sem_parcela', False):
+                # Decisão 7: a linha mostra o mesmo valor que soma na faixa.
+                r.valor_encargos = _encargos_em_centavos(r, self.hoje)
+                r.total_devido = r.valor_atual + r.valor_encargos
             lista.append(r)
         return lista, total
 
@@ -3504,18 +4157,17 @@ def _conciliacao_saude(request):
 
     # ── Carteira em aberto (D09) ──────────────────────────────────────────────
     # Visão da carteira: toda obrigação com saldo, com ou sem boleto emitido.
-    # A vencer = vencimento hoje ou depois; vencida = antes de hoje. O valor
-    # é o valor em aberto atual (valor_atual — sem pagamento parcial nesta
-    # versão). Pagas e canceladas ficam de fora.
+    # A vencer = vencimento hoje ou depois; vencida = antes de hoje. A vencer
+    # usa o valor em aberto atual (valor_atual — sem pagamento parcial nesta
+    # versão); vencidas e faixas de atraso usam o valor total devido, com
+    # juros e multa até hoje (decisão 7, RN-04). Pagas e canceladas ficam de
+    # fora.
     from django.db.models import Q
     carteira = _carteira_em_aberto(imobs, imobiliaria_id, hoje)
     zero = Decimal('0.00')
 
     def _soma(faixa=None, so_com_boleto=False):
-        qs, inters = carteira.filtrar(faixa)
-        if so_com_boleto:
-            qs = qs.filter(status_boleto__in=STATUS_BOLETO_EMITIDO)
-            inters = []  # intermediária sem parcela ainda não tem boleto
+        qs, inters = carteira.filtrar(faixa, so_com_boleto=so_com_boleto)
         a = qs.aggregate(total=Count('id'), valor=Sum('valor_atual'))
         return {
             'qtd': (a['total'] or 0) + len(inters),
@@ -3524,8 +4176,13 @@ def _conciliacao_saude(request):
 
     a_vencer = _soma('a_vencer')
     boletos_a_vencer = _soma('a_vencer', so_com_boleto=True)
-    vencidas = _soma('vencidas')
-    total_aberto = _soma()
+    vencidas = carteira.vencidas_com_encargos()['vencidas']
+    # Total da carteira = a vencer + vencidas (estas com juros e multa,
+    # decisão 7), para o total bater com a soma dos dois indicadores.
+    total_aberto = {
+        'qtd': a_vencer['qtd'] + vencidas['qtd'],
+        'valor': a_vencer['valor'] + vencidas['valor'],
+    }
 
     # Aguardando geração (D08/D09): obrigações elegíveis sem boleto da
     # competência, pela MESMA seleção do Passo 1 e da prévia da geração.
@@ -3542,7 +4199,11 @@ def _conciliacao_saude(request):
     competencia = _conciliacao_competencia(imobs, imobiliaria_id, mes, ano, hoje)
 
     # ── Tempo de atraso (faixas) — mesma base da tabela de pendências ────────
-    aging = {faixa: _soma(faixa) for faixa in FAIXAS_ATRASO}
+    # A vencer pelo valor da parcela (ainda sem encargos); as faixas vencidas
+    # pelo valor com juros e multa (decisão 7) — somam o total de "Vencidas".
+    por_faixa = carteira.vencidas_com_encargos()
+    aging = {faixa: (_soma(faixa) if faixa == 'a_vencer' else por_faixa[faixa])
+             for faixa in FAIXAS_ATRASO}
 
     # ── Rejeitados (ItemRemessa REJEITADO) ────────────────────────────────────
     # Só os que ainda pedem ação: parcela não paga e sem item mais novo
@@ -3584,10 +4245,192 @@ def _conciliacao_saude(request):
         'boletos_a_vencer': boletos_a_vencer,
         'aguardando_geracao': aguardando,
         'vencido_valor': vencidas['valor'], 'vencido_qtd': vencidas['qtd'],
+        'vencido_valor_atual': vencidas['valor_atual'],
+        'vencido_encargos': vencidas['encargos'],
         'rejeitados_qtd': rejeitados_qtd,
         'origem': origem,
         'aging': aging,
         '_carteira': carteira, '_hist_qs': hist, '_rejeitados_qs': rejeitados_qs,
+    }
+
+
+LISTAS_ORIGEM = {
+    'competencia': 'Títulos da competência',
+    'competencia_liquidados': 'Títulos da competência liquidados até a data de corte',
+    'competencia_em_aberto': 'Títulos da competência em aberto na data de corte',
+    'recebidos': 'Pagamentos recebidos no período (pela data de pagamento)',
+}
+
+
+def _linhas_origem(s, lista):
+    """
+    HU-26: linhas de origem de um indicador do fechamento mensal ou da
+    movimentação, a partir dos MESMOS querysets que geraram os números.
+    Devolve (linhas até LIMITE_PENDENCIAS_TELA, total).
+    """
+    from django.db.models import BooleanField, Case, Value, When
+    if not lista:
+        return [], 0
+    mes, ano = s['mes'], s['ano']
+    if lista == 'recebidos':
+        qs = s['_hist_qs'].select_related(
+            'parcela', 'parcela__contrato', 'parcela__contrato__comprador',
+        ).order_by('data_pagamento', 'id')
+        linhas = list(qs[:LIMITE_PENDENCIAS_TELA])
+        for h in linhas:
+            venc = h.parcela.data_vencimento
+            h.outra_competencia = (venc.year, venc.month) != (ano, mes)
+        return linhas, qs.count()
+
+    comp = s['competencia']
+    titulos, liquidado_q = comp['_titulos'], comp['_liquidado_q']
+    if lista == 'competencia_liquidados':
+        titulos = titulos.filter(liquidado_q)
+    elif lista == 'competencia_em_aberto':
+        titulos = titulos.exclude(liquidado_q)
+    qs = titulos.annotate(
+        liquidado_no_corte=Case(When(liquidado_q, then=Value(True)),
+                                default=Value(False), output_field=BooleanField()),
+    ).select_related('contrato', 'contrato__comprador').order_by('data_vencimento', 'pk')
+    return list(qs[:LIMITE_PENDENCIAS_TELA]), qs.count()
+
+
+def _qtd_txt(n, singular, plural):
+    return f'{n} {singular if n == 1 else plural}'
+
+
+def _indicadores_conciliacao(s, qs_base):
+    """
+    HU-26: indicadores da tela, em três blocos (fechamento mensal,
+    movimentação financeira e carteira em aberto), cada um com a data de
+    corte, a fórmula em texto e o link para as parcelas de origem.
+
+    Só apresenta os números calculados em `_conciliacao_saude` — não refaz
+    nenhuma conta.
+    """
+    from django.urls import reverse
+    from core.templatetags.format_filters import moeda
+    from .services.geracao_boletos_service import limites_competencia
+
+    mes, ano, hoje = s['mes'], s['ano'], s['hoje']
+    comp = s['competencia']
+    ini, fim = limites_competencia(mes, ano)
+    competencia_txt = f'{mes:02d}/{ano}'
+    corte_txt = comp['corte'].strftime('%d/%m/%Y')
+    hoje_txt = hoje.strftime('%d/%m/%Y')
+    periodo_txt = f'{ini:%d/%m/%Y} a {fim:%d/%m/%Y}'
+    url = reverse('financeiro:painel_conciliacao_saude') + qs_base
+
+    def _lista(nome):
+        return f'{url}&lista={nome}#pendencias'
+
+    def _faixa(nome):
+        return f'{url}&faixa={nome}#pendencias'
+
+    total, liq, aberto = comp['total_valor'], comp['liquidado_valor'], comp['aberto_valor']
+    if s['sem_titulos']:
+        pct_ind = {
+            'titulo': '% liquidado', 'valor': '—', 'tom': 'muted',
+            'detalhe': 'Não há títulos nesta competência',
+            'formula': f'Nenhum título vence em {competencia_txt}; o percentual não se aplica '
+                       '(não é o mesmo que 0% liquidado).',
+        }
+    else:
+        pct_ind = {
+            'titulo': '% liquidado', 'valor': f"{s['pct_conciliado']}%", 'tom': 'primary',
+            'detalhe': f"{_qtd_txt(comp['liquidado_qtd'], 'título liquidado', 'títulos liquidados')} "
+                       f"de {comp['total_qtd']}",
+            'formula': f'Liquidado ÷ total da competência = {moeda(liq)} ÷ {moeda(total)} '
+                       f"= {s['pct_conciliado']}%",
+            'progresso': s['pct_conciliado'],
+        }
+    pct_ind.update(corte=f'Pagamentos até {corte_txt}', link=_lista('competencia'))
+
+    fechamento = [
+        pct_ind,
+        {
+            'titulo': 'Títulos da competência', 'valor': moeda(total), 'tom': '',
+            'detalhe': _qtd_txt(comp['total_qtd'], 'título', 'títulos'),
+            'corte': f'Vencimento de {periodo_txt}',
+            'formula': f'Soma dos títulos com vencimento de {periodo_txt}, exceto cancelados '
+                       f'= {moeda(total)}',
+            'link': _lista('competencia'),
+        },
+        {
+            'titulo': 'Liquidados', 'valor': moeda(liq), 'tom': 'success',
+            'detalhe': _qtd_txt(comp['liquidado_qtd'], 'título', 'títulos'),
+            'corte': f'Pagamentos até {corte_txt}',
+            'formula': f'Títulos da competência pagos até {corte_txt}, inclusive antecipados '
+                       f'= {moeda(liq)}',
+            'link': _lista('competencia_liquidados'),
+        },
+        {
+            'titulo': 'Em aberto', 'valor': moeda(aberto), 'tom': '',
+            'detalhe': _qtd_txt(comp['aberto_qtd'], 'título', 'títulos'),
+            'corte': f'Posição em {corte_txt}',
+            'formula': f'Total da competência − liquidado = {moeda(total)} − {moeda(liq)} '
+                       f'= {moeda(aberto)}',
+            'link': _lista('competencia_em_aberto'),
+        },
+    ]
+
+    recebido = {
+        'titulo': 'Recebido no mês', 'valor': moeda(s['recebido_valor']), 'tom': 'success',
+        'detalhe': _qtd_txt(s['recebido_qtd'], 'pagamento registrado', 'pagamentos registrados'),
+        'corte': f'Data de pagamento de {periodo_txt}',
+        'formula': f'Soma dos pagamentos com data de {periodo_txt}, de qualquer competência '
+                   f"= {moeda(s['recebido_valor'])}",
+        'link': _lista('recebidos'),
+    }
+
+    av, bav = s['carteira_a_vencer'], s['boletos_a_vencer']
+    ag = s['aguardando_geracao']
+    corte_carteira = f'Posição de hoje, {hoje_txt}'
+    carteira = [
+        {
+            'titulo': 'Carteira a vencer', 'valor': moeda(av['valor']), 'tom': '',
+            'detalhe': _qtd_txt(av['qtd'], 'obrigação', 'obrigações') + ', com ou sem boleto',
+            'corte': corte_carteira,
+            'formula': f'Soma das obrigações em aberto com vencimento em {hoje_txt} ou depois '
+                       f"= {moeda(av['valor'])}",
+            'link': _faixa('a_vencer'),
+        },
+        {
+            'titulo': 'Boletos a vencer', 'valor': moeda(bav['valor']), 'tom': '',
+            'detalhe': _qtd_txt(bav['qtd'], 'obrigação', 'obrigações') + ' com boleto emitido',
+            'corte': corte_carteira,
+            'formula': f"Carteira a vencer com boleto emitido = {moeda(bav['valor'])} "
+                       f"de {moeda(av['valor'])}",
+            'link': _faixa('boletos_a_vencer'),
+        },
+        {
+            'titulo': 'Aguardando geração', 'valor': moeda(ag['valor']), 'tom': '',
+            'detalhe': _qtd_txt(ag['qtd'], 'obrigação elegível', 'obrigações elegíveis')
+                       + ' sem boleto',
+            'corte': f'Competência {competencia_txt}',
+            'formula': f'Obrigações da competência {competencia_txt} elegíveis para boleto e '
+                       f"ainda sem boleto = {moeda(ag['valor'])}",
+            'link': reverse('financeiro:boletos_painel') + qs_base,
+            'link_rotulo': 'Ver na Geração de boletos',
+        },
+        {
+            'titulo': 'Vencidas', 'valor': moeda(s['vencido_valor']), 'tom': 'danger',
+            'detalhe': _qtd_txt(s['vencido_qtd'], 'obrigação', 'obrigações') + ' com saldo',
+            'corte': corte_carteira,
+            'formula': f'Soma do valor com juros e multa até {hoje_txt} das obrigações em '
+                       f'aberto com vencimento antes de {hoje_txt} = valor atual '
+                       f"{moeda(s['vencido_valor_atual'])} + juros e multa "
+                       f"{moeda(s['vencido_encargos'])} = {moeda(s['vencido_valor'])}",
+            'link': _faixa('vencidas'),
+        },
+        dict(recebido, formula='O mesmo valor de "Recebido no mês" em Movimentação '
+                               f"financeira = {moeda(s['recebido_valor'])}"),
+    ]
+    return {
+        'indicadores_fechamento': fechamento,
+        'indicador_recebido': recebido,
+        'indicadores_carteira': carteira,
+        'periodo_txt': periodo_txt, 'competencia_txt': competencia_txt,
     }
 
 
@@ -3615,7 +4458,22 @@ def painel_conciliacao_saude(request):
     carteira = s['_carteira']
     if request.GET.get('formato') == 'csv':
         return _csv_pendencias_carteira(carteira, faixa, s['mes'], s['ano'])
-    pendencias, pendencias_total = carteira.linhas(faixa, limite=LIMITE_PENDENCIAS_TELA)
+
+    # Parcelas de origem de um indicador do fechamento ou da movimentação:
+    # mesmos querysets que produziram os números (contador = linhas).
+    lista = request.GET.get('lista') or None
+    if lista not in LISTAS_ORIGEM:
+        lista = None
+    origem_linhas, origem_total = _linhas_origem(s, lista)
+    if lista:
+        faixa = None
+        pendencias, pendencias_total = [], 0
+    else:
+        pendencias, pendencias_total = carteira.linhas(faixa, limite=LIMITE_PENDENCIAS_TELA)
+    qs_base = '?' + urlencode({
+        'imobiliaria': request.GET.get('imobiliaria') or '',
+        'mes': s['mes'], 'ano': s['ano'],
+    })
 
     recem = list(
         s['_hist_qs'].select_related(
@@ -3625,7 +4483,7 @@ def painel_conciliacao_saude(request):
     rejeitados = list(s['_rejeitados_qs'].order_by('-id')[:20])
 
     origem_rows = [
-        ('CNAB (retorno)', s['origem']['CNAB'], '#1D4ED8'),
+        ('Resposta do banco (CNAB)', s['origem']['CNAB'], '#1D4ED8'),
         ('PIX (webhook)', s['origem']['PIX'], '#22c55e'),
         ('Boleto-API (C6/Sicoob)', s['origem']['BOLETO_API'], '#06B6D4'),
         ('OFX (extrato)', s['origem']['OFX'], '#f59e0b'),
@@ -3650,11 +4508,14 @@ def painel_conciliacao_saude(request):
         'origem': s['origem'], 'origem_rows': origem_rows, 'aging': s['aging'],
         'pendencias': pendencias, 'pendencias_total': pendencias_total,
         'filtro_faixa': faixa or '', 'rotulo_faixa': ROTULOS_FAIXA.get(faixa, ''),
+        'rotulos_faixa': ROTULOS_FAIXA,
+        # HU-26: parcelas de origem de um indicador (fechamento/movimentação).
+        'lista': lista or '', 'rotulo_lista': LISTAS_ORIGEM.get(lista, ''),
+        'origem_linhas': origem_linhas, 'origem_total': origem_total,
+        # HU-26: indicadores por bloco, com data de corte, fórmula e link.
+        **_indicadores_conciliacao(s, qs_base),
         # D08: querystring da competência/imobiliária para os links da tela.
-        'qs_base': '?' + urlencode({
-            'imobiliaria': request.GET.get('imobiliaria') or '',
-            'mes': s['mes'], 'ano': s['ano'],
-        }),
+        'qs_base': qs_base,
         'recem': recem, 'rejeitados': rejeitados,
     }
     return render(request, 'financeiro/cobranca/conciliacao_saude.html', context)
@@ -3674,14 +4535,19 @@ def _csv_pendencias_carteira(carteira, faixa, mes, ano):
     )
     resp.write('﻿')
     w = csv.writer(resp, delimiter=';')
-    w.writerow(['Contrato', 'Comprador', 'Vencimento', 'Atraso (dias)', 'Valor', 'Estado'])
+    # Decisão 7: valor atual, encargos (juros e multa até hoje) e total.
+    w.writerow(['Contrato', 'Comprador', 'Vencimento', 'Atraso (dias)', 'Valor atual',
+                'Encargos (juros e multa)', 'Valor total', 'Estado'])
+
+    def _br(v):
+        return f'{v:.2f}'.replace('.', ',')
     for r in linhas:
         w.writerow([
             r.contrato.numero_contrato,
             getattr(r.contrato.comprador, 'nome', ''),
             r.data_vencimento.strftime('%d/%m/%Y'),
             r.dias_atraso,
-            f'{r.valor_atual:.2f}'.replace('.', ','),
+            _br(r.valor_atual), _br(r.valor_encargos), _br(r.total_devido),
             r.get_status_boleto_display(),
         ])
     return resp
@@ -3846,26 +4712,47 @@ def dashboard_conciliacao(request):
 
 @login_required
 def listar_arquivos_retorno(request):
-    """Lista todos os arquivos de retorno"""
+    """
+    Lista os arquivos de resposta do banco (retorno CNAB), com filtro por conta,
+    banco, status e pendência, e o contador de recusas e divergências de cada um.
+    """
     from .models import ArquivoRetorno
+    from .services import bancos as _bancos
+    from .services.retorno_situacao import anotar_contadores
 
     imobs = _imobs_para_usuario(request.user)
-    arquivos = ArquivoRetorno.objects.select_related(
+    arquivos = anotar_contadores(ArquivoRetorno.objects.select_related(
         'conta_bancaria', 'conta_bancaria__imobiliaria', 'processado_por'
     ).filter(
         conta_bancaria__imobiliaria__in=imobs
-    ).order_by('-data_upload')
+    )).order_by('-data_upload')
 
     # Filtros
-    conta_id = request.GET.get('conta')
-    status = request.GET.get('status')
+    conta_id = (request.GET.get('conta') or '').strip()
+    banco = (request.GET.get('banco') or '').strip()
+    status = (request.GET.get('status') or '').strip()
+    pendencia = (request.GET.get('pendencia') or '').strip()
 
-    if conta_id:
-        arquivos = arquivos.filter(conta_bancaria_id=conta_id)
+    if conta_id.isdigit():
+        arquivos = arquivos.filter(conta_bancaria_id=int(conta_id))
+    if banco:
+        arquivos = arquivos.filter(conta_bancaria__banco=banco)
     if status:
         arquivos = arquivos.filter(status=status)
+    if pendencia == 'recusas':
+        arquivos = arquivos.filter(n_recusados__gt=0)
+    elif pendencia == 'divergencias':
+        arquivos = arquivos.filter(n_divergencias__gt=0)
+    elif pendencia == 'valor_divergente':
+        arquivos = arquivos.filter(n_valor_divergente__gt=0)
 
-    contas = ContaBancaria.objects.filter(ativo=True, imobiliaria__in=imobs).select_related('imobiliaria')
+    contas = ContaBancaria.objects.filter(
+        imobiliaria__in=imobs, arquivos_retorno__isnull=False,
+    ).select_related('imobiliaria').distinct().order_by('imobiliaria__nome', 'banco', 'descricao')
+    bancos_disponiveis = sorted(
+        {c.banco for c in contas if c.banco},
+    )
+    bancos_opcoes = [(cod, f'{cod} — {_bancos.nome(cod)}') for cod in bancos_disponiveis]
 
     per_page = request.GET.get('per_page', '25')
     try:
@@ -3882,8 +4769,12 @@ def listar_arquivos_retorno(request):
         'paginator': paginator,
         'is_paginated': paginator.num_pages > 1,
         'contas_bancarias': contas,
+        'bancos_opcoes': bancos_opcoes,
         'filtro_conta': conta_id,
+        'filtro_banco': banco,
         'filtro_status': status,
+        'filtro_pendencia': pendencia,
+        'filtros_ativos': bool(conta_id or banco or status or pendencia),
     }
     return render(request, 'financeiro/cnab/listar_retornos.html', context)
 
@@ -3907,19 +4798,46 @@ def detalhe_arquivo_retorno(request, hid):
     )
     verificar_acesso_tenant(request, arquivo.conta_bancaria.imobiliaria)
 
-    # Agrupar itens por tipo de ocorrencia
-    itens_por_tipo = {}
-    for item in arquivo.itens.all():
-        tipo = item.tipo_ocorrencia
-        if tipo not in itens_por_tipo:
-            itens_por_tipo[tipo] = []
-        itens_por_tipo[tipo].append(item)
+    from .services.retorno_situacao import (
+        ALERTA_VALOR_DIVERGENTE, SITUACOES, VALOR_DIVERGENTE, contar_situacoes, orientar_item,
+    )
+
+    # Situação de cada registro, com o motivo e a ação indicada
+    todos = list(arquivo.itens.all())
+    registros = [(item, orientar_item(item)) for item in todos]
+    contagem = contar_situacoes(arquivo.itens.all())
+    situacao = (request.GET.get('situacao') or '').strip().upper()
+    if situacao not in SITUACOES and situacao != VALOR_DIVERGENTE:
+        situacao = ''
+    if situacao == VALOR_DIVERGENTE:
+        # Decisão 6: alerta, não situação — o registro mantém a sua situação.
+        registros = [(i, o) for i, o in registros if o['alerta_valor']]
+    elif situacao:
+        registros = [(i, o) for i, o in registros if o['situacao'] == situacao]
+    filtros_situacao = [
+        {'chave': k, 'rotulo': v['rotulo'], 'cor': v['cor'], 'icone': v['icone'], 'quantidade': contagem[k]}
+        for k, v in SITUACOES.items() if contagem[k]
+    ]
+    if contagem[VALOR_DIVERGENTE]:
+        filtros_situacao.append({
+            'chave': VALOR_DIVERGENTE, 'rotulo': ALERTA_VALOR_DIVERGENTE['rotulo'],
+            'cor': ALERTA_VALOR_DIVERGENTE['cor'], 'icone': ALERTA_VALOR_DIVERGENTE['icone'],
+            'quantidade': contagem[VALOR_DIVERGENTE],
+        })
+    if situacao == VALOR_DIVERGENTE:
+        filtro_situacao_rotulo = ALERTA_VALOR_DIVERGENTE['rotulo']
+    else:
+        filtro_situacao_rotulo = SITUACOES[situacao]['rotulo'] if situacao else ''
 
     context = {
         'arquivo': arquivo,
-        'itens': arquivo.itens.all(),
-        'itens_por_tipo': itens_por_tipo,
-        'itens_aguardando_conciliacao': [i for i in arquivo.itens.all() if i.aguardando_conciliacao],
+        'itens': todos,
+        'registros': registros,
+        'contagem': contagem,
+        'filtros_situacao': filtros_situacao,
+        'filtro_situacao': situacao,
+        'filtro_situacao_rotulo': filtro_situacao_rotulo,
+        'itens_aguardando_conciliacao': [i for i in todos if i.aguardando_conciliacao],
     }
     return render(request, 'financeiro/cnab/detalhe_retorno.html', context)
 
@@ -4042,7 +4960,7 @@ def processar_arquivo_retorno(request, hid):
     if not arquivo.pode_reprocessar:
         return JsonResponse({
             'sucesso': False,
-            'erro': 'Este arquivo ja foi processado e nao pode ser reprocessado'
+            'erro': 'Todos os registros deste arquivo já foram processados. Nada foi alterado.'
         }, status=400)
 
     try:
@@ -4050,9 +4968,22 @@ def processar_arquivo_retorno(request, hid):
         resultado = service.processar_retorno(arquivo, request.user)
 
         if resultado.get('sucesso'):
+            from .services.retorno_situacao import contar_situacoes
+            contagem = contar_situacoes(arquivo.itens.all())
+            if resultado.get('registros_erro'):
+                mensagem = (f'{resultado.get("registros_processados")} registro(s) aplicados. '
+                            f'{resultado.get("registros_erro")} continuam pendentes: veja o que fazer '
+                            f'em cada um.')
+            else:
+                mensagem = 'Todos os registros foram aplicados.'
             return JsonResponse({
                 'sucesso': True,
-                'mensagem': 'Arquivo processado com sucesso',
+                'mensagem': mensagem,
+                'pagamentos_recebidos': contagem['PAGAMENTO_RECEBIDO'],
+                'rejeicoes': contagem['RECUSADO'],
+                'divergencias': contagem['AGUARDANDO_ESCOLHA'],
+                'valor_divergente': contagem['VALOR_DIVERGENTE'],
+                'aviso': resultado.get('aviso', ''),
                 'total_registros': resultado.get('total_registros'),
                 'registros_processados': resultado.get('registros_processados'),
                 'registros_erro': resultado.get('registros_erro'),
@@ -4213,9 +5144,15 @@ def pagar_parcela_ajax(request, hid):
 def api_calcular_encargos(request, hid):
     """
     Retorna juros, multa e valor total calculados para uma parcela em uma data de pagamento.
-    GET /financeiro/parcelas/<hid>/calcular-encargos/?data=YYYY-MM-DD
+    GET /financeiro/parcelas/<hid>/calcular-encargos/?data=YYYY-MM-DD[&valor=1025.00]
+
+    HU-04: é a prévia do registro de pagamento. A composição vem de
+    `Parcela.composicao_pagamento`, a mesma conta usada na gravação. Com
+    `valor`, devolve também a diferença para o total devido.
     """
-    parcela = get_object_or_404(Parcela, pk=_hid_to_pk(hid))
+    from core.templatetags.format_filters import moeda
+    parcela = get_object_or_404(Parcela.objects.select_related('contrato__imobiliaria'), pk=_hid_to_pk(hid))
+    verificar_acesso_tenant(request, parcela.contrato.imobiliaria)
     data_str = request.GET.get('data', '')
     try:
         from datetime import date as _date
@@ -4226,16 +5163,40 @@ def api_calcular_encargos(request, hid):
     except ValueError:
         return JsonResponse({'erro': 'Data inválida. Use YYYY-MM-DD.'}, status=400)
 
-    juros, multa = parcela.calcular_juros_multa(data_ref)
-    valor_total = parcela.valor_atual + juros + multa
-    return JsonResponse({
+    comp = parcela.composicao_pagamento(data_ref)
+    resposta = {
         'valor_original': float(parcela.valor_original),
-        'valor_atual': float(parcela.valor_atual),
+        'valor_atual': float(comp['valor_atual']),
         'data_vencimento': parcela.data_vencimento.isoformat(),
-        'juros': float(juros),
-        'multa': float(multa),
-        'valor_total': float(valor_total),
-    })
+        'juros': float(comp['juros']),
+        'multa': float(comp['multa']),
+        # Mantido sem o desconto, como o modal da lista de parcelas espera
+        'valor_total': float(comp['valor_atual'] + comp['juros'] + comp['multa']),
+        'desconto': float(comp['desconto']),
+        'total_devido': f"{comp['total_devido']:.2f}",
+        'data_futura': data_ref > timezone.localdate(),
+        'formatado': {
+            'valor_original': moeda(comp['valor_original']),
+            'valor_atual': moeda(comp['valor_atual']),
+            'juros': moeda(comp['juros']),
+            'multa': moeda(comp['multa']),
+            'desconto': moeda(comp['desconto']),
+            'total_devido': moeda(comp['total_devido']),
+        },
+    }
+    valor_str = request.GET.get('valor', '').strip()
+    if valor_str:
+        try:
+            valor = _parse_decimal_br(valor_str)
+        except ValueError:
+            valor = None
+        diferenca, texto = _diferenca_pagamento(valor, comp['total_devido'])
+        resposta.update({
+            'valor_informado': moeda(valor) if valor is not None else '',
+            'diferenca': f'{diferenca:.2f}' if diferenca is not None else None,
+            'diferenca_texto': texto,
+        })
+    return JsonResponse(resposta)
 
 
 @login_required
@@ -4250,6 +5211,8 @@ def gerar_carne(request, contrato_id):
     """
     import json
     from core.models import ProviderBoleto, PROVIDER_OFFLINE_LEGADO
+    from core.templatetags.format_filters import moeda
+    from financeiro.models import StatusCobranca
     from financeiro.services.boleto_service import BoletoService
 
     contrato = get_object_or_404(_contratos_do_usuario(request.user), pk=contrato_id)
@@ -4258,6 +5221,8 @@ def gerar_carne(request, contrato_id):
         data = json.loads(request.body)
         parcela_ids = data.get('parcelas', [])
         force = data.get('force', False)
+        # HU-07: prévia — mesma classificação da geração, sem emitir nada
+        previa = bool(data.get('previa', False))
 
         if not parcela_ids:
             return JsonResponse({
@@ -4284,10 +5249,22 @@ def gerar_carne(request, contrato_id):
                 'erro': 'Nenhuma parcela valida encontrada'
             }, status=400)
 
+        # HU-07: cada parcela sai com uma situação — gerada, existente,
+        # bloqueada, aguardando (banco ainda não confirmou) ou erro; na prévia,
+        # "a_gerar". Vencimento e valor acompanham para "Ver detalhes".
         resultados = []
-        gerados = 0
-        bloqueados = 0
-        erros = 0
+
+        def _item(parcela, situacao, **extra):
+            item = {
+                'parcela_id': parcela.id,
+                'numero_parcela': parcela.numero_parcela,
+                'vencimento': parcela.data_vencimento.strftime('%d/%m/%Y'),
+                'valor': f'{parcela.valor_atual:.2f}',
+                'situacao': situacao,
+                'sucesso': situacao in ('gerada', 'existente', 'a_gerar'),
+            }
+            item.update(extra)
+            return item
 
         def _conta_da_parcela(parcela):
             """Conta da parcela ou a principal ativa da imobiliária."""
@@ -4304,61 +5281,93 @@ def gerar_carne(request, contrato_id):
             return prov in (ProviderBoleto.PYCOBRANCA, PROVIDER_OFFLINE_LEGADO)
 
         def _registrar_sucesso(parcela, nosso_numero):
-            nonlocal gerados
-            gerados += 1
-            resultados.append({
-                'parcela_id': parcela.id,
-                'numero_parcela': parcela.numero_parcela,
-                'sucesso': True,
-                'nosso_numero': nosso_numero,
-            })
+            resultados.append(_item(parcela, 'gerada', nosso_numero=nosso_numero))
             if hasattr(contrato, 'ultimo_mes_boleto_gerado'):
                 if parcela.numero_parcela > contrato.ultimo_mes_boleto_gerado:
                     contrato.ultimo_mes_boleto_gerado = parcela.numero_parcela
+
+        def _registrar_erro(parcela, motivo):
+            resultados.append(_item(parcela, 'erro', erro=motivo))
 
         # =====================================================================
         # FASE 1 — filtrar elegíveis.
         # BLOQUEIO POR REAJUSTE — fonte única: contrato.pode_gerar_boleto()
         # (mesma regra de HU-03/HU-24). Política do carnê: gera a sequência de
         # parcelas liberadas e PÁRA na primeira bloqueada — as seguintes também
-        # estariam bloqueadas por cascata. `force=True` ignora o bloqueio.
+        # estariam bloqueadas por cascata e não são processadas (HU-07: entram no
+        # resultado como bloqueadas, para o operador saber o que ficou de fora).
+        # `force=True` ignora o bloqueio.
         # =====================================================================
         pares_offline = []   # [(parcela, conta)] → emitidos em 1 lote (/api/boleto/multi)
         pares_registrados = []  # [(parcela, conta)] → gateway Boleto-API, individual
+        primeira_bloqueada = None
         for parcela in parcelas:
+            existente = parcela.tem_boleto and not force
+            if primeira_bloqueada is not None:
+                if existente:
+                    resultados.append(_item(parcela, 'existente', mensagem='Boleto ja existente',
+                                            nosso_numero=parcela.nosso_numero))
+                else:
+                    resultados.append(_item(
+                        parcela, 'bloqueada', bloqueado_reajuste=True,
+                        erro=(f'Não processada: a parcela {primeira_bloqueada} está bloqueada '
+                              'por reajuste e as seguintes dependem dela.'),
+                    ))
+                continue
+
             if not force and hasattr(contrato, 'pode_gerar_boleto'):
                 pode_gerar, motivo = contrato.pode_gerar_boleto(parcela.numero_parcela)
                 if not pode_gerar:
-                    resultados.append({
-                        'parcela_id': parcela.id,
-                        'numero_parcela': parcela.numero_parcela,
-                        'sucesso': False,
-                        'bloqueado_reajuste': True,
-                        'erro': f'Boleto bloqueado: {motivo}',
-                    })
-                    bloqueados += 1
-                    break  # interrompe — próximas parcelas também bloqueadas
+                    resultados.append(_item(parcela, 'bloqueada', bloqueado_reajuste=True,
+                                            erro=f'Boleto bloqueado: {motivo}'))
+                    primeira_bloqueada = parcela.numero_parcela
+                    continue  # as próximas entram como bloqueadas (cascata)
 
-            if parcela.tem_boleto and not force:
-                resultados.append({
-                    'parcela_id': parcela.id,
-                    'numero_parcela': parcela.numero_parcela,
-                    'sucesso': True,
-                    'mensagem': 'Boleto ja existente'
-                })
+            if existente:
+                resultados.append(_item(parcela, 'existente', mensagem='Boleto ja existente',
+                                        nosso_numero=parcela.nosso_numero))
+                continue
+
+            # HU-03: pedido de registro em processamento no banco — não emite de novo
+            if parcela.status_cobranca == StatusCobranca.AGUARDANDO_CIP and not force:
+                resultados.append(_item(
+                    parcela, 'aguardando',
+                    erro=('O banco ainda não confirmou o registro deste boleto. '
+                          'Consulte a situação na parcela antes de tentar novamente.'),
+                ))
                 continue
 
             conta = _conta_da_parcela(parcela)
             if not conta:
-                erros += 1
-                resultados.append({
-                    'parcela_id': parcela.id,
-                    'numero_parcela': parcela.numero_parcela,
-                    'sucesso': False,
-                    'erro': 'Nenhuma conta bancária disponível para gerar boleto',
-                })
+                _registrar_erro(parcela, 'Nenhuma conta bancária disponível para gerar boleto')
                 continue
             (pares_offline if _e_offline(conta) else pares_registrados).append((parcela, conta))
+
+        if previa:
+            a_gerar = sorted((p for p, _ in pares_offline + pares_registrados),
+                             key=lambda p: p.numero_parcela)
+            itens = sorted(resultados + [_item(p, 'a_gerar') for p in a_gerar],
+                           key=lambda r: r['numero_parcela'])
+            valor_total = sum((p.valor_atual for p in a_gerar), Decimal('0.00'))
+            return JsonResponse({
+                'sucesso': True,
+                'previa': True,
+                'mensagem': 'Prévia: nenhum boleto foi gerado.',
+                'quantidade': len(a_gerar),
+                'valor_total': f'{valor_total:.2f}',
+                'valor_total_formatado': moeda(valor_total),
+                'intervalo': {
+                    'primeira': a_gerar[0].numero_parcela,
+                    'ultima': a_gerar[-1].numero_parcela,
+                    'primeiro_vencimento': a_gerar[0].data_vencimento.strftime('%d/%m/%Y'),
+                    'ultimo_vencimento': a_gerar[-1].data_vencimento.strftime('%d/%m/%Y'),
+                } if a_gerar else None,
+                'contagem': {
+                    s: sum(1 for r in itens if r['situacao'] == s)
+                    for s in ('a_gerar', 'existente', 'bloqueada', 'aguardando', 'erro')
+                },
+                'resultados': itens,
+            })
 
         # =====================================================================
         # FASE 2a — OFFLINE: o carnê inteiro em UMA chamada /api/boleto/multi
@@ -4368,29 +5377,18 @@ def gerar_carne(request, contrato_id):
             try:
                 lote = BoletoService().gerar_boletos_lote(pares_offline)
                 ok = set(lote.get('parcelas_ok', []))
+                motivos = lote.get('erros_por_parcela') or {}
                 for e in lote.get('erros', []):
                     logger.warning('gerar_carne (lote): %s', e)
                 for parcela, _conta in pares_offline:
                     if parcela.pk in ok:
                         _registrar_sucesso(parcela, parcela.nosso_numero)
                     else:
-                        erros += 1
-                        resultados.append({
-                            'parcela_id': parcela.id,
-                            'numero_parcela': parcela.numero_parcela,
-                            'sucesso': False,
-                            'erro': 'Falha ao gerar boleto no lote',
-                        })
+                        _registrar_erro(parcela, motivos.get(parcela.pk) or 'Falha ao gerar boleto no lote')
             except Exception as e:
                 logger.exception('Erro ao gerar carnê em lote (contrato pk=%s): %s', contrato.pk, e)
                 for parcela, _conta in pares_offline:
-                    erros += 1
-                    resultados.append({
-                        'parcela_id': parcela.id,
-                        'numero_parcela': parcela.numero_parcela,
-                        'sucesso': False,
-                        'erro': str(e),
-                    })
+                    _registrar_erro(parcela, str(e))
 
         # =====================================================================
         # FASE 2b — REGISTRADO (C6/Sicoob via gateway): individual, cada boleto
@@ -4401,36 +5399,43 @@ def gerar_carne(request, contrato_id):
                 resultado = parcela.gerar_boleto(conta_bancaria=conta, force=force, enviar_email=False)
                 if resultado and resultado.get('sucesso'):
                     _registrar_sucesso(parcela, resultado.get('nosso_numero'))
+                elif resultado and resultado.get('aguardando_confirmacao'):
+                    resultados.append(_item(parcela, 'aguardando', erro=resultado.get('erro', '')))
                 else:
-                    erros += 1
-                    resultados.append({
-                        'parcela_id': parcela.id,
-                        'numero_parcela': parcela.numero_parcela,
-                        'sucesso': False,
-                        'erro': resultado.get('erro') if resultado else 'Erro desconhecido'
-                    })
+                    _registrar_erro(parcela, resultado.get('erro') if resultado else 'Erro desconhecido')
             except Exception as e:
                 logger.exception('Erro ao gerar boleto parcela pk=%s: %s', parcela.id, e)
-                erros += 1
-                resultados.append({
-                    'parcela_id': parcela.id,
-                    'numero_parcela': parcela.numero_parcela,
-                    'sucesso': False,
-                    'erro': str(e)
-                })
+                _registrar_erro(parcela, str(e))
 
         # Salvar atualização do último mês com boleto gerado
         if hasattr(contrato, 'ultimo_mes_boleto_gerado'):
             contrato.save(update_fields=['ultimo_mes_boleto_gerado'])
 
+        resultados.sort(key=lambda r: r['numero_parcela'])
+        contagem = {
+            s: sum(1 for r in resultados if r['situacao'] == s)
+            for s in ('gerada', 'existente', 'bloqueada', 'aguardando', 'erro')
+        }
+        partes = [f"{contagem['gerada']} boleto(s) gerado(s)"]
+        for chave, texto in (('existente', 'já existente(s)'), ('bloqueada', 'bloqueado(s) por reajuste'),
+                             ('aguardando', 'aguardando confirmação do banco'), ('erro', 'com erro')):
+            if contagem[chave]:
+                partes.append(f'{contagem[chave]} {texto}')
+
         return JsonResponse({
             'sucesso': True,
-            'gerados': gerados,
-            'bloqueados': bloqueados,
-            'erros': erros,
+            'gerados': contagem['gerada'],
+            'existentes': contagem['existente'],
+            'bloqueados': contagem['bloqueada'],
+            'aguardando': contagem['aguardando'],
+            'erros': contagem['erro'],
             'total': len(parcela_ids),
             'resultados': resultados,
-            'mensagem': f'{gerados} boletos gerados, {bloqueados} bloqueados por reajuste'
+            # "Repetir falhas": só as parcelas com erro. As existentes não são
+            # reenviadas, as bloqueadas dependem do reajuste e as que aguardam
+            # dependem da confirmação do banco.
+            'parcelas_com_erro': [r['parcela_id'] for r in resultados if r['situacao'] == 'erro'],
+            'mensagem': ', '.join(partes) + '.',
         })
 
     except json.JSONDecodeError:
@@ -4760,11 +5765,12 @@ def api_gerar_boletos_parcelas(request):
     gerados, bloqueados, erros = 0, 0, 0
     detalhes = []
 
-    # Pre-fetch todas as parcelas em 1 query em vez de N .get() individuais
+    # Pre-fetch todas as parcelas em 1 query em vez de N .get() individuais.
+    # Isolamento: parcela de outra imobiliária é tratada como inexistente.
     _parcelas_map = {
         p.id: p for p in Parcela.objects.select_related(
             'contrato', 'contrato__imovel', 'contrato__imovel__imobiliaria'
-        ).filter(pk__in=parcela_ids)
+        ).filter(pk__in=parcela_ids, contrato__in=_contratos_do_usuario(request.user))
     }
 
     for parcela_id in parcela_ids:
@@ -4865,9 +5871,10 @@ def api_gerar_boletos_lote(request):
         total_bloqueados = 0
         total_erros = 0
 
-        # Pre-fetch todos os contratos ativos em 1 query em vez de N .get() individuais
+        # Pre-fetch todos os contratos ativos em 1 query em vez de N .get() individuais.
+        # Isolamento: contrato de outra imobiliária é tratado como inexistente.
         _contratos_map = {
-            c.id: c for c in Contrato.objects.filter(
+            c.id: c for c in _contratos_do_usuario(request.user).filter(
                 pk__in=contrato_ids, status=StatusContrato.ATIVO
             )
         }
@@ -5084,11 +6091,75 @@ def preview_reajuste_contrato(request, contrato_id):
             'valor_novo_total': float(resultado['valor_novo_total']),
             'diferenca_total': float(resultado['diferenca_total']),
             'boletos_emitidos': resultado['boletos_emitidos'],
+            'boletos_a_cancelar': [b['numero_parcela'] for b in resultado['boletos_a_cancelar']],
+            'ajuste_manual': resultado['ajuste_manual'],
         })
 
     except Exception as e:
         logger.exception(f"Erro no preview de reajuste: {e}")
         return JsonResponse({'sucesso': False, 'erro': str(e)}, status=500)
+
+
+def _resumo_impacto_reajuste(preview):
+    """
+    Impacto consolidado da prévia (HU-05), com o rótulo conforme o sinal.
+
+    Os valores vêm do próprio `preview_reajuste` — a mesma conta que a
+    aplicação grava; aqui só se escolhe o texto ("Acréscimo"/"Redução").
+    """
+    if not preview or 'erro' in preview:
+        return None
+
+    def _variacao(valor):
+        if valor > 0:
+            return {'rotulo': 'Acréscimo', 'valor': valor, 'sinal': '+'}
+        if valor < 0:
+            return {'rotulo': 'Redução', 'valor': -valor, 'sinal': '−'}
+        return {'rotulo': 'Variação', 'valor': Decimal('0'), 'sinal': ''}
+
+    parcelas = _variacao(preview['diferenca_total'])
+    inter = _variacao(preview.get('diferenca_inter_total') or Decimal('0'))
+    total = _variacao(
+        preview['diferenca_total'] + (preview.get('diferenca_inter_total') or Decimal('0')))
+    valores_novos = {p['valor_novo'] for p in preview['parcelas']}
+    return {
+        'parcelas': parcelas,
+        'intermediarias': inter,
+        'total': total,
+        'soma_antes': preview['valor_anterior_total'] + (preview.get('valor_inter_anterior_total') or 0),
+        'soma_depois': preview['valor_novo_total'] + (preview.get('valor_inter_novo_total') or 0),
+        # Valor por parcela quando todas ficam iguais (ex.: 36 × R$ 1.045,00)
+        'valor_unico': valores_novos.pop() if len(valores_novos) == 1 else None,
+    }
+
+
+def _composicao_reajuste(contrato, ciclo, preview):
+    """
+    Explica como o percentual da prévia foi formado (HU-05): ajuste manual
+    em relação ao índice e o percentual que valeria sem ele.
+    """
+    if not preview or 'erro' in preview:
+        return None
+
+    def _ajuste(valor):
+        if not valor:
+            return None
+        # `desconto_*` positivo reduz; negativo acrescenta (regra do modelo)
+        return {'tipo': 'desconto' if valor > 0 else 'acréscimo', 'valor': abs(valor)}
+
+    percentual_sem_ajuste = None
+    if preview.get('ajuste_manual'):
+        percentual_sem_ajuste = Reajuste.calcular_percentual_ciclo(
+            contrato, ciclo)['percentual_final']
+    return {
+        'ajuste_pp': _ajuste(preview['desconto_percentual']),
+        'ajuste_rs': _ajuste(preview['desconto_valor']),
+        'percentual_sem_ajuste': percentual_sem_ajuste,
+        'percentual_mudou': (
+            percentual_sem_ajuste is not None
+            and percentual_sem_ajuste != preview['percentual_final']
+        ),
+    }
 
 
 @login_required
@@ -5101,7 +6172,7 @@ def aplicar_reajuste_pagina(request, contrato_id):
     POST → aplica o reajuste e redireciona para o detalhe do contrato.
            Se modal=1 ou X-Requested-With=XMLHttpRequest → retorna JSON.
     """
-    contrato = get_object_or_404(Contrato, pk=contrato_id)
+    contrato = get_object_or_404(_contratos_do_usuario(request.user), pk=contrato_id)
     is_modal = (
         request.GET.get('modal') == '1'
         or request.POST.get('modal') == '1'
@@ -5255,6 +6326,8 @@ def aplicar_reajuste_pagina(request, contrato_id):
         'contrato': contrato,
         'ciclo': ciclo,
         'preview': preview,
+        'impacto': _resumo_impacto_reajuste(preview),
+        'composicao': _composicao_reajuste(contrato, ciclo, preview),
         'desconto_percentual': desconto_percentual or '',
         'desconto_valor': desconto_valor or '',
         'reajustes_anteriores': reajustes_anteriores,
@@ -5446,7 +6519,7 @@ def reajustes_pendentes(request):
     Para cada contrato calcula: percentual do índice, prestação atual do
     ciclo e estimativa da prestação nova.
     """
-    from contratos.models import Contrato as ContratoModel, IndiceReajuste, TabelaJurosContrato
+    from contratos.models import Contrato as ContratoModel
 
     contratos_ativos = ContratoModel.objects.filter(
         status=StatusContrato.ATIVO
@@ -5464,41 +6537,24 @@ def reajustes_pendentes(request):
         if ciclo is None:
             continue
 
-        inicio_ref, fim_ref = Reajuste.calcular_periodo_referencia(contrato, ciclo)
         prazo = contrato.prazo_reajuste_meses
         parcela_inicial = (ciclo - 1) * prazo + 1
         parcela_final = min(ciclo * prazo, contrato.numero_parcelas)
 
-        # Busca o índice acumulado do período de referência
-        indice_tipo = contrato.tipo_correcao
-        percentual = IndiceReajuste.get_acumulado_periodo(
-            indice_tipo,
-            inicio_ref.year, inicio_ref.month,
-            fim_ref.year, fim_ref.month,
-        )
-        # Tenta fallback se configurado e índice principal sem dados
-        if percentual is None and contrato.tipo_correcao_fallback:
-            percentual = IndiceReajuste.get_acumulado_periodo(
-                contrato.tipo_correcao_fallback,
-                inicio_ref.year, inicio_ref.month,
-                fim_ref.year, fim_ref.month,
-            )
-            if percentual is not None:
-                indice_tipo = contrato.tipo_correcao_fallback
+        # Mesma regra da prévia (índice, spread, piso e teto) — bug 47: a grade
+        # somava a taxa da Tabela Price ao índice e tratava piso/teto 0 como
+        # "sem limite", divergindo do percentual que a prévia aplica.
+        perc = Reajuste.calcular_percentual_ciclo(contrato, ciclo)
+        inicio_ref = perc['periodo_referencia_inicio']
+        fim_ref = perc['periodo_referencia_fim']
+        indice_tipo = perc['indice_tipo']
+        percentual = perc['percentual_bruto']
+        percentual_final = perc['percentual_final']
+        usa_price = perc['usa_tabela_price']
+        spread = perc['spread']
 
-        # Spread
-        taxa_tabela = TabelaJurosContrato.get_juros_para_ciclo(contrato, ciclo)
-        usa_price = taxa_tabela is not None
-        spread = taxa_tabela if usa_price else (contrato.spread_reajuste or Decimal('0'))
-
-        percentual_final = None
-        if percentual is not None:
-            perc_com_spread = percentual + spread
-            piso = contrato.reajuste_piso or Decimal('-100')
-            teto = contrato.reajuste_teto or Decimal('999')
-            percentual_final = max(piso, min(teto, perc_com_spread))
-
-        # Prestação atual: primeiro valor_atual do ciclo (parcela NORMAL não paga preferencial)
+        # Prestação atual: valor_atual da 1ª parcela NORMAL do ciclo; a nova
+        # vem da prévia, calculada só para a página exibida (abaixo).
         from financeiro.models import Parcela as ParcelaModel  # evita circular
         parcela_ref = ParcelaModel.objects.filter(
             contrato=contrato,
@@ -5506,11 +6562,7 @@ def reajustes_pendentes(request):
             tipo_parcela=TipoParcela.NORMAL,
         ).values('valor_atual').first()
         prestacao_atual = parcela_ref['valor_atual'] if parcela_ref else None
-
-        # Estimativa da prestação nova (somente modo SIMPLES — Price recalcula PMT)
         prestacao_nova = None
-        if prestacao_atual and percentual_final is not None and not usa_price:
-            prestacao_nova = prestacao_atual * (1 + percentual_final / 100)
 
         pendentes.append({
             'contrato': contrato,
@@ -5540,6 +6592,22 @@ def reajustes_pendentes(request):
 
     paginator = Paginator(pendentes, per_page)
     page_obj = paginator.get_page(request.GET.get('page', 1))
+
+    # Prestação nova pelo mesmo cálculo da prévia/aplicação (inclui Price e
+    # SAC); só para os contratos da página, porque percorre as parcelas.
+    for item in page_obj:
+        if not item['dados_disponiveis']:
+            continue
+        prev = Reajuste.preview_reajuste(item['contrato'], item['ciclo'])
+        detalhes = prev.get('parcelas') or []
+        if not detalhes:
+            continue
+        ref = next(
+            (d for d in detalhes if d['numero_parcela'] == item['parcela_inicial']),
+            detalhes[0],
+        )
+        item['prestacao_atual'] = ref['valor_atual']
+        item['prestacao_nova'] = ref['valor_novo']
 
     from itertools import groupby
     pendentes_agrupados = []
@@ -6715,6 +7783,52 @@ def _dias_previsao_reajustes(valor, padrao=60):
     return max(1, min(dias, 3650))
 
 
+def _status_relatorio_a_pagar(request):
+    """
+    HU-18: situação do relatório "a pagar" (`status=vencidas|a_vencer`; o antigo
+    `apenas_vencidas=true` equivale a vencidas). Mesmo valor na tela e na exportação.
+    """
+    from .services import StatusParcela
+    status = (request.GET.get('status') or '').strip()
+    if request.GET.get('apenas_vencidas') == 'true':
+        status = 'vencidas'
+    try:
+        return StatusParcela(status)
+    except ValueError:
+        return StatusParcela.TODAS
+
+
+def _querystring_filtros(filtros):
+    """HU-18: querystring da exportação a partir dos filtros ativos da tela."""
+    from urllib.parse import urlencode
+    nomes = {'contrato_id': 'contrato', 'imobiliaria_id': 'imobiliaria'}
+    return urlencode({nomes.get(k, k): v for k, v in filtros.items() if v not in (None, '', False)})
+
+
+def _filtrar_posicao_por_status(relatorio, status):
+    """
+    HU-18: filtro de situação da posição de contratos, igual na tela e na
+    exportação; os totais são refeitos sobre as linhas que ficaram.
+    """
+    from .services import RelatorioService
+    if status:
+        relatorio['itens'] = [i for i in relatorio['itens'] if i.get('status') == status]
+        relatorio['totalizadores'] = RelatorioService.totalizar_posicao(relatorio['itens'])
+        relatorio['quantidade_itens'] = len(relatorio['itens'])
+    return relatorio
+
+
+def _filtrar_previsao_por_imobiliaria(relatorio, imobiliaria_id):
+    """HU-18: filtro de imobiliária da previsão de reajustes (tela e exportação)."""
+    from .services import RelatorioService
+    if imobiliaria_id:
+        relatorio['itens'] = [i for i in relatorio['itens']
+                              if str(i.get('imobiliaria_id')) == str(imobiliaria_id)]
+        relatorio['totalizadores'] = RelatorioService.totalizar_previsao(relatorio['itens'])
+        relatorio['quantidade_itens'] = len(relatorio['itens'])
+    return relatorio
+
+
 def _filtros_relatorio_escopo(user):
     """HU-18: listas dos filtros dos relatórios restritas ao escopo do usuário."""
     imobiliarias = _imobs_para_usuario(user)
@@ -6766,11 +7880,12 @@ class RelatorioPrestacoesAPagarView(LoginRequiredMixin, TemplateView):
         imobiliaria_id = self.request.GET.get('imobiliaria')
         data_inicio = self.request.GET.get('data_inicio')
         data_fim = self.request.GET.get('data_fim')
-        apenas_vencidas = self.request.GET.get('apenas_vencidas') == 'true'
 
         # Criar filtro
         filtro = FiltroRelatorio()
         filtro.imobiliaria_ids = _imob_ids_restritos(self.request.user)
+        # HU-18: situação (vencidas / a vencer) — antes lida e ignorada
+        filtro.status = _status_relatorio_a_pagar(self.request)
         if contrato_id:
             filtro.contrato_id = _int_ou_none(contrato_id)
         if imobiliaria_id:
@@ -6800,8 +7915,10 @@ class RelatorioPrestacoesAPagarView(LoginRequiredMixin, TemplateView):
             'imobiliaria_id': imobiliaria_id,
             'data_inicio': data_inicio,
             'data_fim': data_fim,
-            'apenas_vencidas': apenas_vencidas,
+            'status': '' if filtro.status.value == 'todas' else filtro.status.value,
         }
+        # HU-18: a exportação recebe exatamente os filtros da tela
+        context['filtros_qs'] = _querystring_filtros(context['filtros'])
 
         # Listas para os filtros (restritas ao escopo do usuário)
         imobiliarias, contratos = _filtros_relatorio_escopo(self.request.user)
@@ -6861,6 +7978,7 @@ class RelatorioPrestacoesPageasView(LoginRequiredMixin, TemplateView):
             'data_inicio': data_inicio,
             'data_fim': data_fim,
         }
+        context['filtros_qs'] = _querystring_filtros(context['filtros'])
 
         # Listas para os filtros (restritas ao escopo do usuário)
         imobiliarias, contratos = _filtros_relatorio_escopo(self.request.user)
@@ -6895,12 +8013,8 @@ class RelatorioPosicaoContratosView(LoginRequiredMixin, TemplateView):
         service = RelatorioService()
         relatorio = service.gerar_relatorio_posicao_contratos(filtro)
 
-        # Filtrar por status se necessário
-        if status:
-            relatorio['itens'] = [
-                item for item in relatorio['itens']
-                if item.get('status') == status
-            ]
+        # Filtrar por status se necessário (mesma regra da exportação)
+        _filtrar_posicao_por_status(relatorio, status)
 
         context['relatorio'] = relatorio
         # HU-18: tabela paginada
@@ -6937,12 +8051,8 @@ class RelatorioPrevisaoReajustesView(LoginRequiredMixin, TemplateView):
         relatorio = service.gerar_relatorio_previsao_reajustes(
             dias_antecedencia, imobiliaria_ids=_imob_ids_restritos(self.request.user))
 
-        # Filtrar por imobiliária se necessário
-        if imobiliaria_id:
-            relatorio['itens'] = [
-                item for item in relatorio['itens']
-                if str(item.get('imobiliaria_id')) == imobiliaria_id
-            ]
+        # Filtrar por imobiliária se necessário (mesma regra da exportação)
+        _filtrar_previsao_por_imobiliaria(relatorio, imobiliaria_id)
 
         context['relatorio'] = relatorio
         # HU-18: tabela paginada
@@ -7003,16 +8113,22 @@ def exportar_relatorio(request, tipo):
     # Gerar relatório
     service = RelatorioService()
 
+    # HU-18: os mesmos filtros da tela (situação do "a pagar", situação da
+    # posição e imobiliária da previsão), para a exportação bater com a tela.
     if tipo == 'prestacoes_a_pagar':
+        filtro.status = _status_relatorio_a_pagar(request)
         relatorio = service.gerar_relatorio_prestacoes_a_pagar(filtro)
     elif tipo == 'prestacoes_pagas':
         relatorio = service.gerar_relatorio_prestacoes_pagas(filtro)
     elif tipo == 'posicao_contratos':
-        relatorio = service.gerar_relatorio_posicao_contratos(filtro)
+        relatorio = _filtrar_posicao_por_status(
+            service.gerar_relatorio_posicao_contratos(filtro), request.GET.get('status'))
     elif tipo == 'previsao_reajustes':
         dias = _dias_previsao_reajustes(request.GET.get('dias'))
-        relatorio = service.gerar_relatorio_previsao_reajustes(
-            dias, imobiliaria_ids=_imob_ids_restritos(request.user))
+        relatorio = _filtrar_previsao_por_imobiliaria(
+            service.gerar_relatorio_previsao_reajustes(
+                dias, imobiliaria_ids=_imob_ids_restritos(request.user)),
+            imobiliaria_id)
     else:
         return HttpResponse('Tipo de relatório inválido', status=400)
 
@@ -8455,8 +9571,11 @@ def api_cnab_boletos_disponiveis(request):
 def api_cnab_retorno_listar(request):
     """API para listar retornos CNAB. GET /api/cnab/retornos/"""
     from .models import ArquivoRetorno
+    from .services.retorno_situacao import anotar_contadores
 
-    qs = ArquivoRetorno.objects.select_related('conta_bancaria').order_by('-data_upload')
+    qs = anotar_contadores(ArquivoRetorno.objects.select_related('conta_bancaria').filter(
+        conta_bancaria__imobiliaria__in=_imobs_para_usuario(request.user),
+    )).order_by('-data_upload')
 
     if request.GET.get('conta_bancaria_id'):
         qs = qs.filter(conta_bancaria_id=request.GET['conta_bancaria_id'])
@@ -8475,6 +9594,9 @@ def api_cnab_retorno_listar(request):
         'id': a.id, 'nome_arquivo': a.nome_arquivo, 'layout': a.layout, 'status': a.status,
         'data_upload': a.data_upload.isoformat() if a.data_upload else None,
         'total_registros': a.total_registros, 'registros_processados': a.registros_processados,
+        'registros_erro': a.registros_erro,
+        'pagamentos_recebidos': a.n_pagamentos, 'recusados': a.n_recusados,
+        'divergencias': a.n_divergencias,
         'valor_total_pago': float(a.valor_total_pago),
     } for a in arquivos]
 
@@ -8485,12 +9607,16 @@ def api_cnab_retorno_listar(request):
 def api_cnab_retorno_detalhe(request, retorno_id):
     """API para detalhes de retorno. GET /api/cnab/retornos/{id}/"""
     from .models import ArquivoRetorno
+    from .services.retorno_situacao import contar_situacoes, situacao_item
 
     arq = get_object_or_404(ArquivoRetorno.objects.select_related('conta_bancaria').prefetch_related('itens'), pk=retorno_id)
 
     itens = [{'id': i.id, 'nosso_numero': i.nosso_numero, 'codigo_ocorrencia': i.codigo_ocorrencia,
-              'tipo_ocorrencia': i.tipo_ocorrencia, 'valor_pago': float(i.valor_pago) if i.valor_pago else None,
+              'tipo_ocorrencia': i.tipo_ocorrencia, 'situacao': situacao_item(i),
+              'motivo_ocorrencia': i.motivo_ocorrencia,
+              'valor_pago': float(i.valor_pago) if i.valor_pago else None,
               'data_credito': i.data_credito.strftime('%Y-%m-%d') if i.data_credito else None, 'processado': i.processado} for i in arq.itens.all()]
+    contagem = contar_situacoes(arq.itens.all())
 
     return JsonResponse({
         'sucesso': True,
@@ -8498,6 +9624,8 @@ def api_cnab_retorno_detalhe(request, retorno_id):
             'id': arq.id, 'nome_arquivo': arq.nome_arquivo, 'layout': arq.layout, 'status': arq.status,
             'total_registros': arq.total_registros, 'registros_processados': arq.registros_processados,
             'registros_erro': arq.registros_erro, 'valor_total_pago': float(arq.valor_total_pago),
+            'pagamentos_recebidos': contagem['PAGAMENTO_RECEBIDO'], 'recusados': contagem['RECUSADO'],
+            'divergencias': contagem['AGUARDANDO_ESCOLHA'],
         },
         'itens': itens
     })
@@ -9009,11 +10137,19 @@ def upload_ofx(request):
     return JsonResponse(_ofx_resultado_json(resultado, request.user, imobiliaria))
 
 
-def _ofx_parcela_json(parcela):
-    """Dados de uma parcela para a tela de conciliação OFX (escolha manual)."""
+def _ofx_parcela_json(parcela, data_credito=None, valor_credito=None):
+    """
+    Dados de uma parcela para a tela de conciliação OFX (escolha manual).
+
+    Com a data e o valor do crédito, inclui as diferenças usadas na comparação
+    lado a lado dos candidatos (HU-10):
+      - dif_dias: dias corridos do vencimento até o crédito (positivo = crédito
+        depois do vencimento; negativo = antes);
+      - dif_valor: valor do crédito menos o valor atual da parcela.
+    """
     contrato = parcela.contrato
     comprador = getattr(contrato, 'comprador', None)
-    return {
+    dados = {
         'id': parcela.pk,
         'numero_parcela': parcela.numero_parcela,
         'total_parcelas': contrato.numero_parcelas,
@@ -9023,7 +10159,51 @@ def _ofx_parcela_json(parcela):
         'comprador': getattr(comprador, 'nome', '') or '',
         'vencimento': parcela.data_vencimento.isoformat() if parcela.data_vencimento else None,
         'valor': str(parcela.valor_atual),
+        'dif_dias': None,
+        'dif_valor': None,
     }
+    if data_credito and parcela.data_vencimento:
+        dados['dif_dias'] = (data_credito - parcela.data_vencimento).days
+    if valor_credito is not None:
+        dados['dif_valor'] = str(Decimal(valor_credito) - parcela.valor_atual)
+    return dados
+
+
+# HU-10: grupos do resultado da importação, na ordem em que aparecem na tela.
+OFX_GRUPOS = (
+    ('IDENTIFICADO', 'Identificado'),
+    ('CONFERENCIA', 'Conferência necessária'),
+    ('DIVERGENTE', 'Divergente'),
+    ('SEM_CORRESPONDENCIA', 'Sem correspondência'),
+    ('JA_REGISTRADO', 'Já registrado'),
+    ('DEBITO', 'Débitos ignorados'),
+)
+
+
+def _ofx_grupo(rec):
+    """
+    Grupo do resultado (HU-10), derivado da situação devolvida pelo serviço:
+      - Identificado: baixa automática (critérios 1 e 2), feita ou simulada;
+      - Conferência necessária: mais de uma parcela candidata (AMBIGUA) ou
+        falha ao baixar a parcela identificada (ERRO);
+      - Divergente: uma parcela encontrada, mas valor, vencimento ou histórico
+        não batem o suficiente para baixar sozinho (SUGERIDA);
+      - Sem correspondência: crédito sem parcela compatível;
+      - Já registrado: FITID já importado ou nosso número de parcela já paga;
+      - Débitos ignorados: lançamentos de saída do extrato.
+    """
+    if rec.reconciliada:
+        return 'IDENTIFICADO'
+    situacao = rec.confianca
+    if situacao in ('AMBIGUA', 'ERRO'):
+        return 'CONFERENCIA'
+    if situacao == 'SUGERIDA':
+        return 'DIVERGENTE'
+    if situacao in ('DUPLICADA', 'JA_PAGA'):
+        return 'JA_REGISTRADO'
+    if rec.transacao.valor <= 0:
+        return 'DEBITO'
+    return 'SEM_CORRESPONDENCIA'
 
 
 def _ofx_resultado_json(resultado, usuario, imobiliaria):
@@ -9032,8 +10212,11 @@ def _ofx_resultado_json(resultado, usuario, imobiliaria):
 
     dry_run = bool(resultado.get('dry_run'))
     resultados_json = []
+    grupos = {chave: 0 for chave, _ in OFX_GRUPOS}
     for rec in resultado.get('resultados', []):
         tx = rec.transacao
+        grupo = _ofx_grupo(rec)
+        grupos[grupo] += 1
         item = {
             'fitid': tx.fitid,
             'data': str(tx.data) if tx.data else None,
@@ -9045,11 +10228,12 @@ def _ofx_resultado_json(resultado, usuario, imobiliaria):
             'criterio': rec.criterio,
             'motivo': rec.motivo,
             'candidatos': rec.candidatos,
-            'candidatas': [_ofx_parcela_json(p) for p in rec.parcelas_candidatas],
+            'candidatas': [_ofx_parcela_json(p, tx.data, tx.valor) for p in rec.parcelas_candidatas],
             'token_escolha': None,
+            'grupo': grupo,
         }
         if rec.parcela:
-            item['parcela'] = _ofx_parcela_json(rec.parcela)
+            item['parcela'] = _ofx_parcela_json(rec.parcela, tx.data, tx.valor)
         # Escolha manual (D05): só créditos não baixados, com FITID, fora da simulação
         if (not dry_run and not rec.reconciliada and tx.valor > 0 and tx.fitid
                 and rec.confianca in SITUACOES_ESCOLHA_MANUAL):
@@ -9069,6 +10253,8 @@ def _ofx_resultado_json(resultado, usuario, imobiliaria):
         'duplicadas': resultado.get('duplicadas', 0),
         'ja_pagas': resultado.get('ja_pagas', 0),
         'parcelas_quitadas': [p.pk for p in resultado.get('parcelas_quitadas', [])],
+        'grupos': grupos,
+        'grupos_rotulos': dict(OFX_GRUPOS),
         'resultados': resultados_json,
         'parser': resultado.get('parser', 'python'),
     }
@@ -9103,9 +10289,24 @@ def ofx_buscar_parcelas(request):
           .order_by('data_vencimento', 'contrato__numero_contrato', 'numero_parcela'))
     limite = 30
     parcelas = list(qs[:limite + 1])
+
+    # Com o token da escolha, as parcelas pesquisadas trazem as diferenças de
+    # dias e de valor em relação ao crédito, como as candidatas (HU-10).
+    data_credito = valor_credito = None
+    token = request.GET.get('token')
+    if token:
+        from financeiro.services.ofx_service import ConciliacaoManualErro, ler_escolha
+        try:
+            dados = ler_escolha(token)
+        except ConciliacaoManualErro:
+            dados = {}
+        if dados.get('u') == request.user.pk and dados.get('i') == imobiliaria.pk:
+            from datetime import date as _date
+            data_credito = _date.fromisoformat(dados['d']) if dados.get('d') else None
+            valor_credito = dados.get('v')
     return JsonResponse({
         'sucesso': True,
-        'parcelas': [_ofx_parcela_json(p) for p in parcelas[:limite]],
+        'parcelas': [_ofx_parcela_json(p, data_credito, valor_credito) for p in parcelas[:limite]],
         'mais_resultados': len(parcelas) > limite,
     })
 
@@ -9162,7 +10363,7 @@ def ofx_conciliar_manual(request):
         'sucesso': True,
         'mensagem': (f'Parcela {parcela.numero_parcela} do contrato '
                      f'{parcela.contrato.numero_contrato} baixada com o crédito do extrato.'),
-        'parcela': _ofx_parcela_json(parcela),
+        'parcela': _ofx_parcela_json(parcela, parcela.data_pagamento, dados.get('v')),
     })
 
 
@@ -9407,6 +10608,117 @@ def enviar_boleto_sms(request, hid):
 # SEÇÃO 18 — SIMULADOR DE ANTECIPAÇÃO / RENEGOCIAÇÃO
 # =============================================================================
 
+def _ler_desconto_antecipacao(valor):
+    """
+    HU-09 CT-04: lê o percentual de desconto da antecipação.
+
+    Retorna (Decimal, None) quando válido ou (None, mensagem) quando o valor
+    não é número ou está fora de 0 a 100%. Nada é truncado: o operador vê o
+    erro e corrige antes de qualquer prévia ou gravação.
+    """
+    from decimal import InvalidOperation
+    texto = (valor or '').replace('%', '').strip().replace(',', '.') or '0'
+    try:
+        desconto = Decimal(texto)
+    except (InvalidOperation, ValueError):
+        desconto = None
+    if desconto is None or not desconto.is_finite():
+        return None, 'Informe o desconto como número, de 0 a 100%.'
+    if desconto < 0 or desconto > 100:
+        return None, (
+            f'O desconto deve ficar entre 0% e 100% (informado: {texto.replace(".", ",")}%). '
+            'Nada foi calculado nem gravado.'
+        )
+    return desconto.quantize(Decimal('0.01')), None
+
+
+def _previa_antecipacao(contrato, parcelas_disponiveis, ids_selecionados, desconto_perc):
+    """
+    HU-09: cálculo único da antecipação. A prévia da tela, a prévia em JSON
+    (tabela da esquerda) e a gravação usam este mesmo resultado, então o
+    valor do botão "Registrar pagamento de R$ X" é o valor gravado.
+    Nada é persistido aqui.
+    """
+    ids_validos = set()
+    for x in ids_selecionados:
+        try:
+            ids_validos.add(int(x))
+        except (TypeError, ValueError):
+            pass
+    parcelas_sel = list(
+        parcelas_disponiveis.filter(id__in=ids_validos).order_by('numero_parcela')
+    )
+    # Ids enviados que não estão mais disponíveis (pagos entre a prévia e a
+    # confirmação, de outro contrato ou de outro tipo).
+    indisponiveis = len(set(map(str, ids_selecionados))) - len(parcelas_sel)
+
+    itens = []
+    total_original = Decimal('0')
+    total_antecipado = Decimal('0')
+    for p in parcelas_sel:
+        valor_original = p.valor_atual
+        desconto_valor = (valor_original * desconto_perc / 100).quantize(Decimal('0.01'))
+        valor_antecipado = valor_original - desconto_valor
+        itens.append({
+            'parcela': p,
+            'valor_original': valor_original,
+            'desconto_valor': desconto_valor,
+            'valor_antecipado': valor_antecipado,
+        })
+        total_original += valor_original
+        total_antecipado += valor_antecipado
+
+    # Saldo restante: parcelas do contrato (todos os tipos) que continuam em
+    # aberto depois do pagamento, pelo valor atual (sem desconto).
+    restantes = contrato.parcelas.filter(pago=False).exclude(id__in=[p.id for p in parcelas_sel])
+    agg = restantes.aggregate(qtd=Count('id'), total=Sum('valor_atual'))
+    agora = timezone.localtime()
+
+    return {
+        'itens': itens,
+        'total_original': total_original,
+        'total_antecipado': total_antecipado,
+        'economia': total_original - total_antecipado,
+        'desconto_perc': desconto_perc,
+        'qtd': len(itens),
+        'indisponiveis': indisponiveis,
+        'saldo_restante_qtd': agg['qtd'] or 0,
+        'saldo_restante_valor': agg['total'] or Decimal('0'),
+        'calculado_em': agora,
+        # O pagamento é registrado com a data de hoje: a simulação vale para hoje.
+        'data_simulacao': agora.date(),
+    }
+
+
+def _previa_antecipacao_json(preview):
+    from core.templatetags.format_filters import moeda
+
+    return {
+        'sucesso': True,
+        'desconto_perc': str(preview['desconto_perc']),
+        'qtd': preview['qtd'],
+        'itens': [
+            {
+                'id': i['parcela'].id,
+                'numero_parcela': i['parcela'].numero_parcela,
+                'valor_original': str(i['valor_original']),
+                'desconto_valor': str(i['desconto_valor']),
+                'valor_antecipado': str(i['valor_antecipado']),
+                'valor_original_fmt': moeda(i['valor_original']),
+                'desconto_valor_fmt': moeda(i['desconto_valor']),
+                'valor_antecipado_fmt': moeda(i['valor_antecipado']),
+            }
+            for i in preview['itens']
+        ],
+        'total_original': str(preview['total_original']),
+        'total_antecipado': str(preview['total_antecipado']),
+        'economia': str(preview['economia']),
+        'total_original_fmt': moeda(preview['total_original']),
+        'total_antecipado_fmt': moeda(preview['total_antecipado']),
+        'economia_fmt': moeda(preview['economia']),
+    }
+
+
 @login_required
 def simulador_antecipacao(request, contrato_id):
     """
@@ -9415,11 +10727,13 @@ def simulador_antecipacao(request, contrato_id):
     R-03: Aplicar antecipação — cria HistoricoPagamento com antecipado=True.
 
     GET  → formulário: lista parcelas NORMAL não pagas + campo % desconto
-    POST action=preview → tabela preview sem persistir
-    POST action=aplicar → quita as parcelas selecionadas com desconto
+    POST action=preview → prévia sem persistir ("Calcular antecipação");
+         com formato=json devolve a mesma prévia em JSON (tabela da esquerda)
+    POST action=aplicar → quita as parcelas selecionadas com desconto, só se
+         o total e a quantidade conferem com a prévia mostrada (HU-09)
     """
-    from django.db import transaction
     from contratos.models import Contrato
+    from core.templatetags.format_filters import moeda
     from .models import HistoricoPagamento
 
     contrato = get_object_or_404(Contrato, pk=contrato_id)
@@ -9436,89 +10750,77 @@ def simulador_antecipacao(request, contrato_id):
     preview = None
     parcelas_selecionadas_ids = []
     desconto_perc = Decimal('0')
+    desconto_informado = None
+    erro_desconto = None
+    aviso_divergencia = None
 
     if request.method == 'POST':
         action = request.POST.get('action', 'preview')
+        formato_json = request.POST.get('formato') == 'json'
         parcelas_selecionadas_ids = request.POST.getlist('parcelas')
-        desconto_str = request.POST.get('desconto', '0').replace(',', '.')
-        try:
-            desconto_perc = Decimal(desconto_str)
-        except Exception:
-            desconto_perc = Decimal('0')
-        desconto_perc = max(Decimal('0'), min(Decimal('100'), desconto_perc))
+        desconto_informado = request.POST.get('desconto', '0')
+        desconto_lido, erro_desconto = _ler_desconto_antecipacao(desconto_informado)
 
-        parcelas_sel = list(
-            parcelas_disponiveis.filter(id__in=parcelas_selecionadas_ids).order_by('numero_parcela')
-        )
+        if erro_desconto:
+            if formato_json:
+                return JsonResponse({'sucesso': False, 'erro': erro_desconto}, status=400)
+        else:
+            desconto_perc = desconto_lido
+            preview = _previa_antecipacao(
+                contrato, parcelas_disponiveis, parcelas_selecionadas_ids, desconto_perc)
 
-        preview_itens = []
-        total_original = Decimal('0')
-        total_antecipado = Decimal('0')
+            if formato_json:
+                return JsonResponse(_previa_antecipacao_json(preview))
 
-        for p in parcelas_sel:
-            valor_original = p.valor_atual
-            desconto_valor = (valor_original * desconto_perc / 100).quantize(Decimal('0.01'))
-            valor_antecipado = valor_original - desconto_valor
-            preview_itens.append({
-                'parcela': p,
-                'valor_original': valor_original,
-                'desconto_valor': desconto_valor,
-                'valor_antecipado': valor_antecipado,
-            })
-            total_original += valor_original
-            total_antecipado += valor_antecipado
+            if action == 'aplicar' and preview['itens']:
+                aviso_divergencia = _divergencia_previa_antecipacao(request.POST, preview)
 
-        preview = {
-            'itens': preview_itens,
-            'total_original': total_original,
-            'total_antecipado': total_antecipado,
-            'economia': total_original - total_antecipado,
-            'desconto_perc': desconto_perc,
-            'qtd': len(preview_itens),
-        }
+            if action == 'aplicar' and preview['itens'] and not aviso_divergencia:
+                itens = preview['itens']
+                data_pagamento = timezone.now().date()
+                obs = f'Antecipação com {desconto_perc}% de desconto'
+                with transaction.atomic():
+                    historicos = []
+                    for item in itens:
+                        p = item['parcela']
+                        p.pago = True
+                        p.data_pagamento = data_pagamento
+                        p.valor_pago = item['valor_antecipado']
+                        p.valor_desconto = item['desconto_valor']
+                        if p.tem_boleto:
+                            p.status_boleto = StatusBoleto.PAGO
+                            p.data_pagamento_boleto = timezone.now()
+                            p.valor_pago_boleto = item['valor_antecipado']
+                        historicos.append(HistoricoPagamento(
+                            parcela=p,
+                            data_pagamento=data_pagamento,
+                            valor_pago=item['valor_antecipado'],
+                            valor_parcela=item['valor_original'],
+                            valor_desconto=item['desconto_valor'],
+                            forma_pagamento='DINHEIRO',
+                            antecipado=True,
+                            observacoes=obs,
+                            origem_pagamento='ANTECIPACAO',
+                        ))
 
-        if action == 'aplicar' and preview_itens:
-            data_pagamento = timezone.now().date()
-            obs = f'Antecipação com {desconto_perc}% de desconto'
-            with transaction.atomic():
-                historicos = []
-                for item in preview_itens:
-                    p = item['parcela']
-                    p.pago = True
-                    p.data_pagamento = data_pagamento
-                    p.valor_pago = item['valor_antecipado']
-                    p.valor_desconto = item['desconto_valor']
-                    if p.tem_boleto:
-                        p.status_boleto = StatusBoleto.PAGO
-                        p.data_pagamento_boleto = timezone.now()
-                        p.valor_pago_boleto = item['valor_antecipado']
-                    historicos.append(HistoricoPagamento(
-                        parcela=p,
-                        data_pagamento=data_pagamento,
-                        valor_pago=item['valor_antecipado'],
-                        valor_parcela=item['valor_original'],
-                        valor_desconto=item['desconto_valor'],
-                        forma_pagamento='DINHEIRO',
-                        antecipado=True,
-                        observacoes=obs,
-                        origem_pagamento='ANTECIPACAO',
-                    ))
+                    Parcela.objects.bulk_update(
+                        [item['parcela'] for item in itens],
+                        ['pago', 'data_pagamento', 'valor_pago', 'valor_desconto',
+                         'status_boleto', 'data_pagamento_boleto', 'valor_pago_boleto'],
+                    )
+                    HistoricoPagamento.objects.bulk_create(historicos)
+                    # HU-09: antecipação que zera o saldo quita o contrato
+                    contrato.sincronizar_quitacao()
 
-                Parcela.objects.bulk_update(
-                    [item['parcela'] for item in preview_itens],
-                    ['pago', 'data_pagamento', 'valor_pago', 'valor_desconto',
-                     'status_boleto', 'data_pagamento_boleto', 'valor_pago_boleto'],
+                messages.success(
+                    request,
+                    f'Pagamento de {moeda(preview["total_antecipado"])} registrado: '
+                    f'{len(itens)} parcela(s) antecipada(s), economia de '
+                    f'{moeda(preview["economia"])}. '
+                    f'Continuam em aberto {preview["saldo_restante_qtd"]} parcela(s), '
+                    f'somando {moeda(preview["saldo_restante_valor"])}.'
                 )
-                HistoricoPagamento.objects.bulk_create(historicos)
-                # HU-09: antecipação que zera o saldo quita o contrato
-                contrato.sincronizar_quitacao()
-
-            messages.success(
-                request,
-                f'{len(preview_itens)} parcela(s) antecipada(s) com sucesso. '
-                f'Economia total: R$ {(total_original - total_antecipado):,.2f}.'
-            )
-            return redirect('contratos:detalhe', hid=_encode_id(contrato_id))
+                return redirect('contratos:detalhe', hid=_encode_id(contrato_id))
 
     return render(request, 'financeiro/simulador_antecipacao.html', {
         'contrato': contrato,
@@ -9526,7 +10828,39 @@ def simulador_antecipacao(request, contrato_id):
         'preview': preview,
         'parcelas_selecionadas_ids': [str(x) for x in parcelas_selecionadas_ids],
         'desconto_perc': desconto_perc,
+        'desconto_informado': desconto_informado if erro_desconto else None,
+        'erro_desconto': erro_desconto,
+        'aviso_divergencia': aviso_divergencia,
     })
+
+
+def _divergencia_previa_antecipacao(post, preview):
+    """
+    HU-09: a gravação só acontece se o que será gravado é o que a prévia
+    mostrou (mesmo total, mesma quantidade, simulação do mesmo dia).
+    Retorna a mensagem de divergência ou None.
+    """
+    from decimal import InvalidOperation
+    from core.templatetags.format_filters import moeda
+
+    try:
+        total_previsto = Decimal(post.get('total_previsto', ''))
+        qtd_prevista = int(post.get('qtd_prevista', ''))
+    except (InvalidOperation, TypeError, ValueError):
+        return ('Calcule a antecipação antes de registrar o pagamento. '
+                'Nada foi gravado.')
+
+    if post.get('data_simulacao') != preview['data_simulacao'].isoformat():
+        return ('A simulação era de outro dia e o pagamento é registrado com a data de hoje. '
+                'Confira a nova prévia abaixo antes de registrar. Nada foi gravado.')
+    if preview['indisponiveis'] or qtd_prevista != preview['qtd']:
+        return ('Alguma parcela selecionada já foi paga ou não está mais disponível. '
+                'Confira a nova prévia abaixo antes de registrar. Nada foi gravado.')
+    if total_previsto != preview['total_antecipado']:
+        return (f'Os valores mudaram desde a simulação: era {moeda(total_previsto)}, '
+                f'agora é {moeda(preview["total_antecipado"])}. '
+                'Confira a nova prévia abaixo antes de registrar. Nada foi gravado.')
+    return None
 
 
 @login_required
@@ -9584,107 +10918,225 @@ def download_recibo_antecipacao(request, contrato_id):
 # R-04: Renegociação de Parcelas em Atraso
 # =============================================================================
 
+_STATUS_BOLETO_ATIVO = (
+    StatusBoleto.GERADO, StatusBoleto.REGISTRADO, StatusBoleto.VENCIDO, StatusBoleto.PROTESTADO,
+)
+
+
+def _linhas_renegociacao(parcelas, post, hoje):
+    """
+    HU-17: monta, para cada parcela em atraso, a linha da tela e o efeito da
+    renegociação, a partir do que foi preenchido (vazio no GET).
+
+    É a mesma conta usada na prévia e na gravação: encargos dispensados são os
+    juros e a multa calculados para hoje (`Parcela.composicao_pagamento`), não
+    os campos gravados na parcela, que podem estar desatualizados.
+
+    Retorna (linhas, erros). Cada linha tem `alterada=True` quando a parcela
+    está selecionada e tem nova data e/ou novo valor válidos.
+    """
+    from datetime import datetime
+    selecionadas = set(post.getlist('parcela_ids')) if post is not None else set()
+    linhas, erros = [], []
+    for p in parcelas:
+        pk = str(p.pk)
+        comp = p.composicao_pagamento(hoje)
+        boleto_ativo = p.tem_boleto and p.status_boleto in _STATUS_BOLETO_ATIVO
+        linha = {
+            'parcela': p,
+            'selecionada': pk in selecionadas,
+            'nova_data_str': (post.get(f'nova_data_{pk}', '') if post is not None else '').strip(),
+            'novo_valor_str': (post.get(f'novo_valor_{pk}', '') if post is not None else '').strip(),
+            'juros': comp['juros'],
+            'multa': comp['multa'],
+            'dispensado': comp['juros'] + comp['multa'],
+            'total_antes': comp['total_devido'],
+            'valor_antes': comp['valor_atual'],
+            'venc_antes': p.data_vencimento,
+            'boleto_ativo': boleto_ativo,
+            'erro': '',
+            'alterada': False,
+        }
+        linhas.append(linha)
+        if not linha['selecionada']:
+            continue
+
+        nova_data, novo_valor = None, None
+        if linha['nova_data_str']:
+            try:
+                nova_data = datetime.strptime(linha['nova_data_str'], '%Y-%m-%d').date()
+            except ValueError:
+                linha['erro'] = 'Data inválida.'
+            else:
+                if nova_data <= hoje:
+                    # Bug 41: a regra é data posterior a hoje (o formulário
+                    # agora usa o mesmo limite: amanhã).
+                    linha['erro'] = (f'A nova data deve ser posterior a hoje '
+                                     f'({hoje.strftime("%d/%m/%Y")}).')
+        if not linha['erro'] and linha['novo_valor_str']:
+            try:
+                novo_valor = _parse_decimal_br(linha['novo_valor_str']).quantize(Decimal('0.01'))
+            except ValueError:
+                linha['erro'] = 'Valor inválido.'
+            else:
+                if novo_valor <= 0:
+                    linha['erro'] = 'O novo valor deve ser maior que zero.'
+        if linha['erro']:
+            erros.append(f'Parcela {p.numero_parcela}: {linha["erro"]}')
+            continue
+        if nova_data is None and novo_valor is None:
+            continue
+
+        valor_depois = novo_valor if novo_valor is not None else comp['valor_atual']
+        linha.update({
+            'alterada': True,
+            'nova_data': nova_data,
+            'novo_valor': novo_valor,
+            'venc_depois': nova_data or p.data_vencimento,
+            'valor_depois': valor_depois,
+            # Depois da renegociação juros e multa ficam zerados na parcela
+            'total_depois': valor_depois - comp['desconto'],
+            'mantem_vencimento': nova_data is None,
+        })
+    return linhas, erros
+
+
+def _resumo_renegociacao(contrato, linhas):
+    """HU-17: comparação antes × depois para a prévia."""
+    alteradas = [ln for ln in linhas if ln['alterada']]
+    total_antes = sum((ln['total_antes'] for ln in alteradas), Decimal('0.00'))
+    total_depois = sum((ln['total_depois'] for ln in alteradas), Decimal('0.00'))
+    dispensado = sum((ln['dispensado'] for ln in alteradas), Decimal('0.00'))
+    em_atraso_antes = len(linhas)
+    em_atraso_depois = em_atraso_antes - sum(1 for ln in alteradas if not ln['mantem_vencimento'])
+    return {
+        'alteradas': alteradas,
+        'qtd': len(alteradas),
+        'juros': sum((ln['juros'] for ln in alteradas), Decimal('0.00')),
+        'multa': sum((ln['multa'] for ln in alteradas), Decimal('0.00')),
+        'dispensado': dispensado,
+        # Assinatura da prévia: total dispensado e total depois, para detectar
+        # mudança entre a prévia e a confirmação
+        'assinatura': f'{dispensado:.2f}|{total_depois:.2f}',
+        'total_antes': total_antes,
+        'total_depois': total_depois,
+        'diferenca_total': total_depois - total_antes,
+        'parcelas_contrato': contrato.parcelas.count(),
+        'em_atraso_antes': em_atraso_antes,
+        'em_atraso_depois': em_atraso_depois,
+        'boletos_afetados': [ln for ln in alteradas if ln['boleto_ativo']],
+        'mantem_vencimento': [ln for ln in alteradas if ln['mantem_vencimento']],
+    }
+
+
 @login_required
 def renegociar_parcelas(request, contrato_id):
     """
-    R-04: Tela de renegociação — permite alterar data de vencimento e/ou valor
-    de parcelas em atraso (não pagas e vencidas). Zera juros/multa acumulados
-    ao confirmar a renegociação.
+    R-04 / HU-17: renegociação de parcelas em atraso (não pagas e vencidas):
+    nova data de vencimento e/ou novo valor, com juros e multa zerados.
 
-    GET  → exibe lista de parcelas elegíveis com campos editáveis
-    POST → aplica as alterações às parcelas selecionadas
+    GET                       → formulário com as parcelas elegíveis
+    POST acao=previa (padrão) → valida e mostra a prévia (antes × depois,
+                                encargos dispensados, boletos afetados);
+                                nada é gravado
+    POST acao=editar          → volta ao formulário com o que foi preenchido
+    POST acao=confirmar       → recalcula e grava
+
+    Com erro, nada é gravado e o formulário volta com o que foi preenchido.
     """
-    from contratos.models import Contrato
-    from datetime import date
+    from core.templatetags.format_filters import moeda
 
-    contrato = get_object_or_404(Contrato, pk=contrato_id)
-    hoje = date.today()
+    contrato = get_object_or_404(_contratos_do_usuario(request.user), pk=contrato_id)
+    hoje = timezone.localdate()
 
     # Parcelas elegíveis: não pagas e vencidas
-    parcelas_em_atraso = Parcela.objects.filter(
+    parcelas_em_atraso = list(Parcela.objects.filter(
         contrato=contrato,
         pago=False,
         data_vencimento__lt=hoje,
-    ).order_by('numero_parcela')
+    ).select_related('contrato').order_by('numero_parcela'))
 
-    if request.method == 'POST':
-        parcelas_ids = request.POST.getlist('parcela_ids')
-        if not parcelas_ids:
-            messages.warning(request, 'Selecione ao menos uma parcela para renegociar.')
-            return redirect('financeiro:renegociar_parcelas', contrato_id=contrato_id)
-
-        alteradas = 0
-        erros = []
-
-        with transaction.atomic():
-            for pk in parcelas_ids:
-                try:
-                    parcela = Parcela.objects.select_for_update().get(
-                        pk=pk, contrato=contrato, pago=False
-                    )
-                except Parcela.DoesNotExist:
-                    continue
-
-                nova_data_str = request.POST.get(f'nova_data_{pk}', '').strip()
-                novo_valor_str = request.POST.get(f'novo_valor_{pk}', '').strip()
-
-                mudou = False
-
-                if nova_data_str:
-                    try:
-                        from datetime import datetime
-                        nova_data = datetime.strptime(nova_data_str, '%Y-%m-%d').date()
-                        if nova_data <= hoje:
-                            erros.append(
-                                f'Parcela {parcela.numero_parcela}: nova data deve ser futura.'
-                            )
-                            continue
-                        parcela.data_vencimento = nova_data
-                        mudou = True
-                    except ValueError:
-                        erros.append(f'Parcela {parcela.numero_parcela}: data inválida.')
-                        continue
-
-                if novo_valor_str:
-                    try:
-                        novo_valor = Decimal(novo_valor_str.replace(',', '.'))
-                        if novo_valor <= 0:
-                            erros.append(
-                                f'Parcela {parcela.numero_parcela}: valor deve ser positivo.'
-                            )
-                            continue
-                        parcela.valor_atual = novo_valor
-                        mudou = True
-                    except Exception:
-                        erros.append(f'Parcela {parcela.numero_parcela}: valor inválido.')
-                        continue
-
-                if mudou:
-                    # Zera juros/multa acumulados — novo prazo começa limpo
-                    parcela.valor_juros = Decimal('0.00')
-                    parcela.valor_multa = Decimal('0.00')
-                    parcela.save(update_fields=[
-                        'data_vencimento', 'valor_atual', 'valor_juros', 'valor_multa'
-                    ])
-                    alteradas += 1
-
-        for erro in erros:
-            messages.warning(request, erro)
-
-        if alteradas:
-            messages.success(
-                request,
-                f'{alteradas} parcela(s) renegociada(s) com sucesso. '
-                f'Juros e multa foram zerados.'
-            )
-        return redirect('contratos:detalhe', hid=_encode_id(contrato_id))
-
-    # GET — renderiza formulário
-    return render(request, 'financeiro/renegociar_parcelas.html', {
+    contexto = {
         'contrato': contrato,
         'parcelas': parcelas_em_atraso,
         'hoje': hoje,
-    })
+        'amanha': hoje + timedelta(days=1),
+    }
+
+    if request.method != 'POST':
+        linhas, _ = _linhas_renegociacao(parcelas_em_atraso, None, hoje)
+        contexto['linhas'] = linhas
+        return render(request, 'financeiro/renegociar_parcelas.html', contexto)
+
+    acao = request.POST.get('acao', 'previa')
+    linhas, erros = _linhas_renegociacao(parcelas_em_atraso, request.POST, hoje)
+    contexto['linhas'] = linhas
+    resumo = _resumo_renegociacao(contrato, linhas)
+
+    if acao == 'editar':
+        return render(request, 'financeiro/renegociar_parcelas.html', contexto)
+
+    if not any(ln['selecionada'] for ln in linhas):
+        erros.append('Selecione ao menos uma parcela para renegociar.')
+    elif not erros and not resumo['qtd']:
+        erros.append('Informe nova data ou novo valor para ao menos uma parcela selecionada.')
+    if erros:
+        # Nada é gravado; o formulário volta com o que foi preenchido (bug 41)
+        contexto['erros'] = erros
+        return render(request, 'financeiro/renegociar_parcelas.html', contexto)
+
+    contexto['resumo'] = resumo
+    if acao != 'confirmar':
+        contexto['previa'] = True
+        return render(request, 'financeiro/renegociar_parcelas.html', contexto)
+
+    # Confirmar só grava o que o operador viu na prévia: sem prévia, ou se os
+    # valores mudaram desde ela, mostra a prévia (de novo) em vez de gravar.
+    previsto = request.POST.get('assinatura_previa', '').strip()
+    if previsto != resumo['assinatura']:
+        contexto['previa'] = True
+        contexto['previa_mudou'] = bool(previsto)
+        return render(request, 'financeiro/renegociar_parcelas.html', contexto)
+
+    with transaction.atomic():
+        alteradas = 0
+        for linha in resumo['alteradas']:
+            parcela = Parcela.objects.select_for_update().filter(
+                pk=linha['parcela'].pk, contrato=contrato, pago=False
+            ).first()
+            if parcela is None:
+                continue
+            if linha['nova_data']:
+                parcela.data_vencimento = linha['nova_data']
+            if linha['novo_valor'] is not None:
+                parcela.valor_atual = linha['novo_valor']
+            # Zera juros/multa acumulados — novo prazo começa limpo
+            parcela.valor_juros = Decimal('0.00')
+            parcela.valor_multa = Decimal('0.00')
+            parcela.save(update_fields=[
+                'data_vencimento', 'valor_atual', 'valor_juros', 'valor_multa'
+            ])
+            alteradas += 1
+
+    messages.success(
+        request,
+        f'{alteradas} parcela(s) renegociada(s). '
+        f'{moeda(resumo["dispensado"])} em juros e multa dispensados.'
+    )
+    if resumo['mantem_vencimento']:
+        nums = ', '.join(str(ln['parcela'].numero_parcela) for ln in resumo['mantem_vencimento'])
+        messages.warning(
+            request,
+            f'Parcela(s) {nums} mantiveram o vencimento antigo: juros e multa voltam a ser '
+            f'calculados a partir dele.'
+        )
+    if resumo['boletos_afetados']:
+        messages.warning(
+            request,
+            f'{len(resumo["boletos_afetados"])} boleto(s) já emitido(s) continuam com o valor e o '
+            f'vencimento anteriores.'
+        )
+    return redirect('contratos:detalhe', hid=_encode_id(contrato_id))
 
 
 # =============================================================================
@@ -9895,10 +11347,19 @@ def boleto_publico(request, token):
         return _HR('Muitos acessos. Tente novamente em até 1 hora.', status=429)
     _cache.set(_rl_key, _count + 1, timeout=3700)
 
-    parcela = get_object_or_404(
-        Parcela.objects.select_related('contrato', 'contrato__comprador', 'contrato__imobiliaria'),
-        token_publico=token
+    parcela = (
+        Parcela.objects
+        .select_related('contrato', 'contrato__comprador', 'contrato__imobiliaria')
+        .filter(token_publico=token)
+        .first()
     )
+    if parcela is None:
+        # HU-13: link inexistente ou substituído por um novo. Não diz de quem é
+        # nem se já existiu: só orienta a pedir o link atual.
+        response = render(request, 'financeiro/boleto_link_invalido.html', status=404)
+        response['X-Robots-Tag'] = 'noindex, nofollow'
+        response['Cache-Control'] = 'private, no-store'
+        return response
 
     # S-01 — verificar expiração
     if parcela.token_esta_expirado():
@@ -9921,21 +11382,19 @@ def boleto_publico(request, token):
     except Exception:
         pass  # log nunca bloqueia a resposta
 
-    if not parcela.tem_boleto:
-        response = render(request, 'financeiro/boleto_publico.html', {
-            'sem_boleto': True,
-            'imobiliaria': imobiliaria,
-        })
-    else:
-        valores_hoje = parcela.calcular_valores_hoje()
-        response = render(request, 'financeiro/boleto_publico.html', {
-            'parcela': parcela,
-            'contrato': contrato,
-            'imobiliaria': imobiliaria,
-            'comprador_nome': contrato.comprador.nome,
-            'valores_hoje': valores_hoje,
-            'token': token,
-        })
+    # HU-13: a página diz se o boleto pode ser pago e, se não puder, por quê
+    # (pago, cancelado, contrato encerrado, ainda não emitido).
+    from .services.boleto_publico import situacao_publica
+    situacao = situacao_publica(parcela)
+    response = render(request, 'financeiro/boleto_publico.html', {
+        'parcela': parcela,
+        'contrato': contrato,
+        'imobiliaria': imobiliaria,
+        'comprador_nome': contrato.comprador.nome,
+        'situacao': situacao,
+        'valores_hoje': parcela.calcular_valores_hoje() if situacao['pode_pagar'] else None,
+        'token': token,
+    })
 
     # S-06 — headers de segurança
     response['X-Robots-Tag'] = 'noindex, nofollow'
@@ -9961,15 +11420,15 @@ def download_boleto_publico(request, token):
 
     # HU-13: boleto pago ou cancelado não é servido — o link antigo não pode
     # levar a um pagamento indevido.
-    from .models import StatusBoleto, StatusCobranca
-    if (parcela.pago or parcela.status_boleto == StatusBoleto.PAGO
-            or parcela.status_cobranca == StatusCobranca.LIQUIDADA):
+    from .services.boleto_publico import (
+        boleto_esta_cancelado, contrato_encerrado, parcela_esta_paga,
+    )
+    if parcela_esta_paga(parcela):
         response = HttpResponse(
             'Este boleto já foi pago. Não é necessário pagá-lo novamente.', status=410)
         response['X-Robots-Tag'] = 'noindex, nofollow'
         return response
-    if (parcela.status_boleto in (StatusBoleto.CANCELADO, StatusBoleto.BAIXADO)
-            or parcela.status_cobranca in (StatusCobranca.BAIXADA, StatusCobranca.ESTORNADA)):
+    if boleto_esta_cancelado(parcela) or contrato_encerrado(parcela):
         response = HttpResponse(
             'Este boleto foi cancelado e não deve ser pago. '
             'Entre em contato com a imobiliária para obter um boleto válido.', status=410)

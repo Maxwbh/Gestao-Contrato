@@ -633,6 +633,32 @@ class Parcela(TimeStampedModel):
 
         return juros, multa
 
+    def composicao_pagamento(self, data_pagamento):
+        """
+        HU-04: composição do valor devido para um pagamento na data informada.
+
+        É a mesma conta usada na gravação do pagamento manual (juros e multa de
+        `calcular_juros_multa`, desconto já concedido na parcela), arredondada a
+        centavos como o banco grava. A prévia da tela e a gravação usam este
+        método, para que o operador veja exatamente o que será registrado.
+        """
+        from decimal import ROUND_HALF_UP
+        centavo = Decimal('0.01')
+        juros, multa = self.calcular_juros_multa(data_pagamento)
+        juros = Decimal(juros).quantize(centavo, rounding=ROUND_HALF_UP)
+        multa = Decimal(multa).quantize(centavo, rounding=ROUND_HALF_UP)
+        desconto = Decimal(self.valor_desconto or 0).quantize(centavo, rounding=ROUND_HALF_UP)
+        valor_atual = Decimal(self.valor_atual).quantize(centavo, rounding=ROUND_HALF_UP)
+        return {
+            'data_pagamento': data_pagamento,
+            'valor_original': self.valor_original,
+            'valor_atual': valor_atual,
+            'juros': juros,
+            'multa': multa,
+            'desconto': desconto,
+            'total_devido': valor_atual + juros + multa - desconto,
+        }
+
     def atualizar_juros_multa(self):
         """Atualiza os valores de juros e multa da parcela"""
         if not self.pago:
@@ -1097,7 +1123,13 @@ class Parcela(TimeStampedModel):
             # 409 (CIP): registro em processamento — marca AGUARDANDO_CIP para
             # a fila de reprocessamento (máquina de estados, Fase 5).
             if resultado.get('motivo') == 'cip':
-                self.transicionar_cobranca(StatusCobranca.AGUARDANDO_CIP)
+                # HU-03: grava a conta e o provedor do pedido em andamento, para a
+                # fila de reprocessamento (reprocessar_fila_cip) encontrar a conta.
+                self.conta_bancaria = conta_bancaria
+                self.provider = provider
+                if self.transicionar_cobranca(StatusCobranca.AGUARDANDO_CIP, salvar=False):
+                    self.save(update_fields=['conta_bancaria', 'provider', 'status_cobranca'])
+                resultado['aguardando_confirmacao'] = True
             return resultado
 
         # Persistir campos do boleto
@@ -1148,6 +1180,17 @@ class Parcela(TimeStampedModel):
 
         return resultado
 
+    def conta_efetiva(self):
+        """
+        RN-11: conta bancária efetiva da parcela — a da própria parcela; se não
+        houver, a do contrato (`Contrato.get_conta_bancaria`: a padrão do
+        contrato ou a principal ativa da imobiliária). Regra única usada pela
+        geração em massa (HU-24) e pela 2ª via (HU-08). Pode ser None.
+        """
+        if self.conta_bancaria_id:
+            return self.conta_bancaria
+        return self.contrato.get_conta_bancaria()
+
     def gerar_boleto(self, conta_bancaria=None, force=False, enviar_email=True):
         """
         Gera o boleto para esta parcela.
@@ -1173,6 +1216,17 @@ class Parcela(TimeStampedModel):
                 'nosso_numero': self.nosso_numero,
                 'linha_digitavel': self.linha_digitavel,
                 'codigo_barras': self.codigo_barras,
+            }
+
+        # HU-03: pedido de registro em processamento no banco (409/CIP). Nova
+        # emissão aqui registraria outro título para a mesma parcela; quem tenta
+        # de novo é a fila (reprocessar_fila_cip, force=True).
+        if self.status_cobranca == StatusCobranca.AGUARDANDO_CIP and not force:
+            return {
+                'sucesso': False,
+                'aguardando_confirmacao': True,
+                'erro': ('O banco ainda não confirmou o registro do boleto desta parcela. '
+                         'Consulte a situação antes de tentar novamente.'),
             }
 
         # Obter conta bancária
@@ -1852,6 +1906,105 @@ class Reajuste(TimeStampedModel):
         return tabela
 
     @classmethod
+    def calcular_percentual_ciclo(cls, contrato, ciclo, desconto_percentual=None):
+        """
+        Percentual que o reajuste do ciclo aplica, sem tocar nas parcelas.
+
+        Regra única da prévia (e, por ela, da aplicação) e da grade de
+        pendentes — antes a grade fazia uma conta própria que divergia:
+          - índice acumulado do período de referência (com fallback);
+          - SIMPLES: soma o spread do contrato ao índice (em p.p.);
+          - TABELA PRICE/SAC: a taxa da TabelaJurosContrato é a taxa de
+            financiamento, aplicada à parte — não entra no percentual;
+          - subtrai o ajuste manual (`desconto_percentual`, em p.p.);
+          - limita por piso e teto do contrato (piso ou teto 0 também limitam).
+
+        `percentual_bruto` vem None quando o índice não está disponível; nesse
+        caso os demais percentuais também vêm None.
+        """
+        from contratos.models import IndiceReajuste, TabelaJurosContrato
+
+        indice_tipo = contrato.tipo_correcao
+        inicio_ref, fim_ref = cls.calcular_periodo_referencia(contrato, ciclo)
+        percentual_bruto = IndiceReajuste.get_acumulado_periodo(
+            indice_tipo,
+            inicio_ref.year, inicio_ref.month,
+            fim_ref.year, fim_ref.month,
+        )
+        if percentual_bruto is None and contrato.tipo_correcao_fallback:
+            percentual_bruto = IndiceReajuste.get_acumulado_periodo(
+                contrato.tipo_correcao_fallback,
+                inicio_ref.year, inicio_ref.month,
+                fim_ref.year, fim_ref.month,
+            )
+            if percentual_bruto is not None:
+                indice_tipo = contrato.tipo_correcao_fallback
+
+        # TabelaJurosContrato tem precedência: taxa de financiamento por ciclo
+        taxa_tabela = TabelaJurosContrato.get_juros_para_ciclo(contrato, ciclo)
+        usa_tabela_price = taxa_tabela is not None
+        spread = taxa_tabela if usa_tabela_price else (contrato.spread_reajuste or Decimal('0'))
+        desc_perc = Decimal(str(desconto_percentual)) if desconto_percentual else Decimal('0')
+        piso = contrato.reajuste_piso
+        teto = contrato.reajuste_teto
+
+        resultado = {
+            'indice_tipo': indice_tipo,
+            'periodo_referencia_inicio': inicio_ref,
+            'periodo_referencia_fim': fim_ref,
+            'taxa_tabela': taxa_tabela,
+            'usa_tabela_price': usa_tabela_price,
+            'spread': spread,
+            'desconto_percentual': desc_perc,
+            'piso': piso,
+            'teto': teto,
+            'percentual_bruto': percentual_bruto,
+            'percentual_bruto_com_spread': None,
+            'percentual_liquido': None,
+            'percentual_final': None,
+            'piso_ativado': False,
+            'teto_ativado': False,
+        }
+        if percentual_bruto is None:
+            return resultado
+
+        # TABELA PRICE/SAC: índice puro (taxa separada); SIMPLES: índice + spread
+        if usa_tabela_price:
+            percentual_bruto_com_spread = percentual_bruto
+        else:
+            percentual_bruto_com_spread = percentual_bruto + spread
+        percentual_liquido = percentual_bruto_com_spread - desc_perc
+
+        percentual_final = percentual_liquido
+        if piso is not None:
+            percentual_final = max(piso, percentual_final)
+        if teto is not None:
+            percentual_final = min(teto, percentual_final)
+
+        resultado.update({
+            'percentual_bruto_com_spread': percentual_bruto_com_spread,
+            'percentual_liquido': percentual_liquido,
+            'percentual_final': percentual_final,
+            'piso_ativado': piso is not None and percentual_liquido < piso,
+            'teto_ativado': teto is not None and percentual_liquido > teto,
+        })
+        return resultado
+
+    @classmethod
+    def parcelas_com_boleto_a_cancelar(cls, contrato, parcela_inicial):
+        """
+        Parcelas cujo boleto a aplicação do reajuste cancela.
+
+        A prévia usa o mesmo filtro para listar, antes de confirmar, os
+        boletos que deixarão de valer.
+        """
+        return contrato.parcelas.filter(
+            numero_parcela__gte=parcela_inicial,
+            pago=False,
+            status_boleto__in=[StatusBoleto.GERADO, StatusBoleto.REGISTRADO],
+        )
+
+    @classmethod
     def preview_reajuste(cls, contrato, ciclo,
                          desconto_percentual=None, desconto_valor=None):
         """
@@ -1878,72 +2031,44 @@ class Reajuste(TimeStampedModel):
           - total_parcelas, valor_anterior_total, valor_novo_total, diferenca_total
           - boletos_emitidos, erro
         """
-        from contratos.models import IndiceReajuste, TabelaJurosContrato
         from django.db.models import Sum
 
         prazo = contrato.prazo_reajuste_meses
-        indice_tipo = contrato.tipo_correcao
 
         parcela_inicial = (ciclo - 1) * prazo + 1
         parcela_final = min(ciclo * prazo, contrato.numero_parcelas)
 
-        inicio_ref, fim_ref = cls.calcular_periodo_referencia(contrato, ciclo)
+        # Percentual pela regra única (a mesma da grade de pendentes)
+        perc = cls.calcular_percentual_ciclo(
+            contrato, ciclo, desconto_percentual=desconto_percentual)
+        indice_tipo = perc['indice_tipo']
+        inicio_ref = perc['periodo_referencia_inicio']
+        fim_ref = perc['periodo_referencia_fim']
+        taxa_tabela = perc['taxa_tabela']
+        usa_tabela_price = perc['usa_tabela_price']
+        spread = perc['spread']
 
-        # Buscar acumulado do índice no período de referência
-        percentual_bruto = IndiceReajuste.get_acumulado_periodo(
-            indice_tipo,
-            inicio_ref.year, inicio_ref.month,
-            fim_ref.year, fim_ref.month,
-        )
+        if perc['percentual_bruto'] is None:
+            return {
+                'erro': f'Índice {indice_tipo} não disponível para {inicio_ref.strftime("%b/%Y")} '
+                        f'a {fim_ref.strftime("%b/%Y")}. Importe os dados do índice primeiro.',
+                'periodo_referencia_inicio': inicio_ref,
+                'periodo_referencia_fim': fim_ref,
+                'indice_tipo': indice_tipo,
+                'ciclo': ciclo,
+                'parcela_inicial': parcela_inicial,
+                'parcela_final': parcela_final,
+                'spread': spread,
+            }
 
-        # TabelaJurosContrato tem precedência: taxa de financiamento por ciclo
-        # Quando presente → MODO TABELA PRICE; senão → spread fixo / MODO SIMPLES
-        taxa_tabela = TabelaJurosContrato.get_juros_para_ciclo(contrato, ciclo)
-        usa_tabela_price = taxa_tabela is not None
-        spread = taxa_tabela if usa_tabela_price else (contrato.spread_reajuste or Decimal('0'))
-
-        if percentual_bruto is None:
-            fallback = contrato.tipo_correcao_fallback
-            if fallback:
-                percentual_bruto = IndiceReajuste.get_acumulado_periodo(
-                    fallback,
-                    inicio_ref.year, inicio_ref.month,
-                    fim_ref.year, fim_ref.month,
-                )
-                if percentual_bruto is not None:
-                    indice_tipo = fallback
-            if percentual_bruto is None:
-                return {
-                    'erro': f'Índice {indice_tipo} não disponível para {inicio_ref.strftime("%b/%Y")} '
-                            f'a {fim_ref.strftime("%b/%Y")}. Importe os dados do índice primeiro.',
-                    'periodo_referencia_inicio': inicio_ref,
-                    'periodo_referencia_fim': fim_ref,
-                    'indice_tipo': indice_tipo,
-                    'ciclo': ciclo,
-                    'parcela_inicial': parcela_inicial,
-                    'parcela_final': parcela_final,
-                    'spread': spread,
-                }
-
-        desc_perc = Decimal(str(desconto_percentual)) if desconto_percentual else Decimal('0')
+        percentual_bruto = perc['percentual_bruto']
+        percentual_bruto_com_spread = perc['percentual_bruto_com_spread']
+        desc_perc = perc['desconto_percentual']
         desc_val = Decimal(str(desconto_valor)) if desconto_valor else Decimal('0')
-
-        # Para TABELA PRICE: spread é a taxa de financiamento — NÃO é adicionado ao índice
-        # Para MODO SIMPLES: spread é adicionado ao índice como pontos percentuais
-        if usa_tabela_price:
-            percentual_bruto_com_spread = percentual_bruto  # índice puro; taxa separada
-        else:
-            percentual_bruto_com_spread = percentual_bruto + spread
-
-        percentual_liquido = percentual_bruto_com_spread - desc_perc
-
-        piso = contrato.reajuste_piso
-        teto = contrato.reajuste_teto
-        percentual_com_caps = percentual_liquido
-        if piso is not None:
-            percentual_com_caps = max(piso, percentual_com_caps)
-        if teto is not None:
-            percentual_com_caps = min(teto, percentual_com_caps)
+        percentual_liquido = perc['percentual_liquido']
+        piso = perc['piso']
+        teto = perc['teto']
+        percentual_com_caps = perc['percentual_final']
 
         detalhes = []
         valor_anterior_total = Decimal('0')
@@ -2092,6 +2217,21 @@ class Reajuste(TimeStampedModel):
                 valor_inter_anterior_total += inter.valor_atual
                 valor_inter_novo_total += novo_valor_inter
 
+        # Boletos que a aplicação cancelará (mesmo filtro de aplicar_reajuste)
+        novos_por_numero = {d['numero_parcela']: d['valor_novo'] for d in detalhes}
+        boletos_a_cancelar = [
+            {
+                'numero_parcela': p.numero_parcela,
+                'data_vencimento': p.data_vencimento,
+                'nosso_numero': p.nosso_numero,
+                'status_boleto': p.get_status_boleto_display(),
+                'valor_boleto': p.valor_boleto if p.valor_boleto is not None else p.valor_atual,
+                'valor_novo': novos_por_numero.get(p.numero_parcela),
+            }
+            for p in cls.parcelas_com_boleto_a_cancelar(
+                contrato, parcela_inicial).order_by('numero_parcela')
+        ]
+
         return {
             'ciclo': ciclo,
             'indice_tipo': indice_tipo,
@@ -2117,6 +2257,10 @@ class Reajuste(TimeStampedModel):
             'valor_novo_total': valor_novo_total,
             'diferenca_total': valor_novo_total - valor_anterior_total,
             'boletos_emitidos': boletos_emitidos,
+            'boletos_a_cancelar': boletos_a_cancelar,
+            'taxa_tabela': taxa_tabela,
+            # Percentual ou valor alterado pelo operador em relação ao índice
+            'ajuste_manual': bool(desc_perc) or bool(desc_val),
             # Intermediárias afetadas pelo reajuste deste ciclo
             'intermediarias': detalhes_intermediarias,
             'total_intermediarias': len(detalhes_intermediarias),
@@ -2304,10 +2448,8 @@ class Reajuste(TimeStampedModel):
 
         # Cancelar boletos das parcelas afetadas cujo valor mudou.
         # O PDF/código de barras foi gerado com o valor antigo — deve ser regenerado.
-        boletos_cancelados = self.contrato.parcelas.filter(
-            numero_parcela__gte=self.parcela_inicial,
-            pago=False,
-            status_boleto__in=[StatusBoleto.GERADO, StatusBoleto.REGISTRADO],
+        boletos_cancelados = self.parcelas_com_boleto_a_cancelar(
+            self.contrato, self.parcela_inicial,
         ).update(
             status_boleto=StatusBoleto.CANCELADO,
             motivo_rejeicao=(
@@ -2692,15 +2834,48 @@ class ArquivoRemessa(TimeStampedModel):
         return self.status in [StatusArquivoRemessa.GERADO, StatusArquivoRemessa.ERRO]
 
     @property
+    def confirmacao(self):
+        """
+        HU-23 (bug 24 da conferência): (respondidos, total) de títulos da
+        remessa. Respondido = item com resposta do banco processada (entrada
+        confirmada ou recusa). Usa as anotações `_n_itens`/`_n_respondidos`
+        quando a consulta já as trouxe (evita uma consulta por linha).
+        """
+        total = getattr(self, '_n_itens', None)
+        resp = getattr(self, '_n_respondidos', None)
+        if total is None or resp is None:
+            total = self.itens.count()
+            resp = self.itens.filter(processado=True).count()
+        return resp, total
+
+    @property
     def estado_ui(self):
         """
         HU-23: estado derivado para a interface. "BAIXADO" não é um valor do enum —
         é GERADO + data_download preenchido (mantém a semântica de conciliação).
-        Retorna: ERRO | PROCESSADO | ENVIADO | BAIXADO | GERADO.
+        "PARCIAL" é ENVIADO com parte dos títulos já respondida pelo banco.
+        Retorna: ERRO | PROCESSADO | PARCIAL | ENVIADO | BAIXADO | GERADO.
         """
         if self.status == StatusArquivoRemessa.GERADO and self.data_download:
             return 'BAIXADO'
+        if self.status == StatusArquivoRemessa.ENVIADO:
+            resp, total = self.confirmacao
+            if resp and total:
+                return 'PARCIAL'
         return self.status
+
+    def atualizar_confirmacao(self):
+        """
+        HU-23 (bug 24): a remessa ENVIADA passa a PROCESSADO ("confirmada")
+        quando todos os seus títulos têm resposta do banco processada
+        (entrada confirmada ou recusa). Retorna True se mudou de estado.
+        """
+        if self.status != StatusArquivoRemessa.ENVIADO:
+            return False
+        if not self.itens.exists() or self.itens.filter(processado=False).exists():
+            return False
+        self.marcar_processado()
+        return True
 
     def registrar_download(self):
         """HU-23: marca o 1º download (habilita o estado BAIXADO). Idempotente."""
@@ -2715,6 +2890,8 @@ class ArquivoRemessa(TimeStampedModel):
         if usuario is not None:
             self.enviado_por = usuario
         self.save()
+        # A resposta do banco pode ter sido importada antes da marcação manual.
+        self.atualizar_confirmacao()
 
     def cancelar_envio(self):
         """
@@ -2821,11 +2998,29 @@ class ItemRemessa(TimeStampedModel):
     def __str__(self):
         return f"Item {self.nosso_numero} - Remessa {self.arquivo_remessa.numero_remessa}"
 
-    def marcar_rejeitado(self, motivo=''):
-        """HU-23 RN-18: marca o item como rejeitado pelo banco."""
+    def marcar_rejeitado(self, motivo='', codigo=''):
+        """HU-23 RN-18: marca o item como rejeitado pelo banco (a recusa é uma resposta)."""
         self.status = ItemRemessa.Status.REJEITADO
         self.motivo_rejeicao = (motivo or '')[:255]
-        self.save(update_fields=['status', 'motivo_rejeicao', 'atualizado_em'])
+        self.registrar_resposta(codigo, motivo, salvar=False)
+        self.save(update_fields=[
+            'status', 'motivo_rejeicao', 'processado', 'codigo_ocorrencia',
+            'descricao_ocorrencia', 'atualizado_em',
+        ])
+
+    def registrar_resposta(self, codigo='', descricao='', salvar=True):
+        """
+        HU-23 (bug 24): registra que o banco respondeu por este título
+        (entrada confirmada ou recusa). Quem chama reavalia a confirmação
+        da remessa (`ArquivoRemessa.atualizar_confirmacao`).
+        """
+        self.processado = True
+        self.codigo_ocorrencia = (codigo or '')[:10]
+        self.descricao_ocorrencia = (descricao or '')[:255]
+        if salvar:
+            self.save(update_fields=[
+                'processado', 'codigo_ocorrencia', 'descricao_ocorrencia', 'atualizado_em',
+            ])
 
 
 class StatusArquivoRetorno(models.TextChoices):
@@ -2938,8 +3133,14 @@ class ArquivoRetorno(TimeStampedModel):
 
     @property
     def pode_reprocessar(self):
-        """Verifica se o arquivo pode ser reprocessado"""
-        return self.status in [StatusArquivoRetorno.PENDENTE, StatusArquivoRetorno.ERRO]
+        """
+        Verifica se o arquivo pode ser (re)processado. O reprocessamento só refaz
+        os registros que falharam; os já aplicados não geram baixa nova.
+        """
+        return self.status in [
+            StatusArquivoRetorno.PENDENTE, StatusArquivoRetorno.ERRO,
+            StatusArquivoRetorno.PROCESSADO_PARCIAL,
+        ]
 
 
 class ItemRetorno(TimeStampedModel):
@@ -2984,6 +3185,13 @@ class ItemRetorno(TimeStampedModel):
         max_length=255,
         blank=True,
         verbose_name='Descrição da Ocorrência'
+    )
+    motivo_ocorrencia = models.CharField(
+        max_length=60,
+        blank=True,
+        default='',
+        verbose_name='Motivo da Ocorrência',
+        help_text='Códigos de motivo enviados pelo banco (ex.: "46,48"), separados por vírgula.'
     )
     tipo_ocorrencia = models.CharField(
         max_length=20,
@@ -3094,6 +3302,47 @@ class ItemRetorno(TimeStampedModel):
     def __str__(self):
         return f"Retorno {self.nosso_numero} - {self.get_tipo_ocorrencia_display()}"
 
+    def _ocorrencia_superada(self):
+        """
+        Diz se a ocorrência não deve ser aplicada ao boleto por já estar superada.
+        Só decide com datas inequívocas; sem data de ocorrência, aplica como sempre.
+
+        - a mesma ocorrência (código e data) já foi aplicada ao boleto por outro arquivo;
+        - o boleto já recebeu, por retorno, uma ocorrência com data posterior;
+        - recusa com data anterior à geração do arquivo de remessa em que o boleto
+          está hoje (a recusa é de um envio anterior).
+        Liquidação segue a guarda própria (parcela já paga).
+        """
+        from financeiro.services.retorno_situacao import (
+            MSG_OCORRENCIA_ANTERIOR, MSG_OCORRENCIA_REPETIDA,
+        )
+        if self.tipo_ocorrencia == 'LIQUIDACAO' or not self.data_ocorrencia or not self.parcela_id:
+            return ''
+        aplicadas = (
+            ItemRetorno.objects
+            .filter(parcela_id=self.parcela_id, processado=True, erro_processamento='')
+            .exclude(pk=self.pk)
+            .exclude(arquivo_retorno_id=self.arquivo_retorno_id)
+        )
+        if aplicadas.filter(codigo_ocorrencia=self.codigo_ocorrencia,
+                            data_ocorrencia=self.data_ocorrencia).exists():
+            return MSG_OCORRENCIA_REPETIDA
+        if aplicadas.filter(data_ocorrencia__gt=self.data_ocorrencia).exists():
+            return MSG_OCORRENCIA_ANTERIOR
+        if self.tipo_ocorrencia == 'REJEICAO':
+            remessa_atual = (
+                self.parcela.itens_remessa
+                .filter(status=ItemRemessa.Status.ATIVO)
+                .order_by('-arquivo_remessa__data_geracao')
+                .values_list('arquivo_remessa__data_geracao', flat=True)
+                .first()
+            )
+            if remessa_atual and timezone.is_aware(remessa_atual):
+                remessa_atual = timezone.localtime(remessa_atual)
+            if remessa_atual and remessa_atual.date() > self.data_ocorrencia:
+                return MSG_OCORRENCIA_ANTERIOR
+        return ''
+
     def processar_baixa(self):
         """
         Processa a baixa do item no sistema.
@@ -3104,6 +3353,15 @@ class ItemRetorno(TimeStampedModel):
 
         if not self.parcela:
             self.erro_processamento = "Parcela não encontrada"
+            self.save()
+            return False
+
+        motivo_nao_aplicar = self._ocorrencia_superada()
+        if motivo_nao_aplicar:
+            # Não reaplica ocorrência repetida ou mais antiga que a situação atual
+            # do boleto (ex.: .ret antigo reimportado depois da reinclusão).
+            self.erro_processamento = motivo_nao_aplicar
+            self.processado = True
             self.save()
             return False
 
@@ -3157,6 +3415,19 @@ class ItemRetorno(TimeStampedModel):
                 self.parcela.status_boleto = StatusBoleto.REGISTRADO
                 self.parcela.data_registro_boleto = timezone.now()
                 self.parcela.save()
+                # HU-23 (bug 24): a entrada confirmada é a resposta do banco
+                # para o título da remessa (conta para a confirmação).
+                item_remessa = (
+                    self.parcela.itens_remessa
+                    .filter(status=ItemRemessa.Status.ATIVO, processado=False)
+                    .select_related('arquivo_remessa')
+                    .order_by('-arquivo_remessa__data_geracao')
+                    .first()
+                )
+                if item_remessa:
+                    item_remessa.registrar_resposta(
+                        self.codigo_ocorrencia, self.descricao_ocorrencia)
+                    item_remessa.arquivo_remessa.atualizar_confirmacao()
             elif self.tipo_ocorrencia == 'BAIXA':
                 self.parcela.status_boleto = StatusBoleto.BAIXADO
                 self.parcela.motivo_rejeicao = self.descricao_ocorrencia
@@ -3173,7 +3444,8 @@ class ItemRetorno(TimeStampedModel):
                     .first()
                 )
                 if item_remessa:
-                    item_remessa.marcar_rejeitado(motivo)
+                    item_remessa.marcar_rejeitado(motivo, codigo=self.codigo_ocorrencia)
+                    item_remessa.arquivo_remessa.atualizar_confirmacao()
                 self.parcela.status_boleto = StatusBoleto.GERADO
                 self.parcela.data_registro_boleto = None
                 self.parcela.motivo_rejeicao = motivo

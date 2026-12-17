@@ -167,41 +167,11 @@
                         </div>
                     </div>
                     <hr class="my-3">
-                    <!-- % Bruto -->
-                    <div class="text-center">
-                        <div class="text-muted small">% Acumulado (índice bruto)</div>
-                        <div class="pct-bruto">{{ preview.percentual_bruto|floatformat:4 }}%</div>
-                        {% if preview.spread and preview.spread != 0 %}
-                        <div class="text-info small mt-1">
-                            + spread {{ preview.spread|floatformat:4 }} p.p.
-                            → <strong>{{ preview.percentual_bruto_com_spread|floatformat:4 }}%</strong>
-                        </div>
-                        {% endif %}
-                        {% if preview.teto_ativado %}
-                        <div class="badge bg-warning text-dark mt-1">
-                            <i class="fas fa-arrow-down me-1"></i>Teto de {{ preview.teto|floatformat:4 }}% aplicado
-                        </div>
-                        {% endif %}
-                        {% if preview.piso_ativado %}
-                        <div class="badge bg-info text-dark mt-1">
-                            <i class="fas fa-arrow-up me-1"></i>Piso de {{ preview.piso|floatformat:4 }}% aplicado
-                        </div>
-                        {% endif %}
+                    <div class="text-center mb-3">
+                        <div class="text-muted small">Percentual aplicado às parcelas</div>
+                        <div class="pct-liquido">{% if preview.percentual_final > 0 %}+{% endif %}{{ preview.percentual_final|floatformat:4 }}%</div>
                     </div>
-                    <hr class="my-3">
-                    <!-- % Final -->
-                    <div class="text-center">
-                        <div class="text-muted small">% Aplicado às parcelas</div>
-                        <div class="pct-liquido">
-                            {% if preview.percentual_final >= 0 %}+{% endif %}{{ preview.percentual_final|floatformat:4 }}%
-                        </div>
-                        {% if preview.percentual_final < 0 %}
-                        <div class="alert alert-danger py-1 mt-2 small">
-                            <i class="fas fa-exclamation-triangle me-1"></i>
-                            <strong>Deflação!</strong> O percentual é negativo — as parcelas serão <strong>reduzidas</strong>.
-                        </div>
-                        {% endif %}
-                    </div>
+                    {% include "financeiro/_reajuste_composicao.html" %}
                 </div>
             </div>
 
@@ -214,27 +184,28 @@
                     <!-- Recalcular com ajuste (GET) — submetido automaticamente ao digitar -->
                     <form method="get" id="formDesconto" class="mb-4">
                         <p class="small text-muted mb-2">
-                            Ajuste opcional sobre o índice calculado. Valores negativos = desconto; positivos = acréscimo.
+                            Ajuste opcional sobre o índice calculado. Valor positivo dá desconto (reduz); negativo acrescenta.
+                            A prévia é recalculada ao digitar e nada é gravado até você aplicar.
                         </p>
                         <div class="mb-3">
-                            <label class="form-label fw-semibold d-flex justify-content-between">
-                                <span>Ajuste em p.p.</span>
-                                <small class="text-muted fw-normal">− desconto · + acréscimo</small>
+                            <label for="inputDescPP" class="form-label fw-semibold d-flex justify-content-between">
+                                <span>Desconto em p.p.</span>
+                                <small class="text-muted fw-normal">+ reduz · − acrescenta</small>
                             </label>
                             <div class="input-group input-group-sm">
                                 <input type="number" step="0.0001" id="inputDescPP" name="desconto_percentual"
                                     class="form-control"
                                     value="{{ desconto_percentual }}"
-                                    placeholder="Ex: -1.0000"
+                                    placeholder="Ex: 1.0000"
                                     autocomplete="off">
                                 <span class="input-group-text">p.p.</span>
                             </div>
-                            <div class="form-text">Ex: IPCA 5,4% − 1 p.p. = 4,4%</div>
+                            <div class="form-text">Ex.: IPCA 5,4% com desconto de 1 p.p. = 4,4%</div>
                         </div>
                         <div class="mb-3">
-                            <label class="form-label fw-semibold d-flex justify-content-between">
-                                <span>Ajuste em R$/parcela</span>
-                                <small class="text-muted fw-normal">− desconto · + acréscimo</small>
+                            <label for="inputDescValor" class="form-label fw-semibold d-flex justify-content-between">
+                                <span>Desconto em R$ por parcela</span>
+                                <small class="text-muted fw-normal">+ reduz · − acrescenta</small>
                             </label>
                             <div class="input-group input-group-sm">
                                 <span class="input-group-text">R$</span>
@@ -245,7 +216,7 @@
                                     autocomplete="off">
                             </div>
                         </div>
-                        <div id="recalcStatusPage" class="text-center text-muted mb-2" style="font-size:0.8rem; min-height:1.2rem;"></div>
+                        <div id="recalcStatusPage" class="text-center text-muted mb-2" style="font-size:0.8rem; min-height:1.2rem;" role="status" aria-live="polite"></div>
                     </form>
 
                     <hr>
@@ -258,49 +229,30 @@
                         <input type="hidden" name="desconto_valor" value="{{ desconto_valor }}">
 
                         <div class="mb-3">
-                            <label class="form-label fw-semibold">Observações
+                            <label for="observacoesReajuste" class="form-label fw-semibold">Observações
                                 <small class="text-muted fw-normal">(opcional)</small>
                             </label>
-                            <textarea name="observacoes" class="form-control form-control-sm" rows="2"
+                            <textarea id="observacoesReajuste" name="observacoes" class="form-control form-control-sm" rows="2"
                                 placeholder="Ex: Reajuste anual — IPCA acumulado..."></textarea>
                         </div>
 
-                        <!-- Resumo financeiro -->
-                        <div class="alert alert-primary py-2 small mb-3">
-                            <div class="d-flex justify-content-between">
-                                <span>Total antes:</span>
-                                <strong>{{ preview.valor_anterior_total|moeda }}</strong>
-                            </div>
-                            <div class="d-flex justify-content-between">
-                                <span>Total depois:</span>
-                                <strong class="text-success">{{ preview.valor_novo_total|moeda }}</strong>
-                            </div>
-                            <div class="d-flex justify-content-between border-top mt-1 pt-1">
-                                <span>Variação total:</span>
-                                <strong class="{% if preview.diferenca_total >= 0 %}text-primary{% else %}text-danger{% endif %}">
-                                    {% if preview.diferenca_total >= 0 %}+{% endif %}{{ preview.diferenca_total|moeda }}
-                                </strong>
-                            </div>
-                        </div>
-
-                        {% if preview.boletos_emitidos %}
-                        <div class="alert alert-warning py-2 small mb-3">
-                            <i class="fas fa-exclamation-triangle me-1"></i>
-                            As parcelas <strong>{{ preview.boletos_emitidos|join:", " }}</strong>
-                            já possuem boleto emitido e precisarão ser regeneradas após o reajuste.
-                        </div>
-                        {% endif %}
+                        {% include "financeiro/_reajuste_impacto.html" %}
+                        {% include "financeiro/_reajuste_boletos.html" %}
 
                         <button type="submit" class="btn btn-success w-100" id="btnAplicarReajuste"
-                            onclick="return confirmarAplicacaoReajuste(this, '{{ preview.percentual_final|floatformat:4 }}', '{{ preview.total_parcelas }}')">
-                            <i class="fas fa-check me-2"></i>
-                            Aplicar Reajuste {{ preview.percentual_final|floatformat:4 }}%
+                            data-confirmacao="Aplicar o reajuste de {{ preview.percentual_final|floatformat:4 }}% em {{ preview.total_parcelas }} parcela(s)? {{ impacto.parcelas.rotulo }} total: {{ impacto.parcelas.sinal }}{{ impacto.parcelas.valor|moeda }}.{% if preview.boletos_a_cancelar %} {{ preview.boletos_a_cancelar|length }} boleto(s) emitido(s) serão cancelados.{% endif %}"
+                            onclick="return confirmarAplicacaoReajuste(this)">
+                            <i class="fas fa-check me-2" aria-hidden="true"></i>
+                            Aplicar reajuste de {{ preview.percentual_final|floatformat:4 }}% em {{ preview.total_parcelas }} parcela{{ preview.total_parcelas|pluralize }}
                         </button>
+                        <a href="{% url 'contratos:detalhe' contrato.pk|hashid %}" class="btn btn-outline-secondary w-100 mt-2">
+                            <i class="fas fa-times me-1" aria-hidden="true"></i> Cancelar e manter os valores atuais
+                        </a>
                         <script>
                         // Confirma e trava: reaplicar por duplo-clique corrigiria as parcelas duas vezes
-                        function confirmarAplicacaoReajuste(btn, pct, total) {
+                        function confirmarAplicacaoReajuste(btn) {
                             if (btn.dataset.enviando === '1') return false;
-                            if (!confirm('Confirma a aplicação do reajuste de ' + pct + '% em ' + total + ' parcela(s)?')) return false;
+                            if (!confirm(btn.dataset.confirmacao)) return false;
                             btn.dataset.enviando = '1';
                             btn.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>Aplicando reajuste...';
                             setTimeout(function () { btn.disabled = true; }, 0);
@@ -317,7 +269,7 @@
         <div class="col-lg-8">
             <div class="card shadow-sm h-100">
                 <div class="card-header d-flex justify-content-between align-items-center">
-                    <span><i class="fas fa-table me-1"></i> Prévia por Parcela</span>
+                    <span><i class="fas fa-table me-1" aria-hidden="true"></i> Prévia por parcela — simulação, nada foi gravado</span>
                     <span class="badge bg-secondary">{{ preview.total_parcelas }} parcelas</span>
                 </div>
                 <div class="card-body p-0">
@@ -344,13 +296,13 @@
                                         <span class="badge bg-primary">{{ preview.percentual_final|floatformat:4 }}%</span>
                                     </td>
                                     <td class="text-end font-monospace text-success fw-bold">{{ p.valor_novo|moeda }}</td>
-                                    <td class="text-end font-monospace text-primary">
-                                        +{{ p.diferenca|moeda }}
+                                    <td class="text-end font-monospace {% if p.diferenca < 0 %}text-danger{% else %}text-primary{% endif %}">
+                                        {% if p.diferenca > 0 %}+{% endif %}{{ p.diferenca|moeda }}
                                     </td>
                                     <td class="text-center">
                                         {% if p.tem_boleto %}
                                         <span class="badge bg-warning text-dark" title="Boleto emitido">
-                                            <i class="fas fa-barcode"></i>
+                                            <i class="fas fa-barcode" aria-hidden="true"></i> Emitido
                                         </span>
                                         {% else %}
                                         <span class="text-muted">—</span>
@@ -377,7 +329,7 @@
                             Intermediárias afetadas ({{ preview.total_intermediarias }})
                             — impacto total:
                             <span class="text-primary">
-                                {% if preview.diferenca_inter_total >= 0 %}+{% endif %}{{ preview.diferenca_inter_total|moeda }}
+                                {% if preview.diferenca_inter_total > 0 %}+{% endif %}{{ preview.diferenca_inter_total|moeda }}
                             </span>
                         </summary>
                         <table class="table table-sm mb-0" style="font-size:0.82rem;">
@@ -399,7 +351,7 @@
                                     <td>{{ inter.data_vencimento|date:"d/m/Y" }}</td>
                                     <td class="text-end font-monospace">{{ inter.valor_atual|moeda }}</td>
                                     <td class="text-end font-monospace text-success fw-bold">{{ inter.valor_novo|moeda }}</td>
-                                    <td class="text-end font-monospace text-primary">+{{ inter.diferenca|moeda }}</td>
+                                    <td class="text-end font-monospace {% if inter.diferenca < 0 %}text-danger{% else %}text-primary{% endif %}">{% if inter.diferenca > 0 %}+{% endif %}{{ inter.diferenca|moeda }}</td>
                                 </tr>
                                 {% endfor %}
                             </tbody>

@@ -88,7 +88,7 @@
                     <tr data-contrato-id="{{ item.contrato.pk }}"
                         data-ciclo="{{ item.ciclo }}"
                         data-numero="{{ item.contrato.numero_contrato|escapejs }}"
-                        data-percentual="{% if item.percentual %}{{ item.percentual|floatformat:4 }}{% endif %}"
+                        data-percentual="{% if item.percentual is not None %}{{ item.percentual|floatformat:4 }}{% endif %}"
                         data-tem-dados="{{ item.dados_disponiveis|yesno:'true,false' }}">
                         <td class="text-center">
                             <input type="checkbox"
@@ -120,8 +120,10 @@
                             {% if item.usa_price %}
                             <span class="badge bg-secondary ms-1" title="Tabela Price — PMT recalculado">Price</span>
                             {% endif %}
-                            {% if item.contrato.spread_reajuste %}
-                            <small class="text-muted ms-1">+{{ item.contrato.spread_reajuste|floatformat:2 }}p.p.</small>
+                            {% if item.usa_price %}
+                            <small class="text-muted ms-1" title="Taxa da tabela de juros, aplicada à parte do índice">juros {{ item.spread|floatformat:4 }}% a.m.</small>
+                            {% elif item.spread %}
+                            <small class="text-muted ms-1">+{{ item.spread|floatformat:2 }}p.p.</small>
                             {% endif %}
                             <br>
                             <small class="text-muted font-monospace" style="font-size:0.72rem;">
@@ -174,11 +176,12 @@
                                         class="btn btn-warning btn-editar"
                                         title="Editar: informar percentual manualmente"
                                         onclick="editarUnico({{ item.contrato.pk }}, '{{ item.contrato.numero_contrato|escapejs }}', {{ item.ciclo }}, {
-                                            percentual: '{% if item.percentual %}{{ item.percentual|floatformat:4 }}{% endif %}',
-                                            bruto: '{% if item.percentual_bruto %}{{ item.percentual_bruto|floatformat:4 }}{% endif %}',
+                                            percentual: '{% if item.percentual is not None %}{{ item.percentual|floatformat:4 }}{% endif %}',
+                                            bruto: '{% if item.percentual_bruto is not None %}{{ item.percentual_bruto|floatformat:4 }}{% endif %}',
                                             spread: '{{ item.spread|floatformat:4 }}',
-                                            piso: '{% if item.piso %}{{ item.piso|floatformat:2 }}{% endif %}',
-                                            teto: '{% if item.teto %}{{ item.teto|floatformat:2 }}{% endif %}',
+                                            price: {{ item.usa_price|yesno:'true,false' }},
+                                            piso: '{% if item.piso is not None %}{{ item.piso|floatformat:2 }}{% endif %}',
+                                            teto: '{% if item.teto is not None %}{{ item.teto|floatformat:2 }}{% endif %}',
                                             indice: '{{ item.indice_tipo }}',
                                             periodoInicio: '{{ item.periodo_referencia_inicio|date:"m/Y" }}',
                                             periodoFim: '{{ item.periodo_referencia_fim|date:"m/Y" }}',
@@ -323,6 +326,7 @@
                             <span class="input-group-text">%</span>
                         </div>
                         <div class="form-text">Preencher para sobrescrever o índice calculado. Deixe igual ao calculado para confirmar sem alteração.</div>
+                        <div id="editar_alerta_manual" class="alert alert-warning py-1 px-2 mt-2 mb-0 small d-none" role="status" aria-live="polite"></div>
                     </div>
                     <div class="mb-3">
                         <label class="form-label">Observações</label>
@@ -358,6 +362,37 @@
 var _selecionados = [];
 var _modoLote = 'calculado';
 var _editarContratoId = null;
+var _editarCalculado = '';
+
+/* HU-05: sinaliza quando o percentual informado difere do calculado pelo índice */
+function _sinalizarPercentualManual() {
+    var alerta = document.getElementById('editar_alerta_manual');
+    if (!alerta) return;
+    var informado = document.getElementById('editar_percentual').value;
+    var calc = parseFloat(_editarCalculado);
+    var inf = parseFloat(informado);
+    if (informado === '' || isNaN(inf) || (!isNaN(calc) && Math.abs(inf - calc) < 0.00005)) {
+        alerta.classList.add('d-none');
+        alerta.textContent = '';
+        return;
+    }
+    var fmtPct = function(v) { return v.toLocaleString('pt-BR', {minimumFractionDigits: 4, maximumFractionDigits: 4}) + '%'; };
+    var texto = 'Percentual alterado manualmente: ';
+    if (isNaN(calc)) {
+        texto += 'sem índice calculado para o período; será aplicado ' + fmtPct(inf) + '.';
+    } else {
+        var dif = inf - calc;
+        texto += 'calculado pelo índice ' + fmtPct(calc) + ', informado ' + fmtPct(inf)
+            + ' (' + (dif > 0 ? '+' : '−') + Math.abs(dif).toLocaleString('pt-BR', {minimumFractionDigits: 4, maximumFractionDigits: 4}) + ' p.p.).';
+    }
+    texto += ' Piso e teto do contrato continuam valendo.';
+    alerta.textContent = texto;
+    alerta.classList.remove('d-none');
+}
+document.addEventListener('DOMContentLoaded', function() {
+    var inp = document.getElementById('editar_percentual');
+    if (inp) inp.addEventListener('input', _sinalizarPercentualManual);
+});
 
 /* ---- seleção ---- */
 function atualizarSelecao() {
@@ -565,12 +600,16 @@ function editarUnico(contratoId, numero, ciclo, dados) {
     document.getElementById('editar_indice').textContent = dados.indice || '—';
     document.getElementById('editar_periodo').textContent = dados.periodoInicio && dados.periodoFim ? dados.periodoInicio + ' → ' + dados.periodoFim : '—';
     document.getElementById('editar_bruto').textContent = dados.bruto ? fmt(dados.bruto) : 'Sem dados';
-    document.getElementById('editar_spread').textContent = dados.spread && parseFloat(dados.spread) !== 0 ? fmt(dados.spread, 'p.p.') : '—';
+    document.getElementById('editar_spread').textContent = dados.spread && parseFloat(dados.spread) !== 0
+        ? (dados.price ? fmt(dados.spread, '% a.m. (juros da tabela, à parte)') : fmt(dados.spread, ' p.p.'))
+        : '—';
     var pisoteto = [];
     if (dados.piso) pisoteto.push('Piso ' + parseFloat(dados.piso).toFixed(2) + '%');
     if (dados.teto) pisoteto.push('Teto ' + parseFloat(dados.teto).toFixed(2) + '%');
     document.getElementById('editar_pisoteto').textContent = pisoteto.length ? pisoteto.join(' / ') : '—';
     document.getElementById('editar_calculado').textContent = dados.percentual ? fmt(dados.percentual) : (dados.bruto ? 'Sem dados' : '—');
+    _editarCalculado = dados.percentual || '';
+    _sinalizarPercentualManual();
     document.getElementById('editar_prestacao_atual').textContent = fmtBRL(dados.prestacaoAtual);
     document.getElementById('editar_prestacao_nova').textContent = fmtBRL(dados.prestacaoNova);
 

@@ -1,0 +1,25 @@
+{% comment %}
+HU-06: orientação para boleto bloqueado por reajuste pendente.
+Recebe `o` (financeiro.services.bloqueio_reajuste.orientacao_bloqueio) e,
+opcionalmente, `compacto` (lista: sem a linha de ações disponíveis).
+{% endcomment %}
+<div class="small">
+    <strong>Ciclo {{ o.ciclo }} pendente</strong> desde {{ o.desde|date:"d/m/Y" }}
+    — contrato {{ o.contrato.numero_contrato }}.
+    {% if o.pode_liberar %}
+    <a href="{{ o.resolver_url }}" class="btn btn-sm btn-warning ms-1 my-1">
+        <i class="fas fa-unlock me-1" aria-hidden="true"></i>Resolver reajuste do ciclo {{ o.ciclo }}
+    </a>
+    {% else %}
+    <br><span>
+        <i class="fas fa-user-shield me-1" aria-hidden="true"></i>
+        Você não pode aplicar o reajuste nesta imobiliária. A liberação é feita por
+        quem tem acesso a {{ o.imobiliaria.nome }}{% if o.responsaveis %}:
+        <strong>{{ o.responsaveis|join:", " }}</strong>{% if o.responsaveis_restantes %} e mais {{ o.responsaveis_restantes }}{% endif %}{% endif %}
+        — ou por um administrador do sistema.
+    </span>
+    {% endif %}
+    {% if not compacto %}
+    <br><span class="text-body-secondary">Continuam disponíveis: {{ o.acoes_disponiveis|join:"; " }}.</span>
+    {% endif %}
+</div>

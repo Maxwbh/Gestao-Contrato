@@ -3,26 +3,35 @@
 {% load hashid_tags %}
 {% load financeiro_tags %}
 
-{% block title %}Intermediárias — {{ contrato.numero_contrato }}{% endblock %}
+{% block title %}Parcelas adicionais — {{ contrato.numero_contrato }}{% endblock %}
 
 {% block content %}
 <div class="container-fluid py-4">
 
     <!-- Header -->
-    <div class="d-flex justify-content-between align-items-center mb-4">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
         <div>
             <h4 class="mb-1">
-                <i class="fas fa-hand-holding-usd text-warning"></i>
-                Prestações Intermediárias
+                <i class="fas fa-hand-holding-usd text-warning" aria-hidden="true"></i>
+                Parcelas adicionais (intermediárias)
             </h4>
             <p class="text-muted mb-0">
                 Contrato <strong>{{ contrato.numero_contrato }}</strong>
                 &mdash; {{ contrato.comprador.nome }}
             </p>
+            {# HU-14: como os reforços afetam a prestação neste contrato #}
+            <p class="small mb-0 mt-1" id="regraReforcos">
+                <i class="fas fa-info-circle me-1" aria-hidden="true"></i>
+                {% if contrato.intermediarias_reduzem_pmt %}
+                Neste contrato os reforços abatem o saldo financiado e reduzem a prestação mensal.
+                {% else %}
+                Neste contrato os reforços não alteram a prestação mensal: são cobrados além das prestações.
+                {% endif %}
+            </p>
         </div>
-        <div class="d-flex gap-2">
+        <div class="d-flex flex-wrap gap-2">
             <button class="btn btn-warning" id="btnNovaIntermediaria">
-                <i class="fas fa-plus me-1"></i> Nova Intermediária
+                <i class="fas fa-plus me-1" aria-hidden="true"></i> Incluir parcela adicional
             </button>
             <a href="{% url 'contratos:detalhe' contrato.pk|hashid %}" class="btn btn-outline-secondary">
                 <i class="fas fa-arrow-left"></i> Voltar ao Contrato
@@ -69,7 +78,7 @@
     <!-- Tabela -->
     <div class="card">
         <div class="card-header bg-warning text-dark">
-            <i class="fas fa-list"></i> Lista de Intermediárias
+            <i class="fas fa-list" aria-hidden="true"></i> Parcelas adicionais do contrato
         </div>
         <div class="table-responsive" style="overflow-x: auto;">
             <table class="table table-sm table-hover mb-0" style="font-size: 0.875rem;">
@@ -162,7 +171,7 @@
                     {% empty %}
                     <tr>
                         <td colspan="8" class="text-center text-muted py-4">
-                            <i class="fas fa-info-circle"></i> Nenhuma prestação intermediária cadastrada.
+                            <i class="fas fa-info-circle" aria-hidden="true"></i> Nenhuma parcela adicional (reforço) cadastrada.
                         </td>
                     </tr>
                     {% endfor %}
@@ -176,35 +185,72 @@
 
 </div>
 
-<!-- Modal: criar/editar intermediária -->
-<div class="modal fade" id="modalIntermediaria" tabindex="-1">
-    <div class="modal-dialog">
+<!-- Modal: criar/editar parcela adicional (HU-14) -->
+<div class="modal fade" id="modalIntermediaria" tabindex="-1" aria-labelledby="modalInterTitulo" aria-hidden="true">
+    <div class="modal-dialog modal-lg">
         <div class="modal-content">
             <div class="modal-header">
-                <h5 class="modal-title fs-6" id="modalInterTitulo">Nova Intermediária</h5>
-                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                <h5 class="modal-title fs-6" id="modalInterTitulo">Incluir parcela adicional (reforço)</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fechar"></button>
             </div>
             <div class="modal-body">
-                <div id="interAlert" class="alert alert-danger d-none mb-3"></div>
+                <div id="interAlert" class="alert alert-danger d-none mb-3" role="alert"></div>
                 <input type="hidden" id="interId">
-                <div class="mb-3">
-                    <label class="form-label">Mês de vencimento <span class="text-danger">*</span></label>
-                    <input type="number" class="form-control" id="interMes" min="1" max="{{ contrato.numero_parcelas }}" placeholder="Ex: 12">
-                    <div class="form-text">Nº do mês do contrato em que a prestação vence (1 a {{ contrato.numero_parcelas }}).</div>
+                <fieldset class="mb-3" id="interTipoBloco">
+                    <legend class="form-label fs-6 mb-1">Tipo de reforço</legend>
+                    <div class="d-flex flex-wrap gap-3">
+                        <div class="form-check">
+                            <input class="form-check-input" type="radio" name="interTipo" id="interTipoUnico" value="0" checked>
+                            <label class="form-check-label" for="interTipoUnico">Único <span class="small text-muted">(um só pagamento)</span></label>
+                        </div>
+                        <div class="form-check">
+                            <input class="form-check-input" type="radio" name="interTipo" id="interTipoAnual" value="12">
+                            <label class="form-check-label" for="interTipoAnual">Anual <span class="small text-muted">(a cada 12 meses)</span></label>
+                        </div>
+                        <div class="form-check">
+                            <input class="form-check-input" type="radio" name="interTipo" id="interTipoSemestral" value="6">
+                            <label class="form-check-label" for="interTipoSemestral">Semestral <span class="small text-muted">(a cada 6 meses)</span></label>
+                        </div>
+                        <div class="form-check">
+                            <input class="form-check-input" type="radio" name="interTipo" id="interTipoOutro" value="outro">
+                            <label class="form-check-label" for="interTipoOutro">Personalizado <span class="small text-muted">(você escolhe o intervalo)</span></label>
+                        </div>
+                    </div>
+                </fieldset>
+                <div class="row">
+                    <div class="col-sm-6 mb-3">
+                        <label class="form-label" for="interMes" id="interMesLabel">Mês de vencimento <span class="text-danger">*</span></label>
+                        <input type="number" class="form-control" id="interMes" min="1" max="{{ contrato.numero_parcelas }}" inputmode="numeric" placeholder="Ex: 12" aria-describedby="interMesAjuda">
+                        <div class="form-text" id="interMesAjuda">Nº do mês do contrato (1 a {{ contrato.numero_parcelas }}).</div>
+                    </div>
+                    <div class="col-sm-6 mb-3">
+                        <label class="form-label" for="interValor">Valor de cada reforço (R$) <span class="text-danger">*</span></label>
+                        <input type="number" class="form-control" id="interValor" min="0.01" step="0.01" inputmode="decimal" placeholder="Ex: 5000.00">
+                    </div>
+                    <div class="col-sm-6 mb-3 inter-serie" hidden>
+                        <label class="form-label" for="interIntervalo">A cada (meses) <span class="text-danger">*</span></label>
+                        <input type="number" class="form-control" id="interIntervalo" min="1" max="{{ contrato.numero_parcelas }}" inputmode="numeric">
+                    </div>
+                    <div class="col-sm-6 mb-3 inter-serie" hidden>
+                        <label class="form-label" for="interQtd">Quantidade de reforços <span class="text-danger">*</span></label>
+                        <input type="number" class="form-control" id="interQtd" min="1" max="30" inputmode="numeric">
+                    </div>
                 </div>
                 <div class="mb-3">
-                    <label class="form-label">Valor (R$) <span class="text-danger">*</span></label>
-                    <input type="number" class="form-control" id="interValor" min="0.01" step="0.01" placeholder="Ex: 5000.00">
-                </div>
-                <div class="mb-3">
-                    <label class="form-label">Observações</label>
+                    <label class="form-label" for="interObs">Observações</label>
                     <textarea class="form-control" id="interObs" rows="2"></textarea>
                 </div>
+                <!-- HU-14: efeito antes de salvar (prévia do servidor; nada é gravado) -->
+                <section class="border rounded p-3 bg-light d-none" id="interPrevia" aria-live="polite" aria-labelledby="interPreviaTitulo">
+                    <h6 class="mb-2" id="interPreviaTitulo"><i class="fas fa-calculator me-1" aria-hidden="true"></i>Efeito na prestação mensal e no saldo</h6>
+                    <div id="interPreviaCorpo"></div>
+                    <p class="small text-muted mb-0 mt-2">Prévia: nada foi gravado ainda.</p>
+                </section>
             </div>
             <div class="modal-footer">
                 <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Cancelar</button>
                 <button type="button" class="btn btn-warning btn-sm" id="btnSalvarInter">
-                    <i class="fas fa-save me-1"></i> Salvar
+                    <i class="fas fa-calculator me-1" aria-hidden="true"></i> Ver efeito antes de salvar
                 </button>
             </div>
         </div>
@@ -309,54 +355,168 @@
     const modalInter = new bootstrap.Modal(document.getElementById('modalIntermediaria'));
     const modalPagar = new bootstrap.Modal(document.getElementById('modalPagarInter'));
 
+    // ── HU-14: incluir/editar com prévia do efeito antes de salvar ─────────
+    const btnSalvar = document.getElementById('btnSalvarInter');
+    const TXT_VER = '<i class="fas fa-calculator me-1" aria-hidden="true"></i> Ver efeito antes de salvar';
+    let previaPronta = false;
+
+    function tipoInter() {
+        const r = document.querySelector('input[name="interTipo"]:checked');
+        return r ? r.value : '0';
+    }
+    function invalidarPrevia() {
+        previaPronta = false;
+        btnSalvar.disabled = false;
+        btnSalvar.innerHTML = TXT_VER;
+        document.getElementById('interPrevia').classList.add('d-none');
+    }
+    function aplicarTipoInter() {
+        const t = tipoInter();
+        const serie = t !== '0';
+        document.querySelectorAll('.inter-serie').forEach(el => { el.hidden = !serie; });
+        document.getElementById('interMesLabel').firstChild.textContent = serie ? 'Mês do 1º reforço ' : 'Mês de vencimento ';
+        const intervalo = document.getElementById('interIntervalo');
+        if (t === '12' || t === '6') { intervalo.value = t; intervalo.readOnly = true; }
+        else { intervalo.readOnly = false; if (!serie) intervalo.value = ''; }
+        invalidarPrevia();
+    }
+    document.querySelectorAll('input[name="interTipo"]').forEach(r => r.addEventListener('change', aplicarTipoInter));
+    ['interMes', 'interValor', 'interIntervalo', 'interQtd'].forEach(id =>
+        document.getElementById(id).addEventListener('input', invalidarPrevia));
+
+    function abrirModal(titulo, dados) {
+        document.getElementById('modalInterTitulo').textContent = titulo;
+        document.getElementById('interId').value = dados.id || '';
+        document.getElementById('interMes').value = dados.mes || '';
+        document.getElementById('interValor').value = dados.valor || '';
+        document.getElementById('interObs').value = dados.obs || '';
+        document.getElementById('interQtd').value = '';
+        document.getElementById('interTipoUnico').checked = true;
+        // A série (anual/semestral) só existe na inclusão.
+        document.getElementById('interTipoBloco').hidden = !!dados.id;
+        document.getElementById('interAlert').classList.add('d-none');
+        aplicarTipoInter();
+        modalInter.show();
+    }
+
     // ── Criar ─────────────────────────────────────────────────────────────
     document.getElementById('btnNovaIntermediaria').addEventListener('click', () => {
-        document.getElementById('modalInterTitulo').textContent = 'Nova Intermediária';
-        document.getElementById('interId').value = '';
-        document.getElementById('interMes').value = '';
-        document.getElementById('interValor').value = '';
-        document.getElementById('interObs').value = '';
-        document.getElementById('interAlert').classList.add('d-none');
-        modalInter.show();
+        abrirModal('Incluir parcela adicional (reforço)', {});
     });
 
     // ── Editar ────────────────────────────────────────────────────────────
     document.querySelectorAll('.btn-editar-inter').forEach(btn => {
         btn.addEventListener('click', () => {
-            document.getElementById('modalInterTitulo').textContent = 'Editar Intermediária #' + btn.dataset.seq;
-            document.getElementById('interId').value = btn.dataset.interId;
-            document.getElementById('interMes').value = btn.dataset.mes;
-            document.getElementById('interValor').value = btn.dataset.valor;
-            document.getElementById('interObs').value = btn.dataset.obs || '';
-            document.getElementById('interAlert').classList.add('d-none');
-            modalInter.show();
+            abrirModal('Alterar parcela adicional #' + btn.dataset.seq, {
+                id: btn.dataset.interId, mes: btn.dataset.mes,
+                valor: btn.dataset.valor, obs: btn.dataset.obs,
+            });
         });
     });
 
-    // ── Salvar (criar ou editar) ──────────────────────────────────────────
-    document.getElementById('btnSalvarInter').addEventListener('click', function () {
+    function el(tag, texto, classe) {
+        const e = document.createElement(tag);
+        if (classe) e.className = classe;
+        if (texto != null) e.textContent = texto;
+        return e;
+    }
+
+    function mostrarPrevia(d) {
+        const i = d.impacto || {};
+        const corpo = document.getElementById('interPreviaCorpo');
+        corpo.innerHTML = '';
+        let frase;
+        if (i.efeito_prestacao === 'diminui') {
+            frase = `A prestação mensal diminui de ${i.prestacao_antes_fmt} para ${i.prestacao_depois_fmt} (a partir da parcela ${i.parcela_referencia}).`;
+        } else if (i.efeito_prestacao === 'aumenta') {
+            frase = `A prestação mensal aumenta de ${i.prestacao_antes_fmt} para ${i.prestacao_depois_fmt} (a partir da parcela ${i.parcela_referencia}).`;
+        } else if (i.efeito_prestacao === 'sem_parcela') {
+            frase = 'Não há prestação mensal em aberto: nenhuma prestação muda.';
+        } else if (!i.reduzem_pmt) {
+            frase = `A prestação mensal não muda (${i.prestacao_antes_fmt}): neste contrato os reforços não abatem o saldo e são cobrados além das prestações.`;
+        } else {
+            frase = `A prestação mensal não muda (${i.prestacao_antes_fmt}).`;
+        }
+        corpo.appendChild(el('p', frase, 'fw-semibold mb-2'));
+
+        const tabela = el('table', null, 'table table-sm mb-2');
+        const cab = tabela.createTHead().insertRow();
+        [['', ''], ['Antes', 'text-end'], ['Depois', 'text-end']].forEach(c => {
+            const th = el('th', c[0], c[1]); th.scope = 'col'; cab.appendChild(th);
+        });
+        const linhas = [['Total de reforços do contrato', i.reforcos_antes_fmt, i.reforcos_depois_fmt]];
+        if (i.reduzem_pmt) {
+            linhas.push(['Saldo pago nas prestações mensais (financiado − reforços)', i.base_prestacoes_antes_fmt, i.base_prestacoes_depois_fmt]);
+        } else {
+            linhas.push(['Saldo pago nas prestações mensais (financiado)', i.base_prestacoes_antes_fmt, i.base_prestacoes_depois_fmt]);
+        }
+        if (i.prestacao_antes_fmt) linhas.push(['Prestação mensal', i.prestacao_antes_fmt, i.prestacao_depois_fmt]);
+        const tb = tabela.createTBody();
+        linhas.forEach(l => {
+            const tr = tb.insertRow();
+            const th = el('th', l[0], 'fw-normal'); th.scope = 'row'; tr.appendChild(th);
+            tr.appendChild(el('td', l[1], 'text-end font-monospace'));
+            tr.appendChild(el('td', l[2], 'text-end font-monospace'));
+        });
+        const wrap = el('div', null, 'table-responsive');
+        wrap.appendChild(tabela);
+        corpo.appendChild(wrap);
+
+        const r = d.recalculo;
+        if (r && r.qtd_alteradas) {
+            corpo.appendChild(el('p', `${r.qtd_alteradas} prestação(ões) em aberto mudam de valor. Parcelas pagas ficam como estão e os reajustes já aplicados são mantidos.`, 'small mb-1'));
+        }
+        if (r && r.qtd_atualizacao_bancaria) {
+            corpo.appendChild(el('div', `Atenção: ${r.qtd_atualizacao_bancaria} parcela(s) com boleto emitido mudam de valor (${r.parcelas_atualizacao_bancaria.join(', ')}). O boleto não é alterado no banco automaticamente: atualize ou reemita depois.`, 'alert alert-warning py-2 small mb-0'));
+        }
+        document.getElementById('interPrevia').classList.remove('d-none');
+    }
+
+    // ── Salvar (criar ou editar): 1º clique = prévia, 2º = gravar ─────────
+    btnSalvar.addEventListener('click', function () {
         const id = document.getElementById('interId').value;
         const mes = parseInt(document.getElementById('interMes').value);
         const valor = parseFloat(document.getElementById('interValor').value);
+        const tipo = id ? '0' : tipoInter();
+        const intervalo = tipo === '0' ? 0 : parseInt(document.getElementById('interIntervalo').value);
+        const qtd = tipo === '0' ? 1 : parseInt(document.getElementById('interQtd').value);
         if (!mes || mes < 1) { showAlert('interAlert', 'Informe o mês de vencimento.'); return; }
         if (!valor || valor <= 0) { showAlert('interAlert', 'Informe um valor maior que zero.'); return; }
+        if (tipo !== '0' && (!intervalo || intervalo < 1)) { showAlert('interAlert', 'Informe a cada quantos meses o reforço se repete.'); return; }
+        if (tipo !== '0' && (!qtd || qtd < 1)) { showAlert('interAlert', 'Informe a quantidade de reforços.'); return; }
+        document.getElementById('interAlert').classList.add('d-none');
 
-        lock(this, 'Salvando...');
         const url = id ? `/contratos/intermediarias/${id}/atualizar/` : URL_CRIAR;
         const corpo = { mes_vencimento: mes, valor: valor, observacoes: document.getElementById('interObs').value };
-        confirmarRecalculo(url, corpo)
-            .then(previa => {
-                if (previa) return previa;  // erro da prévia ou cancelado pelo usuário
-                return postJSON(url, corpo);
-            })
+        if (!id && tipo !== '0') { corpo.intervalo_meses = intervalo; corpo.ocorrencias = qtd; }
+
+        if (!previaPronta) {
+            lock(this, 'Calculando...');
+            postJSON(url, Object.assign({}, corpo, { previa: true }))
+                .then(d => {
+                    unlock(this);
+                    if (!d.sucesso) { showAlert('interAlert', d.erro || 'Não foi possível calcular.'); return; }
+                    mostrarPrevia(d);
+                    previaPronta = true;
+                    const n = id ? 1 : qtd;
+                    this.innerHTML = '<i class="fas fa-save me-1" aria-hidden="true"></i> ' + (id
+                        ? 'Confirmar alteração'
+                        : `Incluir ${n} reforço${n > 1 ? 's' : ''} de ${brl(valor)}`);
+                })
+                .catch(() => { unlock(this); showAlert('interAlert', 'Erro de comunicação com o servidor.'); });
+            return;
+        }
+
+        lock(this, 'Salvando...');
+        postJSON(url, corpo)
             .then(data => {
-                if (data.cancelado) { unlock(this); return; }
                 if (data.sucesso) {
                     if (data.recalculo && data.recalculo.qtd_atualizacao_bancaria) alert(data.mensagem);
-                    else notify(data.mensagem || 'Intermediária salva.', 'success');
+                    else notify(data.mensagem || 'Parcela adicional salva.', 'success');
                     setTimeout(() => location.reload(), 900);
                 } else {
                     unlock(this);
+                    invalidarPrevia();
                     showAlert('interAlert', data.erro || 'Erro ao salvar.');
                 }
             })
@@ -403,7 +563,7 @@
     // ── Excluir ───────────────────────────────────────────────────────────
     document.querySelectorAll('.btn-excluir-inter').forEach(btn => {
         btn.addEventListener('click', () => {
-            if (!confirm('Excluir a intermediária #' + btn.dataset.seq + '? As parcelas do contrato serão recalculadas se necessário.')) return;
+            if (!confirm('Excluir a parcela adicional #' + btn.dataset.seq + '? Se o contrato abate os reforços do saldo, as prestações em aberto serão recalculadas (você verá a mudança antes de confirmar).')) return;
             lock(btn, '');
             const urlExcluir = `/contratos/intermediarias/${btn.dataset.interId}/excluir/`;
             confirmarRecalculo(urlExcluir)

@@ -11,7 +11,8 @@ Cenários:
   7  Parcelas já pagas não aparecem na lista
   8  Parcelas INTERMEDIARIA não aparecem na lista
   9  Após aplicar → redireciona para detalhe do contrato
- 10  Desconto fora de range (>100, <0) → truncado ao limite
+ 10  Desconto fora de 0–100% → rejeitado com mensagem, nada gravado (HU-09 CT-04)
+ 11  Prévia em JSON (tabela da esquerda) com centavos; aplicar confere com a prévia
 """
 import pytest
 from decimal import Decimal
@@ -166,93 +167,211 @@ class TestSimuladorPreview:
         assert not parcela.pago
 
 
+
+
 # ===========================================================================
-# R-03 — Aplicar antecipação
+# R-03 — Aplicar antecipação (só com os valores da prévia mostrada)
 # ===========================================================================
+
+def _ids(contrato, n=2):
+    return list(
+        contrato.parcelas.filter(pago=False, tipo_parcela=TipoParcela.NORMAL)
+        .order_by('numero_parcela')[:n]
+        .values_list('id', flat=True)
+    )
+
+
+def _aplicar(cli, contrato, ids, desconto, **extra):
+    """Calcula a prévia e envia o formulário final como a tela envia."""
+    previa = cli.post(_url(contrato.pk), {
+        'action': 'preview', 'parcelas': ids, 'desconto': desconto,
+    }).context['preview']
+    dados = {
+        'action': 'aplicar', 'parcelas': ids, 'desconto': str(previa['desconto_perc']),
+        'total_previsto': str(previa['total_antecipado']),
+        'qtd_prevista': previa['qtd'],
+        'data_simulacao': previa['data_simulacao'].isoformat(),
+    }
+    dados.update(extra)
+    return previa, cli.post(_url(contrato.pk), dados)
+
 
 @pytest.mark.django_db
 class TestSimuladorAplicar:
-    def _parcelas_ids(self, contrato, n=2):
-        return list(
-            contrato.parcelas.filter(pago=False, tipo_parcela=TipoParcela.NORMAL)
-            .order_by('numero_parcela')[:n]
-            .values_list('id', flat=True)
-        )
 
-    def test_aplicar_quita_parcelas(self, cli, contrato_com_parcelas):
+    def test_aplicar_quita_parcelas_e_nao_mexe_na_nao_selecionada(self, cli, contrato_com_parcelas):
         from financeiro.models import Parcela
-        ids = self._parcelas_ids(contrato_com_parcelas, n=2)
-        resp = cli.post(_url(contrato_com_parcelas.pk), {
-            'action': 'aplicar',
-            'parcelas': ids,
-            'desconto': '10',
-        }, follow=True)
-        assert resp.status_code == 200
-        for pk in ids:
-            p = Parcela.objects.get(id=pk)
-            assert p.pago is True
+        todas = _ids(contrato_com_parcelas, n=3)
+        _, resp = _aplicar(cli, contrato_com_parcelas, todas[:2], '10')
+        assert resp.status_code == 302
+        for pk in todas[:2]:
+            assert Parcela.objects.get(id=pk).pago is True
+        assert Parcela.objects.get(id=todas[2]).pago is False
 
     def test_aplicar_cria_historico_antecipado(self, cli, contrato_com_parcelas):
         from financeiro.models import HistoricoPagamento
-        ids = self._parcelas_ids(contrato_com_parcelas, n=2)
-        cli.post(_url(contrato_com_parcelas.pk), {
-            'action': 'aplicar',
-            'parcelas': ids,
-            'desconto': '10',
-        })
+        ids = _ids(contrato_com_parcelas, n=2)
+        _aplicar(cli, contrato_com_parcelas, ids, '10')
         historicos = HistoricoPagamento.objects.filter(parcela_id__in=ids)
         assert historicos.count() == 2
-        for h in historicos:
-            assert h.antecipado is True
+        assert all(h.antecipado for h in historicos)
+
+    def test_valor_gravado_bate_com_a_previa(self, cli, contrato_com_parcelas):
+        from financeiro.models import HistoricoPagamento
+        ids = _ids(contrato_com_parcelas, n=2)
+        previa, _ = _aplicar(cli, contrato_com_parcelas, ids, '7,5')
+        gravado = sum(h.valor_pago for h in HistoricoPagamento.objects.filter(parcela_id__in=ids))
+        assert gravado == previa['total_antecipado']
+        assert previa['total_antecipado'] == Decimal('15416.66')  # 2 × (8333,33 − 625,00)
 
     def test_aplicar_desconto_zero(self, cli, contrato_com_parcelas):
         from financeiro.models import Parcela
-        ids = self._parcelas_ids(contrato_com_parcelas, n=1)
-        parcela_original = Parcela.objects.get(id=ids[0])
-        valor_original = parcela_original.valor_atual
-
-        cli.post(_url(contrato_com_parcelas.pk), {
-            'action': 'aplicar',
-            'parcelas': ids,
-            'desconto': '0',
-        })
-        parcela_original.refresh_from_db()
-        assert parcela_original.valor_pago == valor_original
+        ids = _ids(contrato_com_parcelas, n=1)
+        valor = Parcela.objects.get(id=ids[0]).valor_atual
+        _aplicar(cli, contrato_com_parcelas, ids, '0')
+        assert Parcela.objects.get(id=ids[0]).valor_pago == valor
 
     def test_aplicar_desconto_completo(self, cli, contrato_com_parcelas):
-        from financeiro.models import Parcela, HistoricoPagamento
-        ids = self._parcelas_ids(contrato_com_parcelas, n=1)
-
-        cli.post(_url(contrato_com_parcelas.pk), {
-            'action': 'aplicar',
-            'parcelas': ids,
-            'desconto': '100',
-        })
+        from financeiro.models import Parcela
+        ids = _ids(contrato_com_parcelas, n=1)
+        _aplicar(cli, contrato_com_parcelas, ids, '100')
         parcela = Parcela.objects.get(id=ids[0])
         assert parcela.pago is True
         assert parcela.valor_pago == Decimal('0.00')
-        h = HistoricoPagamento.objects.get(parcela=parcela)
-        assert h.valor_desconto == parcela.valor_parcela if hasattr(parcela, 'valor_parcela') else True
 
-    def test_aplicar_redireciona_para_detalhe(self, cli, contrato_com_parcelas):
-        ids = self._parcelas_ids(contrato_com_parcelas, n=1)
-        resp = cli.post(_url(contrato_com_parcelas.pk), {
-            'action': 'aplicar',
-            'parcelas': ids,
-            'desconto': '5',
-        })
+    def test_aplicar_redireciona_com_mensagem_do_valor(self, cli, contrato_com_parcelas):
+        ids = _ids(contrato_com_parcelas, n=1)
+        _, resp = _aplicar(cli, contrato_com_parcelas, ids, '5')
         assert resp.status_code == 302
         assert f'/contratos/{encode_id(contrato_com_parcelas.pk)}/' in resp['Location']
+        msgs = [str(m) for m in resp.wsgi_request._messages]
+        assert any('Pagamento de R$ 7.916,66 registrado' in m for m in msgs), msgs
+        assert any('Continuam em aberto 5 parcela(s)' in m for m in msgs), msgs
 
-    def test_desconto_fora_de_range_truncado(self, cli, contrato_com_parcelas):
+    def test_aplicar_sem_previa_nao_grava(self, cli, contrato_com_parcelas):
         from financeiro.models import Parcela
-        ids = self._parcelas_ids(contrato_com_parcelas, n=1)
-        # desconto = 150% → deve ser truncado para 100%
-        cli.post(_url(contrato_com_parcelas.pk), {
-            'action': 'aplicar',
-            'parcelas': ids,
-            'desconto': '150',
+        ids = _ids(contrato_com_parcelas, n=1)
+        resp = cli.post(_url(contrato_com_parcelas.pk), {
+            'action': 'aplicar', 'parcelas': ids, 'desconto': '10',
         })
-        parcela = Parcela.objects.get(id=ids[0])
-        assert parcela.pago is True
-        assert parcela.valor_pago == Decimal('0.00')
+        assert resp.status_code == 200
+        assert 'Calcule a antecipação' in resp.context['aviso_divergencia']
+        assert Parcela.objects.get(id=ids[0]).pago is False
+
+    def test_total_diferente_da_previa_nao_grava(self, cli, contrato_com_parcelas):
+        from financeiro.models import Parcela, HistoricoPagamento
+        ids = _ids(contrato_com_parcelas, n=1)
+        # Entre a prévia e a confirmação a parcela mudou de valor.
+        _, resp = _aplicar(cli, contrato_com_parcelas, ids, '10', total_previsto='1.00')
+        assert resp.status_code == 200
+        assert 'Os valores mudaram' in resp.context['aviso_divergencia']
+        assert Parcela.objects.get(id=ids[0]).pago is False
+        assert not HistoricoPagamento.objects.exists()
+        # A tela devolve a prévia nova, pronta para registrar.
+        assert resp.context['preview']['qtd'] == 1
+
+    def test_parcela_paga_depois_da_previa_nao_grava(self, cli, contrato_com_parcelas):
+        from financeiro.models import Parcela
+        ids = _ids(contrato_com_parcelas, n=2)
+        previa = cli.post(_url(contrato_com_parcelas.pk), {
+            'action': 'preview', 'parcelas': ids, 'desconto': '10'}).context['preview']
+        Parcela.objects.filter(id=ids[0]).update(pago=True)
+        resp = cli.post(_url(contrato_com_parcelas.pk), {
+            'action': 'aplicar', 'parcelas': ids, 'desconto': '10',
+            'total_previsto': str(previa['total_antecipado']), 'qtd_prevista': 2,
+            'data_simulacao': previa['data_simulacao'].isoformat(),
+        })
+        assert resp.status_code == 200
+        assert 'já foi paga' in resp.context['aviso_divergencia']
+        assert Parcela.objects.get(id=ids[1]).pago is False
+
+    def test_simulacao_de_outro_dia_nao_grava(self, cli, contrato_com_parcelas):
+        from financeiro.models import Parcela
+        ids = _ids(contrato_com_parcelas, n=1)
+        _, resp = _aplicar(cli, contrato_com_parcelas, ids, '10', data_simulacao='2000-01-01')
+        assert resp.status_code == 200
+        assert 'outro dia' in resp.context['aviso_divergencia']
+        assert Parcela.objects.get(id=ids[0]).pago is False
+
+
+# ===========================================================================
+# Bug 46 / HU-09 CT-04 — desconto fora de 0–100% e centavos na tabela
+# ===========================================================================
+
+@pytest.mark.django_db
+class TestDescontoInvalido:
+
+    @pytest.mark.parametrize('desconto', ['150', '100.01', '-5', 'abc'])
+    def test_desconto_fora_de_faixa_e_rejeitado_sem_gravar(self, cli, contrato_com_parcelas, desconto):
+        from financeiro.models import Parcela, HistoricoPagamento
+        ids = _ids(contrato_com_parcelas, n=1)
+        for action in ('preview', 'aplicar'):
+            resp = cli.post(_url(contrato_com_parcelas.pk), {
+                'action': action, 'parcelas': ids, 'desconto': desconto,
+                'total_previsto': '0.00', 'qtd_prevista': 1,
+                'data_simulacao': date.today().isoformat(),
+            })
+            assert resp.status_code == 200
+            assert resp.context['erro_desconto']
+            assert resp.context['preview'] is None
+            assert 'is-invalid' in resp.content.decode()
+        assert Parcela.objects.get(id=ids[0]).pago is False
+        assert not HistoricoPagamento.objects.exists()
+
+    def test_desconto_invalido_no_json_responde_400(self, cli, contrato_com_parcelas):
+        resp = cli.post(_url(contrato_com_parcelas.pk), {
+            'action': 'preview', 'formato': 'json',
+            'parcelas': _ids(contrato_com_parcelas, 1), 'desconto': '150'})
+        assert resp.status_code == 400
+        assert '100%' in resp.json()['erro']
+
+
+@pytest.mark.django_db
+class TestPreviaJson:
+
+    def test_json_traz_centavos_e_nao_grava(self, cli, contrato_com_parcelas):
+        from financeiro.models import Parcela, HistoricoPagamento
+        ids = _ids(contrato_com_parcelas, n=3)
+        resp = cli.post(_url(contrato_com_parcelas.pk), {
+            'action': 'preview', 'formato': 'json', 'parcelas': ids, 'desconto': '10'})
+        assert resp.status_code == 200
+        dados = resp.json()
+        assert dados['qtd'] == 3
+        assert dados['total_original'] == '24999.99'  # 3 × 8.333,33: sem perder centavos
+        assert dados['total_original_fmt'] == 'R$ 24.999,99'
+        assert dados['itens'][0]['desconto_valor'] == '833.33'
+        assert dados['total_antecipado'] == '22500.00'
+        assert not Parcela.objects.filter(id__in=ids, pago=True).exists()
+        assert not HistoricoPagamento.objects.exists()
+
+    def test_json_bate_com_a_previa_da_tela(self, cli, contrato_com_parcelas):
+        ids = _ids(contrato_com_parcelas, n=2)
+        dados = {'action': 'preview', 'parcelas': ids, 'desconto': '12.5'}
+        tela = cli.post(_url(contrato_com_parcelas.pk), dados).context['preview']
+        json_ = cli.post(_url(contrato_com_parcelas.pk), {**dados, 'formato': 'json'}).json()
+        assert Decimal(json_['total_antecipado']) == tela['total_antecipado']
+        assert Decimal(json_['economia']) == tela['economia']
+
+
+@pytest.mark.django_db
+class TestTelaSimulador:
+
+    def test_botoes_com_efeito_explicito(self, cli, contrato_com_parcelas):
+        html = cli.get(_url(contrato_com_parcelas.pk)).content.decode()
+        assert 'Calcular antecipação' in html
+        assert 'Visualizar Prévia' not in html
+        assert 'data-valor="8333,33"' not in html
+
+    def test_previa_mostra_valor_validade_e_saldo_restante(self, cli, contrato_com_parcelas):
+        ids = _ids(contrato_com_parcelas, n=2)
+        resp = cli.post(_url(contrato_com_parcelas.pk), {
+            'action': 'preview', 'parcelas': ids, 'desconto': '10'})
+        html = resp.content.decode()
+        previa = resp.context['preview']
+        assert 'Registrar pagamento de R$ 15.000,00' in html
+        assert previa['saldo_restante_qtd'] == 4
+        assert previa['saldo_restante_valor'] == Decimal('33333.32')
+        assert 'R$ 33.333,32' in html
+        assert date.today().strftime('%d/%m/%Y') in html
+        assert 'name="total_previsto" value="15000.00"' in html
+        assert 'Descartar simulação' in html

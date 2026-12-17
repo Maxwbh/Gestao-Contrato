@@ -1,0 +1,21 @@
+{# HU-13: contato da imobiliária nas páginas públicas do boleto (só dados da empresa). #}
+{% if imobiliaria %}
+<section class="contato-imob" aria-labelledby="contatoTitulo">
+  <h2 id="contatoTitulo" class="h6 fw-bold mb-2">Fale com {{ imobiliaria.nome }}</h2>
+  <div class="d-grid gap-2">
+    {% if imobiliaria.telefone %}
+      <a href="tel:{{ imobiliaria.telefone }}" class="btn btn-outline-primary btn-alvo text-start">
+        <i class="fas fa-phone me-2" aria-hidden="true"></i>Ligar: {{ imobiliaria.telefone }}
+      </a>
+    {% endif %}
+    {% if imobiliaria.email %}
+      <a href="mailto:{{ imobiliaria.email }}" class="btn btn-outline-primary btn-alvo text-start text-break">
+        <i class="fas fa-envelope me-2" aria-hidden="true"></i>Enviar e-mail: {{ imobiliaria.email }}
+      </a>
+    {% endif %}
+    {% if not imobiliaria.telefone and not imobiliaria.email %}
+      <p class="small text-muted mb-0">Procure a imobiliária pelos canais de atendimento que você já usa.</p>
+    {% endif %}
+  </div>
+</section>
+{% endif %}

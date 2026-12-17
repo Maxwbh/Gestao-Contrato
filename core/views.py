@@ -31,7 +31,7 @@ from .models import (
     compradores_visiveis, CompradorImobiliaria, vincular_comprador_imobiliaria,
 )
 from .forms import (ContabilidadeForm, CompradorForm, ImovelForm, ImobiliariaForm,
-                    AcessoUsuarioForm, NovoUsuarioForm)
+                    AcessoUsuarioForm, NovoUsuarioForm, ImovelFiltroForm)
 from django.core.cache import cache
 import io
 import json
@@ -274,6 +274,8 @@ def dashboard(request):
             'boletos_pendentes': boletos_pendentes,
             'boletos_gerados': boletos_gerados,
             'boletos_vencidos': boletos_vencidos,
+            # HU-18: momento do cálculo (os números ficam em cache por 5 min)
+            'calculado_em': timezone.now(),
         }
         cache.set(cache_key, stats, timeout=300)  # 5 minutos
 
@@ -302,6 +304,10 @@ def dashboard(request):
         **stats,
         'parcelas_vencidas_lista': parcelas_vencidas_lista,
         'proximas_parcelas': proximas_parcelas,
+        # HU-18: período explícito dos cards do mês
+        'inicio_mes': inicio_mes,
+        'fim_mes': fim_mes,
+        'hoje': hoje,
     }
     return render(request, 'core/dashboard.html', context)
 
@@ -1297,51 +1303,65 @@ def _limitar_imobiliarias_form_imovel(form, user):
 
 
 class ImovelListView(LoginRequiredMixin, PaginacaoMixin, ListView):
-    """Lista todos os imóveis ativos"""
+    """Lista e mapa dos imóveis ativos do escopo do usuário (HU-22).
+
+    Revisão de UX: os filtros (busca, imobiliária, loteamento, situação, quadra,
+    lote, área, preço e localização) são aplicados no servidor sobre a mesma
+    consulta para a lista e para o mapa; ficam na URL junto com a visão aberta
+    (`visao=lista|mapa`), então trocar de visão ou de página não os perde.
+    """
     model = Imovel
     template_name = 'core/imovel_list.html'
     context_object_name = 'imoveis'
     paginate_by = 20
 
-    def get_queryset(self):
-        queryset = _imoveis_do_usuario(self.request.user).select_related('imobiliaria').prefetch_related('contratos').order_by('-criado_em')
-
-        # Filtros
-        search = self.request.GET.get('search')
-        if search:
-            queryset = queryset.filter(
-                Q(identificacao__icontains=search) |
-                Q(loteamento__icontains=search) |
-                Q(cidade__icontains=search) |
-                Q(bairro__icontains=search)
+    def get_filtro_form(self):
+        if not hasattr(self, '_filtro_form'):
+            escopo = _imoveis_do_usuario(self.request.user)
+            loteamentos = list(
+                escopo.exclude(loteamento='').exclude(loteamento__isnull=True)
+                .values_list('loteamento', flat=True)
+                .distinct().order_by('loteamento')
             )
+            self._loteamentos = loteamentos
+            self._filtro_form = ImovelFiltroForm(
+                self.request.GET,
+                imobiliarias=get_imobiliarias_usuario(self.request.user),
+                loteamentos=loteamentos,
+            )
+        return self._filtro_form
 
-        disponivel = self.request.GET.get('disponivel')
-        if disponivel:
-            queryset = queryset.filter(disponivel=(disponivel == 'true'))
+    def get_filtrados(self):
+        """Mesma consulta para lista e mapa: escopo do usuário + filtros."""
+        if not hasattr(self, '_filtrados'):
+            self._filtrados = self.get_filtro_form().filtrar(
+                _imoveis_do_usuario(self.request.user))
+        return self._filtrados
 
-        imobiliaria = self.request.GET.get('imobiliaria')
-        if imobiliaria:
-            queryset = queryset.filter(imobiliaria_id=imobiliaria)
-
-        return queryset
+    def get_queryset(self):
+        return (self.get_filtrados().select_related('imobiliaria')
+                .prefetch_related('contratos').order_by('loteamento', 'identificacao', 'pk'))
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
-        ativos = _imoveis_do_usuario(self.request.user)
-        _agg = ativos.aggregate(
+        form = self.get_filtro_form()
+        filtrados = self.get_filtrados()
+        com_coord = Q(latitude__isnull=False, longitude__isnull=False)
+        _agg = filtrados.aggregate(
             total=Count('id'),
             disponiveis=Count('id', filter=Q(disponivel=True)),
+            com_coordenadas=Count('id', filter=com_coord),
         )
         context['total_imoveis'] = _agg['total']
         context['imoveis_disponiveis'] = _agg['disponiveis']
+        context['imoveis_vendidos'] = _agg['total'] - _agg['disponiveis']
+        context['imoveis_sem_coordenadas'] = _agg['total'] - _agg['com_coordenadas']
 
-        # Todos os imóveis com coordenadas — passados ao mapa (não paginado)
+        # Mesmos imóveis filtrados que têm coordenadas — passados ao mapa (não paginado)
         todos_mapa = list(
-            ativos.filter(
-                latitude__isnull=False,
-                longitude__isnull=False
-            ).select_related('imobiliaria').prefetch_related('vertices').order_by('loteamento', 'identificacao')
+            filtrados.filter(com_coord)
+            .select_related('imobiliaria').prefetch_related('vertices')
+            .order_by('loteamento', 'identificacao', 'pk')
         )
         context['todos_imoveis_mapa'] = todos_mapa
         context['imoveis_com_coordenadas'] = len(todos_mapa)
@@ -1355,28 +1375,35 @@ class ImovelListView(LoginRequiredMixin, PaginacaoMixin, ListView):
             ]
             if verts:
                 poligonos[im.pk] = verts
-        import json as _json
-        context['poligonos_json'] = _json.dumps(poligonos)
+        context['poligonos_json'] = json.dumps(poligonos)
 
-        # Lista de loteamentos distintos para o filtro do mapa
-        loteamentos = list(
-            ativos.exclude(loteamento='').exclude(loteamento__isnull=True)
-            .values_list('loteamento', flat=True)
-            .distinct().order_by('loteamento')
-        )
-        context['loteamentos'] = loteamentos
+        context['loteamentos'] = self._loteamentos
 
-        # M-14: overlays de planta baixa por loteamento
+        # M-14: overlays de planta baixa por loteamento (só nomes do escopo do usuário)
         overlays = {}
-        for ov in LoteamentoOverlay.objects.filter(ativo=True, nome_loteamento__in=loteamentos):
+        for ov in LoteamentoOverlay.objects.filter(ativo=True, nome_loteamento__in=self._loteamentos):
             overlays[ov.nome_loteamento] = {
                 'url': self.request.build_absolute_uri(ov.imagem.url),
                 'bounds': ov.bounds(),
                 'opacidade': ov.opacidade,
             }
         context['overlays_json'] = json.dumps(overlays)
+        lot_sel = form.cleaned_data.get('loteamento')
+        context['filtro_form'] = form
+        context['filtros_ativos'] = form.filtros_ativos()
+        context['loteamento_selecionado'] = lot_sel
         context['imobiliarias'] = get_imobiliarias_usuario(self.request.user)
-        context['search'] = self.request.GET.get('search', '')
+        context['search'] = form.cleaned_data.get('search', '')
+        context['visao'] = 'mapa' if self.request.GET.get('visao') == 'mapa' else 'lista'
+
+        # Mesmos filtros, sem página e sem visão: base para os links entre visões.
+        params = self.request.GET.copy()
+        for chave in ('page', 'visao'):
+            params.pop(chave, None)
+        context['filtros_query'] = params.urlencode()
+        sem_coord = params.copy()
+        sem_coord['localizacao'] = 'sem'
+        context['sem_coordenadas_query'] = sem_coord.urlencode()
 
         from core.breadcrumbs import bc, bc_dashboard
         context['breadcrumb'] = [
@@ -1506,18 +1533,23 @@ def loteamento_detalhe(request, nome):
         maximo=Max('valor'),
     )
 
-    imoveis_mapa = imoveis.filter(
-        latitude__isnull=False,
-        longitude__isnull=False,
-    )
-
-    # Filtro de disponibilidade
+    # Filtro de disponibilidade — HU-22 (revisão de UX): vale para a lista E
+    # para o mapa (antes o mapa mostrava todos os lotes com a lista filtrada).
     filtro_disp = request.GET.get('disponivel', '')
     lista_imoveis = imoveis
     if filtro_disp == 'true':
         lista_imoveis = imoveis.filter(disponivel=True)
     elif filtro_disp == 'false':
         lista_imoveis = imoveis.filter(disponivel=False)
+    else:
+        filtro_disp = ''
+
+    imoveis_mapa = lista_imoveis.filter(
+        latitude__isnull=False,
+        longitude__isnull=False,
+    )
+    total_filtrado = lista_imoveis.count()
+    sem_coordenadas = total_filtrado - imoveis_mapa.count()
 
     import json as _json
     overlay_obj = LoteamentoOverlay.objects.filter(nome_loteamento__iexact=nome, ativo=True).first()
@@ -1542,6 +1574,8 @@ def loteamento_detalhe(request, nome):
         'valor_minimo': stats_valor['minimo'],
         'valor_maximo': stats_valor['maximo'],
         'filtro_disp': filtro_disp,
+        'total_filtrado': total_filtrado,
+        'sem_coordenadas': sem_coordenadas,
         'overlay_json': overlay_data,
     }
     return render(request, 'core/loteamento_detalhe.html', context)
@@ -2212,8 +2246,16 @@ class UsuarioListView(GerenciaUsuariosMixin, PaginacaoMixin, ListView):
         for c in ConviteUsuario.objects.filter(
                 usuario__in=[u.pk for u in usuarios]).order_by('criado_em'):
             convites[c.usuario_id] = c
+        # Revisão de UX (HU-28): imobiliárias de cada usuário no escopo do gestor,
+        # para ver o alcance antes de revogar um acesso ou desativar a conta.
+        vinculos = {}
+        for ac in _acessos_do_escopo(self.request.user).filter(
+                usuario__in=[u.pk for u in usuarios]).select_related(
+                'imobiliaria').order_by('imobiliaria__nome'):
+            vinculos.setdefault(ac.usuario_id, []).append(ac)
         for u in usuarios:
             u.convite_atual = convites.get(u.pk)
+            u.acessos_no_escopo = vinculos.get(u.pk, [])
         ctx['usuarios'] = usuarios
         return ctx
 
@@ -2267,8 +2309,13 @@ class UsuarioDesativarView(GerenciaUsuariosMixin, View):
     Só o administrador global (`usuario_tem_permissao_total`) desativa contas;
     superuser só é desativado por outro superuser. O administrador local
     revoga o vínculo com a imobiliária (excluir acesso), não a conta.
+
+    GET mostra a confirmação com o alcance (HU-28, revisão de UX): organizações,
+    imobiliárias em que a pessoa perde o acesso e a consequência. POST desativa.
     """
-    def post(self, request, pk):
+    template_name = 'core/usuario_confirm_desativar.html'
+
+    def _alvo(self, request, pk):
         if not usuario_tem_permissao_total(request.user):
             _negar_fora_do_escopo(
                 request, f'Tentativa de desativar a conta do usuário {pk} sem ser administrador global')
@@ -2277,6 +2324,34 @@ class UsuarioDesativarView(GerenciaUsuariosMixin, View):
         if user.is_superuser and not request.user.is_superuser:
             _negar_fora_do_escopo(
                 request, f'Tentativa de desativar o superusuário {user.get_username()}')
+        return user
+
+    def get(self, request, pk):
+        user = self._alvo(request, pk)
+        if not user.is_active:
+            messages.info(request, f'Usuário {user.get_username()} já está desativado.')
+            return redirect('core:listar_usuarios')
+        acessos = list(AcessoUsuario.objects.filter(usuario=user, ativo=True).select_related(
+            'contabilidade', 'imobiliaria').order_by('contabilidade__nome', 'imobiliaria__nome'))
+        organizacoes = []
+        for ac in acessos:
+            if ac.contabilidade not in organizacoes:
+                organizacoes.append(ac.contabilidade)
+        convite = ConviteUsuario.objects.filter(usuario=user).order_by('-criado_em').first()
+        perfil = PerfilUsuario.objects.filter(usuario=user).first()
+        return render(request, self.template_name, {
+            'alvo': user,
+            'papel': perfil.get_papel_display() if perfil else 'sem perfil',
+            'acessos': acessos,
+            'organizacoes': organizacoes,
+            'ultimos_admin': _imobiliarias_onde_e_ultimo_admin(user),
+            'e_o_proprio': user == request.user,
+            'convite_pendente': bool(
+                convite and convite.situacao == ConviteUsuario.SITUACAO_PENDENTE),
+        })
+
+    def post(self, request, pk):
+        user = self._alvo(request, pk)
         if user == request.user:
             messages.error(request, 'Você não pode desativar a própria conta.')
             return redirect('core:listar_usuarios')
@@ -2566,9 +2641,18 @@ class AcessoUsuarioDeleteView(GerenciaUsuariosMixin, DeleteView):
         ctx = super().get_context_data(**kwargs)
         ac = self.object
         ctx['outros_acessos'] = _acessos_do_escopo(self.request.user).filter(
-            usuario_id=ac.usuario_id).exclude(pk=ac.pk).select_related('imobiliaria')
+            usuario_id=ac.usuario_id).exclude(pk=ac.pk).select_related(
+            'contabilidade', 'imobiliaria').order_by('imobiliaria__nome')
         ctx['ultimo_admin'] = bool(
             _imobiliarias_onde_e_ultimo_admin(ac.usuario, [ac.imobiliaria_id]))
+        perfil = PerfilUsuario.objects.filter(usuario=ac.usuario).first()
+        ctx['papel'] = perfil.get_papel_display() if perfil else 'sem perfil'
+        # Revogar é local; desativar é global e só para o administrador global.
+        permissao_total = usuario_tem_permissao_total(self.request.user)
+        ctx['permissao_total'] = permissao_total
+        ctx['pode_desativar_conta'] = (
+            permissao_total and ac.usuario.is_active and ac.usuario != self.request.user
+            and (self.request.user.is_superuser or not ac.usuario.is_superuser))
         return ctx
 
     def form_valid(self, form):
@@ -2705,11 +2789,18 @@ def api_busca_global(request):
     if len(q) < 2:
         return JsonResponse({'results': [], 'q': q})
 
+    import re as _re
     from django.db.models import Q as _Q
+    from django.urls import reverse as _reverse
     from contratos.models import Contrato as _Contrato
+    from core.hashids_utils import encode_id as _encode_id
     from core.models import Comprador as _Comprador, Imovel as _Imovel
+    from core.navegacao import buscar_telas
+    from financeiro.models import Parcela as _Parcela
 
-    resultados = []
+    # HU-27 (revisão de UX): telas do menu primeiro, com o mesmo destino e a
+    # mesma regra de visibilidade do item do menu ("Cobrança do mês").
+    resultados = list(buscar_telas(request.user, q))
 
     # HU-27: só o escopo do usuário (staff/superuser veem tudo). D17: comprador
     # entra pelo vínculo cadastral com a imobiliária ou por contrato nela.
@@ -2718,10 +2809,12 @@ def api_busca_global(request):
     contratos_qs = _Contrato.objects.all()
     compradores_qs = _Comprador.objects.all()
     imoveis_qs = _Imovel.objects.all()
+    parcelas_qs = _Parcela.objects.all()
     if restrito:
         contratos_qs = contratos_qs.filter(imobiliaria__in=imobs)
         compradores_qs = compradores_visiveis(request.user, compradores_qs)
         imoveis_qs = imoveis_qs.filter(imobiliaria__in=imobs)
+        parcelas_qs = parcelas_qs.filter(contrato__imobiliaria__in=imobs)
 
     # Contratos
     contratos = contratos_qs.filter(
@@ -2741,8 +2834,35 @@ def api_busca_global(request):
             'titulo': c.numero_contrato,
             'subtitulo': f"{c.comprador.nome if c.comprador else '—'} · {imovel_label}",
             'status': c.get_status_display(),
-            'url': f'/contratos/{c.pk}/',
+            # Bug 50 (HU-27): a rota do contrato espera o hashid, não o pk.
+            'url': _reverse('contratos:detalhe', args=[_encode_id(c.pk)]),
         })
+
+    # Parcelas (HU-27): "<nº do contrato>/<nº da parcela>" (ou separado por
+    # espaço) e nosso número / linha digitável com 6 dígitos ou mais.
+    filtro_parcela = None
+    m = _re.match(r'^(.+?)\s*(?:/|\s)\s*(?:parcela\s*)?(\d{1,3})$', q, _re.IGNORECASE)
+    if m:
+        filtro_parcela = _Q(contrato__numero_contrato__icontains=m.group(1).strip(),
+                            numero_parcela=int(m.group(2)))
+    digitos = _re.sub(r'\D', '', q)
+    if len(digitos) >= 6 and len(digitos) == len(_re.sub(r'[\s.\-/]', '', q)):
+        por_numero = _Q(nosso_numero__icontains=digitos) | _Q(linha_digitavel__icontains=digitos)
+        filtro_parcela = por_numero if filtro_parcela is None else (filtro_parcela | por_numero)
+    if filtro_parcela is not None:
+        parcelas = parcelas_qs.filter(filtro_parcela).select_related(
+            'contrato').order_by('contrato__numero_contrato', 'numero_parcela')[:6]
+        for p in parcelas:
+            valor = f'{p.valor_atual:,.2f}'.replace(',', 'X').replace('.', ',').replace('X', '.')
+            resultados.append({
+                'tipo': 'parcela',
+                'icon': 'receipt',
+                'titulo': f'Parcela {p.numero_parcela}/{p.contrato.numero_parcelas} · {p.contrato.numero_contrato}',
+                'subtitulo': f'Vence em {p.data_vencimento:%d/%m/%Y} · R$ {valor}',
+                'status': 'Paga' if p.pago else (
+                    'Vencida' if p.data_vencimento < timezone.localdate() else 'Em aberto'),
+                'url': _reverse('financeiro:detalhe_parcela', args=[_encode_id(p.pk)]),
+            })
 
     # Compradores
     compradores = compradores_qs.filter(
@@ -2760,7 +2880,7 @@ def api_busca_global(request):
             'titulo': cp.nome,
             'subtitulo': doc,
             'status': cp.get_tipo_pessoa_display() if hasattr(cp, 'get_tipo_pessoa_display') else '',
-            'url': f'/compradores/{cp.pk}/editar/',
+            'url': _reverse('core:editar_comprador', args=[cp.pk]),
         })
 
     # Imóveis
@@ -2777,7 +2897,7 @@ def api_busca_global(request):
             'titulo': im.identificacao or im.loteamento or f'Imóvel #{im.pk}',
             'subtitulo': f"{im.cidade or ''}{'/' + im.estado if im.estado else ''}" if (im.cidade or im.estado) else '',
             'status': 'Disponível' if im.disponivel else 'Vendido',
-            'url': f'/imoveis/{im.pk}/editar/',
+            'url': _reverse('core:editar_imovel', args=[im.pk]),
         })
 
     return JsonResponse({'results': resultados, 'q': q, 'total': len(resultados)})
