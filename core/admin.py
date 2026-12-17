@@ -5,8 +5,10 @@ Desenvolvedor: Maxwell da Silva Oliveira
 Email: maxwbh@gmail.com
 """
 from django.contrib import admin
+from django.contrib.auth import get_user_model
+from django.contrib.auth.admin import UserAdmin
 from django.utils.html import format_html
-from .models import Contabilidade, Imobiliaria, Imovel, Comprador, CompradorImobiliaria, ParametroSistema, LoteamentoOverlay, AcessoNegado, LogAuditoria, PerfilUsuario
+from .models import Contabilidade, Imobiliaria, Imovel, Comprador, CompradorImobiliaria, ParametroSistema, LoteamentoOverlay, AcessoNegado, LogAuditoria, PerfilUsuario, registrar_auditoria
 
 
 @admin.register(PerfilUsuario)
@@ -15,6 +17,68 @@ class PerfilUsuarioAdmin(admin.ModelAdmin):
     list_filter = ('papel', 'deve_trocar_senha')
     search_fields = ('usuario__username', 'usuario__email', 'usuario__first_name')
     raw_id_fields = ('usuario',)
+
+    def save_model(self, request, obj, form, change):
+        # D30: troca de perfil (administrador/comum) também vai para a auditoria.
+        antes = None
+        if change and obj.pk:
+            antes = PerfilUsuario.objects.filter(pk=obj.pk).values_list('papel', flat=True).first()
+        super().save_model(request, obj, form, change)
+        if antes != obj.papel:
+            registrar_auditoria(
+                request, 'ACESSO_ALTERADO', entidade='PerfilUsuario', entidade_pk=obj.pk,
+                descricao=f'Perfil de {obj.usuario.get_username()} pelo painel administrativo',
+                dados={'usuario_id': obj.usuario_id, 'imobiliaria_id': None,
+                       'antes': {'papel': antes} if antes is not None else None,
+                       'depois': {'papel': obj.papel}})
+
+
+# ─── D30: alterações de permissão de conta pelo painel administrativo ────────
+User = get_user_model()
+
+
+def _permissoes_da_conta(user):
+    """Estado auditável das permissões de uma conta (sem nenhum segredo)."""
+    return {
+        'is_active': user.is_active, 'is_staff': user.is_staff,
+        'is_superuser': user.is_superuser,
+        'grupos': sorted(user.groups.values_list('name', flat=True)),
+        'permissoes': sorted(user.user_permissions.values_list('codename', flat=True)),
+    }
+
+
+class UsuarioAdminAuditado(UserAdmin):
+    """UserAdmin padrão + histórico de auditoria (quem, quando, alvo, antes/depois)
+    de toda alteração de permissão: ativo, staff, superusuário, grupos e permissões."""
+
+    def save_model(self, request, obj, form, change):
+        antes = None
+        if change and obj.pk:
+            atual = User.objects.filter(pk=obj.pk).first()
+            antes = _permissoes_da_conta(atual) if atual else None
+        request._d30_permissoes_antes = antes
+        super().save_model(request, obj, form, change)
+
+    def save_related(self, request, form, formsets, change):
+        super().save_related(request, form, formsets, change)
+        obj = form.instance
+        antes = getattr(request, '_d30_permissoes_antes', None)
+        depois = _permissoes_da_conta(obj)
+        if antes == depois:
+            return
+        registrar_auditoria(
+            request, 'ACESSO_ALTERADO' if change else 'USUARIO_CRIADO',
+            entidade='User', entidade_pk=obj.pk,
+            descricao=f'Permissões da conta {obj.get_username()} pelo painel administrativo',
+            dados={'usuario_id': obj.pk, 'imobiliaria_id': None,
+                   'antes': antes, 'depois': depois})
+
+
+try:
+    admin.site.unregister(User)
+except admin.sites.NotRegistered:
+    pass
+admin.site.register(User, UsuarioAdminAuditado)
 from .parametros import invalidar_cache
 
 

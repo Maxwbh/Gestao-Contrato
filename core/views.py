@@ -2142,20 +2142,28 @@ def _usuarios_internos_do_escopo(user):
     """Usuários internos (não compradores) visíveis ao gestor — HU-28.3/28.6.
 
     Permissão total vê todos; os demais, só quem tem acesso ativo a alguma
-    imobiliária do próprio escopo.
+    imobiliária do próprio escopo — e nunca um administrador global
+    (superusuário ou staff), que o administrador local não gerencia (D30).
     """
     qs = get_user_model().objects.filter(acesso_comprador__isnull=True)
     if not usuario_tem_permissao_total(user):
         imob_ids = list(get_imobiliarias_usuario(user).values_list('id', flat=True))
-        qs = qs.filter(acessos__imobiliaria_id__in=imob_ids, acessos__ativo=True).distinct()
+        qs = qs.filter(acessos__imobiliaria_id__in=imob_ids, acessos__ativo=True,
+                       is_superuser=False, is_staff=False).distinct()
     return qs
 
 
 def _acessos_do_escopo(user):
-    """Acessos ativos cuja imobiliária está no escopo do gestor — HU-28.3."""
+    """Acessos ativos cuja imobiliária está no escopo do gestor — HU-28.3.
+
+    D30: para o administrador local, também ficam de fora os acessos de
+    administradores globais (superusuário ou staff): ele não os vê, não os
+    altera e não os revoga, nem por POST montado à mão (404).
+    """
     qs = AcessoUsuario.objects.filter(ativo=True)
     if not usuario_tem_permissao_total(user):
-        qs = qs.filter(imobiliaria__in=get_imobiliarias_usuario(user))
+        qs = qs.filter(imobiliaria__in=get_imobiliarias_usuario(user),
+                       usuario__is_superuser=False, usuario__is_staff=False)
     return qs
 
 
@@ -2648,9 +2656,12 @@ def _auditar_acesso_fora_do_escopo(request, form):
 @require_http_methods(["GET"])
 def api_listar_imobiliarias_por_contabilidade(request, contabilidade_id):
     """Lista imobiliárias de uma contabilidade específica (para dropdown dinâmico)"""
+    # D30: só contabilidades e imobiliárias do escopo de quem consulta
+    # (permissão total continua vendo todas). Fora do escopo → 404.
+    contabilidade = get_object_or_404(
+        get_contabilidades_usuario(request.user), pk=contabilidade_id)
     try:
-        contabilidade = get_object_or_404(Contabilidade, pk=contabilidade_id, ativo=True)
-        imobiliarias = contabilidade.imobiliarias.filter(ativo=True).order_by('nome')
+        imobiliarias = get_imobiliarias_usuario(request.user, contabilidade).order_by('nome')
 
         data = [{'id': i.id, 'nome': i.nome} for i in imobiliarias]
 

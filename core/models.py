@@ -1913,8 +1913,9 @@ def usuarios_elegiveis_para_acesso(gestor, incluir_desativados=False):
     - Administração global (`usuario_tem_permissao_total`): todos os usuários
       internos, inclusive superusuários.
     - Demais gestores: só usuários com acesso ativo a uma imobiliária do
-      próprio escopo, e nunca superusuários. Convite pendente aparece (é
-      identificado na tela por `has_usable_password`).
+      próprio escopo, e nunca administradores globais (superusuário ou staff —
+      D30). Convite pendente aparece (é identificado na tela por
+      `has_usable_password`).
     """
     from django.contrib.auth import get_user_model
     qs = get_user_model().objects.filter(acesso_comprador__isnull=True)
@@ -1925,7 +1926,7 @@ def usuarios_elegiveis_para_acesso(gestor, incluir_desativados=False):
     if usuario_tem_permissao_total(gestor):
         return qs
     imob_ids = list(get_imobiliarias_usuario(gestor).values_list('id', flat=True))
-    return qs.filter(is_superuser=False, acessos__imobiliaria_id__in=imob_ids,
+    return qs.filter(is_superuser=False, is_staff=False, acessos__imobiliaria_id__in=imob_ids,
                      acessos__ativo=True).distinct()
 
 
