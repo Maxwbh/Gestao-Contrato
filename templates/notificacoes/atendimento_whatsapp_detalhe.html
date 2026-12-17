@@ -8,7 +8,7 @@
     .atd-card { overflow-wrap: anywhere; }
     .atd-acoes { display: flex; flex-wrap: wrap; gap: .5rem; }
     .atd-acoes form { display: flex; gap: .5rem; flex-wrap: wrap; flex: 1 1 auto; }
-    .atd-acoes .form-select { flex: 1 1 10rem; min-width: 0; }
+    .atd-acoes .form-select, .atd-acoes .form-control { flex: 1 1 10rem; min-width: 0; min-height: 44px; }
 </style>
 {% endblock %}
 
@@ -21,7 +21,7 @@
     <p class="text-muted mb-3">
         WhatsApp {{ at.numero_whatsapp }} · {{ at.imobiliaria.nome }}
         {% if at.contrato %} · Contrato {{ at.contrato.numero_contrato }}{% endif %}<br>
-        Situação: <strong>{{ at.get_situacao_display }}</strong>
+        Situação: <strong>{{ at.descricao_situacao }}</strong>
         {% if at.responsavel %} · Responsável: <strong>{{ at.responsavel.get_full_name|default:at.responsavel.username }}</strong>{% endif %}
     </p>
 
@@ -32,11 +32,15 @@
             {% csrf_token %}<input type="hidden" name="voltar" value="detalhe">
             <button type="submit" class="btn btn-success">Assumir</button>
         </form>
+        {% include 'notificacoes/_atendimento_encerrar_form.html' with voltar='detalhe' %}
         {% else %}
-        <form method="post" action="{% url 'notificacoes:atendimento_encerrar' at.pk %}">
+        {% if not at.aguardando_comprador %}
+        <form method="post" action="{% url 'notificacoes:atendimento_responder' at.pk %}">
             {% csrf_token %}<input type="hidden" name="voltar" value="detalhe">
-            <button type="submit" class="btn btn-outline-danger">Encerrar</button>
+            <button type="submit" class="btn btn-outline-success">Registrar resposta ao comprador</button>
         </form>
+        {% endif %}
+        {% include 'notificacoes/_atendimento_encerrar_form.html' with voltar='detalhe' %}
         {% if atendentes %}
         <form method="post" action="{% url 'notificacoes:atendimento_transferir' at.pk %}">
             {% csrf_token %}<input type="hidden" name="voltar" value="detalhe">
@@ -83,6 +87,7 @@
                         {% if ev.responsavel_anterior %} · de {{ ev.responsavel_anterior.get_full_name|default:ev.responsavel_anterior.username }}{% endif %}
                         {% if ev.responsavel %} · responsável {{ ev.responsavel.get_full_name|default:ev.responsavel.username }}{% endif %}
                     </div>
+                    {% if ev.justificativa %}<div class="small">Motivo: {{ ev.get_justificativa_display }}{% if ev.observacao %} — {{ ev.observacao }}{% endif %}</div>{% endif %}
                 </li>
                 {% endfor %}
             </ul>

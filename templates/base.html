@@ -76,10 +76,13 @@
         <li><a href="{% url 'core:listar_acessos' %}"><i class="fas fa-key left"></i> Acessos de Usuários</a></li>
         {% endif %}
         <li><div class="divider"></div></li>
-        <!-- Notificações -->
-        <li><span class="subheader menu-section-label">Notificações</span></li>
-        <li><a href="{% url 'notificacoes:painel_mensagens' %}"><i class="fas fa-comments left"></i> Painel de Mensagens</a></li>
-        <li><a href="{% url 'notificacoes:listar' %}"><i class="fas fa-history left"></i> Histórico de Envios</a></li>
+        <!-- Comunicação (D35) -->
+        <li><span class="subheader menu-section-label">Comunicação</span></li>
+        {% if nav_atende_whatsapp %}
+        <li><a href="{% url 'notificacoes:atendimentos' %}"><i class="fas fa-headset left"></i> Atendimentos WhatsApp{% if nav_atendimentos_aguardando %} <span class="badge-atendimentos" title="{{ nav_atendimentos_aguardando }} atendimento(s) aguardando resposta">{{ nav_atendimentos_aguardando }}</span>{% endif %}</a></li>
+        {% endif %}
+        <li><a href="{% url 'notificacoes:painel_mensagens' %}"><i class="fas fa-comments left"></i> Notificações</a></li>
+        <li><a href="{% url 'notificacoes:listar' %}"><i class="fas fa-history left"></i> Histórico de mensagens</a></li>
         <li><a href="{% url 'notificacoes:listar_regras' %}"><i class="fas fa-sliders-h left"></i> Régua de Cobrança</a></li>
         <li><a href="{% url 'notificacoes:listar_templates' %}"><i class="fas fa-file-alt left"></i> Templates de Mensagens</a></li>
         <li><a href="{% url 'notificacoes:listar_config_email' %}"><i class="fas fa-envelope left"></i> Servidores de E-mail</a></li>
@@ -177,10 +180,10 @@
                 </li>
 
 
-                <!-- Notificações dropdown -->
+                <!-- Comunicação dropdown (D35) -->
                 <li{% if app == 'notificacoes' %} class="nav-active"{% endif %}>
                     <a class="dropdown-trigger" href="#!" data-target="dd-notificacoes" id="notificacoesDropdown">
-                        <i class="fas fa-bell"></i> Notificações
+                        <i class="fas fa-bell"></i> Comunicação
                         <i class="material-icons right">arrow_drop_down</i>
                     </a>
                 </li>
@@ -257,8 +260,11 @@
 
     <ul id="dd-notificacoes" class="dropdown-content app-dropdown">
         <li><span class="dropdown-header-item"><i class="fas fa-paper-plane"></i> Operação</span></li>
-        <li><a href="{% url 'notificacoes:painel_mensagens' %}"><i class="fas fa-comments"></i> Painel de Mensagens</a></li>
-        <li><a href="{% url 'notificacoes:listar' %}"><i class="fas fa-history"></i> Histórico de Envios</a></li>
+        {% if nav_atende_whatsapp %}
+        <li><a href="{% url 'notificacoes:atendimentos' %}"><i class="fas fa-headset"></i> Atendimentos WhatsApp{% if nav_atendimentos_aguardando %} <span class="badge-atendimentos" title="{{ nav_atendimentos_aguardando }} atendimento(s) aguardando resposta">{{ nav_atendimentos_aguardando }}</span>{% endif %}</a></li>
+        {% endif %}
+        <li><a href="{% url 'notificacoes:painel_mensagens' %}"><i class="fas fa-comments"></i> Notificações</a></li>
+        <li><a href="{% url 'notificacoes:listar' %}"><i class="fas fa-history"></i> Histórico de mensagens</a></li>
         <li><span class="dropdown-header-item"><i class="fas fa-cogs"></i> Configurações</span></li>
         <li><a href="{% url 'notificacoes:listar_regras' %}"><i class="fas fa-sliders-h"></i> Régua de Cobrança</a></li>
         <li><a href="{% url 'notificacoes:listar_templates' %}"><i class="fas fa-file-alt"></i> Templates de Mensagens</a></li>
@@ -848,6 +854,8 @@
         .busca-rodape kbd { background:#F4F7FC; border:1px solid #DDE5F2; border-radius:3px; padding:1px 5px; color:#35425E; }
         .busca-sr { position:absolute; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden; clip:rect(0,0,0,0); border:0; }
         @media (max-width: 600px) { .busca-rodape .so-teclado { display:none; } }
+        /* D35: contador de atendimentos WhatsApp aguardando resposta */
+        .badge-atendimentos { display:inline-block; min-width:1.4em; padding:0 6px; margin-left:4px; border-radius:10px; background:#e53935; color:#fff; font-size:.75rem; line-height:1.4em; text-align:center; vertical-align:middle; }
         /* D29: botão de busca do celular com alvo de toque de pelo menos 44 px */
         nav .nav-busca-mobile { min-width:48px; min-height:48px; text-align:center; }
         body.dark-mode .busca-caixa { background:#111A33; color:#E6ECF8; }

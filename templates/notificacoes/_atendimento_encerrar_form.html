@@ -1,0 +1,15 @@
+{# D35 (rev. 2): encerrar com justificativa — obrigatória para quem aguarda atendente, opcional em atendimento; "Outros" exige o texto. #}
+<form method="post" action="{% url 'notificacoes:atendimento_encerrar' at.pk %}" class="atd-encerrar">
+    {% csrf_token %}{% if voltar %}<input type="hidden" name="voltar" value="{{ voltar }}">{% endif %}
+    <label class="visually-hidden" for="justificativa-{{ at.pk }}">Motivo do encerramento</label>
+    <select name="justificativa" id="justificativa-{{ at.pk }}" class="form-select"{% if at.situacao == 'AGUARDANDO' %} required{% endif %}>
+        <option value="">{% if at.situacao == 'AGUARDANDO' %}Motivo do encerramento…{% else %}Motivo (opcional)…{% endif %}</option>
+        {% for valor, rotulo in justificativas %}
+        <option value="{{ valor }}">{{ rotulo }}</option>
+        {% endfor %}
+    </select>
+    <label class="visually-hidden" for="justificativa-texto-{{ at.pk }}">Detalhe do motivo</label>
+    <input type="text" name="justificativa_texto" id="justificativa-texto-{{ at.pk }}" class="form-control"
+           maxlength="500" placeholder="Detalhe (obrigatório em “Outros”)">
+    <button type="submit" class="btn btn-outline-danger">Encerrar</button>
+</form>

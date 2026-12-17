@@ -2,7 +2,9 @@
 D35 (HU-19) — Tela da equipe para o atendimento humano no WhatsApp.
 
 Fila "Aguardando atendente" e "Em atendimento" das imobiliárias em que o
-usuário tem permissão de atendimento, com assumir, transferir e encerrar.
+usuário tem permissão de atendimento, com assumir, transferir, registrar a
+resposta ao comprador e encerrar (com justificativa; obrigatória para quem
+aguarda atendente).
 O escopo é aplicado no servidor: atendimento de outra imobiliária dá 404.
 """
 from django.contrib import messages
@@ -13,7 +15,9 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_POST
 
 from notificacoes import atendimento_whatsapp as svc
-from notificacoes.models import AtendimentoWhatsApp, SituacaoAtendimento
+from notificacoes.models import (
+    AtendimentoWhatsApp, JustificativaEncerramento, SituacaoAtendimento,
+)
 
 
 def _atendimentos_do_usuario(user):
@@ -47,6 +51,7 @@ def atendimentos_lista(request):
         'encerrados': qs.filter(situacao=SituacaoAtendimento.ENCERRADO).order_by(
             '-encerrado_em')[:20],
         'prazo_horas': int(svc.prazo_inatividade().total_seconds() // 3600),
+        'justificativas': JustificativaEncerramento.choices,
     })
 
 
@@ -60,6 +65,7 @@ def atendimento_detalhe(request, pk):
         'atendentes': svc.atendentes_da_imobiliaria(at.imobiliaria_id).exclude(
             pk=at.responsavel_id),
         'pode_agir': svc.pode_atender(request.user, at.imobiliaria_id),
+        'justificativas': JustificativaEncerramento.choices,
     })
 
 
@@ -70,6 +76,8 @@ def _executar(request, acao, *args):
     except svc.TransicaoInvalida as e:
         messages.error(request, str(e))
     except svc.SemPermissaoAtendimento as e:
+        messages.error(request, str(e))
+    except svc.JustificativaInvalida as e:
         messages.error(request, str(e))
     return False
 
@@ -107,9 +115,19 @@ def atendimento_transferir(request, pk):
 
 @login_required
 @require_POST
+def atendimento_responder(request, pk):
+    at = _obter(request, pk)
+    if _executar(request, svc.registrar_resposta, at, request.user):
+        messages.success(request, 'Resposta registrada. Agora o atendimento aguarda o comprador.')
+    return _voltar(request, at)
+
+
+@login_required
+@require_POST
 def atendimento_encerrar(request, pk):
     at = _obter(request, pk)
-    if _executar(request, svc.encerrar, at, request.user):
+    if _executar(request, svc.encerrar, at, request.user,
+                 request.POST.get('justificativa', ''), request.POST.get('justificativa_texto', '')):
         messages.success(request, 'Atendimento encerrado. O atendimento automático foi retomado.')
     return _voltar(request, at)
 

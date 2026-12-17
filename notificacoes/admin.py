@@ -298,7 +298,7 @@ class EventoAtendimentoWhatsAppInline(admin.TabularInline):
     extra = 0
     can_delete = False
     fields = ['criado_em', 'tipo', 'de_situacao', 'para_situacao', 'usuario',
-              'responsavel_anterior', 'responsavel']
+              'responsavel_anterior', 'responsavel', 'justificativa', 'observacao']
     readonly_fields = fields
 
     def has_add_permission(self, request, obj=None):
@@ -310,7 +310,8 @@ class AtendimentoWhatsAppAdmin(admin.ModelAdmin):
     """D35: só consulta — as mudanças de situação passam pela tela de atendimentos."""
     list_display = ['numero_whatsapp', 'comprador', 'imobiliaria', 'situacao',
                     'responsavel', 'solicitado_em', 'encerrado_em']
-    list_filter = ['situacao', 'motivo_encerramento', 'imobiliaria']
+    list_filter = ['situacao', 'ultima_interacao', 'motivo_encerramento',
+                   'justificativa_encerramento', 'imobiliaria']
     search_fields = ['numero_whatsapp', 'comprador__nome']
     list_select_related = ['comprador', 'imobiliaria', 'responsavel']
     inlines = [EventoAtendimentoWhatsAppInline]

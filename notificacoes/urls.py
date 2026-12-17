@@ -51,6 +51,8 @@ urlpatterns = [
          name='atendimento_assumir'),
     path('atendimentos/<int:pk>/transferir/', views_atendimento.atendimento_transferir,
          name='atendimento_transferir'),
+    path('atendimentos/<int:pk>/responder/', views_atendimento.atendimento_responder,
+         name='atendimento_responder'),
     path('atendimentos/<int:pk>/encerrar/', views_atendimento.atendimento_encerrar,
          name='atendimento_encerrar'),
 

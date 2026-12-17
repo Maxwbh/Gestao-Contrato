@@ -107,7 +107,32 @@ def system_info(request) -> dict:
         **_contexto_modo_teste(),
         # Menu e busca (HU-27)
         **_contexto_navegacao(request),
+        # Menu Comunicação: atendimentos WhatsApp (D35)
+        **_contexto_atendimento_whatsapp(request),
     }
+
+
+def _contexto_atendimento_whatsapp(request) -> dict:
+    """
+    D35: o item "Atendimentos WhatsApp" só aparece para quem tem permissão de
+    atendimento (ou superusuário), com o contador do que aguarda resposta
+    (aguardando atendente + em atendimento aguardando a equipe) nas
+    imobiliárias do usuário.
+    """
+    vazio = {'nav_atende_whatsapp': False, 'nav_atendimentos_aguardando': 0}
+    user = getattr(request, 'user', None)
+    if not getattr(user, 'is_authenticated', False):
+        return vazio
+    try:
+        from notificacoes.atendimento_whatsapp import (
+            contar_aguardando_resposta, pode_ver_atendimentos,
+        )
+        if not pode_ver_atendimentos(user):
+            return vazio
+        return {'nav_atende_whatsapp': True,
+                'nav_atendimentos_aguardando': contar_aguardando_resposta(user)}
+    except Exception:
+        return vazio
 
 
 def _contexto_navegacao(request) -> dict:
