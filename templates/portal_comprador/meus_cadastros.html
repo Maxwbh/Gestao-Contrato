@@ -1,0 +1,131 @@
+{% extends 'portal_comprador/portal_base.html' %}
+
+{% block title %}Cadastros vinculados{% endblock %}
+{% block nav_contratos %}active{% endblock %}
+
+{% block extra_css %}
+<style>
+    .cad-card { background: #fff; border-radius: 12px; padding: 14px 16px; margin-bottom: 12px; box-shadow: 0 1px 3px rgba(11,21,51,.06); }
+    .cad-card h2 { font-size: .95rem; font-weight: 700; color: #0B1533; margin: 0 0 6px; }
+    .cad-card p { font-size: .82rem; color: #5F6C88; margin: 0 0 8px; overflow-wrap: anywhere; }
+    .cad-acoes { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+    .cad-acoes form { margin: 0; }
+    .cad-btn {
+        display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 14px;
+        border-radius: 10px; border: 1px solid var(--portal-primary); background: var(--portal-primary); color: #fff;
+        font-size: .82rem; font-weight: 600; cursor: pointer; text-decoration: none;
+    }
+    .cad-btn.sec { background: #fff; color: var(--portal-primary); }
+    .cad-btn.perigo { background: #fff; color: #B42318; border-color: #B42318; }
+    .cad-codigo { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    .cad-codigo input {
+        min-height: 44px; width: 9.5em; max-width: 100%; font-size: 1.1rem; letter-spacing: .2em;
+        border: 1px solid #DDE5F2; border-radius: 10px; padding: 0 12px; box-sizing: border-box;
+    }
+    .cad-situacao { display: inline-block; font-size: .72rem; font-weight: 600; padding: 3px 10px; border-radius: 12px; background: #F4F7FC; color: #5F6C88; }
+    .cad-situacao.ok { background: #e8f5e9; color: #047857; }
+    .cad-situacao.pend { background: #FEF6EE; color: #B54708; }
+</style>
+{% endblock %}
+
+{% block content %}
+<h1 style="font-weight:700;margin:12px 0 8px;color:#0B1533;font-size:1.1rem;">Cadastros vinculados</h1>
+<p style="font-size:.82rem;color:#5F6C88;margin:0 0 14px;">
+    Cada imobiliária mantém o seu próprio cadastro. Para ver aqui os contratos de outra imobiliária,
+    confirme que o cadastro é seu: o mesmo CPF/CNPJ não basta.
+</p>
+
+<section class="cad-card" aria-labelledby="cad-principal">
+    <h2 id="cad-principal">Cadastro da sua conta</h2>
+    <p>{{ comprador.nome }}{% if imobiliarias_principal %} · {{ imobiliarias_principal|join:", " }}{% endif %}</p>
+</section>
+
+{% for v in vinculos %}
+<section class="cad-card" aria-label="Cadastro vinculado">
+    <h2>
+        {% if v.status == v.STATUS_VERIFICADO %}{{ v.imobiliarias|join:", "|default:"Outra imobiliária" }}{% else %}Cadastro em outra imobiliária{% endif %}
+    </h2>
+    <p>
+        <span class="cad-situacao {% if v.status == v.STATUS_VERIFICADO %}ok{% elif v.status in 'AGUARDANDO_CODIGO AGUARDANDO_IMOBILIARIA' %}pend{% endif %}">{{ v.get_status_display }}</span>
+        {% if v.verificado_em %} · confirmado em {{ v.verificado_em|date:"d/m/Y" }} ({{ v.get_metodo_display|lower }}){% endif %}
+        {% if v.revogado_em %} · encerrado em {{ v.revogado_em|date:"d/m/Y" }}{% endif %}
+    </p>
+
+    {% if v.status == v.STATUS_AGUARDANDO_CODIGO %}
+        {% if v.codigo_hash %}
+        <p>Digite o código enviado para {{ v.destino_mascarado }}. Ele vale por 10 minutos.</p>
+        <form method="post" action="{% url 'portal_comprador:confirmar_vinculo' v.pk %}" class="cad-codigo">
+            {% csrf_token %}
+            <label for="codigo-{{ v.pk }}" style="position:absolute;left:-9999px;">Código de confirmação</label>
+            <input id="codigo-{{ v.pk }}" name="codigo" inputmode="numeric" autocomplete="one-time-code"
+                   maxlength="6" pattern="[0-9]{6}" required>
+            <button type="submit" class="cad-btn">Confirmar</button>
+        </form>
+        {% else %}
+        <p>Peça um novo código.</p>
+        {% endif %}
+        <div class="cad-acoes">
+            {% if v.contatos.email %}
+            <form method="post" action="{% url 'portal_comprador:solicitar_vinculo' %}">
+                {% csrf_token %}<input type="hidden" name="cadastro" value="{{ v.token }}"><input type="hidden" name="canal" value="EMAIL">
+                <button type="submit" class="cad-btn sec">Reenviar para {{ v.contatos.email }}</button>
+            </form>
+            {% endif %}
+            {% if v.contatos.whatsapp %}
+            <form method="post" action="{% url 'portal_comprador:solicitar_vinculo' %}">
+                {% csrf_token %}<input type="hidden" name="cadastro" value="{{ v.token }}"><input type="hidden" name="canal" value="WHATSAPP">
+                <button type="submit" class="cad-btn sec">Reenviar por WhatsApp {{ v.contatos.whatsapp }}</button>
+            </form>
+            {% endif %}
+            <form method="post" action="{% url 'portal_comprador:solicitar_vinculo' %}">
+                {% csrf_token %}<input type="hidden" name="cadastro" value="{{ v.token }}"><input type="hidden" name="canal" value="IMOBILIARIA">
+                <button type="submit" class="cad-btn sec">Não tenho acesso: pedir à imobiliária</button>
+            </form>
+        </div>
+    {% elif v.status == v.STATUS_AGUARDANDO_IMOBILIARIA %}
+        <p>A imobiliária desse cadastro vai conferir seus dados. Os contratos aparecem depois da confirmação.</p>
+    {% elif v.status == v.STATUS_RECUSADO and v.motivo %}
+        <p>Motivo: {{ v.motivo }}</p>
+    {% endif %}
+
+    {% if v.status in 'AGUARDANDO_CODIGO AGUARDANDO_IMOBILIARIA VERIFICADO' %}
+    <form method="post" action="{% url 'portal_comprador:revogar_vinculo' v.pk %}" class="cad-acoes"
+          onsubmit="return confirm('Encerrar este vínculo? Os contratos desse cadastro saem do portal.');">
+        {% csrf_token %}
+        <button type="submit" class="cad-btn perigo">{% if v.status == v.STATUS_VERIFICADO %}Desvincular{% else %}Cancelar pedido{% endif %}</button>
+    </form>
+    {% endif %}
+</section>
+{% endfor %}
+
+{% for c in candidatos %}
+<section class="cad-card" aria-label="Cadastro a confirmar">
+    <h2>Outro cadastro com o seu CPF/CNPJ</h2>
+    <p>Para vincular, confirme com um código enviado ao contato registrado nesse cadastro.</p>
+    <div class="cad-acoes">
+        {% if c.email %}
+        <form method="post" action="{% url 'portal_comprador:solicitar_vinculo' %}">
+            {% csrf_token %}<input type="hidden" name="cadastro" value="{{ c.token }}"><input type="hidden" name="canal" value="EMAIL">
+            <button type="submit" class="cad-btn">Enviar código para {{ c.email }}</button>
+        </form>
+        {% endif %}
+        {% if c.whatsapp %}
+        <form method="post" action="{% url 'portal_comprador:solicitar_vinculo' %}">
+            {% csrf_token %}<input type="hidden" name="cadastro" value="{{ c.token }}"><input type="hidden" name="canal" value="WHATSAPP">
+            <button type="submit" class="cad-btn">Enviar código por WhatsApp {{ c.whatsapp }}</button>
+        </form>
+        {% endif %}
+        <form method="post" action="{% url 'portal_comprador:solicitar_vinculo' %}">
+            {% csrf_token %}<input type="hidden" name="cadastro" value="{{ c.token }}"><input type="hidden" name="canal" value="IMOBILIARIA">
+            <button type="submit" class="cad-btn sec">{% if c.email or c.whatsapp %}Não tenho acesso a esses contatos: pedir à imobiliária{% else %}Pedir validação à imobiliária{% endif %}</button>
+        </form>
+    </div>
+</section>
+{% empty %}
+{% if not vinculos %}
+<p style="font-size:.82rem;color:#5F6C88;">Não há outros cadastros com o seu CPF/CNPJ.</p>
+{% endif %}
+{% endfor %}
+
+<p><a href="{% url 'portal_comprador:meus_contratos' %}" style="display:inline-flex;align-items:center;min-height:44px;color:var(--portal-primary);">Voltar para Meus contratos</a></p>
+{% endblock %}

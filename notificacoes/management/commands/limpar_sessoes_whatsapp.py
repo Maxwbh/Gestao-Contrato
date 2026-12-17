@@ -28,13 +28,17 @@ class Command(BaseCommand):
         )
 
     def handle(self, *args, **options):
-        from notificacoes.models import SessaoConversaWhatsApp
+        from notificacoes.models import AtendimentoWhatsApp, SessaoConversaWhatsApp
 
         minutos = options['minutos']
         dry_run = options['dry_run']
         limite = timezone.now() - timedelta(minutes=minutos)
 
-        qs = SessaoConversaWhatsApp.objects.filter(atualizado_em__lt=limite)
+        # D35: a conversa de quem tem atendimento humano aberto é preservada
+        # (guarda o contrato que identifica a imobiliária da pausa).
+        em_atendimento = AtendimentoWhatsApp.objects.abertos().values('numero_whatsapp')
+        qs = SessaoConversaWhatsApp.objects.filter(atualizado_em__lt=limite).exclude(
+            numero_whatsapp__in=em_atendimento)
         count = qs.count()
 
         if dry_run:

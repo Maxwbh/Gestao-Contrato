@@ -106,7 +106,7 @@ def gerar_recibo_antecipacao_pdf(contrato, historicos) -> bytes:
     imovel = contrato.imovel
     imovel_label = ''
     if imovel:
-        imovel_label = imovel.identificacao or imovel.loteamento or f'Imóvel #{imovel.pk}'
+        imovel_label = imovel.descricao_lote or imovel.loteamento or f'Imóvel #{imovel.pk}'
 
     dados_data = [
         [Paragraph('<b>COMPRADOR</b>', small), Paragraph(nome_comp, normal),

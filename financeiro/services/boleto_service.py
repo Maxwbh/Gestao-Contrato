@@ -982,13 +982,14 @@ class BoletoService:
             if data_referencia is None:
                 data_referencia = timezone.localdate()
 
-            # Calcular juros e multa atualizados
-            valor_juros = Decimal('0.00')
-            valor_multa = Decimal('0.00')
-            if data_referencia > parcela.data_vencimento:
-                valor_juros, valor_multa = parcela.calcular_juros_multa(data_referencia)
-
-            valor_total = parcela.valor_atual + valor_juros + valor_multa
+            # D32: juros, multa e total pelo cálculo compartilhado (centavos por
+            # componente), o mesmo valor do painel, do portal e do WhatsApp.
+            from financeiro.services.valor_atualizado import valor_atualizado_parcela
+            if parcela.pago:
+                # Sem saldo em aberto: o cálculo daria zero; não há 2ª via.
+                return {'sucesso': False, 'erro': 'Esta parcela já está paga.'}
+            va = valor_atualizado_parcela(parcela, data_referencia)
+            valor_juros, valor_multa, valor_total = va.juros, va.multa, va.total
 
             # HU-08: 2ª via é do boleto já emitido — mesmo nosso número, sem
             # consumir sequencial da conta.
@@ -1145,6 +1146,7 @@ class BoletoService:
         """
         from collections import defaultdict
         from financeiro.models import StatusBoleto, Parcela as ParcelaModel
+        from financeiro.services.boleto_publico import aplicar_prazo_link
 
         gerados = 0
         erros = []
@@ -1327,6 +1329,7 @@ class BoletoService:
                     nn_dv = info.get('nosso_numero_dv', '')
                     nn_fmt_api = info.get('nosso_numero_formatado', '') or nn_fmt
 
+                    havia_boleto = parcela.tem_boleto
                     parcela.conta_bancaria = conta
                     parcela.status_boleto = StatusBoleto.GERADO
                     parcela.nosso_numero = nn_fmt_api
@@ -1339,6 +1342,8 @@ class BoletoService:
                         parcela.codigo_barras = info['codigo_barras']
                     parcela.numero_documento = parcela.gerar_numero_documento()
                     parcela.data_geracao_boleto = agora
+                    # D33: prazo do link público por parcela; reemissão troca o token.
+                    aplicar_prazo_link(parcela, substituicao=havia_boleto, gerado_em=agora)
                     # PDF do lote — carnê compartilhado por todas as parcelas do lote
                     parcela.boleto_pdf_db = pdf_combinado
                     a_atualizar.append(parcela)
@@ -1350,6 +1355,7 @@ class BoletoService:
                         'nosso_numero', 'nosso_numero_formatado', 'nosso_numero_dv',
                         'linha_digitavel', 'codigo_barras',
                         'numero_documento', 'data_geracao_boleto', 'boleto_pdf_db',
+                        'token_publico', 'token_expira_em',
                     ],
                 )
                 gerados += len(a_atualizar)

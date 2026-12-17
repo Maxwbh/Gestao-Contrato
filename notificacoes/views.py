@@ -31,9 +31,9 @@ logger = logging.getLogger(__name__)
 def _notificacoes_do_usuario(user):
     """
     HU-20 / D18: histórico de notificações pelo escopo da organização gravada
-    na criação (``Notificacao.objects.visiveis_para``). Staff/superuser veem
-    todas; os demais, as da sua imobiliária ou contabilidade. Sem organização
-    (sistema ou sem vínculo identificável), só staff/superuser.
+    na criação (``Notificacao.objects.visiveis_para``). O superusuário vê
+    todas; os demais (inclusive staff — D30), as da sua imobiliária ou
+    contabilidade. Sem organização (sistema ou sem vínculo), só o superusuário.
     """
     return Notificacao.objects.select_related('parcela').visiveis_para(user)
 
@@ -48,7 +48,8 @@ _PERMS_REGUA = {
 def _pode_editar_regua(user, acao='editar'):
     """
     HU-20: a régua de cobrança é global (vale para todas as imobiliárias), então
-    só staff/superuser — ou quem recebeu a permissão Django do modelo — altera.
+    só o superusuário — ou quem recebeu a permissão Django do modelo — altera
+    (D30: staff sem a permissão não altera).
     """
     from core.models import usuario_tem_permissao_total
     return usuario_tem_permissao_total(user) or user.has_perm(_PERMS_REGUA[acao])
@@ -1240,6 +1241,8 @@ def painel_mensagens(request):
         'status_notificacao_choices': StatusNotificacao.choices,
         'status_entrega_choices': _STATUS_ENTREGA_CHOICES,
     }
+    from notificacoes.atendimento_whatsapp import imobiliarias_que_atende
+    context['pode_atender_whatsapp'] = imobiliarias_que_atende(request.user).exists()
     return render(request, 'notificacoes/painel_mensagens.html', context)
 
 

@@ -62,8 +62,9 @@ class TestApiGeracaoEscopo:
         assert data.get('total_gerados', 0) == 0
         assert 'nao encontrado' in json.dumps(data, ensure_ascii=False)
 
-    def test_staff_continua_vendo_todas(self, client, cenario):
-        client.force_login(UserFactory(is_staff=True))
+    def test_superuser_continua_vendo_todas(self, client, cenario):
+        # D30: só o superusuário é global.
+        client.force_login(UserFactory(is_staff=True, is_superuser=True))
         with patch(GERAR, return_value={'sucesso': True, 'nosso_numero': '1'}):
             r = _post(client, 'api_gerar_boletos_parcelas',
                       {'parcela_ids': [cenario['parcela_b'].pk], 'force': True})

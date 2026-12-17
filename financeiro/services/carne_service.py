@@ -410,7 +410,9 @@ def _gerar_carne_via_boleto_api(parcelas_list, contrato, conta) -> bytes:
     # status_boleto REGISTRADO marca a parcela como "com boleto": o próximo
     # download reimprime em vez de registrar outra cobrança.
     agora = timezone.now()
+    from financeiro.services.boleto_publico import aplicar_prazo_link
     for parcela, cob in zip(parcelas_list, r.get('cobrancas') or []):
+        havia_boleto = parcela.tem_boleto
         parcela.conta_bancaria = conta
         parcela.cobranca_id = cob.get('cobranca_id', '') or parcela.cobranca_id
         parcela.linha_digitavel = cob.get('linha_digitavel', '') or parcela.linha_digitavel
@@ -422,6 +424,8 @@ def _gerar_carne_via_boleto_api(parcelas_list, contrato, conta) -> bytes:
             parcela.status_boleto = StatusBoleto.REGISTRADO
             parcela.valor_boleto = cob.get('valor') or parcela.valor_boleto or parcela.valor_atual
             parcela.data_geracao_boleto = agora
+            # D33: prazo do link público por parcela; reemissão troca o token.
+            aplicar_prazo_link(parcela, substituicao=havia_boleto, gerado_em=agora)
             if not parcela.numero_documento:
                 parcela.numero_documento = parcela.gerar_numero_documento()
         parcela.registrar_emissao(provider=conta.provider, metodo='carne',

@@ -494,13 +494,14 @@ def setup(request):
 def _bloqueia_dados_teste(request):
     """
     Ferramentas de dados de teste: liberadas apenas em DEBUG (dev/homologação)
-    ou para superuser/staff autenticado. Bloqueia acesso anônimo em produção
-    (evita popular/expor o banco). Retorna JsonResponse 403 quando bloqueia.
+    ou para o superusuário autenticado (D30: staff não é administrador
+    global). Bloqueia acesso anônimo em produção (evita popular/expor o banco).
+    Retorna JsonResponse 403 quando bloqueia.
     """
     from django.conf import settings as _s
     if getattr(_s, 'DEBUG', False):
         return None
-    if request.user.is_authenticated and (request.user.is_superuser or request.user.is_staff):
+    if usuario_tem_permissao_total(request.user):
         return None
     return JsonResponse({
         'status': 'error',
@@ -883,7 +884,7 @@ def limpar_dados_teste(request):
                 'message': 'Autenticação necessária. Faça login como admin.',
             }, status=401)
 
-        if not (request.user.is_superuser or request.user.is_staff):
+        if not usuario_tem_permissao_total(request.user):  # D30: só superusuário
             return JsonResponse({
                 'status': 'error',
                 'message': 'Acesso negado. Apenas administradores podem excluir dados.',
@@ -1175,10 +1176,12 @@ class CompradorListView(LoginRequiredMixin, PaginacaoMixin, ListView):
 
     def get_context_data(self, **kwargs):
         from core.breadcrumbs import bc, bc_dashboard
+        from portal_comprador.vinculos import indicadores_compradores
         context = super().get_context_data(**kwargs)
-        context['total_compradores'] = compradores_visiveis(
-            self.request.user, Comprador.objects.filter(ativo=True)
-        ).count()
+        # D34: indicadores no escopo do usuário (D17); o de vínculos só para
+        # quem pode tratá-los (atalho fica aqui, não no menu).
+        context['indicadores'] = indicadores_compradores(self.request.user)
+        context['total_compradores'] = context['indicadores']['cadastrados']
         context['search'] = self.request.GET.get('search', '')
         context['breadcrumb'] = [
             bc_dashboard(),
@@ -1286,7 +1289,7 @@ class CompradorDeleteView(LoginRequiredMixin, DeleteView):
 # =============================================================================
 
 def _imoveis_do_usuario(user):
-    """HU-22: imóveis ativos no escopo do usuário — todos para staff/superuser,
+    """HU-22: imóveis ativos no escopo do usuário — todos para o superusuário,
     senão só os das imobiliárias a que ele tem acesso."""
     qs = Imovel.objects.filter(ativo=True)
     if not usuario_tem_permissao_total(user):
@@ -1340,7 +1343,7 @@ class ImovelListView(LoginRequiredMixin, PaginacaoMixin, ListView):
 
     def get_queryset(self):
         return (self.get_filtrados().select_related('imobiliaria')
-                .prefetch_related('contratos').order_by('loteamento', 'identificacao', 'pk'))
+                .prefetch_related('contratos').order_by('loteamento', 'ordem_lote', 'identificacao', 'pk'))
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
@@ -1361,10 +1364,13 @@ class ImovelListView(LoginRequiredMixin, PaginacaoMixin, ListView):
         todos_mapa = list(
             filtrados.filter(com_coord)
             .select_related('imobiliaria').prefetch_related('vertices')
-            .order_by('loteamento', 'identificacao', 'pk')
+            .order_by('loteamento', 'ordem_lote', 'identificacao', 'pk')
         )
         context['todos_imoveis_mapa'] = todos_mapa
         context['imoveis_com_coordenadas'] = len(todos_mapa)
+        # D28: os mesmos dados servem à carga inicial (json_script) e à
+        # atualização sem recarregar a página (formato=json).
+        context['imoveis_mapa_dados'] = [_imovel_para_mapa(im) for im in todos_mapa]
 
         # M-13: dados de polígonos serializados para o mapa
         poligonos = {}
@@ -1398,7 +1404,7 @@ class ImovelListView(LoginRequiredMixin, PaginacaoMixin, ListView):
 
         # Mesmos filtros, sem página e sem visão: base para os links entre visões.
         params = self.request.GET.copy()
-        for chave in ('page', 'visao'):
+        for chave in ('page', 'visao', 'formato'):
             params.pop(chave, None)
         context['filtros_query'] = params.urlencode()
         sem_coord = params.copy()
@@ -1416,6 +1422,61 @@ class ImovelListView(LoginRequiredMixin, PaginacaoMixin, ListView):
         context['overlays_json'] = json.dumps(
             _overlays_por_loteamento(self.request, context['loteamentos']))
         return context
+
+    def render_to_response(self, context, **response_kwargs):
+        # D28: `formato=json` devolve só os dados dos filtros (lista, resumo e
+        # mapa) para a página se atualizar sem recarregar — mantendo a posição
+        # e o zoom do mapa. A consulta é a mesma (escopo do usuário + filtros).
+        if self.request.GET.get('formato') == 'json':
+            return JsonResponse(self._dados_json(context))
+        return super().render_to_response(context, **response_kwargs)
+
+    def _dados_json(self, context):
+        from django.template.loader import render_to_string
+        form = context['filtro_form']
+        visao = context['visao']
+        query = context['filtros_query']
+
+        def _html(nome):
+            return render_to_string(f'core/{nome}.html', context, request=self.request)
+
+        return {
+            'ok': not form.errors,
+            'erros': {campo: [str(m) for m in msgs] for campo, msgs in form.errors.items()},
+            'total': context['total_imoveis'],
+            'disponiveis': context['imoveis_disponiveis'],
+            'vendidos': context['imoveis_vendidos'],
+            'com_coordenadas': context['imoveis_com_coordenadas'],
+            'sem_coordenadas': context['imoveis_sem_coordenadas'],
+            'filtros_ativos': context['filtros_ativos'],
+            'loteamento_selecionado': context['loteamento_selecionado'] or '',
+            'url': '?' + (f'{query}&' if query else '') + f'visao={visao}' + (
+                f'&page={page.number}' if (page := context.get('page_obj')) and page.number > 1 else ''),
+            'imoveis': context['imoveis_mapa_dados'],
+            'poligonos': json.loads(context['poligonos_json']),
+            'html_resumo': _html('_imoveis_resumo'),
+            'html_lista': _html('_imoveis_lista'),
+            'html_avisos_mapa': _html('_imoveis_mapa_avisos'),
+        }
+
+
+def _imovel_para_mapa(im):
+    """Dados de um imóvel para o marcador do mapa (HU-22/D28)."""
+    return {
+        'id': im.pk,
+        'lat': float(im.latitude),
+        'lng': float(im.longitude),
+        'nome': im.descricao_lote or '',
+        'loteamento': im.loteamento or '',
+        'tipo': im.get_tipo_display(),
+        'area': format(im.area, 'f') if im.area is not None else '',
+        'valor': format(im.valor, 'f') if im.valor is not None else '0',
+        'disponivel': bool(im.disponivel),
+        'cidade': im.cidade or '',
+        'estado': im.estado or '',
+        'editUrl': reverse('core:editar_imovel', args=[im.pk]),
+        'poligonoUrl': reverse('core:api_poligono_imovel', args=[im.pk]),
+    }
 
 
 class ImovelCreateView(LoginRequiredMixin, CreateView):
@@ -1548,7 +1609,7 @@ def loteamento_detalhe(request, nome):
         _imoveis_do_usuario(request.user).filter(loteamento__iexact=nome)
         .select_related('imobiliaria')
         .prefetch_related('contratos')
-        .order_by('identificacao')
+        .order_by('ordem_lote', 'identificacao', 'pk')
     )
 
     if not imoveis.exists():
@@ -2177,20 +2238,29 @@ def _usuarios_internos_do_escopo(user):
     """Usuários internos (não compradores) visíveis ao gestor — HU-28.3/28.6.
 
     Permissão total vê todos; os demais, só quem tem acesso ativo a alguma
-    imobiliária do próprio escopo.
+    imobiliária do próprio escopo — e nunca um administrador global
+    nem usuário privilegiado (superusuário ou staff), que o administrador
+    local não gerencia (D30).
     """
     qs = get_user_model().objects.filter(acesso_comprador__isnull=True)
     if not usuario_tem_permissao_total(user):
         imob_ids = list(get_imobiliarias_usuario(user).values_list('id', flat=True))
-        qs = qs.filter(acessos__imobiliaria_id__in=imob_ids, acessos__ativo=True).distinct()
+        qs = qs.filter(acessos__imobiliaria_id__in=imob_ids, acessos__ativo=True,
+                       is_superuser=False, is_staff=False).distinct()
     return qs
 
 
 def _acessos_do_escopo(user):
-    """Acessos ativos cuja imobiliária está no escopo do gestor — HU-28.3."""
+    """Acessos ativos cuja imobiliária está no escopo do gestor — HU-28.3.
+
+    D30: para o administrador local, também ficam de fora os acessos de
+    usuários privilegiados (superusuário ou staff): ele não os vê, não os
+    altera e não os revoga, nem por POST montado à mão (404).
+    """
     qs = AcessoUsuario.objects.filter(ativo=True)
     if not usuario_tem_permissao_total(user):
-        qs = qs.filter(imobiliaria__in=get_imobiliarias_usuario(user))
+        qs = qs.filter(imobiliaria__in=get_imobiliarias_usuario(user),
+                       usuario__is_superuser=False, usuario__is_staff=False)
     return qs
 
 
@@ -2234,7 +2304,8 @@ def _snapshot_acesso(ac):
     return {
         'usuario_id': ac.usuario_id, 'contabilidade_id': ac.contabilidade_id,
         'imobiliaria_id': ac.imobiliaria_id, 'pode_editar': ac.pode_editar,
-        'pode_excluir': ac.pode_excluir, 'ativo': ac.ativo,
+        'pode_excluir': ac.pode_excluir,
+        'pode_atender_whatsapp': ac.pode_atender_whatsapp, 'ativo': ac.ativo,
     }
 
 
@@ -2733,9 +2804,12 @@ def _auditar_acesso_fora_do_escopo(request, form):
 @require_http_methods(["GET"])
 def api_listar_imobiliarias_por_contabilidade(request, contabilidade_id):
     """Lista imobiliárias de uma contabilidade específica (para dropdown dinâmico)"""
+    # D30: só contabilidades e imobiliárias do escopo de quem consulta
+    # (permissão total continua vendo todas). Fora do escopo → 404.
+    contabilidade = get_object_or_404(
+        get_contabilidades_usuario(request.user), pk=contabilidade_id)
     try:
-        contabilidade = get_object_or_404(Contabilidade, pk=contabilidade_id, ativo=True)
-        imobiliarias = contabilidade.imobiliarias.filter(ativo=True).order_by('nome')
+        imobiliarias = get_imobiliarias_usuario(request.user, contabilidade).order_by('nome')
 
         data = [{'id': i.id, 'nome': i.nome} for i in imobiliarias]
 
@@ -2798,12 +2872,12 @@ def api_listar_acessos_usuario(request, usuario_id):
 def pagina_dados_teste(request):
     """
     Página HTML para gerar/limpar dados de teste.
-    Apenas administradores (is_staff ou is_superuser) podem acessar.
+    Apenas o superusuário (administrador global — D30) pode acessar.
 
     Renderiza a mesma tela de `/setup/` (passo-a-passo) para manter
     uma única UI para as duas rotas.
     """
-    if not (request.user.is_staff or request.user.is_superuser):
+    if not usuario_tem_permissao_total(request.user):
         messages.error(request, 'Acesso negado. Apenas administradores podem acessar esta página.')
         return redirect('core:dashboard')
 
@@ -3048,8 +3122,9 @@ def api_poligono_imovel(request, pk):
         ]
         return JsonResponse({'imovel_id': pk, 'vertices': data})
 
-    # POST — substitui vértices
-    if not request.user.is_staff and not request.user.is_superuser:
+    # POST — substitui vértices. D30: exige a permissão de alterar imóvel
+    # (superusuário tem todas); o imóvel já está restrito ao escopo acima.
+    if not request.user.has_perm('core.change_imovel'):
         return JsonResponse({'erro': 'Sem permissão para editar polígonos.'}, status=403)
 
     try:
@@ -3080,7 +3155,7 @@ def api_poligono_imovel(request, pk):
 def api_overlay_loteamento(request, nome):
     """
     GET  → JSON com dados do overlay ativo para o loteamento.
-    POST → cria/atualiza overlay (staff/superuser; multipart com campos + arquivo).
+    POST → cria/atualiza overlay (superusuário — D30; multipart com campos + arquivo).
     M-14: Planta baixa como overlay no mapa.
 
     HU-22: a planta é da imobiliária + loteamento. GET só entrega plantas das
@@ -3112,7 +3187,7 @@ def api_overlay_loteamento(request, nome):
             }
         })
 
-    if not (request.user.is_staff or request.user.is_superuser):
+    if not usuario_tem_permissao_total(request.user):
         return JsonResponse({'erro': 'Sem permissão.'}, status=403)
 
     if request.method == 'POST':
@@ -3164,8 +3239,8 @@ def api_overlay_loteamento(request, nome):
 
 @login_required
 def configuracoes_sistema(request):
-    """Hub centralizado de configurações globais da plataforma. Restrito a staff."""
-    if not (request.user.is_staff or request.user.is_superuser):
+    """Hub centralizado de configurações globais da plataforma. Só superusuário (D30)."""
+    if not usuario_tem_permissao_total(request.user):
         from django.core.exceptions import PermissionDenied
         raise PermissionDenied
     from django.conf import settings as django_settings
@@ -3646,8 +3721,12 @@ def ia_limite_toggle(request, pk):
 
 @login_required
 def auditoria_log(request):
-    """GET /auditoria/ — lista os últimos 200 eventos de auditoria."""
-    if not (request.user.is_staff or request.user.is_superuser):
+    """GET /auditoria/ — lista os últimos 200 eventos de auditoria.
+
+    D30: superusuário ou quem recebeu a permissão Django de ver o log
+    (`core.view_logauditoria`) — base para um perfil de auditoria.
+    """
+    if not request.user.has_perm('core.view_logauditoria'):
         from django.core.exceptions import PermissionDenied
         raise PermissionDenied
 
@@ -4012,7 +4091,7 @@ def _imobiliarias_vinculo_api(user, data):
 
     `imobiliarias` (lista de ids) ou `imobiliaria_id`, sempre dentro do escopo
     do usuário. Sem informar: automático se o usuário tem uma só; obrigatório
-    se tem várias. Staff/superuser podem cadastrar sem vínculo.
+    se tem várias. Só o superusuário pode cadastrar sem vínculo (D30).
     """
     escopo = get_imobiliarias_usuario(user)
     ids = data.get('imobiliarias')

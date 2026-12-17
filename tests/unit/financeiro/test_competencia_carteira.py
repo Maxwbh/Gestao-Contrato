@@ -64,7 +64,7 @@ def _mes_seguinte(d):
 
 @pytest.fixture
 def staff(db):
-    u = User.objects.create_user('comp_staff', password='x', is_staff=True)
+    u = User.objects.create_user('comp_staff', password='x', is_staff=True, is_superuser=True)
     c = Client()
     c.force_login(u)
     return c
@@ -516,7 +516,7 @@ class TestD09Carteira:
         ('vencida_sem_boleto', False, True),
         ('vencida_com_boleto', False, True),
         ('paga_integralmente', False, False),
-        ('cancelada', False, False),
+        ('boleto_cancelado_parcela_aberta', True, False),  # D32: a parcela é a referência
     ])
     def test_tabela_d09(self, contrato_fixo, staff, situacao, a_vencer, vencida):
         from financeiro.models import StatusBoleto
@@ -532,7 +532,7 @@ class TestD09Carteira:
             'paga_integralmente': lambda: _parcela(
                 contrato, futuro, StatusBoleto.PAGO, pago=True, data_pagamento=hoje,
                 valor_pago=Decimal('1000.00')),
-            'cancelada': lambda: _parcela(contrato, futuro, StatusBoleto.CANCELADO),
+            'boleto_cancelado_parcela_aberta': lambda: _parcela(contrato, futuro, StatusBoleto.CANCELADO),
         }
         criar[situacao]()
 

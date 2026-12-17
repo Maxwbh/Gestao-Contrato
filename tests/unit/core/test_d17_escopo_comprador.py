@@ -121,12 +121,14 @@ class TestTabelaD17:
     def test_sem_qualquer_vinculo_nao_visualiza(self, client_a, cenario):
         assert 'Comprador Sem Vinculo' not in _nomes_lista(client_a)
 
-    def test_staff_e_superuser_veem_todos(self, client, cenario):
-        for u in (UserFactory(is_staff=True), UserFactory(is_superuser=True, is_staff=True)):
-            client.force_login(u)
-            nomes = _nomes_lista(client)
-            assert {'Comprador Exclusivo B', 'Comprador Sem Vinculo',
-                    'Comprador So Cadastro A'} <= nomes
+    def test_superuser_ve_todos_e_staff_so_o_escopo(self, client, cenario):
+        client.force_login(UserFactory(is_superuser=True, is_staff=True))
+        assert {'Comprador Exclusivo B', 'Comprador Sem Vinculo',
+                'Comprador So Cadastro A'} <= _nomes_lista(client)
+        # D30: staff sem acesso não vê comprador de imobiliária nenhuma
+        client.force_login(UserFactory(is_staff=True))
+        assert not {'Comprador Exclusivo B', 'Comprador Sem Vinculo',
+                    'Comprador So Cadastro A'} & _nomes_lista(client)
 
     def test_total_da_lista_respeita_escopo(self, client_a, cenario):
         resp = client_a.get(reverse('core:listar_compradores'))
@@ -225,8 +227,8 @@ class TestCadastroVinculo:
         assert not Comprador.objects.filter(nome='Novo Comprador D17').exists()
         assert 'nenhuma imobiliária' in resp.content.decode()
 
-    def test_staff_cadastra_sem_vinculo_opcional(self, client, cenario):
-        client.force_login(UserFactory(is_staff=True))
+    def test_superusuario_cadastra_sem_vinculo_opcional(self, client, cenario):
+        client.force_login(UserFactory(is_staff=True, is_superuser=True))
         resp = client.get(reverse('core:criar_comprador'))
         assert not resp.context['form'].fields['imobiliarias_vinculo'].required
         resp = client.post(reverse('core:criar_comprador'), _dados_comprador())

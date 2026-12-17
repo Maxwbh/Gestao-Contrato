@@ -531,6 +531,10 @@ class ContratoDeleteView(LoginRequiredMixin, HashidMixin, TenantMixin, DeleteVie
         self.object.status = StatusContrato.CANCELADO
         self.object.save()
 
+        # D33: contrato cancelado invalida na hora os links públicos de boleto.
+        from financeiro.services.boleto_publico import invalidar_links_do_contrato
+        invalidar_links_do_contrato(self.object)
+
         # Liberar o imóvel
         if self.object.imovel:
             self.object.imovel.disponivel = True
@@ -2474,11 +2478,12 @@ def api_wizard_imoveis(request):
         imobiliaria__in=get_imobiliarias_usuario(request.user),
         disponivel=True,
         ativo=True,
-    ).values('id', 'identificacao', 'loteamento')
+    ).only('id', 'identificacao', 'loteamento', 'quadra', 'lote', 'complemento_lote')
     imoveis = [
         {
-            'id': i['id'],
-            'texto': f"{i['identificacao']}{' — ' + i['loteamento'] if i['loteamento'] else ''}",
+            'id': i.id,
+            # D36: quadra/lote quando preenchidos, senão a identificação.
+            'texto': f"{i.descricao_lote}{' — ' + i.loteamento if i.loteamento else ''}",
         }
         for i in qs
     ]

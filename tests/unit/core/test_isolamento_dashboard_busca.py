@@ -64,7 +64,7 @@ class TestDashboardGeralIsolamento:
         assert 'Fulano Isola Beta' not in resp.content.decode()
 
     def test_cache_nao_vaza_entre_escopos(self, client, cenario):
-        client.force_login(UserFactory(is_staff=True))
+        client.force_login(UserFactory(is_staff=True, is_superuser=True))
         resp = client.get(reverse('core:dashboard'))
         assert resp.context['total_contratos'] == 2
         client.force_login(cenario['user'])
@@ -91,8 +91,8 @@ class TestBuscaGlobalIsolamento:
     def test_busca_por_email_de_outro_tenant_nao_retorna(self, client_a, cenario):
         assert self._titulos(client_a, 'beta@isola') == set()
 
-    def test_staff_ve_todos(self, client, cenario):
-        client.force_login(UserFactory(is_staff=True))
+    def test_superusuario_ve_todos(self, client, cenario):
+        client.force_login(UserFactory(is_staff=True, is_superuser=True))
         titulos = self._titulos(client, 'Isola')
         assert ('contrato', 'CTR-ISOLA-B') in titulos
         assert ('comprador', 'Fulano Isola Beta') in titulos

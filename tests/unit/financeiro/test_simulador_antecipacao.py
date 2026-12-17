@@ -27,7 +27,7 @@ from core.hashids_utils import encode_id
 @pytest.fixture
 def usuario(db, django_user_model):
     return django_user_model.objects.create_user(
-        username='sim_user', password='pass123', is_staff=True
+        username='sim_user', password='pass123', is_staff=True, is_superuser=True
     )
 
 

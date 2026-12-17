@@ -32,7 +32,7 @@ from contratos.models import Contrato, StatusContrato, TipoCorrecao
 
 
 def _imobs_para_usuario(user):
-    """Retorna queryset de imobiliárias acessíveis ao usuário (todas para superuser/staff)."""
+    """Retorna queryset de imobiliárias acessíveis ao usuário (todas só para o superusuário — D30)."""
     if usuario_tem_permissao_total(user):
         return Imobiliaria.objects.filter(ativo=True)
     return get_imobiliarias_usuario(user)
@@ -46,7 +46,7 @@ def _imob_ids_restritos(user):
 
 
 def _contratos_do_usuario(user):
-    """Contratos das imobiliárias do usuário (todos para superuser/staff)."""
+    """Contratos das imobiliárias do usuário (todos só para o superusuário — D30)."""
     qs = Contrato.objects.all()
     imob_ids = _imob_ids_restritos(user)
     if imob_ids is not None:
@@ -132,13 +132,22 @@ def _voltar_interno(request, url):
     return url
 
 
+# D32: a regra da seleção em texto, para os indicadores do painel.
+_TEXTO_SELECAO_D32 = (
+    ' Entram as parcelas não pagas de contratos não cancelados, com ou sem '
+    'boleto (cancelado ou ainda não emitido); cada parcela conta uma vez.'
+)
+
+
 class DashboardFinanceiroView(LoginRequiredMixin, TemplateView):
     """Dashboard Financeiro por Imobiliária"""
     template_name = 'financeiro/dashboard.html'
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
-        hoje = timezone.now().date()
+        # D32: data de referência única (data local de hoje), a mesma da
+        # listagem, do portal e da carteira.
+        hoje = timezone.localdate()
 
         # Filtro por imobiliária — HU-18: só as imobiliárias do usuário
         # (staff/superuser veem todas); `?imobiliaria=` de outra é ignorado.
@@ -209,15 +218,20 @@ class DashboardFinanceiroView(LoginRequiredMixin, TemplateView):
         context['contratos_cancelados'] = contrato_agg['cancelados']
         context['valor_total_contratos'] = contrato_agg['valor_total'] or Decimal('0.00')
 
-        # Estatísticas de Parcelas — 1 aggregate em vez de 7 queries
+        # Estatísticas de Parcelas — 1 aggregate em vez de 7 queries.
+        # D32: pendentes/vencidas pela seleção compartilhada do saldo em aberto
+        # (parcela não paga de contrato não cancelado; o boleto não importa).
+        from .services.valor_atualizado import q_saldo_em_aberto, q_vencidas_em_aberto
+        em_aberto_q = q_saldo_em_aberto()
+        vencidas_q = q_vencidas_em_aberto(hoje)
         parcela_agg = parcelas_qs.aggregate(
             total=Count('id'),
             pagas=Count('id', filter=Q(pago=True)),
-            pendentes=Count('id', filter=Q(pago=False)),
-            vencidas=Count('id', filter=Q(pago=False, data_vencimento__lt=hoje)),
+            pendentes=Count('id', filter=em_aberto_q),
+            vencidas=Count('id', filter=vencidas_q),
             valor_recebido=Sum('valor_pago', filter=Q(pago=True)),
-            valor_a_receber=Sum('valor_atual', filter=Q(pago=False)),
-            valor_em_atraso=Sum('valor_atual', filter=Q(pago=False, data_vencimento__lt=hoje)),
+            valor_a_receber=Sum('valor_atual', filter=em_aberto_q),
+            valor_em_atraso=Sum('valor_atual', filter=vencidas_q),
         )
         context['total_parcelas'] = parcela_agg['total']
         context['parcelas_pagas'] = parcela_agg['pagas']
@@ -248,6 +262,24 @@ class DashboardFinanceiroView(LoginRequiredMixin, TemplateView):
         context['parcelas_mes_atual'] = self._get_estatisticas_periodo(
             parcelas_qs, primeiro_dia_mes, ultimo_dia_mes
         )
+
+        # D32: vencido atualizado (principal + multa + juros até hoje), pelo
+        # cálculo compartilhado com a listagem, o portal e a carteira.
+        # A seleção é a mesma da listagem, do portal e do relatório (D32).
+        from .services.valor_atualizado import (
+            ValorAtualizado, parcelas_para_calculo, parcelas_vencidas_em_aberto,
+            valor_atualizado_parcela,
+        )
+        venc_carteira = ValorAtualizado(data_referencia=hoje)
+        venc_competencia = ValorAtualizado(data_referencia=hoje)
+        vencidas_qs = parcelas_para_calculo(parcelas_vencidas_em_aberto(parcelas_qs, hoje))
+        for p in vencidas_qs.iterator(chunk_size=2000):
+            v = valor_atualizado_parcela(p, hoje)
+            venc_carteira += v
+            if primeiro_dia_mes <= p.data_vencimento <= ultimo_dia_mes:
+                venc_competencia += v
+        context['vencido_atualizado'] = venc_carteira
+        context['vencido_competencia_atualizado'] = venc_competencia
 
         # Competência anterior
         context['parcelas_mes_passado'] = self._get_estatisticas_periodo(
@@ -286,8 +318,9 @@ class DashboardFinanceiroView(LoginRequiredMixin, TemplateView):
         context['mom_pagas'] = _mom_pct(pag_atual, pag_passado)
 
         # Top 10 contratos com mais atraso
+        # D32: pelo total atualizado, com a mesma seleção e cálculo dos cards.
         context['contratos_mais_atraso'] = self._get_contratos_mais_atraso(
-            contratos_qs, limite=10
+            parcelas_qs, hoje, limite=10
         )
 
         # D-04: Parcelas vencendo esta semana
@@ -342,8 +375,10 @@ class DashboardFinanceiroView(LoginRequiredMixin, TemplateView):
 
         Cada link abre a lista de parcelas com os mesmos filtros (imobiliária,
         situação e período de vencimento) e leva `voltar` com o endereço deste
-        painel, para retornar à mesma imobiliária e competência. A soma da
-        lista (valor atual das parcelas, sem juros e multa) é o valor do card.
+        painel, para retornar à mesma imobiliária e competência. Nos cards de
+        vencido o valor é o atualizado (D32: principal + multa + juros na data
+        de hoje), o mesmo total que a lista mostra; nos demais, a soma do valor
+        atual das parcelas.
         """
         from urllib.parse import urlencode
         from django.urls import reverse
@@ -364,23 +399,28 @@ class DashboardFinanceiroView(LoginRequiredMixin, TemplateView):
         hoje_txt = hoje.strftime('%d/%m/%Y')
         return [
             {
+                # D32: valor atualizado, com a composição visível no card.
                 'chave': 'vencido_carteira', 'tom': 'danger',
                 'titulo': 'Vencido em aberto (carteira)',
-                'valor': ctx['valor_em_atraso'],
+                'valor': ctx['vencido_atualizado'].total,
+                'composicao': ctx['vencido_atualizado'],
                 'detalhe': f"{ctx['parcelas_vencidas']} parcela(s) vencida(s) sem pagamento",
                 'corte': f'Vencimento antes de {hoje_txt}',
-                'formula': 'Soma do valor atual das parcelas não pagas com vencimento '
-                           'antes de hoje. Não inclui juros e multa.',
+                'formula': 'Valor atualizado: principal em aberto das parcelas não pagas '
+                           f'com vencimento antes de hoje, mais multa e juros até {hoje_txt}.'
+                           + _TEXTO_SELECAO_D32,
                 'link': link(status='vencidas'),
             },
             {
                 'chave': 'vencido_competencia', 'tom': 'danger',
                 'titulo': f'Vencido da competência {comp_txt}',
-                'valor': comp['valor_vencido'],
+                'valor': ctx['vencido_competencia_atualizado'].total,
+                'composicao': ctx['vencido_competencia_atualizado'],
                 'detalhe': f"{comp['vencidas']} parcela(s) vencida(s) sem pagamento",
                 'corte': f'Vencimento de {inicio:%d/%m/%Y} a {fim:%d/%m/%Y} e antes de {hoje_txt}',
-                'formula': 'Soma do valor atual das parcelas não pagas da competência '
-                           'já vencidas. Não inclui juros e multa.',
+                'formula': 'Valor atualizado: principal em aberto das parcelas não pagas '
+                           'da competência já vencidas, mais multa e juros até '
+                           f'{hoje_txt}.' + _TEXTO_SELECAO_D32,
                 'link': link(status='vencidas', **periodo),
             },
             {
@@ -411,25 +451,27 @@ class DashboardFinanceiroView(LoginRequiredMixin, TemplateView):
                 'detalhe': f"{ctx['parcelas_pendentes']} parcela(s) sem pagamento",
                 'corte': f'Situação em {hoje_txt}',
                 'formula': 'Soma do valor atual de todas as parcelas não pagas, '
-                           'vencidas ou a vencer.',
+                           'vencidas ou a vencer.' + _TEXTO_SELECAO_D32,
                 'link': link(status='pendentes'),
             },
         ]
 
     def _get_estatisticas_periodo(self, parcelas_qs, data_inicio, data_fim):
         """Retorna estatísticas de parcelas em um período — 1 aggregate em vez de 6 queries"""
-        hoje = timezone.now().date()
+        from .services.valor_atualizado import q_saldo_em_aberto, q_vencidas_em_aberto
+        hoje = timezone.localdate()
         resultado = parcelas_qs.filter(
             data_vencimento__gte=data_inicio,
             data_vencimento__lte=data_fim,
         ).aggregate(
             total=Count('id'),
             pagas=Count('id', filter=Q(pago=True)),
-            pendentes=Count('id', filter=Q(pago=False)),
-            vencidas=Count('id', filter=Q(pago=False, data_vencimento__lt=hoje)),
+            # D32: em aberto e vencidas pela seleção compartilhada.
+            pendentes=Count('id', filter=q_saldo_em_aberto()),
+            vencidas=Count('id', filter=q_vencidas_em_aberto(hoje)),
             valor_esperado=Sum('valor_atual'),
             valor_recebido=Sum('valor_pago', filter=Q(pago=True)),
-            valor_vencido=Sum('valor_atual', filter=Q(pago=False, data_vencimento__lt=hoje)),
+            valor_vencido=Sum('valor_atual', filter=q_vencidas_em_aberto(hoje)),
         )
         return {
             'total': resultado['total'],
@@ -441,37 +483,14 @@ class DashboardFinanceiroView(LoginRequiredMixin, TemplateView):
             'valor_vencido': resultado['valor_vencido'] or Decimal('0.00'),
         }
 
-    def _get_contratos_mais_atraso(self, contratos_qs, limite=10):
-        """Retorna contratos com mais parcelas em atraso.
-
-        Usa annotate para calcular tudo em 1 query em vez de N+1.
+    def _get_contratos_mais_atraso(self, parcelas_qs, hoje, limite=10):
         """
-        hoje = timezone.now().date()
-        filtro_atraso = Q(parcelas__pago=False, parcelas__data_vencimento__lt=hoje)
-
-        qs = (
-            contratos_qs
-            .filter(status=StatusContrato.ATIVO)
-            .filter(filtro_atraso)
-            .annotate(
-                parcelas_atraso_count=Count('parcelas', filter=filtro_atraso),
-                valor_atraso_total=Sum('parcelas__valor_atual', filter=filtro_atraso),
-                primeira_vencida=Min('parcelas__data_vencimento', filter=filtro_atraso),
-            )
-            .filter(parcelas_atraso_count__gt=0)
-            .select_related('comprador', 'imovel')
-            .order_by('-valor_atraso_total')[:limite]
-        )
-
-        result = []
-        for contrato in qs:
-            result.append({
-                'contrato': contrato,
-                'parcelas_atraso': contrato.parcelas_atraso_count,
-                'valor_atraso': contrato.valor_atraso_total or Decimal('0.00'),
-                'dias_atraso': (hoje - contrato.primeira_vencida).days,
-            })
-        return result
+        Contratos com maior atraso (D32): total atualizado das parcelas
+        vencidas (principal + multa + juros em `hoje`), pela seleção e pelo
+        cálculo compartilhados (`services.valor_atualizado`).
+        """
+        from .services.valor_atualizado import contratos_com_maior_atraso
+        return contratos_com_maior_atraso(parcelas_qs, hoje, limite=limite)
 
 
 @login_required
@@ -701,16 +720,24 @@ def listar_parcelas(request):
         parcelas = parcelas.filter(contrato__imobiliaria_id__in=imob_ids)
         contas_bancarias = contas_bancarias.filter(imobiliaria_id__in=imob_ids)
 
+    # D32: data de referência única (data local de hoje), a mesma do painel,
+    # do portal e da carteira — situação e valor atualizado usam esta data.
+    hoje = timezone.localdate()
+
     # Filtro por Status de Pagamento
+    # D32: "pendentes" e "vencidas" são o saldo em aberto — mesma seleção do
+    # painel, do portal e do relatório (contrato cancelado fica de fora; o
+    # estado do boleto não tira a parcela).
+    from .services.valor_atualizado import q_saldo_em_aberto, q_vencidas_em_aberto
     status = request.GET.get('status', '')
     if status == 'pagas':
         parcelas = parcelas.filter(pago=True)
     elif status == 'pendentes':
-        parcelas = parcelas.filter(pago=False)
+        parcelas = parcelas.filter(q_saldo_em_aberto())
     elif status == 'vencidas':
-        parcelas = parcelas.filter(pago=False, data_vencimento__lt=timezone.now().date())
+        parcelas = parcelas.filter(q_vencidas_em_aberto(hoje))
     elif status == 'a_vencer':
-        parcelas = parcelas.filter(pago=False, data_vencimento__gte=timezone.now().date())
+        parcelas = parcelas.filter(q_saldo_em_aberto(), data_vencimento__gte=hoje)
 
     # Filtro por Status do Boleto
     status_boleto_filtro = request.GET.get('status_boleto', '')
@@ -778,11 +805,10 @@ def listar_parcelas(request):
         )
 
     # Estatísticas — 1 aggregate em vez de 3 queries
-    hoje = timezone.now().date()
     parcela_stats = parcelas.aggregate(
         total=Count('id'),
         valor_total=Sum('valor_atual'),
-        vencidas=Count('id', filter=Q(pago=False, data_vencimento__lt=hoje)),
+        vencidas=Count('id', filter=q_vencidas_em_aberto(hoje)),
         valor_pago=Sum('valor_pago', filter=Q(pago=True)),
     )
     total_parcelas = parcela_stats['total']
@@ -792,6 +818,17 @@ def listar_parcelas(request):
     # com a mesma imobiliária e competência (só endereço interno).
     valor_pago_total = parcela_stats['valor_pago'] or Decimal('0.00')
     voltar_painel = _voltar_interno(request, request.GET.get('voltar', ''))
+
+    # D32: valor atualizado das vencidas da lista filtrada (principal + multa
+    # + juros em `hoje`), pelo cálculo compartilhado com o painel. Só quando a
+    # lista é de vencidas: é o total que o card do painel mostra.
+    from .services.valor_atualizado import (
+        parcelas_para_calculo, valor_atualizado, valor_atualizado_parcela,
+    )
+    vencidas_atualizado = None
+    if status == 'vencidas':
+        vencidas_atualizado = valor_atualizado(
+            parcelas_para_calculo(parcelas.order_by()).iterator(chunk_size=2000), hoje)
 
     # Paginação
     per_page = request.GET.get('per_page', '25')
@@ -807,14 +844,17 @@ def listar_parcelas(request):
     except Exception:
         page_obj = paginator.get_page(1)
 
-    # Calcular juros/multa dinâmico para parcelas vencidas não pagas na página atual
+    # Juros/multa do dia das vencidas não pagas da página atual — D32: mesmo
+    # cálculo (e arredondamento) do painel, do portal e da carteira.
     for p in page_obj:
         if not p.pago and p.data_vencimento < hoje:
-            juros, multa = p.calcular_juros_multa(hoje)
-            p.juros_dinamico = juros
-            p.multa_dinamico = multa
-            p.total_com_encargos = p.valor_atual + juros + multa
+            va = valor_atualizado_parcela(p, hoje)
+            p.valor_atualizado = va
+            p.juros_dinamico = va.juros
+            p.multa_dinamico = va.multa
+            p.total_com_encargos = va.total
         else:
+            p.valor_atualizado = None
             p.juros_dinamico = None
             p.multa_dinamico = None
             p.total_com_encargos = None
@@ -853,6 +893,7 @@ def listar_parcelas(request):
         # Estatísticas
         'total_parcelas': total_parcelas,
         'valor_total': valor_total,
+        'vencidas_atualizado': vencidas_atualizado,
         'parcelas_vencidas_count': parcelas_vencidas_count,
         'valor_pago_total': valor_pago_total,
         'voltar_painel': voltar_painel,
@@ -1426,7 +1467,8 @@ def dashboard_imobiliaria(request, imobiliaria_id):
     - Prestações intermediárias
     - Top 10 compradores com mais atraso
     """
-    imobiliaria = get_object_or_404(Imobiliaria, pk=imobiliaria_id, ativo=True)
+    # Isolamento: só imobiliárias acessíveis ao usuário (as demais respondem 404)
+    imobiliaria = get_object_or_404(_imobs_para_usuario(request.user), pk=imobiliaria_id, ativo=True)
     hoje = timezone.now().date()
 
     # Período do mês atual
@@ -1691,8 +1733,8 @@ def gerar_boleto_parcela(request, hid):
                     contrato.ultimo_mes_boleto_gerado = parcela.numero_parcela
                     contrato.save(update_fields=['ultimo_mes_boleto_gerado'])
 
-            # S-04 — renovar token e expiração a cada nova geração
-            parcela.renovar_token()
+            # D33: prazo do link (e troca do token na reemissão) é aplicado por
+            # Parcela.gerar_boleto, igual para todas as origens.
 
             registrar_auditoria(
                 request, 'BOLETO_GERADO', 'Parcela', parcela.pk,
@@ -1971,12 +2013,11 @@ def segunda_via_boleto(request, hid):
         messages.info(request, f'Parcela {parcela.numero_parcela} já foi paga em {parcela.data_pagamento}.')
         return redirect('financeiro:detalhe_parcela', hid=_encode_id(pk))
 
-    # Calcular juros/multa atualizados
-    valor_juros = Decimal('0.00')
-    valor_multa = Decimal('0.00')
-    if hoje > parcela.data_vencimento:
-        valor_juros, valor_multa = parcela.calcular_juros_multa(hoje)
-    valor_total = parcela.valor_atual + valor_juros + valor_multa
+    # D32: juros, multa e total pelo cálculo compartilhado (o mesmo do PDF da
+    # 2ª via, do painel, do portal e do WhatsApp), na data local de hoje.
+    from .services.valor_atualizado import valor_atualizado_parcela
+    va = valor_atualizado_parcela(parcela, hoje)
+    valor_juros, valor_multa, valor_total = va.juros, va.multa, va.total
 
     if request.GET.get('download') == '1':
         # Obter conta bancária — a que EMITIU o boleto vem primeiro (a 2ª via
@@ -2081,12 +2122,49 @@ def visualizar_boleto(request, hid):
         'valores_hoje': valores_hoje,
         'popup': popup,
         'link_publico': link_publico,
+        # D33: link vencido não é oferecido para cópia; a tela mostra "Gerar novo link".
+        'link_publico_vencido': parcela.link_publico_vencido,
         'voltar_url': _voltar_url(
             request, reverse('financeiro:detalhe_parcela', args=[parcela.pk])
         ),
     }
 
     return render(request, 'financeiro/visualizar_boleto.html', context)
+
+
+@login_required
+@require_POST
+def gerar_novo_link_publico(request, hid):
+    """
+    D33 — novo link público quando o anterior venceu (2ª via simples).
+
+    Link no prazo é mantido (devolve o mesmo). Parcela paga/cancelada ou
+    contrato cancelado não ganham link. Exige acesso à imobiliária da parcela
+    (outra imobiliária → 404) e permissão de edição; registra quem pediu.
+    """
+    from core.models import usuario_pode_editar
+    from .services.boleto_publico import ORIGEM_EQUIPE, LinkNaoDisponivel, obter_link_publico
+
+    pk = _hid_to_pk(hid)
+    parcela = get_object_or_404(
+        Parcela.objects.select_related('contrato__imobiliaria'),
+        pk=pk, contrato__imobiliaria__in=_imobs_para_usuario(request.user))
+    if not usuario_pode_editar(request.user, parcela.contrato.imobiliaria):
+        return JsonResponse({'sucesso': False,
+                             'erro': 'Você não tem permissão para gerar links desta imobiliária.'},
+                            status=403)
+    try:
+        r = obter_link_publico(parcela, request, ORIGEM_EQUIPE)
+    except LinkNaoDisponivel as e:
+        return JsonResponse({'sucesso': False, 'erro': str(e)}, status=400)
+    expira = r['expira_em']
+    return JsonResponse({
+        'sucesso': True,
+        'renovado': r['renovado'],
+        'link': request.build_absolute_uri(r['caminho']),
+        'token_publico': str(r['parcela'].token_publico),
+        'valido_ate': timezone.localtime(expira).strftime('%d/%m/%Y') if expira else '',
+    })
 
 
 @login_required
@@ -3363,8 +3441,7 @@ def boletos_painel_gerar(request):
                     por_imob[imob_nome]['gerados'] += 1
                     geradas_por_contrato.setdefault(contrato, []).append(parcela)
 
-                    # S-04 — renovar token e expiração a cada nova geração
-                    parcela.renovar_token()
+                    # D33: prazo do link aplicado por Parcela.gerar_boleto.
 
                     registrar_auditoria(
                         request, 'BOLETO_GERADO', 'Parcela', parcela.pk,
@@ -3422,7 +3499,7 @@ def boletos_painel_gerar(request):
             if parcela.status_boleto == StatusBoleto.GERADO:
                 total_gerados += 1
                 por_imob[imob_nome]['gerados'] += 1
-                parcela.renovar_token()
+                # D33: prazo do link aplicado por BoletoService.gerar_boletos_lote.
                 registrar_auditoria(
                     request, 'BOLETO_GERADO', 'Parcela', parcela.pk,
                     f'Nosso número: {parcela.nosso_numero} (lote multi)'
@@ -3955,11 +4032,8 @@ def _encargos_em_centavos(parcela, data_ref):
     """Juros + multa até `data_ref`, cada um arredondado a centavos (meio para
     cima), como no registro do pagamento. Assim a soma da carteira bate,
     centavo a centavo, com o total que a tela de pagamento mostra."""
-    from decimal import ROUND_HALF_UP
-    centavo = Decimal('0.01')
-    juros, multa = parcela.calcular_juros_multa(data_ref)
-    return (Decimal(juros).quantize(centavo, rounding=ROUND_HALF_UP)
-            + Decimal(multa).quantize(centavo, rounding=ROUND_HALF_UP))
+    from .services.valor_atualizado import encargos_em_centavos
+    return encargos_em_centavos(parcela, data_ref)
 
 
 class _LinhaIntermediaria:
@@ -4092,17 +4166,16 @@ def _carteira_em_aberto(imobs, imobiliaria_id, hoje):
     """
     D09: obrigações em aberto da carteira, com ou sem boleto.
 
-    Entra toda parcela não paga, exceto boleto cancelado e contrato cancelado
-    (o que ficou em aberto deixou de ser cobrável — mesma regra do % da
-    competência). Entram também as intermediárias não pagas que ainda não
+    Entra toda parcela não paga, exceto de contrato cancelado (D32: a parcela
+    é a referência; boleto cancelado ou não emitido não tira a obrigação da
+    carteira). Entram também as intermediárias não pagas que ainda não
     viraram parcela, pelo vencimento efetivo.
     """
     from contratos.models import PrestacaoIntermediaria
-    parcelas = Parcela.objects.filter(
-        pago=False, contrato__imobiliaria__in=imobs,
-    ).exclude(status_boleto=StatusBoleto.CANCELADO).exclude(
-        contrato__status=StatusContrato.CANCELADO,
-    )
+    from .services.valor_atualizado import parcelas_em_aberto
+    parcelas = parcelas_em_aberto(Parcela.objects.filter(
+        contrato__imobiliaria__in=imobs,
+    ))
     inters = PrestacaoIntermediaria.objects.filter(
         paga=False, parcela_vinculada__isnull=True, contrato__imobiliaria__in=imobs,
     ).exclude(contrato__status=StatusContrato.CANCELADO).select_related(
@@ -10391,10 +10464,15 @@ def _telefone_para_envio(request, parcela):
 
 
 def _link_publico_boleto(parcela):
-    """Link público completo do boleto (SITE_URL + token), '' se indisponível."""
+    """Link público completo do boleto (SITE_URL + token), '' se indisponível.
+
+    D33: link vencido ou invalidado não vai na mensagem (levaria a uma página
+    indisponível); a equipe gera um novo pela tela da parcela.
+    """
     from django.conf import settings
+    from .services.boleto_publico import link_publico_valido
     base = getattr(settings, 'SITE_URL', '')
-    if base and parcela.tem_boleto:
+    if base and parcela.tem_boleto and link_publico_valido(parcela):
         return f"{base}{parcela.get_link_publico()}"
     return ''
 
@@ -11320,6 +11398,19 @@ def api_imobiliaria_pendencias(request, imobiliaria_id):
 # URL: /b/<uuid:token>/
 # =============================================================================
 
+def _resposta_link_boleto_indisponivel(request):
+    """
+    D33 — resposta única para link de boleto que não mostra o boleto: token
+    inexistente, substituído, com prazo vencido ou invalidado (parcela paga,
+    boleto cancelado, contrato cancelado). Sem dados da parcela, do comprador
+    nem da imobiliária, para não revelar se a parcela existe ou foi paga.
+    """
+    response = render(request, 'financeiro/boleto_link_invalido.html', status=404)
+    response['X-Robots-Tag'] = 'noindex, nofollow'
+    response['Cache-Control'] = 'private, no-store'
+    return response
+
+
 def boleto_publico(request, token):
     """
     Exibe o boleto de uma parcela via token UUID público.
@@ -11353,21 +11444,12 @@ def boleto_publico(request, token):
         .filter(token_publico=token)
         .first()
     )
-    if parcela is None:
-        # HU-13: link inexistente ou substituído por um novo. Não diz de quem é
-        # nem se já existiu: só orienta a pedir o link atual.
-        response = render(request, 'financeiro/boleto_link_invalido.html', status=404)
-        response['X-Robots-Tag'] = 'noindex, nofollow'
-        response['Cache-Control'] = 'private, no-store'
-        return response
-
-    # S-01 — verificar expiração
-    if parcela.token_esta_expirado():
-        response = render(request, 'financeiro/boleto_expirado.html', {
-            'imobiliaria': parcela.contrato.imobiliaria,
-        }, status=410)
-        response['X-Robots-Tag'] = 'noindex, nofollow'
-        return response
+    # D33 — link inexistente, substituído, vencido ou invalidado (parcela paga,
+    # boleto cancelado, contrato cancelado): a mesma resposta para todos. Não diz
+    # de quem é, se a parcela existe nem se foi paga.
+    from .services.boleto_publico import link_publico_valido
+    if parcela is None or not link_publico_valido(parcela):
+        return _resposta_link_boleto_indisponivel(request)
 
     contrato = parcela.contrato
     imobiliaria = contrato.imobiliaria
@@ -11407,33 +11489,20 @@ def download_boleto_publico(request, token):
     Download do PDF do boleto via token público. Sem autenticação.
     S-01: verifica expiração. S-06: headers de segurança.
     """
-    parcela = get_object_or_404(
-        Parcela.objects.select_related('contrato__imobiliaria'),
-        token_publico=token
+    parcela = (
+        Parcela.objects.select_related('contrato__imobiliaria')
+        .filter(token_publico=token)
+        .first()
     )
-    # S-01 — verificar expiração
-    if parcela.token_esta_expirado():
-        return HttpResponse('Link do boleto expirado. Solicite nova segunda via.', status=410)
+    # D33 — mesma resposta da página para link inexistente, substituído,
+    # vencido ou invalidado (pago, cancelado, contrato cancelado): o link
+    # antigo não leva a um pagamento indevido nem revela a situação.
+    from .services.boleto_publico import link_publico_valido
+    if parcela is None or not link_publico_valido(parcela):
+        return _resposta_link_boleto_indisponivel(request)
 
     if not parcela.tem_boleto:
         return HttpResponse('Boleto não disponível.', status=404)
-
-    # HU-13: boleto pago ou cancelado não é servido — o link antigo não pode
-    # levar a um pagamento indevido.
-    from .services.boleto_publico import (
-        boleto_esta_cancelado, contrato_encerrado, parcela_esta_paga,
-    )
-    if parcela_esta_paga(parcela):
-        response = HttpResponse(
-            'Este boleto já foi pago. Não é necessário pagá-lo novamente.', status=410)
-        response['X-Robots-Tag'] = 'noindex, nofollow'
-        return response
-    if boleto_esta_cancelado(parcela) or contrato_encerrado(parcela):
-        response = HttpResponse(
-            'Este boleto foi cancelado e não deve ser pago. '
-            'Entre em contato com a imobiliária para obter um boleto válido.', status=410)
-        response['X-Robots-Tag'] = 'noindex, nofollow'
-        return response
 
     filename = f'boleto_parcela_{parcela.numero_parcela}.pdf'
 

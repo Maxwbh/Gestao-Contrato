@@ -50,6 +50,206 @@ def _data_pagamento(parcela):
     return None
 
 
+# =============================================================================
+# D33 — prazo e invalidação do link público (/b/<token>/)
+# =============================================================================
+#
+# Regra única, por parcela, para todas as origens (individual, lote, carnê,
+# geração mensal, intermediária, Boleto-API): o link vale até o fim do dia
+# max(data da geração + N dias, data de vencimento + N dias), N = 90
+# (parâmetro BOLETO_TOKEN_DIAS_VALIDADE). Independe da validade bancária.
+#
+# Invalidação imediata: parcela paga, boleto cancelado/baixado, contrato
+# cancelado e boleto substituído (reemissão de um boleto já emitido → token
+# novo). Além de trocar o token nesses eventos, o acesso confere o estado atual
+# da parcela, para não depender de cada caminho de baixa.
+
+DIAS_VALIDADE_LINK_PADRAO = 90
+
+
+def dias_validade_link() -> int:
+    try:
+        from core.parametros import get_param
+        return int(get_param('BOLETO_TOKEN_DIAS_VALIDADE', DIAS_VALIDADE_LINK_PADRAO))
+    except Exception:
+        return DIAS_VALIDADE_LINK_PADRAO
+
+
+def _fim_do_dia(data):
+    from datetime import datetime, time
+    from django.utils import timezone
+    return timezone.make_aware(datetime.combine(data, time(23, 59, 59)))
+
+
+def calcular_expiracao_link(parcela, gerado_em=None):
+    """
+    Fim da validade do link: fim do dia de max(geração + N, vencimento + N).
+
+    `gerado_em` (datetime ou date) é a data em que o link foi emitido; sem ela,
+    vale só o vencimento.
+    """
+    from datetime import datetime, timedelta
+    from django.utils import timezone
+    dias = timedelta(days=dias_validade_link())
+    datas = []
+    if parcela.data_vencimento:
+        datas.append(parcela.data_vencimento + dias)
+    if gerado_em:
+        if isinstance(gerado_em, datetime):
+            gerado_em = timezone.localdate(gerado_em) if timezone.is_aware(gerado_em) else gerado_em.date()
+        datas.append(gerado_em + dias)
+    if not datas:
+        return None
+    return _fim_do_dia(max(datas))
+
+
+def expiracao_efetiva_link(parcela):
+    """
+    Validade aplicada no acesso. Considera o prazo gravado (token_expira_em) e,
+    para links emitidos antes da D33 (sem prazo, ou com 90 dias só a partir da
+    geração), recalcula pela regra a partir da data de geração conhecida e do
+    vencimento — nunca encurta abaixo de vencimento + N.
+    """
+    gravado = parcela.token_expira_em
+    calculado = calcular_expiracao_link(
+        parcela, gerado_em=None if gravado else parcela.data_geracao_boleto)
+    candidatos = [d for d in (gravado, calculado) if d]
+    return max(candidatos) if candidatos else None
+
+
+def link_publico_valido(parcela, agora=None) -> bool:
+    """True se o link público da parcela pode mostrar o boleto agora."""
+    from django.utils import timezone
+    if parcela_esta_paga(parcela) or boleto_esta_cancelado(parcela) or contrato_encerrado(parcela):
+        return False
+    expira = expiracao_efetiva_link(parcela)
+    if expira is None:
+        return True
+    return (agora or timezone.now()) <= expira
+
+
+def aplicar_prazo_link(parcela, substituicao=False, gerado_em=None):
+    """
+    Chamado em toda emissão de boleto, de qualquer origem (não salva).
+
+    Grava o prazo do link pela regra única; quando a emissão substitui um boleto
+    já emitido (reemissão, inclusive depois de cancelado), troca o token para
+    que o link anterior deixe de valer.
+    """
+    import uuid
+    from django.utils import timezone
+    if substituicao:
+        parcela.token_publico = uuid.uuid4()
+    parcela.token_expira_em = calcular_expiracao_link(parcela, gerado_em or timezone.now())
+    return ['token_publico', 'token_expira_em']
+
+
+def invalidar_link(parcela):
+    """Troca o token (não salva): o link enviado antes deixa de existir."""
+    import uuid
+    parcela.token_publico = uuid.uuid4()
+    return ['token_publico']
+
+
+def invalidar_links_do_contrato(contrato) -> int:
+    """Contrato cancelado: troca o token de todas as parcelas do contrato."""
+    from financeiro.models import Parcela
+    parcelas = list(Parcela.objects.filter(contrato=contrato).only('pk', 'token_publico'))
+    for p in parcelas:
+        invalidar_link(p)
+    if parcelas:
+        Parcela.objects.bulk_update(parcelas, ['token_publico'])
+    return len(parcelas)
+
+
+# -----------------------------------------------------------------------------
+# D33 — 2ª via simples: link válido é mantido; link expirado só é trocado por
+# um novo mediante solicitação autenticada (equipe ou comprador no portal).
+# -----------------------------------------------------------------------------
+
+ORIGEM_EQUIPE = 'equipe'
+ORIGEM_PORTAL = 'portal'
+
+
+class LinkNaoDisponivel(Exception):
+    """A parcela não pode ter link público (paga, cancelada, sem boleto...)."""
+
+
+def motivo_sem_link(parcela):
+    """
+    Motivo, em linguagem da tela, pelo qual a parcela não ganha link novo;
+    None quando pode ter link. Parcela paga, boleto cancelado/baixado e
+    contrato cancelado nunca ganham link novo (a invalidação é definitiva).
+    """
+    if parcela_esta_paga(parcela):
+        return 'Esta parcela já está paga; não há link de pagamento.'
+    if contrato_encerrado(parcela):
+        return 'O contrato foi cancelado; não há link de pagamento.'
+    if boleto_esta_cancelado(parcela):
+        return 'O boleto foi cancelado. Emita um boleto novo para gerar o link.'
+    if not parcela.tem_boleto:
+        return 'O boleto desta parcela ainda não foi emitido.'
+    return None
+
+
+def link_publico_vencido(parcela, agora=None) -> bool:
+    """True quando só o prazo do link venceu (a parcela ainda pode ter link)."""
+    from django.utils import timezone
+    if motivo_sem_link(parcela):
+        return False
+    expira = expiracao_efetiva_link(parcela)
+    return bool(expira and (agora or timezone.now()) > expira)
+
+
+def obter_link_publico(parcela, request, origem):
+    """
+    Link público da parcela para uma solicitação autenticada.
+
+    - Link no prazo: devolve o mesmo (a 2ª via simples não troca o link).
+    - Link vencido: gera token novo, com o prazo da regra contado a partir de
+      agora; o token anterior continua inválido. Registra quem pediu.
+    - Parcela paga/cancelada ou contrato cancelado: LinkNaoDisponivel.
+
+    Quem chama já validou o acesso do usuário à parcela (isolamento).
+    Retorna dict: renovado (bool), caminho (str), expira_em (datetime|None).
+    """
+    import uuid
+    from django.db import transaction
+    from django.utils import timezone
+    from financeiro.models import Parcela
+
+    with transaction.atomic():
+        parcela = (Parcela.objects.select_for_update()
+                   .select_related('contrato').get(pk=parcela.pk))
+        motivo = motivo_sem_link(parcela)
+        if motivo:
+            raise LinkNaoDisponivel(motivo)
+        if not link_publico_vencido(parcela):
+            return {'renovado': False, 'parcela': parcela,
+                    'caminho': parcela.get_link_publico(),
+                    'expira_em': expiracao_efetiva_link(parcela)}
+
+        expirava_em = expiracao_efetiva_link(parcela)
+        parcela.token_publico = uuid.uuid4()
+        parcela.token_expira_em = calcular_expiracao_link(parcela, timezone.now())
+        parcela.save(update_fields=['token_publico', 'token_expira_em'])
+
+    from core.models import registrar_auditoria
+    registrar_auditoria(
+        request, 'LINK_PUBLICO_RENOVADO', entidade='Parcela', entidade_pk=parcela.pk,
+        descricao=(f'Novo link público da parcela {parcela.numero_parcela} do contrato '
+                   f'{parcela.contrato.numero_contrato} (link anterior vencido), '
+                   f'solicitado pela {"equipe" if origem == ORIGEM_EQUIPE else "comprador no portal"}.'),
+        dados={'origem': origem,
+               'imobiliaria_id': parcela.contrato.imobiliaria_id,
+               'contrato_id': parcela.contrato_id,
+               'antes': {'link_valido_ate': expirava_em},
+               'depois': {'link_valido_ate': parcela.token_expira_em}},
+    )
+    return {'renovado': True, 'parcela': parcela, 'caminho': parcela.get_link_publico(),
+            'expira_em': parcela.token_expira_em}
+
+
 def situacao_publica(parcela, hoje=None) -> dict:
     """
     Situação do boleto para o comprador.

@@ -50,26 +50,31 @@ class BotRealTestCase(TestCase):
 
 class TestPedidoDeAtendimentoUnico(BotRealTestCase):
     def test_pedir_duas_vezes_abre_um_unico_pedido(self):
+        """D35: depois do pedido o robô fica pausado; o 2º "0" só fica registrado."""
+        from notificacoes.models import AtendimentoWhatsApp
         self.contrato('CT-001')
         self.enviar('oi')
         primeira = self.enviar('0')
-        segunda = self.enviar('0')
+        qtd = len(self.respostas)
+        self.enviar('0')
 
         self.assertIn('Pedido de atendimento registrado', primeira)
-        self.assertIn('já está registrado', segunda)
+        self.assertEqual(len(self.respostas), qtd)     # robô pausado: sem resposta
         self.assertEqual(len(mail.outbox), 1)          # a imobiliária é avisada uma vez
         self.assertIn('CT-001', mail.outbox[0].body)
         self.assertTrue(self.sessao().dados.get('atendimento_solicitado_em'))
+        at = AtendimentoWhatsApp.objects.get()
+        self.assertEqual(at.situacao, 'AGUARDANDO')
+        self.assertEqual(list(at.mensagens.values_list('texto', flat=True)), ['0'])
 
-    def test_pedido_continua_registrado_ao_navegar_e_aparece_no_menu(self):
+    def test_com_pedido_aberto_o_robo_nao_responde_a_nada(self):
         self.contrato('CT-001')
         self.enviar('oi')
         self.enviar('0')
-        self.enviar('1')                 # lista de boletos (troca de etapa)
-        self.enviar('voltar')            # RN-01
-        menu = self.respostas[-1]
-        self.assertIn('Atendimento solicitado às', menu)
-        self.enviar('atendente')
+        qtd = len(self.respostas)
+        for texto in ('1', 'voltar', 'menu', 'atendente'):
+            self.enviar(texto)
+        self.assertEqual(len(self.respostas), qtd)
         self.assertEqual(len(mail.outbox), 1)
 
     def test_pedido_na_sessao_concorrente_nao_duplica(self):

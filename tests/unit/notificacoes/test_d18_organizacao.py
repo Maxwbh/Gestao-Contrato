@@ -202,7 +202,7 @@ class TestEscopoPorOrigem:
     def test_sistema_so_administrador_global(self, cenario):
         n = NotificacaoFactory(parcela=None, origem=OrigemNotificacao.SISTEMA)
         assert n not in _visiveis(cenario['usuario'])
-        assert n in _visiveis(UserFactory(is_staff=True))
+        assert n not in _visiveis(UserFactory(is_staff=True))  # D30: staff não é global
         assert n in _visiveis(SuperUserFactory())
 
     def test_sem_vinculo_so_administrador_global(self, cenario):
@@ -264,8 +264,8 @@ class TestTelasRespeitamOrigem:
         assert resp.status_code == 200
         task.assert_called_once_with(telas[chave].pk)
 
-    def test_staff_reenvia_notificacao_de_sistema(self, client, telas):
-        client.force_login(UserFactory(is_staff=True))
+    def test_superusuario_reenvia_notificacao_de_sistema(self, client, telas):
+        client.force_login(UserFactory(is_staff=True, is_superuser=True))
         with patch('notificacoes.tasks.reenviar_notificacao') as task:
             resp = client.post(reverse('notificacoes:reenviar', args=[telas['sistema'].pk]))
         assert resp.status_code == 200

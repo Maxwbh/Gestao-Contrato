@@ -307,7 +307,7 @@ class TestListaUsuariosAcessos:
 
     def test_form_admin_global(self, populacao):
         p = populacao
-        form = AcessoUsuarioForm(cadastrador=UserFactory(is_staff=True))
+        form = AcessoUsuarioForm(cadastrador=UserFactory(is_staff=True, is_superuser=True))
         ids = set(form.fields['usuario'].queryset.values_list('pk', flat=True))
         assert {p['ativo'].pk, p['pendente'].pk, p['su'].pk, p['outro'].pk,
                 p['sem_vinculo'].pk} <= ids
@@ -385,7 +385,7 @@ class TestEventosAuditados:
         alvo = UserFactory()
         AcessoUsuarioFactory(usuario=alvo, contabilidade=cenario['cont'],
                              imobiliaria=cenario['im_a'])
-        staff = UserFactory(is_staff=True)
+        staff = UserFactory(is_staff=True, is_superuser=True)
         client.force_login(staff)
         r = client.post(reverse('core:criar_acesso'), {
             'usuario': alvo.pk, 'contabilidade': cenario['cont'].pk,
@@ -397,7 +397,7 @@ class TestEventosAuditados:
         assert log.dados['depois'] == {
             'usuario_id': alvo.pk, 'contabilidade_id': cenario['cont'].pk,
             'imobiliaria_id': cenario['im_b'].pk, 'pode_editar': True,
-            'pode_excluir': False, 'ativo': True}
+            'pode_excluir': False, 'pode_atender_whatsapp': False, 'ativo': True}
 
     def test_edicao_sem_mudanca_nao_registra(self, client, cenario):
         alvo = UserFactory()
@@ -422,7 +422,7 @@ class TestEventosAuditados:
 
     def test_desativacao(self, client, cenario):
         alvo = UserFactory()
-        client.force_login(UserFactory(is_staff=True))
+        client.force_login(UserFactory(is_staff=True, is_superuser=True))
         client.post(reverse('core:desativar_usuario', args=[alvo.pk]))
         log = LogAuditoria.objects.get(acao='USUARIO_DESATIVADO')
         assert log.dados['antes'] == {'is_active': True}
@@ -430,7 +430,7 @@ class TestEventosAuditados:
 
     def test_reativacao(self, client, cenario):
         alvo = UserFactory(is_active=False)
-        staff = UserFactory(is_staff=True)
+        staff = UserFactory(is_staff=True, is_superuser=True)
         client.force_login(staff)
         r = client.get(reverse('core:listar_usuarios'))
         assert reverse('core:reativar_usuario', args=[alvo.pk]) in r.content.decode()
@@ -492,7 +492,7 @@ class TestRevogarPelaInterface:
 
     def test_confirmacao_avisa_ultimo_admin(self, client, cenario):
         ac = AcessoUsuario.objects.get(usuario=cenario['gestor'])
-        client.force_login(UserFactory(is_staff=True))
+        client.force_login(UserFactory(is_staff=True, is_superuser=True))
         r = client.get(reverse('core:excluir_acesso', args=[ac.pk]))
         assert r.status_code == 200 and 'último administrador' in r.content.decode()
 

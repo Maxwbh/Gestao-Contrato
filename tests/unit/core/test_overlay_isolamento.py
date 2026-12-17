@@ -229,11 +229,13 @@ class TestStaffVeTodas:
         assert client.get(_url_api()).json()['overlay'] is not None
         assert client.get(_url_detalhe()).context['overlay_json'] is not None
 
-    def test_staff_nao_superuser_tambem_ve(self, client, cenario):
+    def test_staff_nao_superuser_sem_acesso_nao_ve(self, client, cenario):
+        # D30: só o superusuário é global; staff segue as permissões concedidas.
         _overlay(cenario['imob_b'], arquivo='planta_b.png')
         client.force_login(UserFactory(is_staff=True))
 
-        assert client.get(_url_api()).json()['overlay'] is not None
+        resp = client.get(_url_api())
+        assert resp.status_code != 200 or resp.json()['overlay'] is None
 
 
 @pytest.mark.django_db

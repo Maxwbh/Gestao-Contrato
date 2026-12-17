@@ -263,7 +263,7 @@
                                         <span><i class="fas fa-user text-primary me-1"></i>{{ contrato.comprador.nome|truncatechars:25 }}</span>
                                     </div>
                                     <div class="d-flex gap-2 mb-1 flex-wrap">
-                                        <span><i class="fas fa-home text-success me-1"></i>{{ contrato.imovel.identificacao }}</span>
+                                        <span><i class="fas fa-home text-success me-1"></i>{{ contrato.imovel.descricao_lote }}</span>
                                     </div>
                                     <div class="d-flex gap-3 mb-2 flex-wrap">
                                         <span class="text-muted"><i class="fas fa-calendar me-1"></i>{{ contrato.data_contrato|date:"d/m/Y" }}</span>
@@ -321,7 +321,7 @@
                         numero: "{{ contrato.numero_contrato|escapejs }}",
                         data_contrato: "{{ contrato.data_contrato|date:'d/m/Y' }}",
                         comprador: "{{ contrato.comprador.nome|escapejs }}",
-                        imovel: "{{ contrato.imovel.identificacao|escapejs }}",
+                        imovel: "{{ contrato.imovel.descricao_lote|escapejs }}",
                         loteamento: "{{ contrato.imovel.loteamento|default:''|escapejs }}",
                         valor_total: parseFloat("{{ contrato.valor_total|default:0|stringformat:'.2f' }}") || 0,
                         valor_entrada: parseFloat("{{ contrato.valor_entrada|default:0|stringformat:'.2f' }}") || 0,

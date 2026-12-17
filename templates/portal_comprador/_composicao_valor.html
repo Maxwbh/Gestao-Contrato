@@ -1,0 +1,12 @@
+{% load format_filters %}
+{# D32: composição do valor atualizado de uma parcela vencida. Espera `va` (ValorAtualizado). #}
+<details class="va-comp">
+  <summary>Ver composição do valor</summary>
+  <dl>
+    <dt>Valor da parcela</dt><dd>{{ va.principal|moeda }}</dd>
+    <dt>Multa</dt><dd>{{ va.multa|moeda }}</dd>
+    <dt>Juros</dt><dd>{{ va.juros|moeda }}</dd>
+    <dt class="va-total">Total para hoje</dt><dd class="va-total">{{ va.total|moeda }}</dd>
+  </dl>
+  <p class="va-ref">Calculado para {{ va.data_referencia|date:"d/m/Y" }}.</p>
+</details>

@@ -71,10 +71,11 @@ class TestAuditoriaLogView:
         resp = Client().get(reverse('core:auditoria_log'), secure=True)
         assert resp.status_code == 302
 
-    def test_staff_ve_200(self):
+    def test_staff_sem_permissao_recebe_403(self):
+        """D30: staff não é administrador global; sem `core.view_logauditoria`, 403."""
         user = UserFactory(is_staff=True)
         resp = self._client(user).get(reverse('core:auditoria_log'), secure=True)
-        assert resp.status_code == 200
+        assert resp.status_code == 403
 
     def test_superuser_ve_200(self):
         user = SuperUserFactory()
@@ -90,7 +91,7 @@ class TestAuditoriaLogView:
         from core.models import LogAuditoria
         LogAuditoria.objects.create(acao='PAGAMENTO')
         LogAuditoria.objects.create(acao='EXPORTACAO')
-        user = UserFactory(is_staff=True)
+        user = UserFactory(is_staff=True, is_superuser=True)
         resp = self._client(user).get(
             reverse('core:auditoria_log') + '?acao=PAGAMENTO', secure=True
         )
@@ -98,7 +99,7 @@ class TestAuditoriaLogView:
         assert b'PAGAMENTO' in resp.content or b'Pagamento' in resp.content
 
     def test_contexto_contem_logs_e_acoes(self):
-        user = UserFactory(is_staff=True)
+        user = UserFactory(is_staff=True, is_superuser=True)
         resp = self._client(user).get(reverse('core:auditoria_log'), secure=True)
         assert 'logs' in resp.context
         assert 'acoes' in resp.context

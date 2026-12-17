@@ -26,6 +26,8 @@ urlpatterns = [
 
     # Portal do Comprador - Acesso para compradores via CPF/CNPJ
     path('portal/', include('portal_comprador.urls')),
+    # D34: validação, pela imobiliária, dos vínculos de cadastro do portal
+    path('gestao/vinculos-portal/', include('portal_comprador.urls_gestao')),
 
     # API Documentation (Swagger/OpenAPI)
     path('api/schema/', SpectacularAPIView.as_view(), name='schema'),

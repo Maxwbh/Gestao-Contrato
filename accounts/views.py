@@ -36,11 +36,19 @@ def login_view(request):
     return render(request, 'accounts/login.html', {'form': form})
 
 
+# D31: marcador (sem dado pessoal) para a página seguinte limpar favoritos e
+# recentes do navegador — ver static/js/sair-limpa-navegacao.js.
+MARCADOR_SAIDA = 'gc_saiu'
+
+
 def logout_view(request):
-    """View de logout"""
+    """View de logout (aceita link GET ou formulário POST)."""
     logout(request)
     messages.info(request, 'Você saiu do sistema.')
-    return redirect('accounts:login')
+    response = redirect('accounts:login')
+    response.set_cookie(MARCADOR_SAIDA, '1', max_age=300, samesite='Lax', httponly=False,
+                        secure=request.is_secure())
+    return response
 
 
 def registro_view(request):

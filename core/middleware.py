@@ -129,7 +129,9 @@ class IsolamentoAcessoMiddleware:
         user = getattr(request, 'user', None)
         if user is not None and user.is_authenticated and self._e_somente_comprador(user):
             path = request.path
-            if not path.startswith(self._LIVRE_COMPRADOR):
+            # D30: staff mantém o Django admin (conforme as permissões concedidas).
+            livre = self._LIVRE_COMPRADOR + (('/admin/',) if user.is_staff else ())
+            if not path.startswith(livre):
                 from django.http import JsonResponse
                 from django.shortcuts import redirect
                 if request.method != 'GET' or '/api/' in path:
@@ -142,7 +144,10 @@ class IsolamentoAcessoMiddleware:
 
     @staticmethod
     def _e_somente_comprador(user) -> bool:
-        if user.is_superuser or user.is_staff:
+        # D30: só o superusuário é administrador global. Staff com conta de
+        # comprador e sem acesso interno segue a regra do comprador (fora o
+        # Django admin, liberado acima).
+        if user.is_superuser:
             return False
         if not hasattr(user, 'acesso_comprador'):
             return False

@@ -35,7 +35,7 @@ User = get_user_model()
 
 @pytest.fixture
 def staff_cli(db):
-    u = User.objects.create_user('ciclo_staff', password='x', is_staff=True)
+    u = User.objects.create_user('ciclo_staff', password='x', is_staff=True, is_superuser=True)
     c = Client()
     c.force_login(u)
     return u, c

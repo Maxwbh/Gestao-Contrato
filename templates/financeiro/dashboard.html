@@ -61,6 +61,17 @@
     .ind-dl { font-size: .75rem; margin: 0; }
     .ind-dl dt { font-weight: 600; color: #35425E; }
     .ind-dl dd { margin-bottom: .3rem; color: #35425E; overflow-wrap: anywhere; }
+    /* D32: composição do vencido atualizado */
+    .ind-composicao { font-size: .78rem; color: #35425E; }
+    .ind-composicao summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; font-weight: 600; color: #1D4ED8; }
+    .ind-composicao summary:focus-visible { outline: 3px solid #1D4ED8; outline-offset: 2px; }
+    .ind-comp-dl { display: grid; grid-template-columns: 1fr auto; gap: .15rem .75rem; margin: 0; }
+    .ind-comp-dl dt { font-weight: 400; }
+    .ind-comp-dl dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+    .ind-comp-dl .ind-comp-total { font-weight: 700; border-top: 1px solid rgba(53, 66, 94, .25); padding-top: .15rem; }
+    .ind-comp-ref { font-size: .72rem; margin-top: .25rem; }
+    body.dark-mode .ind-composicao { color: #A9B6D3; }
+    body.dark-mode .ind-composicao summary { color: #8FB0FF; }
     .ind-link, .painel-link { min-height: 44px; display: inline-flex; align-items: center; gap: .25rem; }
     .ind-link:focus-visible, .painel-link:focus-visible, .painel-filtros :focus-visible { outline: 3px solid #1D4ED8; outline-offset: 2px; }
     .painel-filtros .form-select, .painel-filtros .btn { min-height: 44px; }
@@ -124,7 +135,7 @@
     <!-- 1. Valores financeiros (HU-18) -->
     <section class="painel-bloco" aria-labelledby="bloco-valores">
         <h3 class="painel-bloco-titulo" id="bloco-valores"><i class="fas fa-coins" aria-hidden="true"></i> Valores financeiros</h3>
-        <p class="painel-bloco-sub">Cada valor abre a lista de parcelas com os mesmos filtros; a soma da lista é o valor do card. Juros e multa não entram nesses valores; o relatório "Prestações a Pagar" mostra o total com encargos.</p>
+        <p class="painel-bloco-sub">Cada valor abre a lista de parcelas com os mesmos filtros; a soma da lista é o valor do card. Os valores vencidos estão atualizados até hoje (principal + multa + juros; veja a composição em cada card). Os demais são o valor atual das parcelas, sem multa e juros.</p>
         <div class="kpi-grid">
             {% for ind in indicadores %}{% include "financeiro/_indicador_painel.html" with ind=ind %}{% endfor %}
         </div>
@@ -244,7 +255,7 @@
                                     <th>Imovel</th>
                                     <th class="text-center">Parcelas em Atraso</th>
                                     <th class="text-center">Dias em Atraso</th>
-                                    <th class="text-end">Valor em Atraso</th>
+                                    <th class="text-end">Total atualizado em {{ vencido_atualizado.data_referencia|date:"d/m/Y" }}</th>
                                     <th class="text-center">Acoes</th>
                                 </tr>
                             </thead>
@@ -255,7 +266,7 @@
                                         <strong>{{ item.contrato.numero_contrato }}</strong>
                                     </td>
                                     <td>{{ item.contrato.comprador.nome }}</td>
-                                    <td>{{ item.contrato.imovel.identificacao }}</td>
+                                    <td>{{ item.contrato.imovel.descricao_lote }}</td>
                                     <td class="text-center">
                                         <span class="badge bg-warning text-dark badge-atraso">
                                             {{ item.parcelas_atraso }} parcela(s)
@@ -267,7 +278,13 @@
                                         </span>
                                     </td>
                                     <td class="text-end text-danger fw-bold">
+                                        {# D32: total atualizado (principal + multa + juros), igual aos cards e à lista. #}
                                         {{ item.valor_atraso|moeda }}
+                                        {% with c=item.composicao %}
+                                        <div class="atraso-composicao small text-muted fw-normal">
+                                            Principal {{ c.principal|moeda }} · Multa {{ c.multa|moeda }} · Juros {{ c.juros|moeda }}
+                                        </div>
+                                        {% endwith %}
                                     </td>
                                     <td class="text-center">
                                         <a href="{% url 'contratos:detalhe' item.contrato.pk|hashid %}"

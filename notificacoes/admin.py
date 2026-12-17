@@ -11,6 +11,7 @@ from .models import (
     Notificacao, TemplateNotificacao, RegraNotificacao, StatusNotificacao,
     SessaoConversaWhatsApp, ComprovantePendente, ASSUNTO_COMPROVANTE_RECEBIDO,
 )
+from .models import AtendimentoWhatsApp, EventoAtendimentoWhatsApp
 from .tasks import reenviar_notificacao
 
 
@@ -290,6 +291,39 @@ class SessaoConversaWhatsAppAdmin(admin.ModelAdmin):
 
     def get_queryset(self, request):
         return super().get_queryset(request).select_related('comprador')
+
+
+class EventoAtendimentoWhatsAppInline(admin.TabularInline):
+    model = EventoAtendimentoWhatsApp
+    extra = 0
+    can_delete = False
+    fields = ['criado_em', 'tipo', 'de_situacao', 'para_situacao', 'usuario',
+              'responsavel_anterior', 'responsavel', 'justificativa', 'observacao']
+    readonly_fields = fields
+
+    def has_add_permission(self, request, obj=None):
+        return False
+
+
+@admin.register(AtendimentoWhatsApp)
+class AtendimentoWhatsAppAdmin(admin.ModelAdmin):
+    """D35: só consulta — as mudanças de situação passam pela tela de atendimentos."""
+    list_display = ['numero_whatsapp', 'comprador', 'imobiliaria', 'situacao',
+                    'responsavel', 'solicitado_em', 'encerrado_em']
+    list_filter = ['situacao', 'ultima_interacao', 'motivo_encerramento',
+                   'justificativa_encerramento', 'imobiliaria']
+    search_fields = ['numero_whatsapp', 'comprador__nome']
+    list_select_related = ['comprador', 'imobiliaria', 'responsavel']
+    inlines = [EventoAtendimentoWhatsAppInline]
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
 
 
 @admin.register(ComprovantePendente)

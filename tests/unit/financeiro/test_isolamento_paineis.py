@@ -102,8 +102,8 @@ class TestDashboardFinanceiroIsolamento:
         assert cenario['contrato_b'].pk not in contratos_atraso
         assert ctx['total_contratos'] == 1
 
-    def test_staff_ve_todas(self, client, cenario):
-        client.force_login(UserFactory(is_staff=True))
+    def test_superusuario_ve_todas(self, client, cenario):
+        client.force_login(UserFactory(is_staff=True, is_superuser=True))
         resp = client.get(reverse('financeiro:dashboard'))
         assert resp.context['total_contratos'] == 2
         resp = client.get(reverse('financeiro:dashboard'), {'imobiliaria': cenario['imob_b'].pk})
@@ -124,8 +124,8 @@ class TestApiDashboardDadosIsolamento:
         assert sum(data['status_parcelas']['data']) == 0
 
     def test_cache_nao_vaza_entre_escopos(self, client, cenario):
-        """Staff aquece o cache; o usuário comum não pode receber o resultado dele."""
-        client.force_login(UserFactory(is_staff=True))
+        """Superusuário aquece o cache; o usuário comum não pode receber o resultado dele."""
+        client.force_login(UserFactory(is_staff=True, is_superuser=True))
         data = client.get(reverse('financeiro:api_dashboard_dados')).json()
         assert sum(data['status_contratos']['data']) == 2
         client.force_login(cenario['user'])
@@ -154,8 +154,8 @@ class TestListarParcelasIsolamento:
         assert resp.context['total_parcelas'] == 0
         assert resp.context['valor_total'] == Decimal('0.00')
 
-    def test_staff_ve_todas(self, client, cenario):
-        client.force_login(UserFactory(is_staff=True))
+    def test_superusuario_ve_todas(self, client, cenario):
+        client.force_login(UserFactory(is_staff=True, is_superuser=True))
         resp = client.get(reverse('financeiro:listar_parcelas'), {'status': 'vencidas', 'per_page': 100})
         assert {cenario['imob_a'].pk, cenario['imob_b'].pk} <= _imobs_das_parcelas(resp.context['parcelas'])
 
@@ -202,8 +202,8 @@ class TestConciliacaoIsolamento:
         assert resp.context['total_pendentes'] == 0
         assert list(resp.context['historico_recente']) == []
 
-    def test_staff_ve_todas(self, client, cenario):
-        client.force_login(UserFactory(is_staff=True))
+    def test_superusuario_ve_todas(self, client, cenario):
+        client.force_login(UserFactory(is_staff=True, is_superuser=True))
         resp = client.get(reverse('financeiro:dashboard_conciliacao'))
         assert {cenario['imob_a'].pk, cenario['imob_b'].pk} <= _imobs_das_parcelas(
             resp.context['parcelas_pendentes']

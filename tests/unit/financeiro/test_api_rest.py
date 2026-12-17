@@ -30,7 +30,7 @@ class TestAPIBaseSetup(TestCase):
             username='testuser',
             password='testpass123',
             email='test@test.com',
-            is_staff=True,  # operador com acesso às imobiliárias do teste
+            is_staff=True, is_superuser=True,  # administrador global (D30: staff sozinho não vê tudo)
         )
 
         cls.contabilidade = Contabilidade.objects.create(

@@ -27,6 +27,12 @@ class TestReguaSoStaffAltera:
         client.post(reverse('notificacoes:criar_regra'), _dados_regra())
         assert not RegraNotificacao.objects.exists()
 
+    def test_staff_sem_permissao_nao_cria_regra(self, client):
+        """D30: staff só altera a régua com a permissão Django do modelo."""
+        client.force_login(UserFactory(is_staff=True))
+        client.post(reverse('notificacoes:criar_regra'), _dados_regra())
+        assert not RegraNotificacao.objects.exists()
+
     def test_usuario_comum_nao_edita_regra(self, client):
         regra = RegraNotificacaoFactory(nome='Original', dias_offset=5)
         client.force_login(UserFactory())
@@ -57,8 +63,8 @@ class TestReguaSoStaffAltera:
         assert resp.context['pode_editar_regra'] is False
         assert b'modalNovaRegra"' not in resp.content.split(b'<!-- Modal Nova Regra -->')[0]
 
-    def test_staff_cria_e_alterna_regra(self, client):
-        client.force_login(UserFactory(is_staff=True))
+    def test_superusuario_cria_e_alterna_regra(self, client):
+        client.force_login(UserFactory(is_staff=True, is_superuser=True))
         client.post(reverse('notificacoes:criar_regra'), _dados_regra())
         regra = RegraNotificacao.objects.get()
         resp = client.post(reverse('notificacoes:toggle_regra', args=[regra.pk]))

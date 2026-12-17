@@ -15,6 +15,10 @@ Estados de sessão (SessaoConversaWhatsApp):
   MENU                → exibe e processa o menu principal
   AGUARDA_SELECAO_BOLETO → aguarda escolha de parcela (modo 2via|atraso|comprovante)
   AGUARDA_COMPROVANTE → aguarda envio da mídia (imagem/PDF)
+
+Atendimento humano (D35): a opção 0 abre um ``AtendimentoWhatsApp`` para a
+imobiliária do contrato, o canal e o telefone; enquanto ele estiver aberto o
+robô não responde a esse contato (ver ``notificacoes.atendimento_whatsapp``).
 """
 import base64
 import datetime
@@ -137,6 +141,11 @@ class WhatsAppBotService:
             defaults={'instancia': config_wa.instancia if config_wa else ''},
         )
 
+        # D35: com atendimento humano aberto para este contato (imobiliária +
+        # canal + telefone), o robô não responde; a mensagem fica para o atendente.
+        if self._pausado_para_atendente(sessao, telefone, mensagem, tipo_msg, config_wa):
+            return
+
         # C-14: timeout de sessão — aviso após 20 min de inatividade
         _estados_sem_timeout = (
             SessaoConversaWhatsApp.INICIO,
@@ -203,6 +212,34 @@ class WhatsAppBotService:
                 'Ops! Ocorreu um erro. Tente novamente ou responda *0* para falar com um atendente.',
                 config_wa,
             )
+
+    @staticmethod
+    def _imobiliarias_da_conversa(sessao):
+        """
+        D35: imobiliárias a que a conversa se refere — a do contrato escolhido
+        (o pedido de atendimento fixa o contrato) ou as dos contratos do
+        comprador. ``None`` quando a conversa ainda não identificou ninguém.
+        """
+        from contratos.models import Contrato
+        from notificacoes.models import SessaoConversaWhatsApp
+        if not isinstance(sessao, SessaoConversaWhatsApp) or not sessao.comprador_id:
+            return None
+        contratos = Contrato.objects.filter(comprador_id=sessao.comprador_id)
+        contrato_id = (sessao.dados or {}).get('contrato_id')
+        if contrato_id:
+            escolhido = contratos.filter(pk=contrato_id)
+            if escolhido.exists():
+                contratos = escolhido
+        return set(contratos.values_list('imobiliaria_id', flat=True))
+
+    def _pausado_para_atendente(self, sessao, telefone, mensagem, tipo_msg, config_wa):
+        from notificacoes.atendimento_whatsapp import atendimento_aberto, registrar_mensagem
+        atendimento = atendimento_aberto(
+            config_wa, telefone, self._imobiliarias_da_conversa(sessao))
+        if atendimento is None:
+            return False
+        registrar_mensagem(atendimento, mensagem, tipo_msg)
+        return True
 
     # -------------------------------------------------------------------------
     # H-10: IA — controle e dispatcher
@@ -510,10 +547,13 @@ class WhatsAppBotService:
         linhas = [f'📋 *Boletos disponíveis para 2ª via*{self._sufixo_contrato(contrato)}\n']
         ids = []
         hoje = _hoje()
+        from financeiro.services.valor_atualizado import valor_atualizado_parcela
         for i, p in enumerate(parcelas, 1):
             venc = p.data_vencimento.strftime('%d/%m/%Y')
             icone = '⚠️' if p.data_vencimento < hoje else '📅'
-            linhas.append(f'{i}. {icone} Parcela {p.numero_parcela} — Venc. {venc} — {_fmt_brl(p.valor_atual)}')
+            # D32: vencida informa o total de hoje (principal + multa + juros).
+            valor = valor_atualizado_parcela(p, hoje).total
+            linhas.append(f'{i}. {icone} Parcela {p.numero_parcela} — Venc. {venc} — {_fmt_brl(valor)}')
             ids.append(p.pk)
 
         linhas.append('\nQual parcela deseja? Responda com o *número*. (*0* para voltar)')
@@ -536,15 +576,16 @@ class WhatsAppBotService:
         linhas = [f'⚠️ *Boletos em Atraso*{self._sufixo_contrato(contrato)}\n']
         ids = []
         hoje = _hoje()
+        from financeiro.services.valor_atualizado import valor_atualizado_parcela
         for i, p in enumerate(parcelas, 1):
-            juros, multa = p.calcular_juros_multa(hoje)
-            total = p.valor_atual + juros + multa
+            # D32: mesmo cálculo (e centavos) do painel, do portal e da 2ª via.
+            va = valor_atualizado_parcela(p, hoje)
             venc = p.data_vencimento.strftime('%d/%m/%Y')
             linhas.append(
                 f'{i}. Parcela {p.numero_parcela} — Venc. {venc}\n'
-                f'   Principal: {_fmt_brl(p.valor_atual)}\n'
-                f'   Juros + Multa: {_fmt_brl(juros + multa)}\n'
-                f'   *Total hoje: {_fmt_brl(total)}*\n'
+                f'   Principal: {_fmt_brl(va.principal)}\n'
+                f'   Juros + Multa: {_fmt_brl(va.encargos)}\n'
+                f'   *Total hoje: {_fmt_brl(va.total)}*\n'
             )
             ids.append(p.pk)
 
@@ -608,7 +649,7 @@ class WhatsAppBotService:
             )
             return
 
-        resultado = BoletoService().gerar_segunda_via(parcela, conta)
+        resultado = BoletoService().gerar_segunda_via(parcela, conta, data_referencia=_hoje())
         if not resultado.get('sucesso'):
             self._responder(
                 sessao.numero_whatsapp,
@@ -617,9 +658,10 @@ class WhatsAppBotService:
             )
             return
 
-        hoje = _hoje()
-        juros, multa = parcela.calcular_juros_multa(hoje)
-        total = resultado.get('valor_total') or (parcela.valor_atual + juros + multa)
+        # D32: o valor informado é o do cálculo compartilhado (o mesmo do PDF
+        # da 2ª via, que usa a mesma data de referência).
+        from financeiro.services.valor_atualizado import valor_atualizado_parcela
+        total = valor_atualizado_parcela(parcela, _hoje()).total
         linha = parcela.linha_digitavel or '(não disponível)'
         venc = parcela.data_vencimento.strftime('%d/%m/%Y')
 
@@ -805,44 +847,45 @@ class WhatsAppBotService:
 
     def _chamar_atendente(self, sessao, config_wa):
         """
-        Opção 0: registra o pedido de atendimento na conversa e avisa a
-        imobiliária uma única vez. Pedir de novo só lembra o pedido em aberto.
-
-        O pedido fica registrado enquanto a conversa existir (a limpeza de
-        sessões inativas o encerra). O bot não é pausado: não há estado de
-        "em atendimento humano" nem tela para o atendente assumir a conversa.
+        Opção 0 (D35): abre o atendimento humano para a imobiliária do contrato
+        da conversa, neste canal, e avisa a imobiliária uma única vez. Daí em
+        diante o robô fica pausado para este contato até o atendimento ser
+        encerrado (pelo atendente ou por inatividade).
         """
         from django.core.mail import send_mail
-        from django.utils import timezone
 
-        if not self._registrar_pedido_atendimento(sessao):
-            desde = _hora_local(sessao.dados.get('atendimento_solicitado_em'))
+        contrato = self._contrato_do_atendimento(sessao)
+        if contrato is None:
+            self._responder(
+                sessao.numero_whatsapp,
+                'Não encontramos um contrato vinculado a este número. '
+                'Procure a imobiliária pelos canais de contato habituais.',
+                config_wa,
+            )
+            return
+
+        atendimento, novo = self._registrar_pedido_atendimento(sessao, contrato, config_wa)
+        desde = _hora_local(atendimento.solicitado_em.isoformat())
+        if not novo:
             self._responder(
                 sessao.numero_whatsapp,
                 f'⏳ Seu pedido de atendimento já está registrado desde as {desde}. '
-                'Não é preciso pedir de novo: um atendente vai entrar em contato.\n\n'
-                'Enquanto isso, as opções automáticas continuam disponíveis: digite *menu*.',
+                'Não é preciso pedir de novo: um atendente vai continuar a conversa por aqui.',
                 config_wa,
             )
             return
 
         self._responder(
             sessao.numero_whatsapp,
-            f'👤 Pedido de atendimento registrado às {timezone.localtime().strftime("%H:%M")}. '
-            'Um atendente vai entrar em contato em breve.\n\n'
-            'Enquanto isso, as opções automáticas continuam disponíveis: digite *menu*.',
+            f'👤 Pedido de atendimento registrado às {desde}. '
+            'Um atendente vai continuar a conversa por aqui.\n\n'
+            'Até lá, as respostas automáticas ficam pausadas e suas mensagens '
+            'ficam registradas para a equipe.',
             config_wa,
         )
 
         try:
-            contratos = self._contratos_abertos(sessao)
-            contrato = self._contrato_escolhido(sessao, contratos)
-            if contrato is None and sessao.comprador_id:
-                from contratos.models import Contrato
-                contrato = Contrato.objects.filter(
-                    comprador_id=sessao.comprador_id, status='ATIVO'
-                ).select_related('imobiliaria').first()
-            imob = contrato.imobiliaria if contrato else None
+            imob = contrato.imobiliaria
             if imob and imob.email:
                 nome = sessao.comprador.nome if sessao.comprador_id else sessao.numero_whatsapp
                 send_mail(
@@ -851,7 +894,8 @@ class WhatsAppBotService:
                         f'Cliente solicitou atendimento via WhatsApp.\n'
                         f'Número: {sessao.numero_whatsapp}\n'
                         f'Comprador: {nome}\n'
-                        f'Contrato: {contrato.numero_contrato}'
+                        f'Contrato: {contrato.numero_contrato}\n\n'
+                        'Assuma o atendimento em Notificações > Atendimentos WhatsApp.'
                     ),
                     from_email=None,
                     recipient_list=[imob.email],
@@ -860,38 +904,46 @@ class WhatsAppBotService:
         except Exception:
             logger.exception('[ChatbotWA] falha ao notificar atendente')
 
+    def _contrato_do_atendimento(self, sessao):
+        """Contrato escolhido na conversa; senão o primeiro ativo; senão qualquer um."""
+        from contratos.models import Contrato
+        escolhido = self._contrato_escolhido(sessao, self._contratos_abertos(sessao))
+        if escolhido is not None or not sessao.comprador_id:
+            return escolhido
+        qs = Contrato.objects.filter(comprador_id=sessao.comprador_id).select_related('imobiliaria')
+        return qs.filter(status='ATIVO').order_by('id').first() or qs.order_by('id').first()
+
     @staticmethod
-    def _registrar_pedido_atendimento(sessao):
+    def _registrar_pedido_atendimento(sessao, contrato, config_wa):
         """
-        Grava o pedido na conversa se ainda não houver um. True quando é novo.
+        Abre o atendimento (ou devolve o que já está aberto) para a chave
+        imobiliária + canal + telefone. Devolve ``(atendimento, novo)``.
 
         Duas mensagens simultâneas não abrem dois pedidos: a releitura da sessão
-        é feita com trava de linha.
+        é feita com trava de linha e o banco aceita um só atendimento aberto
+        por chave. O contrato fica fixado na conversa (é ele que diz de qual
+        imobiliária é a pausa).
         """
         from django.db import transaction
-        from django.utils import timezone
+        from notificacoes.atendimento_whatsapp import solicitar
         from notificacoes.models import SessaoConversaWhatsApp
-
-        if not isinstance(sessao, SessaoConversaWhatsApp):
-            dados = dict(sessao.dados or {})
-            if dados.get('atendimento_solicitado_em'):
-                return False
-            dados['atendimento_solicitado_em'] = timezone.now().isoformat()
-            sessao.dados = dados
-            sessao.save(update_fields=['dados'])
-            return True
 
         with transaction.atomic():
             atual = SessaoConversaWhatsApp.objects.select_for_update().get(pk=sessao.pk)
-            ja = (atual.dados or {}).get('atendimento_solicitado_em')
-            if ja:
-                sessao.dados = {**(sessao.dados or {}), 'atendimento_solicitado_em': ja}
-                return False
-            dados = {**(sessao.dados or {}), 'atendimento_solicitado_em': timezone.now().isoformat()}
+            atendimento, novo = solicitar(
+                imobiliaria=contrato.imobiliaria, config_wa=config_wa,
+                telefone=sessao.numero_whatsapp, comprador=sessao.comprador,
+                contrato=contrato,
+            )
+            dados = {
+                **(atual.dados or {}),
+                'contrato_id': contrato.pk,
+                'atendimento_solicitado_em': atendimento.solicitado_em.isoformat(),
+            }
             atual.dados = dados
-            atual.save(update_fields=['dados'])
+            atual.save(update_fields=['dados', 'atualizado_em'])
             sessao.dados = dados
-            return True
+        return atendimento, novo
 
     # -------------------------------------------------------------------------
     # Escolha do contrato (HU-19)
@@ -1108,15 +1160,22 @@ class WhatsAppBotService:
             return None
 
     def _parcelas_abertas(self, comprador, vencidas_only=False, contrato=None):
+        """
+        D32: parcelas do saldo em aberto pela seleção compartilhada com o
+        painel, o portal e o relatório — parcela não paga de contrato não
+        cancelado; boleto cancelado ou não emitido não tira a parcela.
+        """
         from financeiro.models import Parcela
-        qs = Parcela.objects.filter(
+        from financeiro.services.valor_atualizado import (
+            parcelas_em_aberto, parcelas_vencidas_em_aberto,
+        )
+        qs = parcelas_em_aberto(Parcela.objects.filter(
             contrato__comprador=comprador,
-            pago=False,
-        ).select_related('contrato').order_by('data_vencimento')
+        )).select_related('contrato').order_by('data_vencimento')
         if contrato is not None:
             qs = qs.filter(contrato=contrato)
         if vencidas_only:
-            qs = qs.filter(data_vencimento__lt=_hoje())
+            qs = parcelas_vencidas_em_aberto(qs, _hoje())
         return list(qs[:5])
 
     # -------------------------------------------------------------------------

@@ -1,0 +1,59 @@
+<h5 class="mt-4"><i class="fas {{ icone }} text-{{ cor }} me-2"></i>{{ titulo }} <span class="badge bg-{{ cor }}">{{ lista|length }}</span></h5>
+{% if lista %}
+<div class="row g-3">
+    {% for at in lista %}
+    <div class="col-12 col-lg-6">
+        <div class="card atd-card shadow-sm h-100">
+            <div class="card-body">
+                <div class="d-flex justify-content-between flex-wrap gap-1">
+                    <strong>{% if at.comprador %}{{ at.comprador.nome }}{% else %}Comprador não identificado{% endif %}</strong>
+                    <span class="text-muted small">desde {{ at.solicitado_em|date:"d/m/Y H:i" }}</span>
+                </div>
+                <div class="small text-muted mb-2">
+                    WhatsApp {{ at.numero_whatsapp }} · {{ at.imobiliaria.nome }}
+                    {% if at.contrato %} · Contrato {{ at.contrato.numero_contrato }}{% endif %}
+                </div>
+                {% if at.situacao == 'EM_ATENDIMENTO' %}<div class="small mb-1"><span class="badge {% if at.aguardando_comprador %}bg-secondary{% else %}bg-warning text-dark{% endif %}">{{ at.descricao_situacao }}</span></div>{% endif %}
+                <div class="small mb-2">
+                    {% if at.responsavel %}Responsável: <strong>{{ at.responsavel.get_full_name|default:at.responsavel.username }}</strong>{% else %}Sem responsável{% endif %}
+                    · {{ at.total_mensagens }} mensagem(ns) recebida(s)
+                </div>
+                <div class="atd-acoes">
+                    <a href="{% url 'notificacoes:atendimento_detalhe' at.pk %}" class="btn btn-outline-secondary">Ver conversa e histórico</a>
+                    {% if at.situacao == 'AGUARDANDO' %}
+                    <form method="post" action="{% url 'notificacoes:atendimento_assumir' at.pk %}">
+                        {% csrf_token %}
+                        <button type="submit" class="btn btn-success">Assumir</button>
+                    </form>
+                    {% include 'notificacoes/_atendimento_encerrar_form.html' %}
+                    {% else %}
+                    {% if not at.aguardando_comprador %}
+                    <form method="post" action="{% url 'notificacoes:atendimento_responder' at.pk %}">
+                        {% csrf_token %}
+                        <button type="submit" class="btn btn-outline-success">Registrar resposta ao comprador</button>
+                    </form>
+                    {% endif %}
+                    {% include 'notificacoes/_atendimento_encerrar_form.html' %}
+                    {% if at.atendentes %}
+                    <form method="post" action="{% url 'notificacoes:atendimento_transferir' at.pk %}">
+                        {% csrf_token %}
+                        <label class="visually-hidden" for="destino-{{ at.pk }}">Transferir para</label>
+                        <select name="destino" id="destino-{{ at.pk }}" class="form-select" required>
+                            <option value="">Transferir para…</option>
+                            {% for u in at.atendentes %}
+                            <option value="{{ u.pk }}">{{ u.get_full_name|default:u.username }}</option>
+                            {% endfor %}
+                        </select>
+                        <button type="submit" class="btn btn-outline-primary">Transferir</button>
+                    </form>
+                    {% endif %}
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+    {% endfor %}
+</div>
+{% else %}
+<p class="text-muted">{{ vazio }}</p>
+{% endif %}

@@ -214,7 +214,7 @@ def client_autenticado(db, django_user_model):
         username='testuser',
         email='test@test.com',
         password='testpass123',
-        is_staff=True,
+        is_staff=True, is_superuser=True,
     )
     client = Client()
     client.login(username='testuser', password='testpass123')

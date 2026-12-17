@@ -152,7 +152,7 @@ class TestHUFluxoCompleto:
 
         # ── Usuário staff e cliente HTTP autenticado ─────────────────────────
         usuario = User.objects.create_user(
-            username='hu_fluxo_staff', password='testpass', is_staff=True,
+            username='hu_fluxo_staff', password='testpass', is_staff=True, is_superuser=True,
         )
         cli = Client()
         cli.force_login(usuario)
@@ -627,7 +627,7 @@ def dominio(db):
 def usuario_cli(db):
     """Retorna (usuario, client) autenticado como staff."""
     from django.contrib.auth.models import User
-    u = User.objects.create_user(username='hu_unit_staff', password='pass', is_staff=True)
+    u = User.objects.create_user(username='hu_unit_staff', password='pass', is_staff=True, is_superuser=True)
     c = Client()
     c.force_login(u)
     return u, c

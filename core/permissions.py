@@ -2,8 +2,9 @@
 Decoradores e helpers de permissão para o sistema de Gestão de Contratos.
 
 Papéis suportados via AcessoUsuario.pode_editar / pode_excluir:
-  - Admin Contabilidade  : is_superuser ou is_staff
-  - Admin Imobiliária    : is_staff (escopo limitado à imobiliária)
+  - Administrador global : is_superuser (D30 — staff não é administrador global;
+                           entra no Django admin conforme as permissões concedidas)
+  - Admin Imobiliária    : PerfilUsuario ADMIN (escopo limitado às suas imobiliárias)
   - Gerente Imobiliária  : pode_editar=True, pode_excluir=True
   - Operador Imobiliária : pode_editar=True, pode_excluir=False
   - Operador Relatórios  : pode_editar=False, pode_excluir=False (somente leitura)
@@ -96,7 +97,7 @@ def rate_limit_by_user(requests_per_minute):
 
 def requer_permissao_total(view_func):
     """
-    Exige que o usuário seja superuser ou staff (Admin Contabilidade).
+    Exige administração global: superusuário (D30 — staff não basta).
     Redireciona para login se não autenticado; retorna 403 se não autorizado.
     """
     @login_required

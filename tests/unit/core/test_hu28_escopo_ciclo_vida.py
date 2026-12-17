@@ -87,7 +87,7 @@ class TestDesativacaoGlobal:
         alvo = UserFactory()
         AcessoUsuarioFactory(usuario=alvo, contabilidade=cenario['cont'],
                              imobiliaria=cenario['im_a'])
-        client.force_login(UserFactory(is_staff=True))
+        client.force_login(UserFactory(is_staff=True, is_superuser=True))
         client.post(reverse('core:desativar_usuario', args=[alvo.pk]))
         alvo.refresh_from_db()
         assert alvo.is_active is False
@@ -205,7 +205,7 @@ class TestReenvioConvite:
 # ── item 4: último administrador da imobiliária ─────────────────────────────
 class TestUltimoAdministrador:
     def test_nao_revoga_ultimo_admin(self, client, cenario):
-        client.force_login(UserFactory(is_staff=True))
+        client.force_login(UserFactory(is_staff=True, is_superuser=True))
         r = client.post(reverse('core:excluir_acesso', args=[cenario['ac_b'].pk]), follow=True)
         cenario['ac_b'].refresh_from_db()
         assert cenario['ac_b'].ativo is True
@@ -216,7 +216,7 @@ class TestUltimoAdministrador:
         outro = _admin(UserFactory())
         AcessoUsuarioFactory(usuario=outro, contabilidade=cenario['cont'],
                              imobiliaria=cenario['im_b'])
-        client.force_login(UserFactory(is_staff=True))
+        client.force_login(UserFactory(is_staff=True, is_superuser=True))
         client.post(reverse('core:excluir_acesso', args=[cenario['ac_b'].pk]))
         cenario['ac_b'].refresh_from_db()
         assert cenario['ac_b'].ativo is False
@@ -225,13 +225,13 @@ class TestUltimoAdministrador:
         outro = _admin(UserFactory(is_active=False))
         AcessoUsuarioFactory(usuario=outro, contabilidade=cenario['cont'],
                              imobiliaria=cenario['im_b'])
-        client.force_login(UserFactory(is_staff=True))
+        client.force_login(UserFactory(is_staff=True, is_superuser=True))
         client.post(reverse('core:excluir_acesso', args=[cenario['ac_b'].pk]))
         cenario['ac_b'].refresh_from_db()
         assert cenario['ac_b'].ativo is True
 
     def test_nao_desativa_ultimo_admin(self, client, cenario):
-        client.force_login(UserFactory(is_staff=True))
+        client.force_login(UserFactory(is_staff=True, is_superuser=True))
         r = client.post(reverse('core:desativar_usuario', args=[cenario['colega_b'].pk]),
                         follow=True)
         cenario['colega_b'].refresh_from_db()
@@ -239,7 +239,7 @@ class TestUltimoAdministrador:
         assert 'último administrador' in r.content.decode()
 
     def test_nao_move_ultimo_admin_para_outra_imobiliaria(self, client, cenario):
-        client.force_login(UserFactory(is_staff=True))
+        client.force_login(UserFactory(is_staff=True, is_superuser=True))
         client.post(reverse('core:editar_acesso', args=[cenario['ac_b'].pk]), {
             'usuario': cenario['colega_b'].pk, 'contabilidade': cenario['cont'].pk,
             'imobiliaria': cenario['im_a'].pk, 'pode_editar': 'on'})

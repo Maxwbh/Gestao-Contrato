@@ -76,15 +76,18 @@
         <li><a href="{% url 'core:listar_acessos' %}"><i class="fas fa-key left"></i> Acessos de Usuários</a></li>
         {% endif %}
         <li><div class="divider"></div></li>
-        <!-- Notificações -->
-        <li><span class="subheader menu-section-label">Notificações</span></li>
-        <li><a href="{% url 'notificacoes:painel_mensagens' %}"><i class="fas fa-comments left"></i> Painel de Mensagens</a></li>
-        <li><a href="{% url 'notificacoes:listar' %}"><i class="fas fa-history left"></i> Histórico de Envios</a></li>
+        <!-- Comunicação (D35) -->
+        <li><span class="subheader menu-section-label">Comunicação</span></li>
+        {% if nav_atende_whatsapp %}
+        <li><a href="{% url 'notificacoes:atendimentos' %}"><i class="fas fa-headset left"></i> Atendimentos WhatsApp{% if nav_atendimentos_aguardando %} <span class="badge-atendimentos" title="{{ nav_atendimentos_aguardando }} atendimento(s) aguardando resposta">{{ nav_atendimentos_aguardando }}</span>{% endif %}</a></li>
+        {% endif %}
+        <li><a href="{% url 'notificacoes:painel_mensagens' %}"><i class="fas fa-comments left"></i> Notificações</a></li>
+        <li><a href="{% url 'notificacoes:listar' %}"><i class="fas fa-history left"></i> Histórico de mensagens</a></li>
         <li><a href="{% url 'notificacoes:listar_regras' %}"><i class="fas fa-sliders-h left"></i> Régua de Cobrança</a></li>
         <li><a href="{% url 'notificacoes:listar_templates' %}"><i class="fas fa-file-alt left"></i> Templates de Mensagens</a></li>
         <li><a href="{% url 'notificacoes:listar_config_email' %}"><i class="fas fa-envelope left"></i> Servidores de E-mail</a></li>
         <li><a href="{% url 'notificacoes:listar_config_whatsapp' %}"><i class="fab fa-whatsapp left"></i> WhatsApp</a></li>
-        {% if user.is_staff or user.is_superuser %}
+        {% if user.is_superuser %}{# D30: administração global só do superusuário #}
         <li><div class="divider"></div></li>
         <li><span class="subheader menu-section-label">Administração</span></li>
         <li><a href="{% url 'core:configuracoes_sistema' %}"><i class="fas fa-sliders-h left"></i> Configurações do Sistema</a></li>
@@ -94,6 +97,9 @@
         <li><a href="{% url 'core:ia_workflow_list' %}"><i class="fas fa-project-diagram left"></i> Workflow IA</a></li>
         <li><a href="{% url 'core:auditoria_log' %}"><i class="fas fa-clipboard-list left"></i> Log de Auditoria</a></li>
         <li><a href="{% url 'core:pagina_dados_teste' %}"><i class="fas fa-database left"></i> Dados de Teste</a></li>
+        {% endif %}
+        {% if user.is_staff %}{# staff: Django admin conforme as permissões concedidas #}
+        {% if not user.is_superuser %}<li><div class="divider"></div></li>{% endif %}
         <li><a href="/admin/"><i class="fas fa-tools left"></i> Django Admin</a></li>
         {% endif %}
         {% if user.is_authenticated %}
@@ -177,10 +183,10 @@
                 </li>
 
 
-                <!-- Notificações dropdown -->
+                <!-- Comunicação dropdown (D35) -->
                 <li{% if app == 'notificacoes' %} class="nav-active"{% endif %}>
                     <a class="dropdown-trigger" href="#!" data-target="dd-notificacoes" id="notificacoesDropdown">
-                        <i class="fas fa-bell"></i> Notificações
+                        <i class="fas fa-bell"></i> Comunicação
                         <i class="material-icons right">arrow_drop_down</i>
                     </a>
                 </li>
@@ -192,7 +198,7 @@
                 <li>
                     <a class="dropdown-trigger" href="#!" data-target="dd-user">
                         <i class="fas fa-user-circle"></i> {{ user.first_name|default:user.username }}
-                        {% if user.is_staff or user.is_superuser %}<span id="ia-alerta-badge" class="badge-ia-alerta" style="display:none;background:#e53935;color:#fff;border-radius:10px;font-size:.65rem;padding:1px 5px;margin-left:3px;vertical-align:middle;"></span>{% endif %}
+                        {% if user.is_superuser %}<span id="ia-alerta-badge" class="badge-ia-alerta" style="display:none;background:#e53935;color:#fff;border-radius:10px;font-size:.65rem;padding:1px 5px;margin-left:3px;vertical-align:middle;"></span>{% endif %}
                         <i class="material-icons right">arrow_drop_down</i>
                     </a>
                 </li>
@@ -257,8 +263,11 @@
 
     <ul id="dd-notificacoes" class="dropdown-content app-dropdown">
         <li><span class="dropdown-header-item"><i class="fas fa-paper-plane"></i> Operação</span></li>
-        <li><a href="{% url 'notificacoes:painel_mensagens' %}"><i class="fas fa-comments"></i> Painel de Mensagens</a></li>
-        <li><a href="{% url 'notificacoes:listar' %}"><i class="fas fa-history"></i> Histórico de Envios</a></li>
+        {% if nav_atende_whatsapp %}
+        <li><a href="{% url 'notificacoes:atendimentos' %}"><i class="fas fa-headset"></i> Atendimentos WhatsApp{% if nav_atendimentos_aguardando %} <span class="badge-atendimentos" title="{{ nav_atendimentos_aguardando }} atendimento(s) aguardando resposta">{{ nav_atendimentos_aguardando }}</span>{% endif %}</a></li>
+        {% endif %}
+        <li><a href="{% url 'notificacoes:painel_mensagens' %}"><i class="fas fa-comments"></i> Notificações</a></li>
+        <li><a href="{% url 'notificacoes:listar' %}"><i class="fas fa-history"></i> Histórico de mensagens</a></li>
         <li><span class="dropdown-header-item"><i class="fas fa-cogs"></i> Configurações</span></li>
         <li><a href="{% url 'notificacoes:listar_regras' %}"><i class="fas fa-sliders-h"></i> Régua de Cobrança</a></li>
         <li><a href="{% url 'notificacoes:listar_templates' %}"><i class="fas fa-file-alt"></i> Templates de Mensagens</a></li>
@@ -271,7 +280,7 @@
         <li><a href="{% url 'accounts:perfil' %}"><i class="fas fa-user"></i> Meu Perfil</a></li>
         <li><a href="{% url 'accounts:alterar_senha' %}"><i class="fas fa-key"></i> Alterar Senha</a></li>
         <li><a href="#!" id="dark-mode-toggle" title="Alternar modo escuro"><i class="dm-icon fas fa-moon" id="dm-icon"></i> Modo Escuro</a></li>
-        {% if user.is_staff or user.is_superuser %}
+        {% if user.is_superuser %}{# D30: administração global só do superusuário #}
         <li class="divider" tabindex="-1"></li>
         <li><span class="dropdown-header-item"><i class="fas fa-cog"></i> Administração</span></li>
         <li><a href="{% url 'core:configuracoes_sistema' %}"><i class="fas fa-sliders-h"></i> Configurações do Sistema</a></li>
@@ -281,6 +290,9 @@
         <li><a href="{% url 'core:ia_workflow_list' %}"><i class="fas fa-project-diagram"></i> Workflow IA</a></li>
         <li><a href="{% url 'core:auditoria_log' %}"><i class="fas fa-clipboard-list"></i> Log de Auditoria</a></li>
         <li><a href="{% url 'core:pagina_dados_teste' %}"><i class="fas fa-database"></i> Dados de Teste</a></li>
+        {% endif %}
+        {% if user.is_staff %}{# staff: Django admin conforme as permissões concedidas #}
+        {% if not user.is_superuser %}<li class="divider" tabindex="-1"></li>{% endif %}
         <li><a href="/admin/"><i class="fas fa-tools"></i> Django Admin</a></li>
         {% endif %}
         <li class="divider" tabindex="-1"></li>
@@ -801,7 +813,7 @@
 
     {% block extra_js %}{% endblock %}
 
-    {% if user.is_staff or user.is_superuser %}
+    {% if user.is_superuser %}
     <script>
     (function() {
         var badge = document.getElementById('ia-alerta-badge');
@@ -848,6 +860,10 @@
         .busca-rodape kbd { background:#F4F7FC; border:1px solid #DDE5F2; border-radius:3px; padding:1px 5px; color:#35425E; }
         .busca-sr { position:absolute; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden; clip:rect(0,0,0,0); border:0; }
         @media (max-width: 600px) { .busca-rodape .so-teclado { display:none; } }
+        /* D35: contador de atendimentos WhatsApp aguardando resposta */
+        .badge-atendimentos { display:inline-block; min-width:1.4em; padding:0 6px; margin-left:4px; border-radius:10px; background:#e53935; color:#fff; font-size:.75rem; line-height:1.4em; text-align:center; vertical-align:middle; }
+        /* D29: botão de busca do celular com alvo de toque de pelo menos 44 px */
+        nav .nav-busca-mobile { min-width:48px; min-height:48px; text-align:center; }
         body.dark-mode .busca-caixa { background:#111A33; color:#E6ECF8; }
         body.dark-mode .busca-topo input { color:#E6ECF8; background:transparent; }
         body.dark-mode .busca-secao { background:#0B1533; color:#A9B6D3; }
@@ -874,6 +890,8 @@
         </div>
     </div>
     {% if user.is_authenticated %}{{ nav_atalhos|json_script:"busca-atalhos" }}{% endif %}
+    <script src="{% static 'js/busca-atalhos.js' %}"></script>
+    {% include 'includes/sair_limpa_navegacao.html' %}
     <script>
     (function() {
         var overlay   = document.getElementById('busca-global-overlay');
@@ -924,6 +942,7 @@
             setTimeout(function(){ input.focus(); }, 50);
         }
         function close() {
+            input.blur();
             overlay.style.display = 'none';
             input.value = '';
             if (ultimoFoco && ultimoFoco.focus) ultimoFoco.focus();
@@ -941,24 +960,19 @@
                 registrarRecente({url: a.getAttribute('href'), titulo: a.textContent.trim(), tipo: 'tela'});
             });
         });
-        // Sair limpa favoritos e recentes deste navegador.
-        document.querySelectorAll('a[href="{% url "accounts:logout" %}"]').forEach(function(a) {
-            a.addEventListener('click', function() {
-                try { localStorage.removeItem(K_FAV); localStorage.removeItem(K_REC); } catch (e) {}
-            });
-        });
+        // D31: sair (link ou formulário) limpa favoritos e recentes deste
+        // navegador — regra em static/js/sair-limpa-navegacao.js.
 
         document.addEventListener('keydown', function(e) {
-            // F4-03: '/' also opens global search (when not typing in a field)
-            var _inField = ['INPUT','TEXTAREA','SELECT'].indexOf(document.activeElement && document.activeElement.tagName) !== -1;
-            if (e.key === '/' && !e.ctrlKey && !e.metaKey && !_inField) {
+            // D29: Ctrl+K / Cmd+K e '/' abrem (ou focam) a busca, nunca com o
+            // foco num campo de texto — regra em static/js/busca-atalhos.js.
+            var acao = window.gcAcaoAtalhoBusca
+                ? window.gcAcaoAtalhoBusca(e, overlay.style.display === 'flex', input) : null;
+            if (acao) {
                 e.preventDefault();
-                if (overlay.style.display === 'flex') close(); else open();
-                return;
-            }
-            if ((e.ctrlKey || e.metaKey) && e.key === 'k') {
-                e.preventDefault();
-                if (overlay.style.display === 'flex') close(); else open();
+                if (acao === 'abrir') open();
+                else if (acao === 'fechar') close();
+                else { input.focus(); input.select(); }
                 return;
             }
             if (overlay.style.display !== 'flex') return;

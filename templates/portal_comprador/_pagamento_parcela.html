@@ -1,10 +1,10 @@
 {% load format_filters %}
-{# HU-21: meios de pagamento válidos de uma parcela do comprador. Espera `parcela` preparada pela view (situacao, valores_hoje, tem_pdf). #}
+{# HU-21: meios de pagamento válidos de uma parcela do comprador. Espera `parcela` preparada pela view (situacao, valor_atualizado, tem_pdf). #}
 {% with s=parcela.situacao %}
 <div class="pg-bloco" data-pagamento="{{ parcela.pk }}">
   {% if s.codigo == 'VENCIDO' %}
     <p class="pg-nota">
-      O boleto original venceu. Gere a 2ª via com o valor de hoje{% if parcela.valores_hoje %} ({{ parcela.valores_hoje.valor_total_hoje|moeda }}, com juros e multa){% endif %}.
+      O boleto original venceu. Gere a 2ª via com o valor de hoje{% if parcela.valor_atualizado %} ({{ parcela.valor_atualizado.total|moeda }}, com multa e juros){% endif %}.
     </p>
     <button type="button" class="pg-btn pg-btn-alerta" data-segunda-via="{{ parcela.pk }}">
       <i class="fas fa-file-invoice-dollar" aria-hidden="true"></i><span>Gerar 2ª via atualizada (PDF)</span>
@@ -36,6 +36,13 @@
     <p class="pg-nota">O boleto desta parcela ainda não foi emitido. As formas de pagamento aparecem aqui quando for.</p>
   {% else %}
     <p class="pg-nota"><strong>{{ s.titulo }}.</strong> {{ s.mensagem }}</p>
+  {% endif %}
+  {% if s.codigo == 'VENCIDO' or s.codigo == 'EM_ABERTO' %}
+    {# D33: link para outra pessoa pagar; se o anterior venceu, um novo é gerado. #}
+    <button type="button" class="pg-btn" style="margin-top:8px;" data-link-publico="{{ parcela.pk }}">
+      <i class="fas fa-link" aria-hidden="true"></i><span>Copiar link de pagamento</span>
+    </button>
+    <textarea class="pg-codigo" id="link-{{ parcela.pk }}" rows="2" readonly hidden aria-label="Link de pagamento"></textarea>
   {% endif %}
   <p class="pg-aviso" role="status" aria-live="polite"></p>
 </div>
