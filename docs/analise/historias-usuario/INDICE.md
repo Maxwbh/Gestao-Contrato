@@ -24,6 +24,8 @@
 
 **13/12/2026 · hml · base `089b03c`** — decisões funcionais D15–D19 aplicadas às HUs 01, 07, 14, 16, 20 e 23 (bloco de decisão, regras, critérios e cenários). A D17 não tem HU própria de cadastro de comprador e fica registrada na HU-01.
 
+**17/12/2026 · hml · novas HUs de loteamento e desmembramento** — a partir da decisão D36 e do parecer do responsável, criadas a HU-30 (cadastro de loteamentos: modelo `Loteamento`, `Imovel.loteamento` como chave estrangeira, migração dos nomes por imobiliária e planta baixa ligada ao loteamento) e a HU-31 (desmembramento de imóveis: lote original "Desmembrado", `imovel_origem`, `complemento_lote`, validação de áreas e sem dupla contagem). As duas são de implementação futura, com PR próprio, e dependem da HU-22 e do PR #361. Total: 31 histórias.
+
 | Decisão | Assunto | HU |
 |---|---|---|
 | D01 | Modo de teste das notificações pelo `.env` | HU-20, HU-24 |
@@ -96,6 +98,8 @@ Para encerrar a revisão de cada HU, registrar o commit avaliado, as regras veri
 | [HU-27](HU-27.md) | `HU-27.md` | Reorganização do Menu (navegação orientada à rotina da Contadora) | `core` (base.html) | ✅ | Navegação por rotina e perfil | 🟠 Precisa de revisão com o código |
 | [HU-28](HU-28.md) | `HU-28.md` | Cadastro e Gestão de Usuários do Sistema (Comprador × Usuário Interno) | `accounts` · `core` (AcessoUsuario) · `portal_comprador` | ⬜ | Revogação local e desativação global; convite, auditoria e lista de usuários (D10–D13); experiência de uso (UX entrega 1) | 🟠 Precisa de revisão com o código |
 | [HU-29](HU-29.md) | `HU-29.md` | Pagamento Parcial e Estorno | `financeiro` | — | Nova HU: pagamento parcial e estorno (D02/D03) | ⏳ Implementação futura — não implementado |
+| [HU-30](HU-30.md) | `HU-30.md` | Cadastro de Loteamentos | `core` | — | Nova HU: cadastro de loteamentos, migração dos nomes e planta baixa ligada ao loteamento (D36) | ⏳ Implementação futura — não implementado |
+| [HU-31](HU-31.md) | `HU-31.md` | Gestão do Desmembramento de Imóveis | `core` | — | Nova HU: desmembramento com lote original preservado e sem dupla contagem (D36) | ⏳ Implementação futura — não implementado |
 
 **12/2026 · hml · Revisão de UX, entrega 3 (Operação de contratos)** — propostas de UX aplicadas às HUs 01, 03, 06, 07, 08, 11, 12, 14 e 15. Cada uma ganhou a seção "Experiência de uso (Revisão de UX — entrega 3)", com critérios de aceite de UX, o aceite de UX proposto, o cenário funcional a conferir com os valores do exemplo, os itens fora do escopo, os bugs relacionados e o roteiro de homologação. A HU-01 traz também o fluxo do operador da imobiliária para testar com iniciantes. Nenhuma regra de negócio mudou, e as propostas não estão implementadas. Efetivação de rescisão e de cessão, substituição bancária na segunda via, pagamento parcial, crédito, estorno, prazo de links e novos perfis dependem de decisão funcional; o rascunho do contrato no servidor (HU-01) e o recálculo de contratos depois da retificação de um índice (HU-15) também. Na [conferência com o código](../conferencia-ux-codigo.md), os bugs 16, 30, 32, 38 e 49 e os itens das HUs 11 e 15 do bug 50 passam a "Em andamento (UX entrega 3)". A coluna "Alteração documental" da tabela acima recebe "experiência de uso (UX entrega 3)" nessas HUs na integração com as entregas 1 e 2, que alteram linhas vizinhas.
 
@@ -166,6 +170,8 @@ Para encerrar a revisão de cada HU, registrar o commit avaliado, as regras veri
 | Clustering de marcadores por proximidade | HU-22 |
 | Filtros de loteamento e status (client-side) | HU-22 |
 | Página dedicada por loteamento com KPIs | HU-22 |
+| Cadastro de loteamentos e migração dos nomes (implementação futura) | HU-30 |
+| Desmembramento de imóveis (implementação futura) | HU-31 |
 
 ---
 
@@ -257,6 +263,8 @@ HU-21 Portal do Comprador ──► auto-cadastro → dashboard → boletos → 
 | HU-27 | Navegação | — | `templates/base.html` — Cobrança no topo, separada de Financeiro |
 | HU-28 | `AcessoUsuario`, `AcessoComprador` | Gestão de vínculos e contas | `core/views.py`, `accounts/views.py`, `portal_comprador/views.py` |
 | HU-29 | `Parcela`, `HistoricoPagamento` | — (implementação futura) | — (implementação futura) |
+| HU-30 | `Loteamento`, `Imovel`, `LoteamentoOverlay` | — (implementação futura) | — (implementação futura) |
+| HU-31 | `Imovel` (`imovel_origem`, `complemento_lote`) | — (implementação futura) | — (implementação futura) |
 
 ---
 
