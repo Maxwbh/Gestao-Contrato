@@ -48,7 +48,7 @@ def cenario():
 class TestConfirmacaoDesativar:
     def test_get_mostra_alcance_sem_gravar(self, client, cenario):
         client.raise_request_exception = True
-        client.force_login(UserFactory(is_staff=True))
+        client.force_login(UserFactory(is_staff=True, is_superuser=True))
         r = client.get(reverse('core:desativar_usuario', args=[cenario['alvo'].pk]))
         assert r.status_code == 200
         html = r.content.decode()
@@ -66,7 +66,7 @@ class TestConfirmacaoDesativar:
 
     def test_lista_de_prevista_bate_com_o_post(self, client, cenario):
         """As imobiliárias listadas são exatamente as que deixam de valer."""
-        client.force_login(UserFactory(is_staff=True))
+        client.force_login(UserFactory(is_staff=True, is_superuser=True))
         r = client.get(reverse('core:desativar_usuario', args=[cenario['alvo'].pk]))
         assert [a.pk for a in r.context['acessos']] == sorted(
             [cenario['ac_a'].pk, cenario['ac_b'].pk],
@@ -78,7 +78,7 @@ class TestConfirmacaoDesativar:
         assert AcessoUsuario.objects.filter(usuario=cenario['alvo'], ativo=True).count() == 2
 
     def test_ultimo_admin_bloqueia_na_confirmacao(self, client, cenario):
-        client.force_login(UserFactory(is_staff=True))
+        client.force_login(UserFactory(is_staff=True, is_superuser=True))
         r = client.get(reverse('core:desativar_usuario', args=[cenario['gestor'].pk]))
         html = r.content.decode()
         assert 'Desativação bloqueada' in html and 'último administrador' in html
@@ -86,7 +86,7 @@ class TestConfirmacaoDesativar:
         assert 'em todas as imobiliárias</button>' not in html
 
     def test_propria_conta_bloqueia(self, client):
-        staff = UserFactory(is_staff=True)
+        staff = UserFactory(is_staff=True, is_superuser=True)
         client.force_login(staff)
         r = client.get(reverse('core:desativar_usuario', args=[staff.pk]))
         assert 'não pode desativar a própria conta' in r.content.decode()
@@ -101,14 +101,14 @@ class TestConfirmacaoDesativar:
     def test_usuario_ja_desativado_redireciona(self, client, cenario):
         cenario['alvo'].is_active = False
         cenario['alvo'].save()
-        client.force_login(UserFactory(is_staff=True))
+        client.force_login(UserFactory(is_staff=True, is_superuser=True))
         r = client.get(reverse('core:desativar_usuario', args=[cenario['alvo'].pk]))
         assert r.status_code == 302
 
 
 class TestConfirmacaoRevogar:
     def test_mostra_perde_e_preserva(self, client, cenario):
-        client.force_login(UserFactory(is_staff=True))
+        client.force_login(UserFactory(is_staff=True, is_superuser=True))
         r = client.get(reverse('core:excluir_acesso', args=[cenario['ac_a'].pk]))
         html = r.content.decode()
         assert 'Contabilidade Alfa' in html
@@ -139,7 +139,7 @@ class TestConfirmacaoRevogar:
         assert 'Revogar acesso a Imobiliária Aurora' in html
 
     def test_admin_global_ve_desativacao_como_acao_separada(self, client, cenario):
-        client.force_login(UserFactory(is_staff=True))
+        client.force_login(UserFactory(is_staff=True, is_superuser=True))
         r = client.get(reverse('core:excluir_acesso', args=[cenario['ac_a'].pk]))
         html = r.content.decode()
         assert reverse('core:desativar_usuario', args=[cenario['alvo'].pk]) in html
@@ -148,7 +148,7 @@ class TestConfirmacaoRevogar:
 
 class TestListaUsuarios:
     def test_lista_mostra_imobiliarias_e_acoes_distintas(self, client, cenario):
-        client.force_login(UserFactory(is_staff=True))
+        client.force_login(UserFactory(is_staff=True, is_superuser=True))
         r = client.get(reverse('core:listar_usuarios'))
         html = r.content.decode()
         assert 'Imobiliária Aurora, Imobiliária Boreal' in ' '.join(html.split())

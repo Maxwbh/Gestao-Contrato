@@ -4032,11 +4032,8 @@ def _encargos_em_centavos(parcela, data_ref):
     """Juros + multa até `data_ref`, cada um arredondado a centavos (meio para
     cima), como no registro do pagamento. Assim a soma da carteira bate,
     centavo a centavo, com o total que a tela de pagamento mostra."""
-    from decimal import ROUND_HALF_UP
-    centavo = Decimal('0.01')
-    juros, multa = parcela.calcular_juros_multa(data_ref)
-    return (Decimal(juros).quantize(centavo, rounding=ROUND_HALF_UP)
-            + Decimal(multa).quantize(centavo, rounding=ROUND_HALF_UP))
+    from .services.valor_atualizado import encargos_em_centavos
+    return encargos_em_centavos(parcela, data_ref)
 
 
 class _LinhaIntermediaria:
