@@ -380,6 +380,20 @@ class VinculoCadastroPortal(models.Model):
     revogacao_intervencao_global = models.BooleanField(
         default=False, verbose_name='Revogação por intervenção do administrador global',
     )
+    # Escopo da aprovação pela imobiliária (D34, item 13c da revisão): o
+    # administrador local libera só os contratos das imobiliárias que ele
+    # administra e que respondem pelo cadastro. Vale apenas para
+    # ``metodo=IMOBILIARIA`` sem intervenção global; o código (contato do próprio
+    # cadastro) e a intervenção do administrador global liberam o cadastro todo.
+    imobiliarias_aprovadas = models.ManyToManyField(
+        'core.Imobiliaria', blank=True, related_name='+',
+        verbose_name='Imobiliárias liberadas pela aprovação',
+    )
+    # Documento (normalizado) do cadastro vinculado no momento da verificação.
+    # Se o documento mudar depois, o vínculo deixa de valer (RN-10).
+    documento_verificado = models.CharField(
+        max_length=20, blank=True, verbose_name='Documento na verificação',
+    )
 
     class Meta:
         verbose_name = 'Vínculo de cadastro no portal'
@@ -406,3 +420,11 @@ class VinculoCadastroPortal(models.Model):
     @property
     def verificado(self):
         return self.status == self.STATUS_VERIFICADO
+
+    MOTIVO_EXPIRADO = 'Pedido expirado: o código não foi confirmado no prazo.'
+
+    @property
+    def expirado(self):
+        """Pedido encerrado automaticamente por falta de confirmação do código."""
+        return (self.status == self.STATUS_REVOGADO and self.revogado_por_id is None
+                and self.motivo == self.MOTIVO_EXPIRADO)

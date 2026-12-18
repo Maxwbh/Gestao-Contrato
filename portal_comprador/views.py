@@ -74,20 +74,36 @@ def get_comprador_from_request(request):
         return None
 
 
-def _cadastros_da_conta(request):
+def _escopo_da_conta(request):
     """
-    D34: IDs dos cadastros de comprador que a conta enxerga — o cadastro com
-    que a conta foi criada e os cadastros de outras imobiliárias com vínculo
-    VERIFICADO. Pendente, recusado ou revogado não entra; a coincidência de
-    CPF/CNPJ sozinha não libera nada. Calculado uma vez por requisição.
+    D34: o que a conta enxerga — o cadastro com que foi criada e os cadastros
+    de outras imobiliárias com vínculo VERIFICADO vigente. Um vínculo aprovado
+    pelo administrador de uma imobiliária libera só os contratos dela (13c).
+    Pendente, recusado ou revogado não entra; a coincidência de CPF/CNPJ
+    sozinha não libera nada. Calculado uma vez por requisição.
     """
-    ids = getattr(request, '_portal_cadastros', None)
-    if ids is None:
-        from .vinculos import cadastros_da_conta
+    escopo = getattr(request, '_portal_escopo', None)
+    if escopo is None:
+        from .vinculos import escopo_da_conta
         acesso = getattr(request.user, 'acesso_comprador', None) if request.user.is_authenticated else None
-        ids = cadastros_da_conta(acesso)
-        request._portal_cadastros = ids
-    return ids
+        escopo = escopo_da_conta(acesso)
+        request._portal_escopo = escopo
+    return escopo
+
+
+def _cadastros_da_conta(request):
+    """IDs dos cadastros com algum contrato visível (ver ``_escopo_da_conta``)."""
+    inteiros, parciais = _escopo_da_conta(request)
+    return list(inteiros) + [c for c in parciais if c not in inteiros]
+
+
+def _q_contratos(request, prefixo=''):
+    """
+    Q dos contratos visíveis para a conta. ``prefixo``: '' (Contrato),
+    'contrato__' (Parcela) ou 'parcela__contrato__' (comprovante, pagamento).
+    """
+    from .vinculos import q_do_escopo
+    return q_do_escopo(_escopo_da_conta(request), prefixo)
 
 
 # HU-21: parcela de contrato cancelado não é cobrada pela operação. No portal ela
@@ -98,14 +114,14 @@ def _cadastros_da_conta(request):
 _EM_ABERTO = q_saldo_em_aberto()
 
 
-def _parcelas_do_comprador(cadastros):
+def _parcelas_do_comprador(q_contratos):
     """
     Parcelas de todos os contratos do comprador (e só dele). O PDF guardado no
     banco não é carregado: basta saber se existe.
     """
     from django.db.models import BooleanField, ExpressionWrapper
     return (
-        Parcela.objects.filter(contrato__comprador_id__in=cadastros)
+        Parcela.objects.filter(q_contratos)
         .select_related('contrato', 'contrato__imovel', 'contrato__imobiliaria')
         .defer('boleto_pdf_db')
         .annotate(tem_pdf_db=ExpressionWrapper(
@@ -494,7 +510,7 @@ def dashboard(request):
     # vencer e vencidas contam o mesmo conjunto de contratos. "A vencer" e
     # "Vencidas" usam a mesma regra dos filtros de Meus boletos (D32).
     contratos = Contrato.objects.filter(
-        comprador_id__in=_cadastros_da_conta(request),
+        _q_contratos(request),
     ).exclude(status=StatusContrato.CANCELADO).select_related('imovel', 'imobiliaria')
 
     # Estatísticas gerais
@@ -504,7 +520,7 @@ def dashboard(request):
     )
 
     # Todas as parcelas do comprador
-    parcelas = _parcelas_do_comprador(_cadastros_da_conta(request))
+    parcelas = _parcelas_do_comprador(_q_contratos(request, 'contrato__'))
 
     # HU-21: pendentes e vencidas contam só contratos que continuam cobrados.
     _no_escopo = ~Q(contrato__status=StatusContrato.CANCELADO)
@@ -591,7 +607,7 @@ def meus_contratos(request):
         return redirect('portal_comprador:login')
 
     todos = Contrato.objects.filter(
-        comprador_id__in=_cadastros_da_conta(request)
+        _q_contratos(request)
     ).select_related('imovel', 'imobiliaria')
 
     # Filtro por imobiliária: só aceita imobiliária de um contrato da conta;
@@ -636,9 +652,8 @@ def detalhe_contrato(request, contrato_id):
         return redirect('portal_comprador:login')
 
     contrato = get_object_or_404(
-        Contrato.objects.select_related('imovel', 'imobiliaria'),
+        Contrato.objects.select_related('imovel', 'imobiliaria').filter(_q_contratos(request)),
         pk=contrato_id,
-        comprador_id__in=_cadastros_da_conta(request)
     )
 
     hoje = timezone.localdate()  # D32: mesma data de referência das outras telas
@@ -721,7 +736,7 @@ def meus_boletos(request):
 
     # Lista de contratos para o filtro (só os do comprador)
     contratos = list(
-        Contrato.objects.filter(comprador_id__in=_cadastros_da_conta(request))
+        Contrato.objects.filter(_q_contratos(request))
         .select_related('imovel').order_by('numero_contrato')
     )
     # HU-21: o filtro por contrato só aceita contrato do próprio comprador; um
@@ -738,7 +753,7 @@ def meus_boletos(request):
             break
 
     # Base queryset
-    base = _parcelas_do_comprador(_cadastros_da_conta(request))
+    base = _parcelas_do_comprador(_q_contratos(request, 'contrato__'))
     if contrato_id:
         base = base.filter(contrato_id=contrato_id)
 
@@ -787,8 +802,8 @@ def meus_boletos(request):
     ultimos = {}
     for comp in (
         ComprovantePagamentoUpload.objects
-        .filter(parcela__in=[p.pk for p in page_obj.object_list],
-                parcela__contrato__comprador_id__in=_cadastros_da_conta(request))
+        .filter(_q_contratos(request, 'parcela__contrato__'),
+                parcela__in=[p.pk for p in page_obj.object_list])
         .order_by('parcela_id', '-criado_em', '-pk')
     ):
         ultimos.setdefault(comp.parcela_id, comp)
@@ -825,9 +840,8 @@ def _servir_pdf_do_comprador(request, parcela_id, inline):
         return JsonResponse({'erro': 'Acesso não autorizado'}, status=403)
 
     parcela = get_object_or_404(
-        Parcela.objects.select_related('contrato'),
+        Parcela.objects.select_related('contrato').filter(_q_contratos(request, 'contrato__')),
         pk=parcela_id,
-        contrato__comprador_id__in=_cadastros_da_conta(request)
     )
 
     situacao = situacao_publica(parcela)
@@ -1197,9 +1211,8 @@ def api_parcelas_contrato(request, contrato_id):
         return JsonResponse({'erro': 'Acesso não autorizado'}, status=403)
 
     contrato = get_object_or_404(
-        Contrato,
+        Contrato.objects.filter(_q_contratos(request)),
         pk=contrato_id,
-        comprador_id__in=_cadastros_da_conta(request)
     )
 
     hoje = timezone.localdate()  # D32: mesma data de referência das telas
@@ -1242,7 +1255,7 @@ def api_resumo_financeiro(request):
 
     hoje = timezone.localdate()  # D32: mesma data de referência das telas
 
-    parcelas = Parcela.objects.filter(contrato__comprador_id__in=_cadastros_da_conta(request))
+    parcelas = Parcela.objects.filter(_q_contratos(request, 'contrato__'))
 
     # D32: em aberto e vencidas pela seleção compartilhada do saldo em aberto.
     vencidas_q = q_vencidas_em_aberto(hoje)
@@ -1298,7 +1311,7 @@ def api_portal_vencimentos(request):
     hoje = timezone.localdate()  # D32: mesma data de referência das telas
     qs = Parcela.objects.select_related(
         'contrato', 'contrato__comprador', 'contrato__imovel', 'contrato__imobiliaria'
-    ).filter(contrato__comprador_id__in=_cadastros_da_conta(request))
+    ).filter(_q_contratos(request, 'contrato__'))
 
     # Filtro por status — D32: pendente/vencido/a vencer pela seleção
     # compartilhada do saldo em aberto (contrato cancelado fica de fora).
@@ -1403,7 +1416,7 @@ def api_portal_boletos(request):
     qs = Parcela.objects.select_related(
         'contrato', 'contrato__imovel', 'contrato__imobiliaria'
     ).filter(
-        contrato__comprador_id__in=_cadastros_da_conta(request)
+        _q_contratos(request, 'contrato__')
     ).exclude(status_boleto=StatusBoleto.NAO_GERADO)
 
     # Filtros e paginação (valor inválido → 400)
@@ -1482,7 +1495,7 @@ def _conta_da_segunda_via(parcela):
     return parcela.contrato.imobiliaria.contas_bancarias.filter(ativo=True).first()
 
 
-def _parcela_segunda_via_do_comprador(cadastros, parcela_id):
+def _parcela_segunda_via_do_comprador(q_contratos, parcela_id):
     """
     Busca a parcela do comprador e valida se cabe 2ª via.
     Retorna (parcela, conta, erro, status_http).
@@ -1491,7 +1504,7 @@ def _parcela_segunda_via_do_comprador(cadastros, parcela_id):
         parcela = Parcela.objects.select_related(
             'contrato', 'contrato__comprador', 'contrato__imobiliaria',
             'conta_bancaria',
-        ).get(pk=parcela_id, contrato__comprador_id__in=cadastros)
+        ).get(q_contratos, pk=parcela_id)
     except Parcela.DoesNotExist:
         return None, None, 'Boleto não encontrado', 404
 
@@ -1534,7 +1547,7 @@ def api_portal_segunda_via(request, parcela_id):
         )
 
     parcela, _conta, erro, status = _parcela_segunda_via_do_comprador(
-        _cadastros_da_conta(request), parcela_id)
+        _q_contratos(request, 'contrato__'), parcela_id)
     if erro:
         return JsonResponse({'sucesso': False, 'erro': erro}, status=status)
 
@@ -1573,7 +1586,7 @@ def api_portal_link_publico(request, parcela_id):
     if not comprador:
         return JsonResponse({'sucesso': False, 'erro': 'Acesso não autorizado'}, status=403)
     parcela = Parcela.objects.select_related('contrato').filter(
-        pk=parcela_id, contrato__comprador_id__in=_cadastros_da_conta(request)).first()
+        _q_contratos(request, 'contrato__'), pk=parcela_id).first()
     if parcela is None:
         return JsonResponse({'sucesso': False, 'erro': 'Boleto não encontrado'}, status=404)
     if parcela.status_boleto == StatusBoleto.PROTESTADO:
@@ -1682,7 +1695,7 @@ def download_segunda_via(request, parcela_id):
         return redirect('portal_comprador:login')
 
     parcela, conta, erro, status = _parcela_segunda_via_do_comprador(
-        _cadastros_da_conta(request), parcela_id)
+        _q_contratos(request, 'contrato__'), parcela_id)
     if erro:
         return _falha_segunda_via(
             request, f'Não foi possível gerar a 2ª via: {erro.rstrip(".")}.', status)
@@ -1738,7 +1751,7 @@ def api_portal_linha_digitavel(request, parcela_id):
     from financeiro.models import Parcela
     try:
         parcela = Parcela.objects.select_related('contrato').get(
-            pk=parcela_id, contrato__comprador_id__in=_cadastros_da_conta(request)
+            _q_contratos(request, 'contrato__'), pk=parcela_id
         )
     except Parcela.DoesNotExist:
         return JsonResponse({'sucesso': False, 'erro': 'Boleto não encontrado'}, status=404)
@@ -1790,9 +1803,9 @@ def upload_comprovante(request, parcela_id):
         return redirect('portal_comprador:login')
 
     parcela = get_object_or_404(
-        Parcela.objects.select_related('contrato', 'contrato__imovel', 'contrato__imobiliaria'),
+        Parcela.objects.select_related('contrato', 'contrato__imovel', 'contrato__imobiliaria')
+        .filter(_q_contratos(request, 'contrato__')),
         pk=parcela_id,
-        contrato__comprador_id__in=_cadastros_da_conta(request),
         pago=False,
     )
     if parcela.contrato.status == StatusContrato.CANCELADO:
@@ -1892,20 +1905,20 @@ def historico_unificado(request):
         messages.error(request, 'Acesso não autorizado.')
         return redirect('portal_comprador:login')
 
-    cadastros = _cadastros_da_conta(request)
+    q_pagamentos = _q_contratos(request, 'parcela__contrato__')
+    q_parcelas = _q_contratos(request, 'contrato__')
     # Registros de pagamento + parcelas pagas sem registro (baixa por retorno,
     # conciliação ou outro caminho que não grava o registro de pagamento).
     registros_qs = (
         HistoricoPagamento.objects
-        .filter(parcela__contrato__comprador_id__in=cadastros)
+        .filter(q_pagamentos)
         .select_related('parcela', 'parcela__contrato', 'parcela__contrato__imovel',
                         'parcela__contrato__imobiliaria')
     )
-    com_registro = HistoricoPagamento.objects.filter(
-        parcela__contrato__comprador_id__in=cadastros).values('parcela_id')
+    com_registro = HistoricoPagamento.objects.filter(q_pagamentos).values('parcela_id')
     pagas_sem_registro_qs = (
         Parcela.objects
-        .filter(contrato__comprador_id__in=cadastros, pago=True)
+        .filter(q_parcelas, pago=True)
         .exclude(pk__in=com_registro)
         .select_related('contrato', 'contrato__imovel', 'contrato__imobiliaria')
         .defer('boleto_pdf_db')
@@ -1927,14 +1940,14 @@ def historico_unificado(request):
 
     comprovantes = (
         ComprovantePagamentoUpload.objects
-        .filter(parcela__contrato__comprador_id__in=cadastros)
+        .filter(q_pagamentos)
         .select_related('parcela', 'parcela__contrato', 'parcela__contrato__imobiliaria')
         .order_by('-criado_em')[:50]
     )
 
     reajustes = (
         Reajuste.objects
-        .filter(contrato__comprador_id__in=cadastros, aplicado=True)
+        .filter(q_parcelas, aplicado=True)
         .select_related('contrato')
         .order_by('-data_reajuste')[:50]
     )
@@ -1963,7 +1976,7 @@ def simulador_antecipacao_portal(request, contrato_id):
         messages.error(request, 'Acesso não autorizado.')
         return redirect('portal_comprador:login')
 
-    contrato = get_object_or_404(Contrato, pk=contrato_id, comprador_id__in=_cadastros_da_conta(request))
+    contrato = get_object_or_404(Contrato.objects.filter(_q_contratos(request)), pk=contrato_id)
 
     parcelas_disponiveis = (
         Parcela.objects.filter(
@@ -2217,7 +2230,7 @@ def portal_timeline(request, contrato_id):
         messages.error(request, 'Acesso não autorizado.')
         return redirect('portal_comprador:login')
 
-    contrato = get_object_or_404(Contrato, pk=contrato_id, comprador_id__in=_cadastros_da_conta(request))
+    contrato = get_object_or_404(Contrato.objects.filter(_q_contratos(request)), pk=contrato_id)
 
     eventos = []
 
@@ -2284,7 +2297,7 @@ def portal_timeline_pdf(request, contrato_id):
     if not comprador:
         return redirect('portal_comprador:login')
 
-    contrato = get_object_or_404(Contrato, pk=contrato_id, comprador_id__in=_cadastros_da_conta(request))
+    contrato = get_object_or_404(Contrato.objects.filter(_q_contratos(request)), pk=contrato_id)
 
     buf = io.BytesIO()
     doc = SimpleDocTemplate(buf, pagesize=A4, leftMargin=40, rightMargin=40, topMargin=50, bottomMargin=40)
