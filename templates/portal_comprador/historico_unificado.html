@@ -29,7 +29,7 @@
         </div>
         <div class="parcela-info">
             <div class="contrato">{{ p.parcela.contrato.numero_contrato }} · {{ p.parcela.contrato.imobiliaria.nome }}</div>
-            <div class="desc">Parcela {{ p.parcela.numero_parcela }}/{{ p.parcela.contrato.numero_parcelas }}{% if p.forma_pagamento %} · {{ p.forma_pagamento }}{% endif %}</div>
+            <div class="desc">{% if p.parcela.tipo_parcela == 'INTERMEDIARIA' %}{% include 'portal_comprador/_rotulo_parcela.html' with parcela=p.parcela %}{% else %}Parcela {{ p.parcela.numero_parcela }}/{{ p.parcela.contrato.numero_parcelas }}{% endif %}{% if p.forma_pagamento %} · {{ p.forma_pagamento }}{% endif %}</div>
             <div class="data">Pago em {{ p.data_pagamento|date:"d/m/Y"|default:"—" }}</div>
         </div>
         <div class="parcela-valor" style="color:#047857;">
@@ -63,7 +63,7 @@
         </div>
         <div class="parcela-info">
             <div class="contrato">{{ c.parcela.contrato.numero_contrato }} · {{ c.parcela.contrato.imobiliaria.nome }}</div>
-            <div class="desc">Parcela {{ c.parcela.numero_parcela }}/{{ c.parcela.contrato.numero_parcelas }} · {{ c.get_forma_pagamento_display }}</div>
+            <div class="desc">{% if c.parcela.tipo_parcela == 'INTERMEDIARIA' %}{% include 'portal_comprador/_rotulo_parcela.html' with parcela=c.parcela %}{% else %}Parcela {{ c.parcela.numero_parcela }}/{{ c.parcela.contrato.numero_parcelas }}{% endif %} · {{ c.get_forma_pagamento_display }}</div>
             <div class="data">
                 Enviado em {{ c.criado_em|date:"d/m/Y H:i" }} —
                 {% if c.status == 'PENDENTE' %}Aguardando análise

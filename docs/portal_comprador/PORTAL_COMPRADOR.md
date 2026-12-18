@@ -110,8 +110,7 @@ Cada card exibe:
 
 Exibe parcelas do contrato selecionado com:
 - Estatísticas (total, pagas, pendentes, vencidas, valor pago, valor pendente)
-- Lista de parcelas ordenada por número
-- Prestações intermediárias (se existirem)
+- Lista de parcelas ordenada pelo vencimento, com as intermediárias no mês em que vencem e o rótulo "Intermediária" (D37)
 - Resumo financeiro (se disponível via `get_resumo_financeiro()`)
 - Barra de progresso
 
@@ -228,6 +227,14 @@ Gera segunda via com juros/multa recalculados pela BRCobrança.
 - Rejeita parcela já paga ou sem `nosso_numero`.
 - Retorna `nosso_numero`, `linha_digitavel`, `valor`, `vencimento`, `url_pdf`.
 
+### `POST /portal/boletos/<id>/gerar-boleto/` (D38)
+
+Gera o boleto da parcela em aberto **sem boleto**, vencida ou a vencer em até 30 dias, e baixa o PDF. Mesmo fluxo da 2ª via (`/portal/boletos/<id>/segunda-via/`): só POST com CSRF, uma geração por parcela de cada vez (mesma trava), tempos do BRCobrança do portal, erros em JSON para o botão ou como mensagem em "Meus boletos".
+
+- A emissão é a da imobiliária (`Parcela.gerar_boleto`, conta efetiva da parcela — RN-11), sem e-mail ao comprador, com auditoria `BOLETO_GERADO` e registro no log de acesso do portal (`gerar_boleto_<id>`).
+- Parcela vencida: o PDF entregue é o da 2ª via, com o valor de hoje (D32). A vencer: o PDF emitido.
+- Recusa: parcela paga, contrato cancelado, boleto cancelado/baixado/protestado, parcela que já tem boleto (409), fora da janela de 30 dias, reajuste pendente (HU-06) e imobiliária sem conta bancária — nos dois últimos, com os contatos da imobiliária e o WhatsApp de atendimento (D35), quando houver.
+
 ### `GET /portal/api/boletos/<id>/linha-digitavel/` (P3)
 
 Retorna a linha digitável sem gerar nova via.
@@ -324,9 +331,11 @@ Com `ativo=False` o comprador não consegue fazer login. A conta pode ser reativ
 /portal/reenviar-verificacao/              reenvio de token de verificação
 /portal/contratos/                         lista de contratos (todos, N contratos)
 /portal/contratos/<id>/                    detalhe de um contrato
-/portal/contratos/<id>/simulador/          simulador de antecipação de parcelas
+/portal/contratos/<id>/simulador/          simulador de antecipação (desativado, D39: 404)
 /portal/boletos/                           lista de boletos (todos os contratos, paginado)
 /portal/boletos/<id>/download/             download PDF
+/portal/boletos/<id>/segunda-via/          POST 2ª via com o valor de hoje
+/portal/boletos/<id>/gerar-boleto/         POST boleto da parcela sem boleto (D38)
 /portal/boletos/<id>/visualizar/           visualização inline PDF
 /portal/boletos/<id>/comprovante/          upload de comprovante de pagamento
 /portal/historico/                         histórico unificado (pagamentos + notificações)
@@ -372,6 +381,8 @@ Combina em uma única tela:
 - Filtro por período e tipo
 
 ## Simulador de Antecipação (`/portal/contratos/<id>/simulador/`)
+
+> **Desativado (D39).** Com `PORTAL_SIMULADOR_ATIVO = False` (padrão em `settings.py`) a rota responde 404 para todos, antes do login, e nenhuma tela tem link para ela. O código continua no portal para uso futuro; religar é decisão de negócio.
 
 - Input: parcela alvo da antecipação
 - Calcula desconto de juros futuros (juros não cobrados sobre parcelas quitadas antes)

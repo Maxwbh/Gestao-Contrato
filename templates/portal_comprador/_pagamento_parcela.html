@@ -33,7 +33,25 @@
       <p class="pg-nota">O boleto foi emitido, mas os dados para pagamento ainda não estão disponíveis aqui. Fale com a imobiliária.</p>
     {% endif %}
   {% elif s.codigo == 'NAO_EMITIDO' %}
-    <p class="pg-nota">O boleto desta parcela ainda não foi emitido. As formas de pagamento aparecem aqui quando for.</p>
+    {# D38: parcela sem boleto — gerar aqui, ou o motivo e o contato da imobiliária. #}
+    {% with e=parcela.emissao_portal %}
+    {% if e.pode %}
+      <p class="pg-nota">
+        {% if e.vencida %}Esta parcela venceu em {{ parcela.data_vencimento|date:"d/m/Y" }} e ainda não tem boleto. Gere o boleto com o valor de hoje{% if parcela.valor_atualizado %} ({{ parcela.valor_atualizado.total|moeda }}, com multa e juros){% endif %}.
+        {% else %}Esta parcela vence em {{ parcela.data_vencimento|date:"d/m/Y" }} e ainda não tem boleto. Você pode gerá-lo agora.{% endif %}
+      </p>
+      <button type="button" class="pg-btn {% if e.vencida %}pg-btn-alerta{% else %}pg-btn-primario{% endif %}" data-gerar-boleto="{{ parcela.pk }}">
+        <i class="fas fa-file-invoice-dollar" aria-hidden="true"></i><span>Gerar boleto atualizado (PDF)</span>
+      </button>
+    {% elif e.codigo == 'reajuste' or e.codigo == 'sem_conta' or e.codigo == 'aguardando_banco' %}
+      <p class="pg-nota">{{ e.mensagem }}</p>
+      {% include 'portal_comprador/_contato_imobiliaria.html' with contato=e.contato %}
+    {% elif e.codigo == 'fora_da_janela' %}
+      <p class="pg-nota">O boleto desta parcela ainda não foi emitido. {{ e.mensagem }}</p>
+    {% else %}
+      <p class="pg-nota">O boleto desta parcela ainda não foi emitido. As formas de pagamento aparecem aqui quando for.</p>
+    {% endif %}
+    {% endwith %}
   {% else %}
     <p class="pg-nota"><strong>{{ s.titulo }}.</strong> {{ s.mensagem }}</p>
   {% endif %}

@@ -122,7 +122,7 @@
         <div class="parcela-icon pendente"><i class="fas fa-clock" aria-hidden="true"></i></div>
         {% endif %}
         <div class="parcela-info">
-            <div class="desc">Parcela {{ parcela.numero_parcela }}</div>
+            <div class="desc">{% include 'portal_comprador/_rotulo_parcela.html' with parcela=parcela %}</div>
             <div class="data">
                 {% if parcela.pago %}
                 <span style="color:#047857;">Pago em {{ parcela.data_pagamento|date:"d/m/Y"|default:"—" }}</span>

@@ -1219,7 +1219,7 @@ class Parcela(TimeStampedModel):
             return self.conta_bancaria
         return self.contrato.get_conta_bancaria()
 
-    def gerar_boleto(self, conta_bancaria=None, force=False, enviar_email=True):
+    def gerar_boleto(self, conta_bancaria=None, force=False, enviar_email=True, servico=None):
         """
         Gera o boleto para esta parcela.
 
@@ -1227,6 +1227,9 @@ class Parcela(TimeStampedModel):
             conta_bancaria: Conta bancária a ser usada (opcional, usa a principal)
             force: Se True, regenera mesmo que já exista boleto
             enviar_email: Se True, envia email para o comprador com o boleto
+            servico: BoletoService já configurado (opcional; o portal do
+                comprador passa um com tempos de espera menores — D38). Só vale
+                para o fluxo CNAB/BRCobrança.
 
         Returns:
             dict: Dados do boleto gerado ou None se falhar
@@ -1282,7 +1285,7 @@ class Parcela(TimeStampedModel):
 
         # Usar o serviço de boleto (fluxo CNAB/BRCobrança existente)
         havia_boleto = self.tem_boleto
-        service = BoletoService()
+        service = servico or BoletoService()
         resultado = service.gerar_boleto(self, conta_bancaria)
 
         if resultado.get('sucesso'):

@@ -49,6 +49,8 @@ urlpatterns = [
     path('boletos/', views.meus_boletos, name='meus_boletos'),
     path('boletos/<int:parcela_id>/download/', views.download_boleto, name='download_boleto'),
     path('boletos/<int:parcela_id>/segunda-via/', views.download_segunda_via, name='download_segunda_via'),
+    # D38: boleto da parcela em aberto que ainda não tem boleto
+    path('boletos/<int:parcela_id>/gerar-boleto/', views.gerar_boleto_portal, name='gerar_boleto_portal'),
     path('boletos/<int:parcela_id>/visualizar/', views.visualizar_boleto, name='visualizar_boleto'),
 
     # ==========================================================================
@@ -77,6 +79,7 @@ urlpatterns = [
     # ==========================================================================
     path('boletos/<int:parcela_id>/comprovante/', views.upload_comprovante, name='upload_comprovante'),
     path('historico/', views.historico_unificado, name='historico_unificado'),
+    # D39: desativado (404) enquanto settings.PORTAL_SIMULADOR_ATIVO for False
     path('contratos/<int:contrato_id>/simulador/', views.simulador_antecipacao_portal, name='simulador_antecipacao'),
 
     # ==========================================================================

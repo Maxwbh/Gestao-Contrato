@@ -262,8 +262,9 @@ class TestSemVerificacaoNaoAbreAcesso:
 
 
 class TestComVerificacaoAbreAcesso:
+    # D39: o simulador está desativado (404 para todos); fica fora desta lista.
     @pytest.mark.parametrize('rota', [
-        'detalhe_contrato', 'api_parcelas', 'simulador', 'timeline', 'timeline_pdf',
+        'detalhe_contrato', 'api_parcelas', 'timeline', 'timeline_pdf',
         'download_boleto', 'visualizar_boleto', 'api_segunda_via', 'linha_digitavel',
         'upload_comprovante',
     ])
