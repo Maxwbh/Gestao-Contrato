@@ -22,7 +22,7 @@
         <div class="row g-2 small text-muted">
           <div class="col-auto"><strong>Imobiliária:</strong> {{ parcela.contrato.imobiliaria.nome }}</div>
           <div class="col-auto"><strong>Contrato:</strong> {{ parcela.contrato.numero_contrato }}</div>
-          <div class="col-auto"><strong>Parcela:</strong> {{ parcela.numero_parcela }}/{{ parcela.contrato.numero_parcelas }}</div>
+          <div class="col-auto"><strong>Parcela:</strong> {% if parcela.tipo_parcela == 'INTERMEDIARIA' %}{% include 'portal_comprador/_rotulo_parcela.html' with parcela=parcela %}{% else %}{{ parcela.numero_parcela }}/{{ parcela.contrato.numero_parcelas }}{% endif %}</div>
           <div class="col-auto"><strong>Vencimento:</strong> {{ parcela.data_vencimento|date:"d/m/Y" }}</div>
           {% if valor_atualizado %}
           <div class="col-auto"><strong>Valor atualizado (hoje, com multa e juros):</strong> {{ valor_atualizado.total|moeda }}</div>

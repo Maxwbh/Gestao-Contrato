@@ -75,13 +75,13 @@
 <div class="portal-card">
     {% for parcela in parcelas %}
     {% with s=parcela.situacao comp=parcela.ultimo_comprovante %}
-    <article class="bol-item" aria-label="Contrato {{ parcela.contrato.numero_contrato }}, parcela {{ parcela.numero_parcela }}">
+    <article class="bol-item" aria-label="Contrato {{ parcela.contrato.numero_contrato }}, {% if parcela.tipo_parcela == 'INTERMEDIARIA' %}intermediária {{ parcela.intermediaria_origem.numero_sequencial }}{% else %}parcela {{ parcela.numero_parcela }}{% endif %}">
         <div class="bol-topo">
             <div class="bol-info">
                 <div class="bol-contrato">Contrato {{ parcela.contrato.numero_contrato }}</div>
                 <div class="bol-desc bol-imobiliaria">{{ parcela.contrato.imobiliaria.nome }}</div>
                 <div class="bol-desc">{{ parcela.contrato.imovel.identificacao|default:parcela.contrato.imovel.loteamento|truncatechars:30 }}</div>
-                <div class="bol-desc">Parcela {{ parcela.numero_parcela }} de {{ parcela.contrato.numero_parcelas }}</div>
+                <div class="bol-desc">{% include 'portal_comprador/_rotulo_parcela.html' with parcela=parcela com_total=True %}</div>
                 <div class="bol-desc" style="margin-top:2px;">
                     {% if parcela.pago %}
                     Pago em {{ parcela.data_pagamento|date:"d/m/Y"|default:"—" }}

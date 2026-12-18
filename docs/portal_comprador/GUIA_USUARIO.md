@@ -239,6 +239,8 @@ Clique em **"Confirmar Alteração"**. Você permanecerá logado após a troca.
 
 ### Simulador de Antecipação
 
+> **Desativado (D39, 12/2026).** A rota responde 404 e não há link no portal. Para antecipar parcelas, fale com a imobiliária. O texto abaixo descreve a tela antiga, mantida no código para uso futuro.
+
 **URL:** `/portal/contratos/<id>/simulador/`
 
 Descubra quanto economiza pagando parcelas futuras antecipadamente:
@@ -318,7 +320,7 @@ Após instalado, o portal abre em tela cheia, como um app nativo. Você também 
 | Dashboard                   | `/portal/`                                 | Login obrigatório |
 | Meus Contratos              | `/portal/contratos/`                       | Login obrigatório |
 | Detalhe do Contrato         | `/portal/contratos/<id>/`                  | Login obrigatório |
-| Simulador de Antecipação    | `/portal/contratos/<id>/simulador/`        | Login obrigatório |
+| Simulador de Antecipação    | `/portal/contratos/<id>/simulador/`        | Desativado (D39): 404 |
 | Meus Boletos                | `/portal/boletos/`                         | Login obrigatório |
 | Download do Boleto          | `/portal/boletos/<id>/download/`           | Login obrigatório |
 | Visualizar Boleto           | `/portal/boletos/<id>/visualizar/`         | Login obrigatório |

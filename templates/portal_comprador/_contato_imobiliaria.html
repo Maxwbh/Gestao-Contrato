@@ -1,0 +1,9 @@
+{# D38: contatos da imobiliária quando o portal não pode gerar o boleto. Espera `contato` (nome, telefone, email, whatsapp_url — D35). #}
+{% if contato.telefone or contato.email or contato.whatsapp_url %}
+<p class="pg-nota pg-contato">
+  <strong>{{ contato.nome|default:"Imobiliária" }}</strong>
+  {% if contato.telefone %}<br><a href="tel:{{ contato.telefone }}"><i class="fas fa-phone" aria-hidden="true"></i> {{ contato.telefone }}</a>{% endif %}
+  {% if contato.email %}<br><a href="mailto:{{ contato.email }}"><i class="far fa-envelope" aria-hidden="true"></i> {{ contato.email }}</a>{% endif %}
+  {% if contato.whatsapp_url %}<br><a href="{{ contato.whatsapp_url }}" target="_blank" rel="noopener"><i class="fab fa-whatsapp" aria-hidden="true"></i> WhatsApp (digite “atendente” para falar com a equipe)</a>{% endif %}
+</p>
+{% endif %}

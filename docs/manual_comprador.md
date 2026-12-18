@@ -126,7 +126,6 @@ Ao entrar, você vê um resumo completo da sua situação:
 | 📋 Meus Contratos | Todos os seus contratos |
 | 💰 Meus Boletos | Boletos abertos e histórico |
 | 📜 Histórico | Histórico completo de pagamentos |
-| 🧮 Simulador | Simular antecipação de parcelas |
 | 👤 Meus Dados | Seus dados pessoais e senha |
 
 ---
@@ -285,6 +284,8 @@ Veja um registro completo de todos os pagamentos realizados:
 
 ## 8. Simulador de Antecipação
 
+> **Indisponível.** O simulador de antecipação foi desativado no portal. Para antecipar parcelas, fale com a imobiliária.
+
 Descubra quanto você economiza antecipando o pagamento de parcelas futuras:
 
 ```
@@ -374,7 +375,13 @@ R: Clique em **"Esqueceu a senha?"** na tela de login e siga os passos para rede
 R: Pagamentos via boleto podem levar até 2 dias úteis para serem compensados. Se já passaram 2 dias úteis, use a opção **[📤 Enviar Comprovante]** no boleto para que a imobiliária possa confirmar manualmente.
 
 **P: Posso antecipar apenas algumas parcelas?**  
-R: Sim. Use o **Simulador de Antecipação** para calcular quanto vai economizar antecipando até a parcela que desejar, e leve o recibo à imobiliária para efetivar o pagamento.
+R: Sim. Fale com a imobiliária, que calcula o valor e efetiva a antecipação. (O simulador do portal está desativado.)
+
+**P: Uma parcela venceu e não tem boleto. Como pago?**  
+R: Em **Meus Boletos**, use **Gerar boleto atualizado**: o portal emite o boleto e baixa o PDF com o valor de hoje (com multa e juros). O botão aparece também para a parcela que vence em até 30 dias. Se o contrato aguarda o reajuste anual ou a imobiliária ainda não configurou a conta bancária, o portal mostra os contatos da imobiliária.
+
+**P: O que é a parcela com o rótulo "Intermediária"?**  
+R: É uma prestação intermediária do seu contrato (parcela extra, de valor maior, em meses definidos no contrato). Ela aparece junto com as mensais, entra no total em atraso e no saldo, e é paga do mesmo jeito: boleto, 2ª via, Pix ou comprovante.
 
 **P: Meus dados de endereço estão errados no sistema. Posso corrigir pelo portal?**  
 R: Para alterações de dados como endereço e CPF, entre em contato diretamente com a imobiliária, pois esses dados precisam de validação.

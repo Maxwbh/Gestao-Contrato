@@ -334,65 +334,34 @@ class TestHistoricoUnificado:
 
 @pytest.mark.django_db
 class TestSimuladorAntecipacaoPortal:
-    def test_exige_autenticacao(self, client, comprador_com_contrato):
+    """D39: o simulador de antecipação do portal está desativado — a rota responde 404."""
+
+    def test_sem_login_responde_404(self, client, comprador_com_contrato):
         ctx = comprador_com_contrato
         ctx['client'].logout()
         url = reverse('portal_comprador:simulador_antecipacao', args=[ctx['contrato'].id])
-        resp = ctx['client'].get(url)
-        assert resp.status_code == 302
+        assert ctx['client'].get(url).status_code == 404
 
-    def test_get_renderiza(self, comprador_com_contrato):
+    def test_get_responde_404(self, comprador_com_contrato):
         ctx = comprador_com_contrato
         url = reverse('portal_comprador:simulador_antecipacao', args=[ctx['contrato'].id])
-        resp = ctx['client'].get(url)
-        assert resp.status_code == 200
+        assert ctx['client'].get(url).status_code == 404
 
-    def test_contrato_de_outro_comprador_retorna_404(self, comprador_com_contrato):
+    def test_post_responde_404_e_nao_aplica(self, comprador_com_contrato):
         ctx = comprador_com_contrato
-        outro = CompradorFactory()
-        from contratos.models import Contrato, TipoAmortizacao, TipoCorrecao, StatusContrato
-        outro_contrato = Contrato.objects.create(
-            imobiliaria=ctx['contrato'].imobiliaria,
-            imovel=ImovelFactory(imobiliaria=ctx['contrato'].imobiliaria, disponivel=False),
-            comprador=outro,
-            numero_contrato='OUTRO-SIM',
-            data_contrato=date(2025, 1, 1),
-            data_primeiro_vencimento=date(2025, 2, 1),
-            valor_total=Decimal('1000.00'), valor_entrada=Decimal('100.00'),
-            numero_parcelas=2, dia_vencimento=1,
-            tipo_amortizacao=TipoAmortizacao.PRICE,
-            tipo_correcao=TipoCorrecao.IPCA, prazo_reajuste_meses=12,
-            status=StatusContrato.ATIVO,
-        )
-        url = reverse('portal_comprador:simulador_antecipacao', args=[outro_contrato.id])
-        resp = ctx['client'].get(url)
+        parcela = ctx['contrato'].parcelas.order_by('numero_parcela').first()
+        url = reverse('portal_comprador:simulador_antecipacao', args=[ctx['contrato'].id])
+        resp = ctx['client'].post(url, data={'parcelas': [str(parcela.id)], 'desconto': '10'})
         assert resp.status_code == 404
-
-    def test_post_simula_economia(self, comprador_com_contrato):
-        ctx = comprador_com_contrato
-        parcelas = list(ctx['contrato'].parcelas.order_by('numero_parcela')[:2])
-        url = reverse('portal_comprador:simulador_antecipacao', args=[ctx['contrato'].id])
-        resp = ctx['client'].post(url, data={
-            'parcelas': [str(parcelas[0].id), str(parcelas[1].id)],
-            'desconto': '5',
-        })
-        assert resp.status_code == 200
-        # Não deve aplicar — parcelas permanecem não pagas
-        parcelas[0].refresh_from_db()
-        assert parcelas[0].pago is False
-
-    def test_simulador_nao_aplica_pagamento(self, comprador_com_contrato):
-        """Simulador deve ser sempre read-only — nunca marca parcelas como pagas."""
-        ctx = comprador_com_contrato
-        parcela = ctx['contrato'].parcelas.first()
-        url = reverse('portal_comprador:simulador_antecipacao', args=[ctx['contrato'].id])
-        ctx['client'].post(url, data={
-            'parcelas': [str(parcela.id)],
-            'desconto': '10',
-            'action': 'aplicar',  # mesmo se enviado, view ignora
-        })
         parcela.refresh_from_db()
         assert parcela.pago is False
+
+    def test_nenhuma_tela_tem_link_para_o_simulador(self, comprador_com_contrato):
+        ctx = comprador_com_contrato
+        for nome, args in (('dashboard', []), ('meus_contratos', []), ('meus_boletos', []),
+                           ('detalhe_contrato', [ctx['contrato'].id])):
+            html = ctx['client'].get(reverse(f'portal_comprador:{nome}', args=args)).content.decode()
+            assert '/simulador/' not in html, nome
 
 
 @pytest.mark.django_db

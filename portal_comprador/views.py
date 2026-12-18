@@ -13,12 +13,14 @@ from django.contrib.auth import login, logout, authenticate, update_session_auth
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.models import User
 from django.contrib import messages
-from django.http import JsonResponse, HttpResponse, FileResponse
+from django.http import JsonResponse, HttpResponse, FileResponse, Http404
 from django.views.decorators.http import require_POST, require_GET
 from django.utils import timezone
 from django.core.paginator import Paginator
 from django.core.cache import cache
 from django.conf import settings
+from django.core.exceptions import ObjectDoesNotExist
+from django.db import transaction
 from django.urls import reverse
 from django.db.models import Sum, Count, Q
 from decimal import Decimal
@@ -31,7 +33,7 @@ from core.templatetags.format_filters import moeda, percentual
 from core.utils.rede import ip_do_cliente
 from . import seguranca
 from . import sessao
-from financeiro.models import Parcela, StatusBoleto
+from financeiro.models import Parcela, StatusBoleto, StatusCobranca, TipoParcela
 from financeiro.services.valor_atualizado import (
     centavos, compoe_saldo_em_aberto, q_saldo_em_aberto, q_vencidas_em_aberto,
     valor_atualizado, valor_atualizado_parcela,
@@ -122,11 +124,51 @@ def _parcelas_do_comprador(q_contratos):
     from django.db.models import BooleanField, ExpressionWrapper
     return (
         Parcela.objects.filter(q_contratos)
-        .select_related('contrato', 'contrato__imovel', 'contrato__imobiliaria')
+        .select_related('contrato', 'contrato__imovel', 'contrato__imobiliaria',
+                        'intermediaria_origem')
         .defer('boleto_pdf_db')
         .annotate(tem_pdf_db=ExpressionWrapper(
             Q(boleto_pdf_db__isnull=False), output_field=BooleanField()))
     )
+
+
+def _materializar_intermediarias(request):
+    """
+    D37: a intermediária em aberto aparece no portal como as parcelas mensais.
+
+    A intermediária (`PrestacaoIntermediaria`) só vira `Parcela` quando a
+    imobiliária gera o boleto ou registra o pagamento; até lá o portal, que
+    trabalha com parcelas, não a via (nem nos totais). Aqui cada intermediária
+    não paga, de contrato não cancelado e visível para a conta (escopo D34),
+    ganha a sua parcela pelo método de sempre (`gerar_parcela`, o mesmo da
+    geração da HU-24 e da baixa manual), ainda sem boleto. Daí em diante valem
+    as mesmas regras da parcela mensal: saldo, contadores, valor atualizado
+    (D32), 2ª via, comprovante e bloqueios de pagamento.
+
+    Uma vez por requisição; a linha da intermediária é travada para dois
+    acessos simultâneos não criarem duas parcelas. Falha numa intermediária
+    (dado antigo inválido) fica no log e não derruba a tela.
+    """
+    if getattr(request, '_portal_intermediarias_ok', False):
+        return
+    request._portal_intermediarias_ok = True
+    from contratos.models import PrestacaoIntermediaria
+    pendentes = list(
+        PrestacaoIntermediaria.objects
+        .filter(_q_contratos(request, 'contrato__'), paga=False, parcela_vinculada__isnull=True)
+        .exclude(contrato__status=StatusContrato.CANCELADO)
+        .values_list('pk', flat=True)
+    )
+    for pk in pendentes:
+        try:
+            with transaction.atomic():
+                it = (PrestacaoIntermediaria.objects.select_for_update(of=('self',))
+                      .select_related('contrato').get(pk=pk))
+                if it.paga or it.parcela_vinculada_id:
+                    continue
+                it.gerar_parcela()
+        except Exception as e:
+            logger.exception('Portal: intermediária pk=%s não entrou no portal: %s', pk, e)
 
 
 def _preparar_pagamento(parcelas, hoje):
@@ -141,6 +183,7 @@ def _preparar_pagamento(parcelas, hoje):
     cancelado ou ainda não foi emitido (o boleto não muda o que é devido).
     """
     from financeiro.services.boleto_publico import situacao_publica
+    whatsapp = []  # D35: consultado uma vez, só se alguma parcela precisar de contato
     for p in parcelas:
         p.situacao = situacao_publica(p, hoje)
         if p.situacao['pode_pagar'] and p.status_boleto == StatusBoleto.PROTESTADO:
@@ -149,6 +192,26 @@ def _preparar_pagamento(parcelas, hoje):
             p.situacao = dict(_SITUACAO_PROTESTADO)
         p.valor_atualizado = _valor_atualizado_portal(p, hoje)
         p.tem_pdf = bool(getattr(p, 'tem_pdf_db', False)) or bool(p.boleto_pdf)
+        # D38: parcela sem boleto — o portal gera o boleto ou diz por que não.
+        p.emissao_portal = None
+        if p.situacao['codigo'] == 'NAO_EMITIDO':
+            impedimento = _impedimento_gerar_boleto(p, hoje)
+            vencida = p.data_vencimento < hoje
+            if not whatsapp:
+                whatsapp.append(_whatsapp_atendimento())
+            p.emissao_portal = {
+                'pode': impedimento is None,
+                'codigo': impedimento[0] if impedimento else '',
+                'mensagem': impedimento[1] if impedimento else '',
+                'vencida': vencida,
+                'contato': _contato_imobiliaria(p.contrato.imobiliaria, whatsapp[0]),
+            }
+            if vencida:
+                p.situacao = dict(p.situacao, rotulo='Vencida, sem boleto', cor='danger',
+                                  icone='fa-triangle-exclamation',
+                                  titulo='Parcela vencida sem boleto emitido')
+            elif impedimento is None:
+                p.situacao = dict(p.situacao, rotulo='Sem boleto')
     return parcelas
 
 
@@ -240,6 +303,102 @@ def motivo_sem_pagamento(parcela):
                 'de fazer qualquer pagamento.')
     if boleto_esta_cancelado(parcela) or parcela.status_boleto == StatusBoleto.PROTESTADO:
         return MSG_SEM_PAGAMENTO_BOLETO
+    return None
+
+
+# D38: "Gerar boleto atualizado" para a parcela em aberto sem boleto, vencida ou
+# que vence em até 30 dias (a mesma janela do "Já paguei"). Mais longe que isso,
+# o boleto segue a emissão da imobiliária.
+DIAS_ANTECEDENCIA_GERAR_BOLETO = 30
+
+
+def _whatsapp_atendimento():
+    """
+    D35: endereço wa.me do WhatsApp de atendimento (a configuração ativa, a
+    mesma do robô), onde o comprador pede um atendente; None se não houver.
+    """
+    import re
+    from notificacoes.models import ConfiguracaoWhatsApp
+    cfg = ConfiguracaoWhatsApp.objects.filter(ativo=True).first()
+    digitos = re.sub(r'\D', '', (cfg.numero_remetente or '') if cfg else '')
+    if len(digitos) < 10:
+        return None
+    if len(digitos) <= 11:  # número nacional, sem o código do país
+        digitos = '55' + digitos
+    return f'https://wa.me/{digitos}'
+
+
+def _contato_imobiliaria(imobiliaria, whatsapp_url=None):
+    """Contatos da imobiliária mostrados quando o portal não pode gerar o boleto."""
+    if imobiliaria is None:
+        return {'nome': '', 'telefone': '', 'email': '', 'whatsapp_url': whatsapp_url}
+    return {
+        'nome': imobiliaria.nome or '',
+        'telefone': imobiliaria.telefone or '',
+        'email': imobiliaria.email or '',
+        'whatsapp_url': whatsapp_url,
+    }
+
+
+def _texto_contato(imobiliaria):
+    """Os mesmos contatos em uma frase, para as mensagens de erro em JSON."""
+    c = _contato_imobiliaria(imobiliaria, _whatsapp_atendimento())
+    partes = [p for p in (c['telefone'], c['email']) if p]
+    if c['whatsapp_url']:
+        partes.append(f'WhatsApp {c["whatsapp_url"]} (digite "atendente")')
+    if not partes:
+        return ''
+    return f' Contato da imobiliária {c["nome"]}: ' + ', '.join(partes) + '.'
+
+
+def _bloqueio_reajuste_da_parcela(parcela):
+    """
+    HU-06: (ciclo, desde) do reajuste pendente que bloqueia o boleto desta
+    parcela, ou None — a mesma cascata da geração pela imobiliária
+    (`Contrato.pode_gerar_boleto`). A intermediária é conferida pelo mês dela
+    e só quando o contrato reajusta as intermediárias; com valor fixo, o
+    reajuste não muda o boleto (a geração da HU-24 não a bloqueia).
+    """
+    contrato = parcela.contrato
+    numero = parcela.numero_parcela
+    if parcela.tipo_parcela == TipoParcela.INTERMEDIARIA:
+        try:
+            inter = parcela.intermediaria_origem
+        except ObjectDoesNotExist:
+            inter = None
+        if inter is None or not contrato.intermediarias_reajustadas:
+            return None
+        numero = inter.mes_vencimento
+    return contrato.ciclo_reajuste_bloqueante(numero)
+
+
+def _impedimento_gerar_boleto(parcela, hoje):
+    """
+    D38: (código, mensagem) pelo qual o portal não gera o boleto desta parcela;
+    None quando pode. Mantém as regras de pagamento do portal (parcela paga,
+    contrato cancelado, boleto cancelado/baixado/protestado), o bloqueio por
+    reajuste (HU-06) e a conta bancária da emissão (RN-11).
+    """
+    motivo = motivo_sem_pagamento(parcela)
+    if motivo:
+        return 'sem_pagamento', motivo
+    if parcela.tem_boleto:
+        return 'tem_boleto', ('Esta parcela já tem boleto. Atualize a página para ver as '
+                              'formas de pagamento.')
+    if parcela.status_cobranca == StatusCobranca.AGUARDANDO_CIP:
+        return 'aguardando_banco', ('O banco ainda está registrando o boleto desta parcela. '
+                                    'Tente de novo mais tarde ou fale com a imobiliária.')
+    if parcela.data_vencimento > hoje + timedelta(days=DIAS_ANTECEDENCIA_GERAR_BOLETO):
+        return 'fora_da_janela', (
+            f'O boleto pode ser gerado aqui a partir de {DIAS_ANTECEDENCIA_GERAR_BOLETO} dias '
+            'antes do vencimento.')
+    if _bloqueio_reajuste_da_parcela(parcela):
+        return 'reajuste', ('O boleto desta parcela aguarda o reajuste anual do contrato, que '
+                            'a imobiliária ainda não aplicou. Fale com a imobiliária para '
+                            'receber o boleto.')
+    if _conta_da_segunda_via(parcela) is None:
+        return 'sem_conta', ('A imobiliária ainda não configurou a conta bancária para emitir '
+                             'boletos. Fale com a imobiliária para receber o boleto.')
     return None
 
 
@@ -504,6 +663,7 @@ def dashboard(request):
         return redirect('portal_comprador:login')
 
     hoje = timezone.localdate()  # D32: mesma data de referência das outras telas
+    _materializar_intermediarias(request)  # D37
 
     # Contadores do painel com um único escopo: os contratos da conta que não
     # foram cancelados (ativos, suspensos e quitados). Contratos, pagas, a
@@ -606,6 +766,7 @@ def meus_contratos(request):
         messages.error(request, 'Acesso não autorizado.')
         return redirect('portal_comprador:login')
 
+    _materializar_intermediarias(request)  # D37: o progresso conta as intermediárias
     todos = Contrato.objects.filter(
         _q_contratos(request)
     ).select_related('imovel', 'imobiliaria')
@@ -657,9 +818,11 @@ def detalhe_contrato(request, contrato_id):
     )
 
     hoje = timezone.localdate()  # D32: mesma data de referência das outras telas
+    _materializar_intermediarias(request)  # D37
 
-    # Parcelas do contrato
-    parcelas_qs = contrato.parcelas.all().order_by('numero_parcela')
+    # Parcelas do contrato, pelo vencimento: as intermediárias (D37) ficam no
+    # mês em que vencem, entre as mensais.
+    parcelas_qs = contrato.parcelas.all().order_by('data_vencimento', 'numero_parcela')
 
     # D32: pendentes e vencidas pela seleção compartilhada do saldo em aberto.
     stats_parcelas = parcelas_qs.aggregate(
@@ -689,7 +852,7 @@ def detalhe_contrato(request, contrato_id):
 
     # D32: a parcela vencida mostra o valor atualizado (com o original ao lado),
     # o mesmo número do painel e de Meus boletos.
-    parcelas = list(parcelas_qs.select_related('contrato'))
+    parcelas = list(parcelas_qs.select_related('contrato', 'intermediaria_origem'))
     for p in parcelas:
         p.valor_atualizado = _valor_atualizado_portal(p, hoje)
 
@@ -726,6 +889,7 @@ def meus_boletos(request):
         return redirect('portal_comprador:login')
 
     hoje = timezone.localdate()  # D32: mesma data de referência das outras telas
+    _materializar_intermediarias(request)  # D37
 
     # Filtros. Sem filtro escolhido, a tela abre no que falta pagar ("Em
     # aberto"): vencidas primeiro (da mais antiga), depois as a vencer.
@@ -1216,6 +1380,7 @@ def api_parcelas_contrato(request, contrato_id):
     )
 
     hoje = timezone.localdate()  # D32: mesma data de referência das telas
+    _materializar_intermediarias(request)  # D37
     parcelas = contrato.parcelas.select_related('contrato').order_by('numero_parcela')
 
     data = []
@@ -1227,6 +1392,7 @@ def api_parcelas_contrato(request, contrato_id):
         data.append({
             'id': parcela.id,
             'numero_parcela': parcela.numero_parcela,
+            'tipo_parcela': parcela.tipo_parcela,  # D37: INTERMEDIARIA identifica a intermediária
             'data_vencimento': parcela.data_vencimento.isoformat(),
             # `valor` segue sendo o valor da parcela (original); o valor de
             # hoje da vencida vem em `valor_atualizado` (D32).
@@ -1254,6 +1420,7 @@ def api_resumo_financeiro(request):
         return JsonResponse({'erro': 'Acesso não autorizado'}, status=403)
 
     hoje = timezone.localdate()  # D32: mesma data de referência das telas
+    _materializar_intermediarias(request)  # D37
 
     parcelas = Parcela.objects.filter(_q_contratos(request, 'contrato__'))
 
@@ -1309,6 +1476,7 @@ def api_portal_vencimentos(request):
         return JsonResponse({'erro': 'Acesso não autorizado'}, status=403)
 
     hoje = timezone.localdate()  # D32: mesma data de referência das telas
+    _materializar_intermediarias(request)  # D37
     qs = Parcela.objects.select_related(
         'contrato', 'contrato__comprador', 'contrato__imovel', 'contrato__imobiliaria'
     ).filter(_q_contratos(request, 'contrato__'))
@@ -1374,6 +1542,7 @@ def api_portal_vencimentos(request):
                 'imobiliaria': p.contrato.imobiliaria.nome if p.contrato.imobiliaria_id else '',
             },
             'numero_parcela': p.numero_parcela,
+            'tipo_parcela': p.tipo_parcela,  # D37
             'total_parcelas': p.contrato.numero_parcelas,
             'data_vencimento': p.data_vencimento.strftime('%Y-%m-%d'),
             'valor_atual': float(p.valor_atual),
@@ -1459,6 +1628,7 @@ def api_portal_boletos(request):
                 'imobiliaria': p.contrato.imobiliaria.nome if p.contrato.imobiliaria_id else '',
             },
             'numero_parcela': p.numero_parcela,
+            'tipo_parcela': p.tipo_parcela,  # D37
             'data_vencimento': p.data_vencimento.strftime('%Y-%m-%d'),
             'valor_atual': float(p.valor_atual),
             'pago': p.pago,
@@ -1666,13 +1836,27 @@ def _falha_segunda_via(request, mensagem, status):
     return redirect(_url_meus_boletos(request))
 
 
-def _gerar_pdf_segunda_via(parcela, conta):
-    """Chama o BRCobrança com os limites de tempo do portal (sem Celery)."""
+def _servico_boletos_portal(tentativas=SEGUNDA_VIA_TENTATIVAS,
+                            espera_acordar=SEGUNDA_VIA_ESPERA_ACORDAR):
+    """Serviço do BRCobrança com os limites de tempo do portal (sem Celery)."""
     from financeiro.services.boleto_service import BoletoService
     servico = BoletoService()
     servico.timeout = SEGUNDA_VIA_TIMEOUT
-    servico.max_tentativas = SEGUNDA_VIA_TENTATIVAS
-    servico.cold_start_wait = SEGUNDA_VIA_ESPERA_ACORDAR
+    servico.max_tentativas = tentativas
+    servico.cold_start_wait = espera_acordar
+    return servico
+
+
+def _gerar_pdf_segunda_via(parcela, conta, depois_da_emissao=False):
+    """
+    PDF da 2ª via com o valor de hoje. `depois_da_emissao` (D38): logo depois
+    de emitir o boleto na mesma requisição o serviço já está acordado; uma
+    tentativa só, para as duas chamadas caberem no limite do gunicorn.
+    """
+    if depois_da_emissao:
+        servico = _servico_boletos_portal(tentativas=1, espera_acordar=0)
+    else:
+        servico = _servico_boletos_portal()
     return servico.gerar_segunda_via(parcela, conta, data_referencia=timezone.localdate())
 
 
@@ -1727,6 +1911,156 @@ def download_segunda_via(request, parcela_id):
     logger.warning('Portal: 2ª via da parcela pk=%s não gerada: %s',
                    parcela.pk, resultado.get('erro') or 'sem PDF na resposta')
     return _falha_segunda_via(request, MSG_SEGUNDA_VIA_FALHOU, 503)
+
+
+# =============================================================================
+# D38 : POST /portal/boletos/<id>/gerar-boleto/ — parcela em aberto sem boleto
+# =============================================================================
+
+MSG_GERAR_BOLETO_EM_ANDAMENTO = (
+    'O boleto desta parcela já está sendo gerado. Aguarde alguns instantes; '
+    'o download começa assim que ficar pronto.'
+)
+MSG_GERAR_BOLETO_FALHOU = (
+    'Não foi possível gerar o boleto agora: o serviço de boletos do banco não '
+    'respondeu. Tente de novo em alguns minutos. Se o problema continuar, fale '
+    'com a imobiliária.'
+)
+MSG_GERAR_BOLETO_AGUARDANDO_BANCO = (
+    'O banco ainda está registrando o boleto desta parcela. Tente de novo mais '
+    'tarde ou fale com a imobiliária.'
+)
+MSG_BOLETO_GERADO_SEM_PDF = (
+    'O boleto foi gerado, mas o PDF ainda não ficou pronto. Atualize a página: '
+    'as formas de pagamento aparecem na parcela.'
+)
+MSG_BOLETO_GERADO_SEM_PDF_ATUALIZADO = (
+    'O boleto foi gerado, mas o PDF com o valor de hoje ainda não ficou pronto. '
+    'Atualize a página e use “Gerar 2ª via atualizada”.'
+)
+
+
+def _falha_gerar_boleto(request, mensagem, status, imobiliaria=None, **extra):
+    """Erro da geração: JSON para o botão (com os contatos, quando cabem) ou mensagem."""
+    if imobiliaria is not None:
+        mensagem = mensagem + _texto_contato(imobiliaria)
+    if _quer_json(request):
+        return JsonResponse({'sucesso': False, 'erro': mensagem, **extra}, status=status)
+    messages.error(request, mensagem)
+    return redirect(_url_meus_boletos(request))
+
+
+def _resposta_pdf(conteudo, nome):
+    response = HttpResponse(conteudo, content_type='application/pdf')
+    response['Content-Disposition'] = f'attachment; filename="{nome}"'
+    response['Cache-Control'] = 'private, no-store'
+    return response
+
+
+@login_required(login_url='portal_comprador:login')
+@portal_rate_limit
+@require_POST
+def gerar_boleto_portal(request, parcela_id):
+    """
+    D38: gera o boleto da parcela em aberto que ainda não tem boleto (vencida
+    ou a vencer em até 30 dias) e baixa o PDF.
+
+    Mesmo fluxo da 2ª via: só POST com CSRF, uma geração por parcela de cada
+    vez (a mesma trava da 2ª via), tempos do BRCobrança do portal e erros em
+    JSON para o botão ou como mensagem em "Meus boletos". A emissão é a da
+    imobiliária (`Parcela.gerar_boleto`, conta efetiva da parcela, auditoria
+    BOLETO_GERADO); para a parcela vencida, o PDF entregue é o da 2ª via, com
+    o valor de hoje (D32), como na 2ª via do portal.
+    """
+    comprador = get_comprador_from_request(request)
+    if not comprador:
+        messages.error(request, 'Acesso não autorizado.')
+        return redirect('portal_comprador:login')
+
+    hoje = timezone.localdate()
+    parcela = (
+        Parcela.objects.select_related(
+            'contrato', 'contrato__comprador', 'contrato__imobiliaria', 'contrato__imovel',
+            'conta_bancaria', 'intermediaria_origem',
+        )
+        .filter(_q_contratos(request, 'contrato__'), pk=parcela_id)
+        .first()
+    )
+    if parcela is None:
+        return _falha_gerar_boleto(
+            request, 'Não foi possível gerar o boleto: parcela não encontrada.', 404)
+
+    impedimento = _impedimento_gerar_boleto(parcela, hoje)
+    if impedimento:
+        codigo, mensagem = impedimento
+        contato = parcela.contrato.imobiliaria if codigo in ('reajuste', 'sem_conta') else None
+        return _falha_gerar_boleto(request, mensagem, 409 if codigo == 'tem_boleto' else 400,
+                                   contato, motivo=codigo)
+
+    chave = _chave_trava_segunda_via(parcela.pk)
+    if not cache.add(chave, request.user.pk, timeout=SEGUNDA_VIA_TRAVA_SEGUNDOS):
+        return _falha_gerar_boleto(request, MSG_GERAR_BOLETO_EM_ANDAMENTO, 409)
+
+    try:
+        # Dentro da trava, de novo: outro pedido pode ter acabado de gerar.
+        parcela.refresh_from_db()
+        impedimento = _impedimento_gerar_boleto(parcela, hoje)
+        if impedimento:
+            return _falha_gerar_boleto(request, impedimento[1], 409, motivo=impedimento[0])
+        conta = _conta_da_segunda_via(parcela)
+
+        if hasattr(request.user, 'acesso_comprador'):
+            registrar_log_acesso(request, request.user.acesso_comprador,
+                                 f'gerar_boleto_{parcela.pk}')
+        try:
+            resultado = parcela.gerar_boleto(
+                conta_bancaria=conta, enviar_email=False,
+                servico=_servico_boletos_portal()) or {}
+        except Exception as e:
+            logger.exception('Portal: erro ao gerar o boleto da parcela pk=%s: %s', parcela.pk, e)
+            resultado = {'sucesso': False}
+
+        if not resultado.get('sucesso'):
+            logger.warning('Portal: boleto da parcela pk=%s não gerado: %s',
+                           parcela.pk, resultado.get('erro') or 'sem resposta')
+            if resultado.get('aguardando_confirmacao'):
+                return _falha_gerar_boleto(request, MSG_GERAR_BOLETO_AGUARDANDO_BANCO, 409)
+            return _falha_gerar_boleto(request, MSG_GERAR_BOLETO_FALHOU, 503,
+                                       parcela.contrato.imobiliaria)
+
+        # Como na geração pela imobiliária: auditoria e último mês com boleto
+        # (só das mensais; o número da intermediária vem depois do prazo).
+        from core.models import registrar_auditoria
+        registrar_auditoria(
+            request, 'BOLETO_GERADO', 'Parcela', parcela.pk,
+            f'Portal do comprador. Nosso número: {parcela.nosso_numero}')
+        contrato = parcela.contrato
+        if (parcela.tipo_parcela == TipoParcela.NORMAL
+                and parcela.numero_parcela > (contrato.ultimo_mes_boleto_gerado or 0)):
+            contrato.ultimo_mes_boleto_gerado = parcela.numero_parcela
+            contrato.save(update_fields=['ultimo_mes_boleto_gerado'])
+
+        if parcela.data_vencimento < hoje:
+            try:
+                pdf = _gerar_pdf_segunda_via(parcela, conta, depois_da_emissao=True) or {}
+            except Exception as e:
+                logger.exception('Portal: erro no PDF atualizado da parcela pk=%s: %s',
+                                 parcela.pk, e)
+                pdf = {}
+            conteudo = pdf.get('pdf_content') if pdf.get('sucesso') else None
+            sem_pdf = MSG_BOLETO_GERADO_SEM_PDF_ATUALIZADO
+            nome = f'segunda_via_{contrato.numero_contrato}_parcela_{parcela.numero_parcela}.pdf'
+        else:
+            conteudo = resultado.get('pdf_content') or _pdf_do_boleto(parcela)
+            sem_pdf = MSG_BOLETO_GERADO_SEM_PDF
+            nome = f'boleto_{contrato.numero_contrato}_{parcela.numero_parcela}.pdf'
+    finally:
+        cache.delete(chave)
+
+    if conteudo:
+        return _resposta_pdf(conteudo, nome)
+    logger.warning('Portal: boleto da parcela pk=%s gerado sem PDF para baixar', parcela.pk)
+    return _falha_gerar_boleto(request, sem_pdf, 503, gerado=True)
 
 
 # =============================================================================
@@ -1961,11 +2295,29 @@ def historico_unificado(request):
     })
 
 
+def _simulador_ativo(view):
+    """
+    D39: o simulador de antecipação do portal está desativado
+    (`PORTAL_SIMULADOR_ATIVO = False`): a rota responde 404 para todos, antes
+    mesmo do login. O código fica para uso futuro.
+    """
+    from functools import wraps
+
+    @wraps(view)
+    def _view(request, *args, **kwargs):
+        if not getattr(settings, 'PORTAL_SIMULADOR_ATIVO', False):
+            raise Http404('Simulador de antecipação indisponível.')
+        return view(request, *args, **kwargs)
+    return _view
+
+
+@_simulador_ativo
 @login_required(login_url='portal_comprador:login')
 def simulador_antecipacao_portal(request, contrato_id):
     """
     Roadmap 34.4: Simulador de antecipação read-only para o comprador.
     Permite calcular preview mas não aplica — solicitação efetiva fica com admin.
+    Desativado pela D39 (ver `_simulador_ativo`).
     """
     from contratos.models import Contrato
     from financeiro.models import Parcela, TipoParcela

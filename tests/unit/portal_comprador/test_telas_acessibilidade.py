@@ -176,7 +176,7 @@ class TestNextNoLogin:
 
     @pytest.mark.parametrize('caminho', [
         '/portal/', '/portal/boletos/', '/portal/contratos/', '/portal/meus-dados/',
-        '/portal/historico/', '/portal/contratos/1/timeline/', '/portal/contratos/1/simulador/',
+        '/portal/historico/', '/portal/contratos/1/timeline/',
         '/portal/boletos/1/comprovante/',
     ])
     def test_tela_protegida_redireciona_com_next(self, client, caminho):
@@ -381,7 +381,6 @@ def _telas(contrato, parcela):
         ('/portal/contratos/', 'Meus Contratos'),
         (f'/portal/contratos/{contrato.pk}/', f'Contrato {contrato.numero_contrato}'),
         (f'/portal/contratos/{contrato.pk}/timeline/', 'Linha do tempo'),
-        (f'/portal/contratos/{contrato.pk}/simulador/', 'Simulador de antecipação'),
         ('/portal/boletos/', 'Meus Boletos'),
         ('/portal/historico/', 'Histórico'),
         ('/portal/meus-dados/', 'Meus Dados'),

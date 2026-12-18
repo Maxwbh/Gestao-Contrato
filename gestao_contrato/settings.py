@@ -458,6 +458,9 @@ PORTAL_EMAIL_VERIFICACAO = True
 # Minutos sem uso até a sessão do comprador expirar (janela deslizante; ver
 # portal_comprador/sessao.py). Não afeta a sessão da equipe.
 PORTAL_SESSAO_INATIVIDADE_MIN = config('PORTAL_SESSAO_INATIVIDADE_MIN', default=30, cast=int)
+# D39: simulador de antecipação do portal desativado — a rota responde 404. O
+# código continua no portal para uso futuro; religar é uma decisão de negócio.
+PORTAL_SIMULADOR_ATIVO = False
 
 # Aplicação
 # URL pública (sem barra final) usada nos links enviados por e-mail. Os links

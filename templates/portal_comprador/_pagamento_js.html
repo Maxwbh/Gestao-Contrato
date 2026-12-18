@@ -45,22 +45,46 @@
   // Item 7: a 2ª via é gerada num POST (com CSRF) e baixada aqui mesmo; a
   // página não muda, então o filtro e a página de "Meus boletos" continuam.
   // O botão fica desabilitado até a resposta chegar (sucesso ou erro).
-  function nomeDoArquivo(resp, id) {
+  function nomeDoArquivo(resp, id, prefixo) {
     var cd = resp.headers.get('Content-Disposition') || '';
     var m = /filename="?([^";]+)"?/i.exec(cd);
-    return m ? m[1] : ('segunda_via_' + id + '.pdf');
+    return m ? m[1] : ((prefixo || 'segunda_via_') + id + '.pdf');
   }
 
-  function segundaVia(btn) {
+  // D38: "Gerar boleto atualizado" (parcela sem boleto) usa o mesmo fluxo da 2ª via.
+  var ACOES_PDF = {
+    'segunda-via': {
+      url: '{% url "portal_comprador:download_segunda_via" 0 %}',
+      gerando: 'Gerando a 2ª via…',
+      aviso: 'Gerando a 2ª via. Isso pode levar até um minuto; não feche a página.',
+      pronto: '2ª via pronta. O download foi iniciado.',
+      erro: 'Não foi possível gerar a 2ª via agora. Tente novamente em alguns minutos.',
+      arquivo: 'segunda_via_'
+    },
+    'gerar-boleto': {
+      url: '{% url "portal_comprador:gerar_boleto_portal" 0 %}',
+      gerando: 'Gerando o boleto…',
+      aviso: 'Gerando o boleto. Isso pode levar até um minuto; não feche a página.',
+      pronto: 'Boleto gerado. O download foi iniciado. Atualize a página para ver a linha digitável e as outras formas de pagamento.',
+      erro: 'Não foi possível gerar o boleto agora. Tente novamente em alguns minutos.',
+      arquivo: 'boleto_',
+      concluido: 'Boleto gerado'
+    }
+  };
+
+  function segundaVia(btn, tipo) {
     if (btn.disabled) return;
-    var id = btn.getAttribute('data-segunda-via');
+    var acao = ACOES_PDF[tipo || 'segunda-via'];
+    var id = btn.getAttribute('data-' + (tipo || 'segunda-via'));
     var rotulo = btn.querySelector('span');
     var original = rotulo.textContent;
     function libera() { btn.disabled = false; btn.removeAttribute('aria-busy'); rotulo.textContent = original; }
+    // Boleto já emitido: o botão não volta (um novo pedido seria recusado).
+    function conclui() { btn.removeAttribute('aria-busy'); rotulo.textContent = acao.concluido; }
     btn.disabled = true;
     btn.setAttribute('aria-busy', 'true');
-    rotulo.textContent = 'Gerando a 2ª via…';
-    aviso(btn, 'Gerando a 2ª via. Isso pode levar até um minuto; não feche a página.', '');
+    rotulo.textContent = acao.gerando;
+    aviso(btn, acao.aviso, '');
 
     var corpo = new FormData();
     var atual = new URLSearchParams(window.location.search);
@@ -68,7 +92,7 @@
       if (atual.get(k)) corpo.append(k, atual.get(k));
     });
 
-    fetch('{% url "portal_comprador:download_segunda_via" 0 %}'.replace('/0/', '/' + id + '/'), {
+    fetch(acao.url.replace('/0/', '/' + id + '/'), {
       method: 'POST',
       headers: {'X-CSRFToken': '{{ csrf_token }}', 'Accept': 'application/json'},
       body: corpo,
@@ -81,18 +105,18 @@
             var url = URL.createObjectURL(blob);
             var a = document.createElement('a');
             a.href = url;
-            a.download = nomeDoArquivo(r, id);
+            a.download = nomeDoArquivo(r, id, acao.arquivo);
             document.body.appendChild(a);
             a.click();
             a.remove();
             setTimeout(function () { URL.revokeObjectURL(url); }, 60000);
-            aviso(btn, '2ª via pronta. O download foi iniciado.', 'ok');
-            libera();
+            aviso(btn, acao.pronto, 'ok');
+            if (acao.concluido) { conclui(); } else { libera(); }
           });
         }
         return r.json().catch(function () { return {}; }).then(function (data) {
-          aviso(btn, data.erro || 'Não foi possível gerar a 2ª via agora. Tente novamente em alguns minutos.', 'erro');
-          libera();
+          aviso(btn, data.erro || acao.erro, 'erro');
+          if (acao.concluido && (data.gerado || data.motivo === 'tem_boleto')) { conclui(); } else { libera(); }
         });
       })
       .catch(function () {
@@ -140,7 +164,9 @@
     b = ev.target.closest('[data-copiar]');
     if (b) { copiar(b); return; }
     b = ev.target.closest('[data-segunda-via]');
-    if (b) { segundaVia(b); }
+    if (b) { segundaVia(b, 'segunda-via'); return; }
+    b = ev.target.closest('[data-gerar-boleto]');
+    if (b) { segundaVia(b, 'gerar-boleto'); }
   });
 })();
 </script>
