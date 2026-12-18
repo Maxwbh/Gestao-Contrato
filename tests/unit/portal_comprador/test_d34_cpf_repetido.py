@@ -225,7 +225,7 @@ class TestSemVerificacaoNaoAbreAcesso:
         from financeiro.services import boleto_service
         monkeypatch.setattr(boleto_service.BoletoService, 'gerar_segunda_via',
                             lambda *a, **k: chamado.append(1) or {'sucesso': True, 'pdf_content': b'%PDF'})
-        resp = client.get(reverse('portal_comprador:download_segunda_via', args=[cenario['pb'].pk]))
+        resp = client.post(reverse('portal_comprador:download_segunda_via', args=[cenario['pb'].pk]))
         assert resp.status_code == 302 and not chamado
 
     def test_upload_post_nao_grava(self, client, cenario, status):

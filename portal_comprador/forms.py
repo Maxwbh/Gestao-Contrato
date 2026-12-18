@@ -419,7 +419,10 @@ class ComprovanteUploadForm(forms.Form):
     )
     data_pagamento_informada = forms.DateField(
         label='Data do pagamento',
-        widget=forms.DateInput(attrs={'class': 'form-control', 'type': 'date'}),
+        # O campo type=date do navegador só aceita AAAA-MM-DD; no formato local
+        # (dd/mm/aaaa) o valor inicial chegava vazio e bloqueava o envio.
+        widget=forms.DateInput(attrs={'class': 'form-control', 'type': 'date'}, format='%Y-%m-%d'),
+        input_formats=['%Y-%m-%d', '%d/%m/%Y'],
     )
     forma_pagamento = forms.ChoiceField(
         label='Forma de pagamento',

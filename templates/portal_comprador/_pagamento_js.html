@@ -42,30 +42,62 @@
     }
   }
 
+  // Item 7: a 2ª via é gerada num POST (com CSRF) e baixada aqui mesmo; a
+  // página não muda, então o filtro e a página de "Meus boletos" continuam.
+  // O botão fica desabilitado até a resposta chegar (sucesso ou erro).
+  function nomeDoArquivo(resp, id) {
+    var cd = resp.headers.get('Content-Disposition') || '';
+    var m = /filename="?([^";]+)"?/i.exec(cd);
+    return m ? m[1] : ('segunda_via_' + id + '.pdf');
+  }
+
   function segundaVia(btn) {
+    if (btn.disabled) return;
     var id = btn.getAttribute('data-segunda-via');
     var rotulo = btn.querySelector('span');
     var original = rotulo.textContent;
+    function libera() { btn.disabled = false; btn.removeAttribute('aria-busy'); rotulo.textContent = original; }
     btn.disabled = true;
+    btn.setAttribute('aria-busy', 'true');
     rotulo.textContent = 'Gerando a 2ª via…';
-    aviso(btn, 'Gerando a 2ª via. O download começa em seguida.', '');
-    fetch('{% url "portal_comprador:api_portal_segunda_via" 0 %}'.replace('/0/', '/' + id + '/'), {
+    aviso(btn, 'Gerando a 2ª via. Isso pode levar até um minuto; não feche a página.', '');
+
+    var corpo = new FormData();
+    var atual = new URLSearchParams(window.location.search);
+    ['status', 'contrato', 'page'].forEach(function (k) {
+      if (atual.get(k)) corpo.append(k, atual.get(k));
+    });
+
+    fetch('{% url "portal_comprador:download_segunda_via" 0 %}'.replace('/0/', '/' + id + '/'), {
       method: 'POST',
-      headers: {'X-CSRFToken': '{{ csrf_token }}', 'Content-Type': 'application/json'},
+      headers: {'X-CSRFToken': '{{ csrf_token }}', 'Accept': 'application/json'},
+      body: corpo,
+      credentials: 'same-origin',
     })
-      .then(function (r) { return r.json(); })
-      .then(function (data) {
-        if (data.sucesso && data.url_download) {
-          window.location.href = data.url_download;
-          setTimeout(function () { btn.disabled = false; rotulo.textContent = original; }, 3000);
-        } else {
-          aviso(btn, 'Não foi possível gerar a 2ª via: ' + (data.erro || 'tente novamente em instantes') + '.', 'erro');
-          btn.disabled = false; rotulo.textContent = original;
+      .then(function (r) {
+        var tipo = r.headers.get('Content-Type') || '';
+        if (r.ok && tipo.indexOf('application/pdf') === 0) {
+          return r.blob().then(function (blob) {
+            var url = URL.createObjectURL(blob);
+            var a = document.createElement('a');
+            a.href = url;
+            a.download = nomeDoArquivo(r, id);
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            setTimeout(function () { URL.revokeObjectURL(url); }, 60000);
+            aviso(btn, '2ª via pronta. O download foi iniciado.', 'ok');
+            libera();
+          });
         }
+        return r.json().catch(function () { return {}; }).then(function (data) {
+          aviso(btn, data.erro || 'Não foi possível gerar a 2ª via agora. Tente novamente em alguns minutos.', 'erro');
+          libera();
+        });
       })
       .catch(function () {
         aviso(btn, 'Sem conexão no momento. Verifique a internet e tente novamente.', 'erro');
-        btn.disabled = false; rotulo.textContent = original;
+        libera();
       });
   }
 

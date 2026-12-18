@@ -24,7 +24,12 @@
           <div class="col-auto"><strong>Contrato:</strong> {{ parcela.contrato.numero_contrato }}</div>
           <div class="col-auto"><strong>Parcela:</strong> {{ parcela.numero_parcela }}/{{ parcela.contrato.numero_parcelas }}</div>
           <div class="col-auto"><strong>Vencimento:</strong> {{ parcela.data_vencimento|date:"d/m/Y" }}</div>
-          <div class="col-auto"><strong>Valor:</strong> {{ parcela.valor_total|moeda }}</div>
+          {% if valor_atualizado %}
+          <div class="col-auto"><strong>Valor atualizado (hoje, com multa e juros):</strong> {{ valor_atualizado.total|moeda }}</div>
+          <div class="col-auto"><strong>Valor original:</strong> {{ parcela.valor_atual|moeda }}</div>
+          {% else %}
+          <div class="col-auto"><strong>Valor:</strong> {{ parcela.valor_atual|moeda }}</div>
+          {% endif %}
         </div>
       </div>
     </div>

@@ -19,7 +19,7 @@
 <div class="portal-card">
     <div class="portal-card-header" style="background:#047857;">
         <i class="fas fa-check-circle" style="margin-right:6px;"></i>Pagamentos
-        <span style="float:right;background:rgba(0,0,0,.22);border-radius:10px;padding:0 10px;font-size:.8rem;">{{ pagamentos|length }}</span>
+        <span style="float:right;background:rgba(0,0,0,.22);border-radius:10px;padding:0 10px;font-size:.8rem;">{{ total_pagamentos }}</span>
     </div>
     {% for p in pagamentos %}
     <div class="parcela-item">
@@ -28,8 +28,8 @@
         </div>
         <div class="parcela-info">
             <div class="contrato">{{ p.parcela.contrato.numero_contrato }} · {{ p.parcela.contrato.imobiliaria.nome }}</div>
-            <div class="desc">Parcela {{ p.parcela.numero_parcela }}/{{ p.parcela.contrato.numero_parcelas }} · {{ p.get_forma_pagamento_display|default:p.forma_pagamento }}</div>
-            <div class="data">Pago em {{ p.data_pagamento|date:"d/m/Y" }}</div>
+            <div class="desc">Parcela {{ p.parcela.numero_parcela }}/{{ p.parcela.contrato.numero_parcelas }}{% if p.forma_pagamento %} · {{ p.forma_pagamento }}{% endif %}</div>
+            <div class="data">Pago em {{ p.data_pagamento|date:"d/m/Y"|default:"—" }}</div>
         </div>
         <div class="parcela-valor" style="color:#047857;">
             {{ p.valor_pago|moeda }}
@@ -40,6 +40,11 @@
         Nenhum pagamento registrado ainda.
     </div>
     {% endfor %}
+    {% if total_pagamentos > pagamentos|length %}
+    <div class="portal-card-body" style="text-align:center;color:#5F6C88;font-size:.82rem;">
+        Mostrando os {{ pagamentos|length }} pagamentos mais recentes de {{ total_pagamentos }}.
+    </div>
+    {% endif %}
 </div>
 
 <!-- Comprovantes Enviados -->
@@ -90,7 +95,7 @@
         <div class="parcela-info">
             <div class="contrato">{{ r.contrato.numero_contrato }}</div>
             <div class="desc">{{ r.indice_tipo }} · Parcelas {{ r.parcela_inicial }} a {{ r.parcela_final }}</div>
-            <div class="data">Aplicado em {{ r.data_reajuste|date:"d/m/Y" }}</div>
+            <div class="data">Aplicado em {{ r.data_aplicacao|default:r.data_reajuste|date:"d/m/Y" }}</div>
         </div>
         <div class="parcela-valor">
             {{ r.percentual }}%

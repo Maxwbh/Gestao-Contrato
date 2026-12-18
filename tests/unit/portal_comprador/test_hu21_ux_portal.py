@@ -234,13 +234,16 @@ class TestIsolamentoEntreCompradores:
             reverse('portal_comprador:api_portal_linha_digitavel', args=[pb.pk]),
             reverse('portal_comprador:portal_timeline', args=[cb.pk]),
             reverse('portal_comprador:simulador_antecipacao', args=[cb.pk]),
-            reverse('portal_comprador:download_segunda_via', args=[pb.pk]),
         ]
         for url in rotas_get:
             resp = client.get(url)
             assert resp.status_code in (302, 403, 404), url
             assert resp.get('Content-Type') != 'application/pdf', url
             assert LINHA not in resp.content.decode(errors='ignore'), url
+        # A 2ª via é gerada só por POST (item 7): de outro comprador não gera.
+        resp = client.post(reverse('portal_comprador:download_segunda_via', args=[pb.pk]))
+        assert resp.status_code in (302, 403, 404)
+        assert resp.get('Content-Type') != 'application/pdf'
         resp = client.post(reverse('portal_comprador:api_portal_segunda_via', args=[pb.pk]))
         assert resp.status_code == 404
 

@@ -95,7 +95,7 @@ class TestDownloadSegundaVia:
     def test_gera_pdf_com_a_conta_da_imobiliaria(self, portal):
         parcela = portal['parcela']
         with patch(SERVICE, return_value={'sucesso': True, 'pdf_content': b'%PDF-1.4 x'}) as m:
-            resp = portal['client'].get(_download(parcela.pk))
+            resp = portal['client'].post(_download(parcela.pk))
         assert resp.status_code == 200
         assert resp['Content-Type'] == 'application/pdf'
         assert 'segunda_via_' in resp['Content-Disposition']
@@ -110,24 +110,24 @@ class TestDownloadSegundaVia:
         parcela.conta_bancaria = emissora
         parcela.save()
         with patch(SERVICE, return_value={'sucesso': True, 'pdf_content': b'%PDF'}) as m:
-            portal['client'].get(_download(parcela.pk))
+            portal['client'].post(_download(parcela.pk))
         assert m.call_args[0][1] == emissora
 
     def test_falha_do_servico_redireciona_com_mensagem(self, portal):
         with patch(SERVICE, return_value={'sucesso': False, 'erro': 'x'}):
-            resp = portal['client'].get(_download(portal['parcela'].pk))
+            resp = portal['client'].post(_download(portal['parcela'].pk))
         assert resp.status_code == 302
         assert resp.url.endswith('/portal/boletos/')
 
     def test_parcela_de_outro_comprador_nao_gera(self, portal):
         outra = ParcelaFactory(nosso_numero='999')
         with patch(SERVICE) as m:
-            resp = portal['client'].get(_download(outra.pk))
+            resp = portal['client'].post(_download(outra.pk))
         assert resp.status_code == 302
         m.assert_not_called()
 
     def test_requer_login(self, client, portal):
         client.logout()
-        resp = client.get(_download(portal['parcela'].pk))
+        resp = client.post(_download(portal['parcela'].pk))
         assert resp.status_code == 302
         assert '/portal/login' in resp.url
