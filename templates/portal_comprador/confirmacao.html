@@ -6,7 +6,7 @@
 
     <div style="text-align:center;margin-bottom:24px;">
         <i class="fas fa-envelope-open-text" style="font-size:2.5rem;color:var(--portal-primary);" aria-hidden="true"></i>
-        <h5 style="margin:12px 0 4px;font-weight:700;color:#0B1533;">{{ titulo }}</h5>
+        <h1 class="portal-titulo" style="margin:12px 0 4px;">{{ titulo }}</h1>
         <p style="color:#5F6C88;font-size:.875rem;margin:0;">{{ texto }}</p>
     </div>
 
@@ -16,9 +16,7 @@
                 {% csrf_token %}
                 {% if pede_senha %}
                 <div style="margin-bottom:20px;">
-                    <label for="id_senha" style="font-size:.82rem;font-weight:600;color:#35425E;display:block;margin-bottom:6px;">
-                        Senha
-                    </label>
+                    <label for="id_senha" class="portal-rotulo">Senha</label>
                     <input type="password" name="senha" id="id_senha"
                            class="form-control form-control-lg"
                            autocomplete="current-password"
@@ -26,7 +24,7 @@
                 </div>
                 {% endif %}
                 {% if erro %}
-                <div style="color:#B42318;font-size:.82rem;margin-bottom:12px;">{{ erro }}</div>
+                <div style="color:#B42318;font-size:.82rem;margin-bottom:12px;" role="alert">{{ erro }}</div>
                 {% endif %}
                 <button type="submit"
                         style="width:100%;background:var(--portal-primary);color:#fff;border:none;
@@ -39,7 +37,7 @@
 
     {% if pede_senha %}
     <div style="text-align:center;margin-top:14px;font-size:.85rem;">
-        <a href="{% url 'portal_comprador:esqueci_senha' %}" style="color:var(--portal-primary);">
+        <a href="{% url 'portal_comprador:esqueci_senha' %}" style="color:var(--portal-primary);display:inline-flex;align-items:center;min-height:44px;">
             Esqueci minha senha
         </a>
     </div>

@@ -9,12 +9,47 @@ Inclui:
 """
 from django import forms
 from django.db import models
-from django.contrib.auth.password_validation import validate_password
+from django.contrib.auth.password_validation import (
+    MinimumLengthValidator, get_default_password_validators, validate_password,
+)
 from django.core.exceptions import ValidationError
 import re
 
 from core.models import Comprador
 from core.validators import validar_cnpj, validar_cpf
+
+
+def tamanho_minimo_senha():
+    """
+    Tamanho mínimo da senha, lido dos validadores do projeto
+    (``AUTH_PASSWORD_VALIDATORS``) — a ajuda da tela não diverge da regra.
+    """
+    minimos = [v.min_length for v in get_default_password_validators()
+               if isinstance(v, MinimumLengthValidator)]
+    return max(minimos) if minimos else 1
+
+
+def ajuda_senha():
+    return (f'Mínimo de {tamanho_minimo_senha()} caracteres. Evite senhas comuns, '
+            'só com números ou parecidas com seus dados.')
+
+
+class SenhaComRegraDoProjetoMixin:
+    """
+    Ajuda e dica de tamanho dos campos de senha nova a partir dos validadores do
+    projeto. A regra em si continua em ``validate_password`` (todas as falhas
+    aparecem, uma por linha).
+    """
+    campos_senha_nova = ()
+
+    def _aplicar_regra_senha(self):
+        minimo = tamanho_minimo_senha()
+        for i, nome in enumerate(self.campos_senha_nova):
+            campo = self.fields[nome]
+            campo.widget.attrs['minlength'] = minimo
+            campo.widget.attrs.setdefault('autocomplete', 'new-password')
+            if i == 0:
+                campo.help_text = ajuda_senha()
 
 
 def cadastros_do_documento(documento):
@@ -26,7 +61,7 @@ def cadastros_do_documento(documento):
     return Comprador.objects.filter(models.Q(cnpj=documento) | models.Q(cnpj=fmt))
 
 
-class AutoCadastroForm(forms.Form):
+class AutoCadastroForm(SenhaComRegraDoProjetoMixin, forms.Form):
     """
     Formulário para auto-cadastro do comprador.
 
@@ -51,23 +86,26 @@ class AutoCadastroForm(forms.Form):
         }),
         help_text='Informe o mesmo e-mail cadastrado no contrato'
     )
+    # Tamanho mínimo e ajuda vêm de AUTH_PASSWORD_VALIDATORS (ver __init__).
     senha = forms.CharField(
-        min_length=6,
         label='Senha',
         widget=forms.PasswordInput(attrs={
             'class': 'form-control form-control-lg',
             'placeholder': 'Crie uma senha'
         }),
-        help_text='Mínimo de 6 caracteres'
     )
     confirmar_senha = forms.CharField(
-        min_length=6,
         label='Confirmar Senha',
         widget=forms.PasswordInput(attrs={
             'class': 'form-control form-control-lg',
             'placeholder': 'Confirme sua senha'
         })
     )
+    campos_senha_nova = ('senha', 'confirmar_senha')
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self._aplicar_regra_senha()
 
     def clean_documento(self):
         """Limpa e valida o documento (CPF ou CNPJ, com dígitos verificadores)."""
@@ -268,7 +306,7 @@ class DadosPessoaisForm(forms.ModelForm):
         self.instance.email = self.email_original
 
 
-class AlterarSenhaCompradorForm(forms.Form):
+class AlterarSenhaCompradorForm(SenhaComRegraDoProjetoMixin, forms.Form):
     """
     Formulário para alteração de senha do comprador.
     """
@@ -279,23 +317,27 @@ class AlterarSenhaCompradorForm(forms.Form):
             'placeholder': 'Digite sua senha atual'
         })
     )
+    # Tamanho mínimo e ajuda vêm de AUTH_PASSWORD_VALIDATORS (ver __init__).
     nova_senha = forms.CharField(
-        min_length=6,
         label='Nova Senha',
         widget=forms.PasswordInput(attrs={
             'class': 'form-control',
             'placeholder': 'Digite a nova senha'
         }),
-        help_text='Mínimo de 6 caracteres'
     )
     confirmar_senha = forms.CharField(
-        min_length=6,
         label='Confirmar Nova Senha',
         widget=forms.PasswordInput(attrs={
             'class': 'form-control',
             'placeholder': 'Confirme a nova senha'
         })
     )
+    campos_senha_nova = ('nova_senha', 'confirmar_senha')
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields['senha_atual'].widget.attrs.setdefault('autocomplete', 'current-password')
+        self._aplicar_regra_senha()
 
     def clean_nova_senha(self):
         nova_senha = self.cleaned_data.get('nova_senha')
@@ -362,25 +404,28 @@ class EsqueciSenhaForm(forms.Form):
         return cleaned_data
 
 
-class RedefinirSenhaForm(forms.Form):
+class RedefinirSenhaForm(SenhaComRegraDoProjetoMixin, forms.Form):
     """Nova senha via link de redefinição."""
+    # Tamanho mínimo e ajuda vêm de AUTH_PASSWORD_VALIDATORS (ver __init__).
     nova_senha = forms.CharField(
-        min_length=8,
         label='Nova Senha',
         widget=forms.PasswordInput(attrs={
             'class': 'form-control form-control-lg',
             'placeholder': 'Digite a nova senha',
         }),
-        help_text='Mínimo de 8 caracteres',
     )
     confirmar_senha = forms.CharField(
-        min_length=8,
         label='Confirmar Nova Senha',
         widget=forms.PasswordInput(attrs={
             'class': 'form-control form-control-lg',
             'placeholder': 'Confirme a nova senha',
         }),
     )
+    campos_senha_nova = ('nova_senha', 'confirmar_senha')
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self._aplicar_regra_senha()
 
     def clean_nova_senha(self):
         senha = self.cleaned_data.get('nova_senha')

@@ -27,8 +27,10 @@ import logging
 
 from contratos.models import Contrato, StatusContrato
 from core.permissions import portal_rate_limit
+from core.templatetags.format_filters import moeda, percentual
 from core.utils.rede import ip_do_cliente
 from . import seguranca
+from . import sessao
 from financeiro.models import Parcela, StatusBoleto
 from financeiro.services.valor_atualizado import (
     centavos, compoe_saldo_em_aberto, q_saldo_em_aberto, q_vencidas_em_aberto,
@@ -398,14 +400,18 @@ def login_comprador(request):
     - 5 tentativas por minuto por IP real;
     - 10 falhas em 15 min para o mesmo documento bloqueiam o documento por
       15 min (mesma mensagem exista ou não a conta);
-    - conta com e-mail não confirmado não entra (oferece reenviar o link).
+    - conta com e-mail não confirmado não entra (oferece reenviar o link);
+    - depois de entrar, vai para o ``next`` quando é uma tela do portal deste
+      site (link de e-mail/WhatsApp); senão, para o painel.
     """
+    destino = sessao.destino_pos_login(request)
     if request.user.is_authenticated:
         if hasattr(request.user, 'acesso_comprador'):
-            return redirect('portal_comprador:dashboard')
+            return redirect(destino)
         return redirect('core:dashboard')
 
-    contexto = {}
+    # Mantém o destino válido no formulário (campo oculto).
+    contexto = {'next': '' if destino == reverse('portal_comprador:dashboard') else destino}
     if request.method == 'POST':
         # Rate limit: 5 falhas por IP numa janela de 60 s contada da primeira
         # falha (janela fixa por relógio deixaria até 10 seguidas na virada
@@ -441,12 +447,13 @@ def login_comprador(request):
                     contexto['reenviar_documento'] = documento
                 else:
                     login(request, user)
+                    sessao.iniciar_sessao_portal(request)
                     seguranca.limpar_falhas_login(documento)
                     if acesso is not None:
                         acesso.registrar_acesso()
                         registrar_log_acesso(request, acesso, 'login')
                     messages.success(request, 'Bem-vindo de volta!')
-                    return redirect('portal_comprador:dashboard')
+                    return redirect(destino)
             else:
                 # Incrementa contadores apenas em falha
                 seguranca.limite_excedido(rl_nome, 5, 60)
@@ -460,12 +467,20 @@ def login_comprador(request):
 
 
 def logout_comprador(request):
-    """Logout do comprador: só por POST (com CSRF). GET volta ao painel."""
+    """
+    Logout do comprador: só por POST (com CSRF). GET volta ao painel.
+
+    A resposta pede ao navegador que apague o cache e o armazenamento do site
+    (``Clear-Site-Data``): nada do comprador fica para quem usar o mesmo
+    aparelho depois.
+    """
     if request.method != 'POST':
         return redirect('portal_comprador:dashboard')
     logout(request)
     messages.info(request, 'Você saiu do portal.')
-    return redirect('portal_comprador:login')
+    resposta = redirect('portal_comprador:login')
+    resposta['Clear-Site-Data'] = sessao.CLEAR_SITE_DATA
+    return resposta
 
 
 # =============================================================================
@@ -918,9 +933,17 @@ def meus_dados(request):
     else:
         form = DadosPessoaisForm(instance=comprador, usuario=request.user)
 
+    # Aviso na tela: o formulário altera só o cadastro da conta (o principal),
+    # na imobiliária em que ele foi feito; cadastros vinculados (D34) não mudam.
+    imobiliarias_cadastro = list(
+        Contrato.objects.filter(comprador=comprador)
+        .values_list('imobiliaria__nome', flat=True).distinct().order_by('imobiliaria__nome')
+    )
     context = {
         'comprador': comprador,
         'form': form,
+        'imobiliarias_cadastro': [nome for nome in imobiliarias_cadastro if nome],
+        'outros_cadastros': max(len(_cadastros_da_conta(request)) - 1, 0),
     }
     return render(request, 'portal_comprador/meus_dados.html', context)
 
@@ -1083,6 +1106,7 @@ def verificar_email(request, token):
                 logout(request)
             login(request, acesso.usuario,
                   backend='django.contrib.auth.backends.ModelBackend')
+            sessao.iniciar_sessao_portal(request)
             acesso.registrar_acesso()
             registrar_log_acesso(request, acesso, 'confirmacao_conta')
             messages.success(request, 'Conta confirmada. Bem-vindo ao Portal do Comprador!')
@@ -1766,6 +1790,7 @@ def api_portal_linha_digitavel(request, parcela_id):
 # =============================================================================
 
 
+@login_required(login_url='portal_comprador:login')
 def upload_comprovante(request, parcela_id):
     """Permite ao comprador enviar comprovante de pagamento de uma parcela."""
     from financeiro.models import Parcela
@@ -1861,6 +1886,7 @@ def chave_limite_comprovantes(usuario):
 LIMITE_HISTORICO = 200  # pagamentos mais recentes mostrados no histórico
 
 
+@login_required(login_url='portal_comprador:login')
 def historico_unificado(request):
     """
     Histórico unificado: pagamentos confirmados, comprovantes enviados e reajustes
@@ -1935,6 +1961,7 @@ def historico_unificado(request):
     })
 
 
+@login_required(login_url='portal_comprador:login')
 def simulador_antecipacao_portal(request, contrato_id):
     """
     Roadmap 34.4: Simulador de antecipação read-only para o comprador.
@@ -2186,6 +2213,7 @@ def _reajustes_aplicados(contrato):
 LIMITE_NOTIFICACOES_TIMELINE = 100
 
 
+@login_required(login_url='portal_comprador:login')
 def portal_timeline(request, contrato_id):
     """
     Linha do tempo do contrato, em ordem cronológica: pagamentos, reajustes
@@ -2214,7 +2242,7 @@ def portal_timeline(request, contrato_id):
             'tipo': 'pagamento',
             'data': p.data_pagamento,
             'titulo': f'Parcela {p.parcela.numero_parcela} paga',
-            'detalhe': f'R$ {p.valor_pago:,.2f}',
+            'detalhe': moeda(p.valor_pago),
             'icone': 'fas fa-check-circle',
             'cor': '#2e7d32',
         })
@@ -2224,7 +2252,7 @@ def portal_timeline(request, contrato_id):
             'tipo': 'reajuste',
             'data': _data_reajuste_aplicado(r),
             'titulo': f'Reajuste {r.indice_tipo} aplicado',
-            'detalhe': f'{r.percentual:+.2f}% — parcelas {r.parcela_inicial}–{r.parcela_final}',
+            'detalhe': f'{percentual(r.percentual)} — parcelas {r.parcela_inicial}–{r.parcela_final}',
             'icone': 'fas fa-chart-line',
             'cor': '#e65100',
         })
@@ -2254,6 +2282,7 @@ def portal_timeline(request, contrato_id):
     })
 
 
+@login_required(login_url='portal_comprador:login')
 def portal_timeline_pdf(request, contrato_id):
     """Extrato do contrato em PDF, em ordem cronológica pela data completa."""
     from contratos.models import Contrato
@@ -2291,7 +2320,7 @@ def portal_timeline_pdf(request, contrato_id):
             p.data_pagamento.strftime('%d/%m/%Y'),
             'Pagamento',
             f'Parcela {p.parcela.numero_parcela}',
-            f'R$ {p.valor_pago:,.2f}',
+            moeda(p.valor_pago),
         ]))
 
     for r in _reajustes_aplicados(contrato):
@@ -2300,7 +2329,7 @@ def portal_timeline_pdf(request, contrato_id):
             quando.strftime('%d/%m/%Y'),
             'Reajuste',
             f'{r.indice_tipo}',
-            f'{r.percentual:+.2f}%',
+            percentual(r.percentual),
         ]))
 
     linhas.sort(key=lambda item: (item[0], item[1]))

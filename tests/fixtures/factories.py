@@ -199,7 +199,10 @@ class CompradorFactory(DjangoModelFactory):
     # `imobiliarias`, criado ao gerar um Contrato ou explicitamente.
     tipo_pessoa = 'PF'
     nome = factory.Faker('name', locale='pt_BR')
-    cpf = factory.Sequence(lambda n: f'325.513.{n:03d}-{(n % 99):02d}')
+    # Formato fixo (14 caracteres) e único mesmo depois de 1000 compradores
+    # no mesmo processo de teste.
+    cpf = factory.Sequence(
+        lambda n: f'{325 + (n // 1000) % 675:03d}.513.{n % 1000:03d}-{(n % 99):02d}')
     rg = factory.Sequence(lambda n: f'MG{n:08d}')
     data_nascimento = factory.LazyFunction(lambda: date.today() - timedelta(days=365*30))
     profissao = factory.LazyFunction(lambda: fake.job()[:100])

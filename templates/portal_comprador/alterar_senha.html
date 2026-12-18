@@ -1,39 +1,38 @@
 {% extends 'portal_comprador/portal_base.html' %}
 
-{% block title %}Alterar Senha{% endblock %}
+{% block title %}Alterar senha{% endblock %}
 {% block nav_dados %}active{% endblock %}
 
 {% block content %}
 <a href="{% url 'portal_comprador:meus_dados' %}"
-   style="color:var(--portal-primary);font-size:.85rem;text-decoration:none;display:inline-flex;align-items:center;gap:4px;margin-bottom:16px;">
-    <i class="fas fa-arrow-left"></i> Meus Dados
+   style="color:var(--portal-primary);font-size:.85rem;text-decoration:none;display:inline-flex;align-items:center;gap:4px;min-height:44px;">
+    <i class="fas fa-arrow-left" aria-hidden="true"></i> Meus Dados
 </a>
 
+<h1 class="portal-titulo"><i class="fas fa-lock" aria-hidden="true"></i> Alterar senha</h1>
+
 <div class="portal-card">
-    <div class="portal-card-header">
-        <i class="fas fa-lock" style="margin-right:6px;"></i>Alterar Senha
-    </div>
     <div class="portal-card-body">
         <form method="post" id="senhaForm">
             {% csrf_token %}
             {% for field in form %}
             <div style="margin-bottom:16px;">
-                <label style="display:block;font-size:.78rem;color:#5F6C88;margin-bottom:4px;">{{ field.label }}</label>
+                <label for="{{ field.id_for_label }}" class="portal-rotulo">{{ field.label }}</label>
                 <div style="position:relative;">
                     {{ field }}
-                    <button type="button" onclick="toggleSenha('{{ field.id_for_label }}')"
-                            style="position:absolute;right:10px;top:50%;transform:translateY(-50%);background:none;border:none;color:#5F6C88;cursor:pointer;padding:4px;">
-                        <i class="fas fa-eye" id="eye_{{ field.id_for_label }}"></i>
+                    <button type="button" onclick="toggleSenha('{{ field.id_for_label }}', this)"
+                            aria-label="Mostrar senha" aria-pressed="false" aria-controls="{{ field.id_for_label }}"
+                            style="position:absolute;right:0;top:50%;transform:translateY(-50%);background:none;border:none;color:#5F6C88;cursor:pointer;width:44px;height:44px;min-height:44px;padding:0;">
+                        <i class="fas fa-eye" id="eye_{{ field.id_for_label }}" aria-hidden="true"></i>
                     </button>
                 </div>
-                {% if field.errors %}
-                <div style="color:#B42318;font-size:.75rem;margin-top:3px;">{{ field.errors.as_text }}</div>
-                {% endif %}
                 {% if field.help_text %}
-                <div style="color:#5F6C88;font-size:.72rem;margin-top:3px;">{{ field.help_text }}</div>
+                <div id="{{ field.auto_id }}_helptext" style="color:#5F6C88;font-size:.75rem;margin-top:3px;">{{ field.help_text }}</div>
                 {% endif %}
+                {% include 'portal_comprador/_erros_campo.html' with erros=field.errors %}
             </div>
             {% endfor %}
+            {% include 'portal_comprador/_erros_campo.html' with erros=form.non_field_errors %}
             <button type="submit"
                     style="width:100%;padding:12px;background:var(--portal-primary);color:#fff;border:none;border-radius:8px;font-size:.95rem;font-weight:600;cursor:pointer;">
                 Confirmar Alteração
@@ -51,16 +50,16 @@ document.querySelectorAll('#senhaForm input').forEach(function(el) {
     el.addEventListener('blur',  function() { this.style.borderColor = '#DDE5F2'; });
 });
 
-function toggleSenha(id) {
+function toggleSenha(id, botao) {
     var input = document.getElementById(id);
     var icon  = document.getElementById('eye_' + id);
     if (!input) return;
-    if (input.type === 'password') {
-        input.type = 'text';
-        icon.className = 'fas fa-eye-slash';
-    } else {
-        input.type = 'password';
-        icon.className = 'fas fa-eye';
+    var mostrar = input.type === 'password';
+    input.type = mostrar ? 'text' : 'password';
+    icon.className = mostrar ? 'fas fa-eye-slash' : 'fas fa-eye';
+    if (botao) {
+        botao.setAttribute('aria-pressed', mostrar ? 'true' : 'false');
+        botao.setAttribute('aria-label', mostrar ? 'Ocultar senha' : 'Mostrar senha');
     }
 }
 </script>

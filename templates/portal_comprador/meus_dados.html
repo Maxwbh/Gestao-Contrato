@@ -4,15 +4,28 @@
 {% block nav_dados %}active{% endblock %}
 
 {% block content %}
-<h6 style="font-weight:700;margin:12px 0 16px;color:#0B1533;">
-    <span class="material-icons" style="vertical-align:middle;color:var(--portal-primary);font-size:1.2rem;">person</span>
+<h1 class="portal-titulo">
+    <span class="material-icons" aria-hidden="true">person</span>
     Meus Dados
-</h6>
+</h1>
+
+{# Aviso: o formulário altera só o cadastro da conta (sem mudança de regra). #}
+<div class="alert-banner info" role="note">
+    <i class="fas fa-info-circle" style="margin-top:2px;" aria-hidden="true"></i>
+    <div style="font-size:.85rem;">
+        <strong>Você está editando o cadastro principal da sua conta</strong>{% if imobiliarias_cadastro %}, usado por {{ imobiliarias_cadastro|join:", " }}{% endif %}.
+        {% if outros_cadastros %}
+        Os {{ outros_cadastros }} cadastro{{ outros_cadastros|pluralize }} vinculado{{ outros_cadastros|pluralize }} de outras imobiliárias não {{ outros_cadastros|pluralize:"é alterado,são alterados" }} aqui: para mudar esses dados, fale com a imobiliária de cada um.
+        {% else %}
+        As alterações valem para esse cadastro.
+        {% endif %}
+    </div>
+</div>
 
 <!-- Dados não editáveis -->
 <div class="portal-card">
     <div class="portal-card-header">
-        <i class="fas fa-id-card" style="margin-right:6px;"></i>Identificação
+        <i class="fas fa-id-card" style="margin-right:6px;" aria-hidden="true"></i>Identificação
     </div>
     <div class="portal-card-body" style="padding:0;">
         <table style="width:100%;font-size:.85rem;border-collapse:collapse;">
@@ -37,7 +50,7 @@
 <!-- Dados editáveis -->
 <div class="portal-card">
     <div class="portal-card-header">
-        <i class="fas fa-edit" style="margin-right:6px;"></i>Contato e Endereço
+        <i class="fas fa-edit" style="margin-right:6px;" aria-hidden="true"></i>Contato e Endereço
     </div>
     <div class="portal-card-body">
         <form method="post">
@@ -45,18 +58,20 @@
             {% for field in form %}
             <div style="margin-bottom:14px;">
                 {% if field.field.widget.input_type == 'checkbox' %}
-                <label style="display:flex;align-items:center;font-size:.85rem;color:#35425E;cursor:pointer;">
+                <label for="{{ field.id_for_label }}" style="display:flex;align-items:center;min-height:44px;font-size:.85rem;color:#35425E;cursor:pointer;">
                     {{ field }}{{ field.label }}
                 </label>
                 {% else %}
-                <label style="display:block;font-size:.78rem;color:#5F6C88;margin-bottom:4px;">{{ field.label }}</label>
+                <label for="{{ field.id_for_label }}" style="display:block;font-size:.82rem;font-weight:600;color:#35425E;margin-bottom:4px;">{{ field.label }}</label>
                 {{ field }}
                 {% endif %}
-                {% if field.errors %}
-                <div style="color:#B42318;font-size:.75rem;margin-top:3px;">{{ field.errors.as_text }}</div>
+                {% if field.help_text %}
+                <div id="{{ field.auto_id }}_helptext" style="font-size:.75rem;color:#5F6C88;margin-top:3px;">{{ field.help_text }}</div>
                 {% endif %}
+                {% include 'portal_comprador/_erros_campo.html' with erros=field.errors %}
             </div>
             {% endfor %}
+            {% include 'portal_comprador/_erros_campo.html' with erros=form.non_field_errors %}
             <button type="submit" id="btnSalvarDados"
                     style="width:100%;padding:12px;background:var(--portal-primary);color:#fff;border:none;border-radius:8px;font-size:.95rem;font-weight:600;cursor:pointer;">
                 Salvar Alterações
@@ -80,22 +95,22 @@
 <div class="portal-card">
     <div class="portal-card-body" style="display:flex;justify-content:space-between;align-items:center;">
         <div>
-            <div style="font-weight:600;font-size:.9rem;">Senha de Acesso</div>
+            <h2 style="font-weight:600;font-size:.9rem;margin:0;color:#0B1533;">Senha de Acesso</h2>
             <div style="color:#5F6C88;font-size:.78rem;">Altere sua senha de acesso ao portal</div>
         </div>
-        <a href="{% url 'portal_comprador:alterar_senha' %}"
-           style="color:var(--portal-primary);text-decoration:none;font-size:.85rem;font-weight:600;">
-            Alterar <i class="fas fa-chevron-right"></i>
+        <a href="{% url 'portal_comprador:alterar_senha' %}" aria-label="Alterar senha"
+           style="color:var(--portal-primary);text-decoration:none;font-size:.85rem;font-weight:600;display:inline-flex;align-items:center;gap:4px;min-height:44px;padding:0 4px;">
+            Alterar <i class="fas fa-chevron-right" aria-hidden="true"></i>
         </a>
     </div>
 </div>
 
 <!-- Logout (POST com CSRF) -->
-<form method="post" action="{% url 'portal_comprador:logout' %}" style="margin:0;">
+<form method="post" action="{% url 'portal_comprador:logout' %}" style="margin:0;" data-portal-sair>
     {% csrf_token %}
     <button type="submit"
             style="display:flex;align-items:center;justify-content:center;gap:8px;width:100%;padding:14px;background:#fff;color:#B42318;border:1px solid #ffcdd2;border-radius:10px;font-weight:600;font-size:.9rem;margin-top:8px;cursor:pointer;font-family:inherit;">
-        <i class="fas fa-sign-out-alt"></i> Sair do Portal
+        <i class="fas fa-sign-out-alt" aria-hidden="true"></i> Sair do Portal
     </button>
 </form>
 {% endblock %}

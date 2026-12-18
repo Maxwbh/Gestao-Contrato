@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="robots" content="noindex">
+    <title>Erro no servidor — M&amp;S do Brasil</title>
+    {# Página de erro 500: renderizada sem contexto (sem request, sem banco, sem arquivos estáticos). Tudo embutido. #}
+    <style>
+        :root { --ms-marinho: #0D1B4B; --ms-azul: #1D4ED8; --ms-tinta: #0B1533; --ms-texto: #35425E;
+                --ms-apoio: #5F6C88; --ms-linha: #DDE5F2; --ms-nevoa: #F4F7FC; }
+        * { box-sizing: border-box; }
+        body { margin: 0; min-height: 100vh; background: var(--ms-nevoa); color: var(--ms-texto);
+               font-family: "Inter", "Calibri", "Arial", sans-serif; display: flex; flex-direction: column; }
+        header { background: var(--ms-marinho); color: #fff; height: 56px; display: flex; align-items: center;
+                 padding: 0 16px; font-weight: 700; font-size: 1.05rem; }
+        main { flex: 1; display: flex; align-items: center; justify-content: center; padding: 24px 16px; }
+        .cartao { background: #fff; border-radius: 12px; box-shadow: 0 1px 4px rgba(0,0,0,.1); max-width: 440px;
+                  width: 100%; padding: 28px 24px; text-align: center; }
+        .codigo { font-size: .8rem; font-weight: 700; letter-spacing: .08em; color: var(--ms-apoio); margin: 0 0 6px; }
+        h1 { color: var(--ms-tinta); font-size: 1.35rem; margin: 0 0 10px; }
+        p { margin: 0 0 18px; line-height: 1.5; }
+        .acoes { display: grid; gap: 10px; }
+        a.botao { display: flex; align-items: center; justify-content: center; min-height: 44px; border-radius: 8px;
+                  font-weight: 600; text-decoration: none; padding: 8px 16px; }
+        a.primario { background: var(--ms-azul); color: #fff; }
+        a.secundario { background: #fff; color: var(--ms-marinho); border: 1px solid var(--ms-linha); }
+        a:focus-visible { outline: 2px solid var(--ms-azul); outline-offset: 2px; }
+    </style>
+</head>
+<body>
+<header>M&amp;S do Brasil</header>
+<main>
+    <div class="cartao">
+        <p class="codigo">ERRO 500</p>
+        <h1>Algo deu errado do nosso lado</h1>
+        <p>Não foi possível concluir o pedido agora. Tente de novo em alguns minutos. Se o problema continuar, fale com a imobiliária.</p>
+        <div class="acoes">
+            <a class="botao primario" href="/portal/">Ir para o Portal do Comprador</a>
+            <a class="botao secundario" href="/">Ir para a página inicial</a>
+        </div>
+    </div>
+</main>
+</body>
+</html>

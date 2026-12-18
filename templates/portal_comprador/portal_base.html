@@ -8,7 +8,8 @@
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="default">
     <meta name="apple-mobile-web-app-title" content="Portal GC">
-    <title>{% block title %}Portal do Comprador{% endblock %} | Gestão de Contratos</title>
+    {# Título da aba: nome da tela + "Portal do Comprador" (cada tela define o seu). #}
+    <title>{% block title %}Início{% endblock %} — Portal do Comprador</title>
 
     {% load static %}
     <link rel="icon" type="image/svg+xml" href="{% static 'img/favicon.svg' %}">
@@ -83,9 +84,32 @@
 
         body {
             background: #F4F7FC;
-            padding-bottom: calc(var(--bottom-nav-h) + 16px);
+            padding-bottom: 16px;
             min-height: 100vh;
         }
+        /* Espaço para a barra inferior só quando ela aparece (comprador logado) */
+        body.com-nav-inferior { padding-bottom: calc(var(--bottom-nav-h) + env(safe-area-inset-bottom, 0px) + 16px); }
+
+        /* Acessibilidade: texto só para leitor de tela */
+        .visually-hidden {
+            position: absolute !important; width: 1px; height: 1px; padding: 0; margin: -1px;
+            overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+        }
+        /* Título principal de cada tela (um único h1 por página) */
+        h1.portal-titulo {
+            font-size: 1.1rem; font-weight: 700; color: #0B1533; margin: 12px 0 16px; line-height: 1.3;
+        }
+        h1.portal-titulo .material-icons, h1.portal-titulo .fas {
+            vertical-align: middle; color: var(--portal-primary); font-size: 1.2rem; margin-right: 4px;
+        }
+        /* Rótulo de campo (label associado ao input por for/id) */
+        .portal-rotulo { display: block; font-size: .82rem; font-weight: 600; color: #35425E; margin-bottom: 6px; }
+        /* Erros de campo: um por linha */
+        ul.portal-erros { list-style: none; margin: 4px 0 0; padding: 0; color: #B42318; font-size: .78rem; }
+        ul.portal-erros li { margin: 2px 0; }
+        ul.portal-erros li::before { content: "• "; }
+        /* Alvos de toque mínimos (44 px) para botões de formulário do portal */
+        .portal-content button:not(.portal-link-btn), .portal-content .btn, .portal-content input[type=submit] { min-height: 44px; }
 
         /* ── Top Bar ── */
         .portal-navbar {
@@ -113,6 +137,17 @@
            quebrava e saía da barra de 56 px */
         .portal-navbar .brand { white-space: nowrap; flex-shrink: 0; }
         @media (max-width: 480px) { .portal-navbar .brand-sufixo { display: none; } }
+        .portal-navbar-direita { display: flex; align-items: center; gap: 8px; min-width: 0; }
+        .portal-sair { margin: 0; flex-shrink: 0; }
+        .portal-sair-btn {
+            display: inline-flex; align-items: center; gap: 4px; min-height: 44px; min-width: 44px;
+            padding: 0 10px; background: transparent; color: #fff; border: 1px solid rgba(255,255,255,.45);
+            border-radius: 8px; font: inherit; font-size: .82rem; font-weight: 600; cursor: pointer;
+        }
+        .portal-sair-btn .material-icons { font-size: 1.1rem; }
+        .portal-sair-btn:hover, .portal-sair-btn:focus-visible { background: rgba(255,255,255,.12); }
+        .portal-sair-btn:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+        @media (max-width: 380px) { .portal-navbar .user-chip { display: none; } }
         .portal-navbar .user-chip {
             color: rgba(255,255,255,.85);
             font-size: .8rem;
@@ -128,7 +163,8 @@
             bottom: 0;
             left: 0;
             right: 0;
-            height: var(--bottom-nav-h);
+            height: calc(var(--bottom-nav-h) + env(safe-area-inset-bottom, 0px));
+            padding-bottom: env(safe-area-inset-bottom, 0px);
             background: #fff;
             box-shadow: 0 -2px 8px rgba(0,0,0,.12);
             display: flex;
@@ -142,11 +178,17 @@
             justify-content: center;
             color: #5F6C88;
             text-decoration: none;
-            font-size: .65rem;
+            font-size: .7rem;
+            min-height: 44px;
             transition: color .15s;
             gap: 2px;
         }
+        .portal-bottom-nav a:focus-visible { outline: 2px solid var(--ms-foco); outline-offset: -4px; }
         .portal-bottom-nav a .material-icons { font-size: 1.4rem; }
+        /* O Materialize dá ao "nav" line-height de 56 px e aos ícones altura de 56 px:
+           o ícone subia para fora da barra e o rótulo ficava longe dele */
+        .portal-bottom-nav, .portal-bottom-nav a { line-height: 1.2; }
+        .portal-bottom-nav a .material-icons { display: block; height: auto; line-height: 1; }
         .portal-bottom-nav a.active,
         .portal-bottom-nav a:hover { color: var(--portal-primary); }
         .portal-bottom-nav a.active .material-icons {
@@ -334,36 +376,45 @@
 <body>
 
 <!-- Top Navbar -->
-<nav class="portal-navbar">
-    <a href="{% url 'portal_comprador:dashboard' %}" class="brand">
-        <img src="{% static 'img/ms-simbolo-claro.svg' %}" alt="M&S do Brasil" height="26">
+<header class="portal-navbar">
+    <a href="{% url 'portal_comprador:dashboard' %}" class="brand" aria-label="Portal do Comprador: início">
+        <img src="{% static 'img/ms-simbolo-claro.svg' %}" alt="" height="26">
         <span>Portal<span class="brand-sufixo"> do Comprador</span></span>
     </a>
     {% if request.user.is_authenticated %}
-    <div class="user-chip">
-        <i class="fas fa-user-circle me-1"></i>
-        {% if comprador %}{{ comprador.nome|truncatechars:25 }}{% else %}{{ request.user.username }}{% endif %}
+    <div class="portal-navbar-direita">
+        <div class="user-chip">
+            <i class="fas fa-user-circle me-1" aria-hidden="true"></i>
+            {% if comprador %}{{ comprador.nome|truncatechars:25 }}{% else %}{{ request.user.username }}{% endif %}
+        </div>
+        {# Sair sempre à mão (POST com CSRF; o logout só aceita POST) #}
+        <form method="post" action="{% url 'portal_comprador:logout' %}" class="portal-sair" data-portal-sair>
+            {% csrf_token %}
+            <button type="submit" class="portal-sair-btn">
+                <span class="material-icons" aria-hidden="true">logout</span><span>Sair</span>
+            </button>
+        </form>
     </div>
     {% endif %}
-</nav>
+</header>
 
-<div class="portal-content">
+<main class="portal-content" id="conteudo">
     {% if messages %}
     {% for msg in messages %}
-    <div class="portal-message {{ msg.tags }}">{{ msg }}</div>
+    <div class="portal-message {{ msg.tags }}" role="{% if msg.level >= 40 %}alert{% else %}status{% endif %}">{{ msg }}</div>
     {% endfor %}
     {% endif %}
 
     {% if request.user.is_authenticated and request.user.acesso_comprador.email_verificado == False %}
     <div class="alert-banner warning" style="margin-bottom:12px;">
-        <i class="fas fa-envelope" style="margin-top:2px;"></i>
+        <i class="fas fa-envelope" style="margin-top:2px;" aria-hidden="true"></i>
         <div>
             <strong>Confirme seu e-mail</strong><br>
             <small>
                 Verifique sua caixa de entrada ou
                 <form method="post" action="{% url 'portal_comprador:reenviar_verificacao' %}" style="display:inline;">
                     {% csrf_token %}
-                    <button type="submit"
+                    <button type="submit" class="portal-link-btn"
                             style="background:none;border:none;padding:0;color:inherit;text-decoration:underline;font:inherit;cursor:pointer;">reenviar e-mail de verificação</button>
                 </form>.
             </small>
@@ -372,36 +423,43 @@
     {% endif %}
 
     {% block content %}{% endblock %}
-</div>
+</main>
 
-<!-- Bottom Navigation -->
-<nav class="portal-bottom-nav">
+{% if request.user.is_authenticated %}
+<!-- Bottom Navigation (só para quem entrou no portal) -->
+<nav class="portal-bottom-nav" aria-label="Menu do portal">
     <a href="{% url 'portal_comprador:dashboard' %}"
        class="{% block nav_inicio %}{% endblock %}">
-        <span class="material-icons">home</span>
+        <span class="material-icons" aria-hidden="true">home</span>
         Início
     </a>
     <a href="{% url 'portal_comprador:meus_contratos' %}"
        class="{% block nav_contratos %}{% endblock %}">
-        <span class="material-icons">description</span>
+        <span class="material-icons" aria-hidden="true">description</span>
         Contratos
     </a>
     <a href="{% url 'portal_comprador:meus_boletos' %}"
        class="{% block nav_boletos %}{% endblock %}">
-        <span class="material-icons">receipt_long</span>
+        <span class="material-icons" aria-hidden="true">receipt_long</span>
         Boletos
     </a>
     <a href="{% url 'portal_comprador:historico_unificado' %}"
        class="{% block nav_historico %}{% endblock %}">
-        <span class="material-icons">history</span>
+        <span class="material-icons" aria-hidden="true">history</span>
         Histórico
     </a>
     <a href="{% url 'portal_comprador:meus_dados' %}"
        class="{% block nav_dados %}{% endblock %}">
-        <span class="material-icons">person</span>
+        <span class="material-icons" aria-hidden="true">person</span>
         Meus Dados
     </a>
 </nav>
+<script>
+// Classe no body reserva o espaço da barra; a aba ativa ganha aria-current.
+document.body.classList.add('com-nav-inferior');
+document.querySelectorAll('.portal-bottom-nav a.active').forEach(function (a) { a.setAttribute('aria-current', 'page'); });
+</script>
+{% endif %}
 
 <!-- Materialize JS (local) -->
 <script src="{% static 'vendor/materialize/js/materialize.min.js' %}"></script>
@@ -464,12 +522,37 @@
 </script>
 {% endif %}
 
-<footer style="text-align:center; padding:8px 0; font-size:0.7rem; color:#5F6C88;">
-    <span title="Commit: {{ system_version_info.commit }} | Build: {{ system_version_info.date }} | {{ system_version_info.env }}"
-          style="cursor:help; border-bottom:1px dotted #ccc;">
-        v{{ system_version }}
-    </span>
-    &nbsp;|&nbsp; Página {{ page_id }}
-</footer>
+{% if request.user.is_authenticated %}
+<script>
+// Revisão do portal (item 11): ao sair, apaga o cache do service worker antes
+// de enviar o logout (a resposta do servidor ainda traz Clear-Site-Data).
+(function () {
+  function limparCaches() {
+    var tarefas = [];
+    try {
+      if (navigator.serviceWorker && navigator.serviceWorker.controller) {
+        navigator.serviceWorker.controller.postMessage({ tipo: 'limpar-cache' });
+      }
+      if (window.caches && caches.keys) {
+        tarefas.push(caches.keys().then(function (ks) {
+          return Promise.all(ks.map(function (k) { return caches.delete(k); }));
+        }));
+      }
+    } catch (e) { /* sem suporte: o Clear-Site-Data do servidor cobre */ }
+    // Não segura a saída por mais de 1 s
+    return Promise.race([Promise.all(tarefas), new Promise(function (r) { setTimeout(r, 1000); })]);
+  }
+  document.addEventListener('submit', function (e) {
+    var form = e.target;
+    if (!form || !form.hasAttribute || !form.hasAttribute('data-portal-sair')) return;
+    if (form.dataset.limpo === '1') return;
+    e.preventDefault();
+    form.dataset.limpo = '1';
+    limparCaches().catch(function () {}).then(function () { form.submit(); });
+  }, true);
+})();
+</script>
+{% endif %}
+{# Rodapé sem versão nem código interno da página (tela do comprador). #}
 </body>
 </html>
