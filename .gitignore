@@ -38,6 +38,8 @@ db.sqlite3-journal
 !/static/img/**
 !/static/vendor/
 !/static/vendor/**
+!/static/portal/
+!/static/portal/**
 /staticfiles/
 /media/*
 !/media/.keep

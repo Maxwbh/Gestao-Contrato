@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="robots" content="noindex">
+    <title>Sem conexão — Portal do Comprador</title>
+    <!-- Página "sem conexão" do service worker do portal: genérica, sem nenhum dado do comprador. -->
+    <style>
+        :root { --ms-marinho: #0D1B4B; --ms-azul: #1D4ED8; --ms-tinta: #0B1533; --ms-texto: #35425E;
+                --ms-apoio: #5F6C88; --ms-nevoa: #F4F7FC; }
+        * { box-sizing: border-box; }
+        body { margin: 0; min-height: 100vh; background: var(--ms-nevoa); color: var(--ms-texto);
+               font-family: "Inter", "Calibri", "Arial", sans-serif; display: flex; flex-direction: column; }
+        header { background: var(--ms-marinho); color: #fff; height: 56px; display: flex; align-items: center;
+                 padding: 0 16px; font-weight: 700; font-size: 1.05rem; }
+        main { flex: 1; display: flex; align-items: center; justify-content: center; padding: 24px 16px; }
+        .cartao { background: #fff; border-radius: 12px; box-shadow: 0 1px 4px rgba(0,0,0,.1); max-width: 440px;
+                  width: 100%; padding: 28px 24px; text-align: center; }
+        h1 { color: var(--ms-tinta); font-size: 1.35rem; margin: 0 0 10px; }
+        p { margin: 0 0 18px; line-height: 1.5; }
+        button { display: flex; align-items: center; justify-content: center; width: 100%; min-height: 44px;
+                 border: 0; border-radius: 8px; background: var(--ms-azul); color: #fff; font: inherit;
+                 font-weight: 600; cursor: pointer; }
+        button:focus-visible { outline: 2px solid var(--ms-azul); outline-offset: 2px; }
+    </style>
+</head>
+<body>
+<header>Portal do Comprador</header>
+<main>
+    <div class="cartao">
+        <h1>Sem conexão com a internet</h1>
+        <p>Por segurança, seus contratos e boletos não ficam guardados neste aparelho. Verifique a conexão e tente de novo.</p>
+        <button type="button" onclick="location.reload()">Tentar de novo</button>
+    </div>
+</main>
+</body>
+</html>
