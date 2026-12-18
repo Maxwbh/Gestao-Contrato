@@ -484,13 +484,10 @@ class TestRateLimitLogin:
     def test_rate_limit_apos_5_tentativas(self, client, settings):
         """Após 5 falhas, login é bloqueado por 1 minuto"""
         from django.core.cache import cache
-        import time
 
         # Simula 5 tentativas falhadas via cache (evita N requests reais)
         ip = '127.0.0.1'
-        window = int(time.time() // 60)
-        rl_key = f'portal_login:{ip}:{window}'
-        cache.set(rl_key, 5, timeout=90)
+        cache.set(f'portal_rl:portal_login_ip:{ip}', 5, timeout=60)
 
         response = client.post('/portal/login/', {
             'documento': '12345678901',

@@ -23,7 +23,6 @@ from django.urls import reverse
 from django.db.models import Sum, Count, Q
 from decimal import Decimal
 from datetime import timedelta
-import time
 import logging
 
 from contratos.models import Contrato, StatusContrato
@@ -266,11 +265,12 @@ def login_comprador(request):
 
     contexto = {}
     if request.method == 'POST':
-        # Rate limit: 5 tentativas por minuto por IP
+        # Rate limit: 5 falhas por IP numa janela de 60 s contada da primeira
+        # falha (janela fixa por relógio deixaria até 10 seguidas na virada
+        # do minuto).
         ip = get_client_ip(request) or 'sem-ip'
-        rl_key = f'portal_login:{ip}:{int(time.time() // 60)}'
-        attempts = cache.get(rl_key, 0)
-        if attempts >= 5:
+        rl_nome = f'portal_login_ip:{ip}'
+        if cache.get(f'portal_rl:{rl_nome}', 0) >= 5:
             messages.error(request, 'Muitas tentativas de login. Aguarde 1 minuto e tente novamente.')
             return render(request, 'portal_comprador/login.html', {'form': LoginCompradorForm()})
 
@@ -307,7 +307,7 @@ def login_comprador(request):
                     return redirect('portal_comprador:dashboard')
             else:
                 # Incrementa contadores apenas em falha
-                cache.set(rl_key, attempts + 1, timeout=90)
+                seguranca.limite_excedido(rl_nome, 5, 60)
                 seguranca.registrar_falha_login(documento)
                 messages.error(request, 'CPF/CNPJ ou senha inválidos.')
     else:
