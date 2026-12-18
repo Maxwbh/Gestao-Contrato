@@ -1,0 +1,49 @@
+{% extends 'portal_comprador/portal_base.html' %}
+{% block title %}{{ titulo }}{% endblock %}
+
+{% block content %}
+<div style="max-width:400px;margin:32px auto 0;">
+
+    <div style="text-align:center;margin-bottom:24px;">
+        <i class="fas fa-envelope-open-text" style="font-size:2.5rem;color:var(--portal-primary);" aria-hidden="true"></i>
+        <h5 style="margin:12px 0 4px;font-weight:700;color:#0B1533;">{{ titulo }}</h5>
+        <p style="color:#5F6C88;font-size:.875rem;margin:0;">{{ texto }}</p>
+    </div>
+
+    <div class="portal-card">
+        <div class="portal-card-body">
+            <form method="post" novalidate>
+                {% csrf_token %}
+                {% if pede_senha %}
+                <div style="margin-bottom:20px;">
+                    <label for="id_senha" style="font-size:.82rem;font-weight:600;color:#35425E;display:block;margin-bottom:6px;">
+                        Senha
+                    </label>
+                    <input type="password" name="senha" id="id_senha"
+                           class="form-control form-control-lg"
+                           autocomplete="current-password"
+                           placeholder="Senha escolhida no cadastro" autofocus>
+                </div>
+                {% endif %}
+                {% if erro %}
+                <div style="color:#B42318;font-size:.82rem;margin-bottom:12px;">{{ erro }}</div>
+                {% endif %}
+                <button type="submit"
+                        style="width:100%;background:var(--portal-primary);color:#fff;border:none;
+                               border-radius:8px;padding:14px;font-size:1rem;font-weight:600;cursor:pointer;">
+                    {{ botao }}
+                </button>
+            </form>
+        </div>
+    </div>
+
+    {% if pede_senha %}
+    <div style="text-align:center;margin-top:14px;font-size:.85rem;">
+        <a href="{% url 'portal_comprador:esqueci_senha' %}" style="color:var(--portal-primary);">
+            Esqueci minha senha
+        </a>
+    </div>
+    {% endif %}
+
+</div>
+{% endblock %}

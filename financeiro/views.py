@@ -27,6 +27,7 @@ from django.core.cache import cache
 from .models import Parcela, Reajuste, StatusBoleto, HistoricoPagamento, TipoParcela
 from core.models import Imobiliaria, ContaBancaria, get_imobiliarias_usuario, usuario_tem_permissao_total, registrar_auditoria
 from core.mixins import verificar_acesso_tenant
+from core.utils.rede import ip_do_cliente
 from core.hashids_utils import encode_id as _encode_id
 from contratos.models import Contrato, StatusContrato, TipoCorrecao
 
@@ -4932,9 +4933,7 @@ def conciliar_item_retorno(request, item_id):
         conta_bancaria_id=item.arquivo_retorno.conta_bancaria_id,
     )
 
-    ip = request.META.get('HTTP_X_FORWARDED_FOR', request.META.get('REMOTE_ADDR', ''))
-    if ip and ',' in ip:
-        ip = ip.split(',')[0].strip()
+    ip = ip_do_cliente(request)
     try:
         conciliar_item_retorno_manual(
             item_id=item.pk, parcela_id=parcela.pk, usuario=request.user, ip=ip,
@@ -6248,10 +6247,7 @@ def aplicar_reajuste_pagina(request, contrato_id):
     )
 
     def get_client_ip(req):
-        x_forwarded = req.META.get('HTTP_X_FORWARDED_FOR')
-        if x_forwarded:
-            return x_forwarded.split(',')[0].strip()
-        return req.META.get('REMOTE_ADDR')
+        return ip_do_cliente(req)
 
     if request.method == 'POST':
         ciclo_param = request.POST.get('ciclo')
@@ -6437,10 +6433,7 @@ def aplicar_reajuste_contrato(request, contrato_id):
 
     # Capturar IP do usuário
     def get_client_ip(req):
-        x_forwarded = req.META.get('HTTP_X_FORWARDED_FOR')
-        if x_forwarded:
-            return x_forwarded.split(',')[0].strip()
-        return req.META.get('REMOTE_ADDR')
+        return ip_do_cliente(req)
 
     try:
         import json
@@ -6725,10 +6718,7 @@ def aplicar_reajuste_lote(request):
     observacoes = data.get('observacoes', 'Reajuste em lote')
 
     def get_client_ip(req):
-        x_forwarded = req.META.get('HTTP_X_FORWARDED_FOR')
-        if x_forwarded:
-            return x_forwarded.split(',')[0].strip()
-        return req.META.get('REMOTE_ADDR')
+        return ip_do_cliente(req)
 
     # Pre-fetch contratos em 1 query
     _ids_validos = []
@@ -6907,10 +6897,7 @@ def aplicar_reajuste_informado_lote(request):
     observacoes = data.get('observacoes', 'Reajuste informado em lote')
 
     def get_client_ip(req):
-        x_forwarded = req.META.get('HTTP_X_FORWARDED_FOR')
-        if x_forwarded:
-            return x_forwarded.split(',')[0].strip()
-        return req.META.get('REMOTE_ADDR')
+        return ip_do_cliente(req)
 
     # Pre-fetch contratos em 1 query
     _ids_v2 = []
@@ -10410,9 +10397,7 @@ def ofx_conciliar_manual(request):
         return JsonResponse({'sucesso': False, 'erro': 'Selecione uma parcela.'}, status=400)
     get_object_or_404(Parcela, pk=int(parcela_id), contrato__imobiliaria=imobiliaria)
 
-    ip = request.META.get('HTTP_X_FORWARDED_FOR', request.META.get('REMOTE_ADDR', ''))
-    if ip and ',' in ip:
-        ip = ip.split(',')[0].strip()
+    ip = ip_do_cliente(request)
     try:
         parcela = conciliar_manual(
             parcela_id=int(parcela_id), imobiliaria=imobiliaria, dados=dados,
@@ -11442,10 +11427,7 @@ def boleto_publico(request, token):
     from .models import AcessoBoletoPublico
 
     # S-02 — rate limit: 20/hora por IP (cache-based, sem dependência externa)
-    ip = (
-        request.META.get('HTTP_X_FORWARDED_FOR', '').split(',')[0].strip()
-        or request.META.get('REMOTE_ADDR', 'unknown')
-    )
+    ip = ip_do_cliente(request) or 'unknown'
     import time as _time
     from django.core.cache import cache as _cache
     _window = int(_time.time() // 3600)

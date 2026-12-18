@@ -524,14 +524,17 @@ class TestIsolamentoAdministrativo:
 
 class TestAutoCadastroCpfRepetido:
     def test_conta_criada_com_o_cadastro_cujo_email_confere(self, client):
-        a = CompradorFactory(cpf=CPF, email='primeiro@exemplo.com')
-        b = CompradorFactory(cpf=CPF, email='segundo@exemplo.com')
+        cpf = '529.982.247-25'  # dígitos verificadores válidos (o cadastro os confere)
+        a = CompradorFactory(cpf=cpf, email='primeiro@exemplo.com')
+        b = CompradorFactory(cpf=cpf, email='segundo@exemplo.com')
         resp = client.post(reverse('portal_comprador:auto_cadastro'), {
-            'documento': CPF, 'email': 'segundo@exemplo.com',
+            'documento': cpf, 'email': 'segundo@exemplo.com',
             'senha': 'Senha#Forte123', 'confirmar_senha': 'Senha#Forte123'})
         assert resp.status_code == 302
         acesso = AcessoComprador.objects.get()
         assert acesso.comprador == b
+        # a confirmação vai para o e-mail do cadastro escolhido
+        assert [m.to for m in mail.outbox] == [['segundo@exemplo.com']]
         # o outro cadastro não entra sozinho
         assert svc.cadastros_da_conta(acesso) == [b.pk]
         assert a.pk not in svc.cadastros_da_conta(acesso)

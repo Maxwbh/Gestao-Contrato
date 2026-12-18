@@ -2382,9 +2382,8 @@ def registrar_auditoria(request_or_user, acao, entidade='', entidade_pk=None, de
             req = request_or_user
             u = req.user
             usuario = u if u.is_authenticated else None
-            ip = req.META.get('HTTP_X_FORWARDED_FOR', req.META.get('REMOTE_ADDR', ''))
-            if ip and ',' in ip:
-                ip = ip.split(',')[0].strip()
+            from core.utils.rede import ip_do_cliente
+            ip = ip_do_cliente(req)
         elif hasattr(request_or_user, 'pk'):  # é um User
             usuario = request_or_user
         if dados is not None:

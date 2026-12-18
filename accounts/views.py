@@ -7,6 +7,7 @@ from django.shortcuts import render, redirect
 from django.contrib.auth import login, logout, update_session_auth_hash
 from django.contrib.auth.decorators import login_required
 from django.contrib import messages
+from django.utils.http import url_has_allowed_host_and_scheme
 
 from .forms import LoginForm, RegistroUsuarioForm, AlterarSenhaForm, PerfilUsuarioForm
 
@@ -23,9 +24,12 @@ def login_view(request):
             login(request, user)
             messages.success(request, f'Bem-vindo, {user.first_name or user.username}!')
 
-            # Redirecionar para next se existir
+            # Redirecionar para next só se for deste site (evita redirecionamento aberto)
             next_url = request.GET.get('next')
-            if next_url:
+            if next_url and url_has_allowed_host_and_scheme(
+                next_url, allowed_hosts={request.get_host()},
+                require_https=request.is_secure(),
+            ):
                 return redirect(next_url)
             return redirect('core:dashboard')
         else:

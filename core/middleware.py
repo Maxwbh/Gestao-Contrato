@@ -20,8 +20,8 @@ _SALVAR_LOG = True    # habilita gravação em AcessoNegado
 
 
 def _get_ip(request) -> str:
-    xff = request.META.get('HTTP_X_FORWARDED_FOR', '')
-    return xff.split(',')[0].strip() or request.META.get('REMOTE_ADDR', 'unknown')
+    from core.utils.rede import ip_do_cliente
+    return ip_do_cliente(request) or 'unknown'
 
 
 class TrocaSenhaObrigatoriaMiddleware:

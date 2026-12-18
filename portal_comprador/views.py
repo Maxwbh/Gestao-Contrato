@@ -18,18 +18,17 @@ from django.views.decorators.http import require_POST, require_GET
 from django.utils import timezone
 from django.core.paginator import Paginator
 from django.core.cache import cache
-from django.core.mail import send_mail
-from django.core import signing
 from django.conf import settings
 from django.urls import reverse
 from django.db.models import Sum, Count, Q
 from decimal import Decimal
 from datetime import timedelta
-import time
 import logging
 
 from contratos.models import Contrato, StatusContrato
 from core.permissions import portal_rate_limit
+from core.utils.rede import ip_do_cliente
+from . import seguranca
 from financeiro.models import Parcela, StatusBoleto
 from financeiro.services.valor_atualizado import (
     compoe_saldo_em_aberto, q_saldo_em_aberto, q_vencidas_em_aberto,
@@ -46,13 +45,8 @@ logger = logging.getLogger(__name__)
 
 
 def get_client_ip(request):
-    """Obtém o IP do cliente"""
-    x_forwarded_for = request.META.get('HTTP_X_FORWARDED_FOR')
-    if x_forwarded_for:
-        ip = x_forwarded_for.split(',')[0]
-    else:
-        ip = request.META.get('REMOTE_ADDR')
-    return ip
+    """IP real do cliente (X-Forwarded-For lido da direita; ver core.utils.rede)."""
+    return ip_do_cliente(request)
 
 
 def registrar_log_acesso(request, acesso_comprador, pagina=''):
@@ -156,11 +150,78 @@ def _pdf_do_boleto(parcela):
 # AUTENTICAÇÃO
 # =============================================================================
 
+MENSAGEM_CADASTRO = (
+    'Se os dados conferirem, enviaremos um link de confirmação para o e-mail do '
+    'cadastro. Se não receber em alguns minutos, fale com a imobiliária.'
+)
+MENSAGEM_LOGIN_BLOQUEADO = (
+    'Muitas tentativas de acesso para este CPF/CNPJ. Aguarde 15 minutos e tente novamente.'
+)
+MENSAGEM_REENVIO = (
+    'Se houver conta aguardando confirmação para este CPF/CNPJ, enviaremos um novo '
+    'link para o e-mail do cadastro.'
+)
+MENSAGEM_MUITAS_TENTATIVAS = 'Muitas tentativas. Aguarde alguns minutos e tente novamente.'
+
+# Limites (tentativas, janela em segundos) por IP real e por documento.
+LIMITE_CADASTRO_IP = (10, 3600)
+LIMITE_CADASTRO_DOC = (5, 3600)
+LIMITE_ESQUECI_IP = (10, 3600)
+LIMITE_ESQUECI_DOC = (3, 3600)
+LIMITE_REENVIO_IP = (10, 3600)
+LIMITE_REENVIO_DOC = (3, 3600)
+
+
+def _limite(nome, chave, limite):
+    return seguranca.limite_excedido(f'{nome}:{chave}', *limite)
+
+
+def _criar_conta_pendente(request, cleaned):
+    """
+    Cria a conta pendente (sem login) e manda a confirmação ao e-mail do
+    cadastro; se a conta já existe, avisa o dono. Nada disso aparece na tela.
+    """
+    from django.db import IntegrityError, transaction
+
+    documento = cleaned['documento']
+    comprador = cleaned['comprador']
+    existente = cleaned['acesso_existente']
+    username = f'comprador_{documento}'
+
+    if existente is not None:
+        seguranca.enviar_aviso_conta_existente(request, existente)
+        return
+    if comprador is None or User.objects.filter(username=username).exists():
+        return
+
+    try:
+        with transaction.atomic():
+            user = User.objects.create_user(
+                username=username,
+                email=comprador.email,
+                password=cleaned['senha'],
+                first_name=comprador.nome.split()[0] if comprador.nome else '',
+                last_name=' '.join(comprador.nome.split()[1:]) if comprador.nome else '',
+            )
+            # Pendente até o comprador provar que controla o e-mail do cadastro.
+            acesso = AcessoComprador.objects.create(
+                comprador=comprador, usuario=user, email_verificado=False,
+            )
+    except IntegrityError:  # pedido simultâneo para o mesmo documento
+        return
+
+    seguranca.enviar_confirmacao_conta(request, acesso)
+    registrar_log_acesso(request, acesso, 'auto_cadastro')
+
+
 def auto_cadastro(request):
     """
-    View para auto-cadastro do comprador.
+    Auto-cadastro do comprador (CPF/CNPJ, e-mail do cadastro e senha).
 
-    O comprador informa CPF/CNPJ e e-mail para criar uma conta.
+    Não entra logado: a conta fica pendente até a confirmação pelo link
+    enviado ao e-mail do cadastro da imobiliária (``Comprador.email``). A
+    resposta é a mesma para todo pedido com formato válido — não revela se o
+    documento tem contrato, e-mail ou conta.
     """
     if request.user.is_authenticated:
         if hasattr(request.user, 'acesso_comprador'):
@@ -169,60 +230,19 @@ def auto_cadastro(request):
 
     if request.method == 'POST':
         form = AutoCadastroForm(request.POST)
+        if _limite('cadastro:ip', ip_do_cliente(request) or 'sem-ip', LIMITE_CADASTRO_IP):
+            messages.error(request, MENSAGEM_MUITAS_TENTATIVAS)
+            return render(request, 'portal_comprador/auto_cadastro.html',
+                          {'form': AutoCadastroForm()})
         if form.is_valid():
-            comprador = form.cleaned_data['comprador']
             documento = form.cleaned_data['documento']
-            senha = form.cleaned_data['senha']
-
-            # Criar usuário
-            username = f'comprador_{documento}'
-            user = User.objects.create_user(
-                username=username,
-                email=comprador.email,
-                password=senha,
-                first_name=comprador.nome.split()[0] if comprador.nome else '',
-                last_name=' '.join(comprador.nome.split()[1:]) if comprador.nome else ''
-            )
-
-            verificacao_habilitada = getattr(settings, 'PORTAL_EMAIL_VERIFICACAO', False)
-
-            # Criar acesso do comprador
-            acesso = AcessoComprador.objects.create(
-                comprador=comprador,
-                usuario=user,
-                # email_verificado=True quando feature desabilitada — sem pendência
-                email_verificado=not verificacao_habilitada,
-            )
-
-            # Enviar e-mail de verificação apenas quando feature habilitada
-            if verificacao_habilitada and comprador.email:
-                token = signing.dumps(acesso.pk, salt='portal-email-verify')
-                link = request.build_absolute_uri(
-                    reverse('portal_comprador:verificar_email', kwargs={'token': token})
-                )
-                send_mail(
-                    subject='Confirme seu e-mail — Portal do Comprador',
-                    message=(
-                        f'Bem-vindo ao Portal do Comprador, {comprador.nome}!\n\n'
-                        f'Clique no link abaixo para verificar seu e-mail (válido por 24 horas):\n\n'
-                        f'{link}'
-                    ),
-                    from_email=settings.DEFAULT_FROM_EMAIL,
-                    recipient_list=[comprador.email],
-                    fail_silently=True,
-                )
-
-            # Fazer login
-            login(request, user)
-
-            # Registrar log de acesso
-            registrar_log_acesso(request, acesso, 'auto_cadastro')
-
-            messages.success(request, f'Bem-vindo ao Portal do Comprador, {comprador.nome}!')
-            return redirect('portal_comprador:dashboard')
-        else:
-            for error in form.non_field_errors():
-                messages.error(request, error)
+            if not _limite('cadastro:doc', seguranca.chave_documento(documento),
+                           LIMITE_CADASTRO_DOC):
+                _criar_conta_pendente(request, form.cleaned_data)
+            messages.success(request, MENSAGEM_CADASTRO)
+            return redirect('portal_comprador:login')
+        for error in form.non_field_errors():
+            messages.error(request, error)
     else:
         form = AutoCadastroForm()
 
@@ -231,19 +251,26 @@ def auto_cadastro(request):
 
 def login_comprador(request):
     """
-    View de login do comprador.
+    Login do comprador por CPF/CNPJ e senha.
+
+    - 5 tentativas por minuto por IP real;
+    - 10 falhas em 15 min para o mesmo documento bloqueiam o documento por
+      15 min (mesma mensagem exista ou não a conta);
+    - conta com e-mail não confirmado não entra (oferece reenviar o link).
     """
     if request.user.is_authenticated:
         if hasattr(request.user, 'acesso_comprador'):
             return redirect('portal_comprador:dashboard')
         return redirect('core:dashboard')
 
+    contexto = {}
     if request.method == 'POST':
-        # Rate limit: 5 tentativas por minuto por IP
-        ip = get_client_ip(request)
-        rl_key = f'portal_login:{ip}:{int(time.time() // 60)}'
-        attempts = cache.get(rl_key, 0)
-        if attempts >= 5:
+        # Rate limit: 5 falhas por IP numa janela de 60 s contada da primeira
+        # falha (janela fixa por relógio deixaria até 10 seguidas na virada
+        # do minuto).
+        ip = get_client_ip(request) or 'sem-ip'
+        rl_nome = f'portal_login_ip:{ip}'
+        if cache.get(f'portal_rl:{rl_nome}', 0) >= 5:
             messages.error(request, 'Muitas tentativas de login. Aguarde 1 minuto e tente novamente.')
             return render(request, 'portal_comprador/login.html', {'form': LoginCompradorForm()})
 
@@ -252,32 +279,48 @@ def login_comprador(request):
             documento = form.cleaned_data['documento']
             senha = form.cleaned_data['senha']
 
+            if seguranca.documento_bloqueado(documento):
+                messages.error(request, MENSAGEM_LOGIN_BLOQUEADO)
+                return render(request, 'portal_comprador/login.html', {'form': form})
+
             username = f'comprador_{documento}'
             user = authenticate(request, username=username, password=senha)
 
             if user is not None:
-                if hasattr(user, 'acesso_comprador') and not user.acesso_comprador.ativo:
+                acesso = getattr(user, 'acesso_comprador', None)
+                if acesso is not None and not acesso.ativo:
                     messages.error(request, 'Acesso ao portal foi desativado. Entre em contato com o suporte.')
+                elif acesso is not None and not acesso.email_verificado:
+                    messages.warning(
+                        request,
+                        'Confirme sua conta pelo link enviado ao e-mail do cadastro antes '
+                        'de entrar. Não recebeu? Peça um novo link abaixo.',
+                    )
+                    contexto['reenviar_documento'] = documento
                 else:
                     login(request, user)
-                    if hasattr(user, 'acesso_comprador'):
-                        acesso = user.acesso_comprador
+                    seguranca.limpar_falhas_login(documento)
+                    if acesso is not None:
                         acesso.registrar_acesso()
                         registrar_log_acesso(request, acesso, 'login')
                     messages.success(request, 'Bem-vindo de volta!')
                     return redirect('portal_comprador:dashboard')
             else:
-                # Incrementa contador apenas em falha
-                cache.set(rl_key, attempts + 1, timeout=90)
+                # Incrementa contadores apenas em falha
+                seguranca.limite_excedido(rl_nome, 5, 60)
+                seguranca.registrar_falha_login(documento)
                 messages.error(request, 'CPF/CNPJ ou senha inválidos.')
     else:
         form = LoginCompradorForm()
 
-    return render(request, 'portal_comprador/login.html', {'form': form})
+    contexto['form'] = form
+    return render(request, 'portal_comprador/login.html', contexto)
 
 
 def logout_comprador(request):
-    """View de logout do comprador"""
+    """Logout do comprador: só por POST (com CSRF). GET volta ao painel."""
+    if request.method != 'POST':
+        return redirect('portal_comprador:dashboard')
     logout(request)
     messages.info(request, 'Você saiu do portal.')
     return redirect('portal_comprador:login')
@@ -672,7 +715,8 @@ def meus_dados(request):
 
     O comprador pode atualizar apenas:
     - Endereço de correspondência
-    - E-mail
+    - E-mail (com a senha atual; só vale depois da confirmação pelo link
+      enviado ao novo endereço, e o endereço atual é avisado)
     - Telefone/Celular
     """
     comprador = get_comprador_from_request(request)
@@ -681,17 +725,27 @@ def meus_dados(request):
         return redirect('portal_comprador:login')
 
     if request.method == 'POST':
-        form = DadosPessoaisForm(request.POST, instance=comprador)
+        form = DadosPessoaisForm(request.POST, instance=comprador, usuario=request.user)
         if form.is_valid():
             # Impedir alteração do nome (segurança extra)
             form.instance.nome = comprador.nome
-            form.save()
-            messages.success(request, 'Dados atualizados com sucesso!')
+            form.save()  # o e-mail gravado continua o atual (ver o formulário)
+            if form.novo_email:
+                acesso = request.user.acesso_comprador
+                seguranca.enviar_confirmacao_troca_email(request, acesso, form.novo_email)
+                seguranca.enviar_aviso_troca_email(request, acesso, form.novo_email)
+                messages.success(
+                    request,
+                    'Dados atualizados. Para trocar o e-mail, abra o link de confirmação '
+                    'que enviamos ao novo endereço; até lá o e-mail atual continua valendo.',
+                )
+            else:
+                messages.success(request, 'Dados atualizados com sucesso!')
             return redirect('portal_comprador:meus_dados')
         else:
             messages.error(request, 'Corrija os erros abaixo.')
     else:
-        form = DadosPessoaisForm(instance=comprador)
+        form = DadosPessoaisForm(instance=comprador, usuario=request.user)
 
     context = {
         'comprador': comprador,
@@ -740,40 +794,37 @@ MENSAGEM_ESQUECI_SENHA = (
 )
 
 
+def _acesso_do_documento(documento):
+    """Conta do portal do documento (o usuário é ``comprador_<documento>``)."""
+    return (
+        AcessoComprador.objects.select_related('usuario', 'comprador')
+        .filter(usuario__username=f'comprador_{documento}').first()
+    )
+
+
 def esqueci_senha(request):
     """
-    Solicita redefinição de senha por CPF/CNPJ.
-    Envia e-mail com link assinado (válido por 1 hora).
+    Solicita redefinição de senha por CPF/CNPJ (envio só por POST).
+    Envia ao e-mail do cadastro um link de uso único, válido por 1 hora.
+    Resposta neutra; limite por IP real e por documento.
     """
     if request.user.is_authenticated and hasattr(request.user, 'acesso_comprador'):
         return redirect('portal_comprador:dashboard')
 
     from .forms import EsqueciSenhaForm
     if request.method == 'POST':
+        if _limite('esqueci:ip', ip_do_cliente(request) or 'sem-ip', LIMITE_ESQUECI_IP):
+            messages.error(request, MENSAGEM_MUITAS_TENTATIVAS)
+            return render(request, 'portal_comprador/esqueci_senha.html',
+                          {'form': EsqueciSenhaForm()})
         form = EsqueciSenhaForm(request.POST)
         if form.is_valid():
             acesso = form.cleaned_data.get('acesso')
-            if acesso is not None:
-                # Token inclui hash da senha atual → invalida automaticamente após uso
-                token = signing.dumps(
-                    f'{acesso.pk}:{acesso.usuario.password}',
-                    salt='portal-reset-senha',
-                )
-                link = request.build_absolute_uri(
-                    reverse('portal_comprador:redefinir_senha', kwargs={'token': token})
-                )
-                send_mail(
-                    subject='Redefinição de senha — Portal do Comprador',
-                    message=(
-                        f'Olá, {acesso.comprador.nome}!\n\n'
-                        f'Clique no link abaixo para redefinir sua senha (válido por 1 hora):\n\n'
-                        f'{link}\n\n'
-                        f'Se não solicitou, ignore este e-mail.'
-                    ),
-                    from_email=settings.DEFAULT_FROM_EMAIL,
-                    recipient_list=[acesso.comprador.email],
-                    fail_silently=True,
-                )
+            excedeu = _limite('esqueci:doc',
+                              seguranca.chave_documento(form.cleaned_data['documento']),
+                              LIMITE_ESQUECI_DOC)
+            if acesso is not None and not excedeu:
+                seguranca.enviar_redefinicao_senha(request, acesso)
             # HU-21: resposta única, exista ou não conta para o documento.
             messages.success(request, MENSAGEM_ESQUECI_SENHA)
             return redirect('portal_comprador:login')
@@ -783,21 +834,23 @@ def esqueci_senha(request):
     return render(request, 'portal_comprador/esqueci_senha.html', {'form': form})
 
 
-def redefinir_senha(request, token):
+def redefinir_senha(request, uidb64, token):
     """
-    Define nova senha usando o link enviado por e-mail.
-    Token expira em 1 hora e é invalidado ao trocar a senha.
+    Define nova senha usando o link enviado por e-mail. O token (gerador do
+    Django, sem a senha no link) expira em 1 hora e deixa de valer ao trocar
+    a senha. Como o link foi ao e-mail do cadastro, também confirma a conta.
     """
+    from django.utils.encoding import force_str
+    from django.utils.http import urlsafe_base64_decode
     from .forms import RedefinirSenhaForm
+
+    acesso = None
     try:
-        payload = signing.loads(token, salt='portal-reset-senha', max_age=3600)
-        pk, senha_hash = payload.split(':', 1)
-        acesso = AcessoComprador.objects.select_related('usuario', 'comprador').get(pk=pk)
-        # Verifica que a senha não foi alterada desde que o token foi emitido
-        if acesso.usuario.password != senha_hash:
-            raise signing.BadSignature()
-    except (signing.BadSignature, signing.SignatureExpired,
-            AcessoComprador.DoesNotExist, ValueError):
+        uid = int(force_str(urlsafe_base64_decode(uidb64)))
+        acesso = _acesso_do_usuario(uid)
+    except (TypeError, ValueError, OverflowError):
+        acesso = None
+    if acesso is None or not seguranca.token_redefinicao.check_token(acesso.usuario, token):
         messages.error(request, 'Link inválido ou expirado. Solicite um novo link.')
         return redirect('portal_comprador:esqueci_senha')
 
@@ -806,6 +859,9 @@ def redefinir_senha(request, token):
         if form.is_valid():
             acesso.usuario.set_password(form.cleaned_data['nova_senha'])
             acesso.usuario.save()
+            if not acesso.email_verificado and (acesso.comprador.email or '').strip():
+                seguranca.marcar_verificado(acesso)
+            seguranca.limpar_falhas_login(seguranca.documento_da_conta(acesso))
             messages.success(request, 'Senha redefinida com sucesso! Faça login com a nova senha.')
             return redirect('portal_comprador:login')
     else:
@@ -813,75 +869,139 @@ def redefinir_senha(request, token):
 
     return render(request, 'portal_comprador/redefinir_senha.html', {
         'form': form,
-        'token': token,
     })
 
 
+def _acesso_do_usuario(user_pk):
+    return (
+        AcessoComprador.objects.select_related('usuario', 'comprador')
+        .filter(usuario_id=user_pk).first()
+    )
+
+
 # =============================================================================
-# VERIFICAÇÃO DE E-MAIL
+# CONFIRMAÇÃO DA CONTA E DO E-MAIL
 # =============================================================================
 
 def verificar_email(request, token):
     """
-    Confirma o e-mail do comprador a partir do link enviado no cadastro.
-    Token expira em 24 horas.
+    Confirma a conta criada no auto-cadastro pelo link enviado ao e-mail do
+    cadastro (24 h, uso único). A confirmação pede a senha escolhida no
+    cadastro: quem recebeu o link sem ter pedido a conta não ativa uma conta
+    cuja senha um terceiro conhece. Confirmada, a conta entra logada.
     """
-    try:
-        pk = signing.loads(token, salt='portal-email-verify', max_age=86400)
-        acesso = AcessoComprador.objects.get(pk=pk)
-    except (signing.BadSignature, signing.SignatureExpired, AcessoComprador.DoesNotExist):
-        messages.error(request, 'Link inválido ou expirado. Solicite um novo e-mail de verificação.')
+    acesso = seguranca.acesso_do_token_verificacao(token)
+    if acesso is None or not acesso.ativo:
+        messages.error(request, 'Link inválido, expirado ou já usado. Peça um novo link na '
+                                'tela de entrada.')
         return redirect('portal_comprador:login')
 
-    if not acesso.email_verificado:
-        acesso.email_verificado = True
-        acesso.save(update_fields=['email_verificado'])
-        messages.success(request, 'E-mail verificado com sucesso!')
-    else:
-        messages.info(request, 'Seu e-mail já estava verificado.')
+    erro = None
+    if request.method == 'POST':
+        documento = seguranca.documento_da_conta(acesso)
+        senha = request.POST.get('senha') or ''
+        if seguranca.documento_bloqueado(documento):
+            erro = MENSAGEM_LOGIN_BLOQUEADO
+        elif not acesso.usuario.check_password(senha):
+            seguranca.registrar_falha_login(documento)
+            erro = 'Senha incorreta.'
+        else:
+            seguranca.marcar_verificado(acesso)
+            seguranca.limpar_falhas_login(documento)
+            if request.user.is_authenticated:
+                logout(request)
+            login(request, acesso.usuario,
+                  backend='django.contrib.auth.backends.ModelBackend')
+            acesso.registrar_acesso()
+            registrar_log_acesso(request, acesso, 'confirmacao_conta')
+            messages.success(request, 'Conta confirmada. Bem-vindo ao Portal do Comprador!')
+            return redirect('portal_comprador:dashboard')
 
-    if request.user.is_authenticated:
-        return redirect('portal_comprador:dashboard')
-    return redirect('portal_comprador:login')
+    return render(request, 'portal_comprador/confirmacao.html', {
+        'titulo': 'Confirmar conta',
+        'texto': 'Para ativar sua conta, informe a senha que você escolheu no cadastro. '
+                 'Se você não pediu esta conta, apenas feche esta página.',
+        'pede_senha': True,
+        'botao': 'Confirmar e entrar',
+        'erro': erro,
+    })
 
 
-@login_required(login_url='portal_comprador:login')
 def reenviar_verificacao(request):
-    """Reenvia o e-mail de verificação para o comprador autenticado."""
-    if not getattr(settings, 'PORTAL_EMAIL_VERIFICACAO', False):
-        messages.info(request, 'Verificação de e-mail não está habilitada.')
-        return redirect('portal_comprador:dashboard')
+    """
+    Reenvia o link de confirmação da conta (só POST). Sem login, pelo CPF/CNPJ
+    informado; resposta neutra; limite por IP real e por documento.
+    """
+    autenticado = request.user.is_authenticated and hasattr(request.user, 'acesso_comprador')
+    destino = 'portal_comprador:dashboard' if autenticado else 'portal_comprador:login'
+    if request.method != 'POST':
+        return redirect(destino)
 
-    comprador = get_comprador_from_request(request)
-    if not comprador:
-        return redirect('portal_comprador:login')
+    if _limite('reenvio:ip', ip_do_cliente(request) or 'sem-ip', LIMITE_REENVIO_IP):
+        messages.error(request, MENSAGEM_MUITAS_TENTATIVAS)
+        return redirect(destino)
 
-    acesso = request.user.acesso_comprador
-    if acesso.email_verificado:
-        messages.info(request, 'Seu e-mail já está verificado.')
-        return redirect('portal_comprador:dashboard')
+    if autenticado:
+        acesso = request.user.acesso_comprador
+        documento = seguranca.documento_da_conta(acesso)
+        if acesso.email_verificado:
+            messages.info(request, 'Seu e-mail já está verificado.')
+            return redirect(destino)
+    else:
+        documento = seguranca.so_digitos(request.POST.get('documento'))
+        if len(documento) not in (11, 14):
+            messages.error(request, 'Informe um CPF ou CNPJ válido.')
+            return redirect(destino)
+        acesso = None
 
-    if not comprador.email:
-        messages.error(request, 'Nenhum e-mail cadastrado. Atualize seus dados primeiro.')
-        return redirect('portal_comprador:meus_dados')
+    if not _limite('reenvio:doc', seguranca.chave_documento(documento), LIMITE_REENVIO_DOC):
+        if acesso is None:
+            acesso = _acesso_do_documento(documento)
+        if (acesso is not None and acesso.ativo and not acesso.email_verificado
+                and (acesso.comprador.email or '').strip()):
+            seguranca.enviar_confirmacao_conta(request, acesso)
 
-    token = signing.dumps(acesso.pk, salt='portal-email-verify')
-    link = request.build_absolute_uri(
-        reverse('portal_comprador:verificar_email', kwargs={'token': token})
-    )
-    send_mail(
-        subject='Confirme seu e-mail — Portal do Comprador',
-        message=(
-            f'Olá, {comprador.nome}!\n\n'
-            f'Clique no link abaixo para verificar seu e-mail (válido por 24 horas):\n\n'
-            f'{link}'
-        ),
-        from_email=settings.DEFAULT_FROM_EMAIL,
-        recipient_list=[comprador.email],
-        fail_silently=True,
-    )
-    messages.success(request, 'E-mail de verificação enviado!')
-    return redirect('portal_comprador:dashboard')
+    messages.info(request, MENSAGEM_REENVIO)
+    return redirect(destino)
+
+
+def confirmar_troca_email(request, token):
+    """
+    Aplica a troca de e-mail pedida em "Meus dados" quando o comprador abre o
+    link enviado ao NOVO endereço (24 h; morto se o e-mail atual mudou depois
+    do pedido). Atualiza ``Comprador.email`` e ``User.email`` juntos.
+    """
+    acesso, novo = seguranca.troca_do_token(token)
+    destino = ('portal_comprador:meus_dados'
+               if request.user.is_authenticated and hasattr(request.user, 'acesso_comprador')
+               else 'portal_comprador:login')
+    if acesso is None:
+        messages.error(request, 'Link inválido, expirado ou já usado.')
+        return redirect(destino)
+
+    if request.method == 'POST':
+        from django.db import transaction
+        with transaction.atomic():
+            comprador = acesso.comprador
+            comprador.email = novo
+            comprador.save(update_fields=['email'])
+            usuario = acesso.usuario
+            usuario.email = novo
+            usuario.save(update_fields=['email'])
+            if not acesso.email_verificado:
+                seguranca.marcar_verificado(acesso)
+        registrar_log_acesso(request, acesso, 'troca_email')
+        messages.success(request, 'E-mail atualizado com sucesso.')
+        return redirect(destino)
+
+    from notificacoes.modo_teste import mascarar_email
+    return render(request, 'portal_comprador/confirmacao.html', {
+        'titulo': 'Confirmar novo e-mail',
+        'texto': f'Confirme a troca do e-mail da sua conta para {mascarar_email(novo)}.',
+        'pede_senha': False,
+        'botao': 'Confirmar troca',
+        'erro': None,
+    })
 
 
 # =============================================================================

@@ -90,11 +90,14 @@
     </div>
 </div>
 
-<!-- Logout -->
-<a href="{% url 'portal_comprador:logout' %}"
-   style="display:flex;align-items:center;justify-content:center;gap:8px;width:100%;padding:14px;background:#fff;color:#B42318;border:1px solid #ffcdd2;border-radius:10px;text-decoration:none;font-weight:600;font-size:.9rem;margin-top:8px;">
-    <i class="fas fa-sign-out-alt"></i> Sair do Portal
-</a>
+<!-- Logout (POST com CSRF) -->
+<form method="post" action="{% url 'portal_comprador:logout' %}" style="margin:0;">
+    {% csrf_token %}
+    <button type="submit"
+            style="display:flex;align-items:center;justify-content:center;gap:8px;width:100%;padding:14px;background:#fff;color:#B42318;border:1px solid #ffcdd2;border-radius:10px;font-weight:600;font-size:.9rem;margin-top:8px;cursor:pointer;font-family:inherit;">
+        <i class="fas fa-sign-out-alt"></i> Sair do Portal
+    </button>
+</form>
 {% endblock %}
 
 {% block extra_js %}

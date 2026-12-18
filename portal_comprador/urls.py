@@ -17,11 +17,12 @@ urlpatterns = [
 
     # Recuperação de senha
     path('esqueci-senha/', views.esqueci_senha, name='esqueci_senha'),
-    path('redefinir-senha/<str:token>/', views.redefinir_senha, name='redefinir_senha'),
+    path('redefinir-senha/<str:uidb64>/<str:token>/', views.redefinir_senha, name='redefinir_senha'),
 
-    # Verificação de e-mail
+    # Confirmação da conta (auto-cadastro) e da troca de e-mail
     path('verificar-email/<str:token>/', views.verificar_email, name='verificar_email'),
     path('reenviar-verificacao/', views.reenviar_verificacao, name='reenviar_verificacao'),
+    path('confirmar-email/<str:token>/', views.confirmar_troca_email, name='confirmar_troca_email'),
 
     # ==========================================================================
     # DASHBOARD

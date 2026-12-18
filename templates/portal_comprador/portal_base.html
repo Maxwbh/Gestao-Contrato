@@ -361,8 +361,11 @@
             <strong>Confirme seu e-mail</strong><br>
             <small>
                 Verifique sua caixa de entrada ou
-                <a href="{% url 'portal_comprador:reenviar_verificacao' %}"
-                   style="color:inherit;text-decoration:underline;">reenviar e-mail de verificação</a>.
+                <form method="post" action="{% url 'portal_comprador:reenviar_verificacao' %}" style="display:inline;">
+                    {% csrf_token %}
+                    <button type="submit"
+                            style="background:none;border:none;padding:0;color:inherit;text-decoration:underline;font:inherit;cursor:pointer;">reenviar e-mail de verificação</button>
+                </form>.
             </small>
         </div>
     </div>
