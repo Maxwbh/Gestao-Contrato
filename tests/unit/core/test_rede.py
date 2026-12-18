@@ -25,6 +25,28 @@ def _req(xff=None, remote='10.1.1.1'):
 @pytest.fixture(autouse=True)
 def _um_proxy(settings):
     settings.NUM_PROXIES = 1
+    settings.CLIENT_IP_HEADER = ''
+
+
+def test_cabecalho_confiavel_tem_precedencia(settings):
+    settings.CLIENT_IP_HEADER = 'HTTP_CF_CONNECTING_IP'
+    req = _req('6.6.6.6, 198.51.100.7, 10.0.0.2')
+    req.META['HTTP_CF_CONNECTING_IP'] = '198.51.100.7'
+    assert ip_do_cliente(req) == '198.51.100.7'
+
+
+def test_cabecalho_confiavel_ausente_ou_invalido_cai_no_xff(settings):
+    settings.CLIENT_IP_HEADER = 'HTTP_CF_CONNECTING_IP'
+    assert ip_do_cliente(_req('6.6.6.6, 203.0.113.5')) == '203.0.113.5'
+    req = _req('6.6.6.6, 203.0.113.5')
+    req.META['HTTP_CF_CONNECTING_IP'] = 'não-é-ip'
+    assert ip_do_cliente(req) == '203.0.113.5'
+
+
+def test_sem_cabecalho_configurado_ignora_cf(settings):
+    req = _req('6.6.6.6, 203.0.113.5')
+    req.META['HTTP_CF_CONNECTING_IP'] = '1.1.1.1'  # forjado fora da Cloudflare
+    assert ip_do_cliente(req) == '203.0.113.5'
 
 
 def test_sem_xff_usa_remote_addr():

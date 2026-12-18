@@ -9,6 +9,7 @@ LinkedIn: https://www.linkedin.com/in/maxwbh/
 GitHub: https://github.com/Maxwbh/
 """
 
+import os
 from pathlib import Path
 import dj_database_url
 from decouple import config, Csv
@@ -457,10 +458,20 @@ PORTAL_EMAIL_VERIFICACAO = True
 # nunca usam o Host do pedido, exceto em DEBUG com SITE_URL vazio.
 SITE_URL = config('SITE_URL', default='http://localhost:8000')
 
-# Quantos proxies reversos confiáveis ficam na frente da aplicação. O IP do
-# cliente é o N-ésimo valor do X-Forwarded-For contado da DIREITA (o proxy da
-# plataforma acrescenta o IP real no fim; os valores da esquerda podem ser
-# forjados). 0 = ignora o X-Forwarded-For e usa REMOTE_ADDR.
+# IP do cliente (limites de tentativa, bloqueios e auditoria).
+# 1) CLIENT_IP_HEADER: cabeçalho posto pela borda confiável, que o cliente não
+#    consegue forjar (chave do request.META). No Render, que fica atrás da
+#    Cloudflare, o padrão é HTTP_CF_CONNECTING_IP (a variável RENDER é definida
+#    pela própria plataforma). Fora dela, vazio. Só configure um cabeçalho se a
+#    borda o SOBRESCREVER sempre; senão ele pode ser forjado.
+# 2) Sem esse cabeçalho: N-ésimo valor do X-Forwarded-For contado da DIREITA
+#    (NUM_PROXIES = proxies confiáveis na frente da aplicação; os valores da
+#    esquerda podem ser forjados). 0 = ignora o X-Forwarded-For.
+# 3) Por último, REMOTE_ADDR.
+CLIENT_IP_HEADER = config(
+    'CLIENT_IP_HEADER',
+    default='HTTP_CF_CONNECTING_IP' if os.environ.get('RENDER') else '',
+)
 NUM_PROXIES = config('NUM_PROXIES', default=1, cast=int)
 
 # APIs BCB — Índices Econômicos

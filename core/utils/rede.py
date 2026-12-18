@@ -50,6 +50,11 @@ def ip_do_cliente(request):
     nenhum dos dois for um IP válido.
     """
     meta = getattr(request, 'META', {}) or {}
+    cabecalho = (getattr(settings, 'CLIENT_IP_HEADER', '') or '').strip()
+    if cabecalho:
+        ip = _ip_valido(meta.get(cabecalho))
+        if ip:
+            return ip
     n = _num_proxies()
     xff = meta.get('HTTP_X_FORWARDED_FOR', '')
     if n and xff:
