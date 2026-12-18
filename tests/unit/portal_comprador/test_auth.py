@@ -17,6 +17,7 @@ from portal_comprador.views import (
     registrar_log_acesso,
     get_comprador_from_request,
 )
+from core.validators import gerar_cpf_valido
 from tests.fixtures.factories import UserFactory, CompradorFactory
 
 
@@ -38,15 +39,17 @@ class TestGetClientIP:
 
         assert ip == '192.168.1.100'
 
-    def test_ip_from_x_forwarded_for(self, request_factory):
-        """Testa obtencao do IP via X-Forwarded-For (proxy)"""
+    def test_ip_from_x_forwarded_for(self, request_factory, settings):
+        """X-Forwarded-For lido da direita: com 1 proxy, o último valor é o IP real
+        (o primeiro pode ser forjado pelo cliente)."""
+        settings.NUM_PROXIES = 1
         request = request_factory.get('/')
         request.META['HTTP_X_FORWARDED_FOR'] = '10.0.0.50, 192.168.1.1'
         request.META['REMOTE_ADDR'] = '127.0.0.1'
 
         ip = get_client_ip(request)
 
-        assert ip == '10.0.0.50'
+        assert ip == '192.168.1.1'
 
 
 @pytest.mark.django_db
@@ -180,10 +183,24 @@ class TestLogoutCompradorView:
         )
 
         client.force_login(usuario)
-        response = client.get('/portal/logout/')
+        response = client.post('/portal/logout/')
 
         assert response.status_code == 302
         assert 'login' in response.url
+        assert '_auth_user_id' not in client.session
+
+    def test_logout_por_get_nao_sai(self, client):
+        """GET não encerra a sessão (evita logout por link/imagem de terceiros)."""
+        comprador = CompradorFactory()
+        usuario = UserFactory()
+        AcessoComprador.objects.create(comprador=comprador, usuario=usuario)
+
+        client.force_login(usuario)
+        response = client.get('/portal/logout/')
+
+        assert response.status_code == 302
+        assert response.url == '/portal/'
+        assert client.session.get('_auth_user_id') == str(usuario.pk)
 
 
 @pytest.mark.django_db
@@ -264,40 +281,46 @@ class TestAtivoFlag:
 class TestEsqueciSenha:
     """Testes do fluxo esqueci minha senha"""
 
+    @staticmethod
+    def _link(usuario):
+        from portal_comprador.seguranca import caminho_redefinicao
+        return caminho_redefinicao(usuario)
+
     def test_esqueci_senha_get(self, client):
         response = client.get('/portal/esqueci-senha/')
         assert response.status_code == 200
 
     def test_redefinir_senha_token_invalido(self, client):
         """Token inválido redireciona para esqueci-senha com erro"""
-        response = client.get('/portal/redefinir-senha/token-invalido/')
+        response = client.get('/portal/redefinir-senha/MQ/token-invalido/')
         assert response.status_code == 302
         assert 'esqueci' in response.url
 
     def test_redefinir_senha_token_valido(self, client):
         """Token válido exibe formulário de nova senha"""
-        from django.core import signing
         comprador = CompradorFactory()
         usuario = UserFactory(password='Senha@Antiga123')
-        acesso = AcessoComprador.objects.create(comprador=comprador, usuario=usuario)
-        token = signing.dumps(
-            f'{acesso.pk}:{usuario.password}',
-            salt='portal-reset-senha',
-        )
-        response = client.get(f'/portal/redefinir-senha/{token}/')
+        AcessoComprador.objects.create(comprador=comprador, usuario=usuario)
+        response = client.get(self._link(usuario))
         assert response.status_code == 200
+
+    def test_link_nao_contem_o_hash_da_senha(self, client):
+        from django.utils.http import urlsafe_base64_encode
+        from django.utils.encoding import force_bytes
+        comprador = CompradorFactory()
+        usuario = UserFactory(password='Senha@Antiga123')
+        AcessoComprador.objects.create(comprador=comprador, usuario=usuario)
+        link = self._link(usuario)
+        assert usuario.password not in link
+        assert usuario.password.split('$')[-1] not in link
+        assert f'/portal/redefinir-senha/{urlsafe_base64_encode(force_bytes(usuario.pk))}/' in link
 
     def test_redefinir_senha_post_sucesso(self, client):
         """POST com nova senha válida altera a senha e redireciona para login"""
-        from django.core import signing
         comprador = CompradorFactory()
         usuario = UserFactory(password='Senha@Antiga123')
-        acesso = AcessoComprador.objects.create(comprador=comprador, usuario=usuario)
-        token = signing.dumps(
-            f'{acesso.pk}:{usuario.password}',
-            salt='portal-reset-senha',
-        )
-        response = client.post(f'/portal/redefinir-senha/{token}/', {
+        AcessoComprador.objects.create(comprador=comprador, usuario=usuario)
+        response = client.post(self._link(usuario), {
             'nova_senha': 'NovaSenha@789',
             'confirmar_senha': 'NovaSenha@789',
         })
@@ -307,42 +330,76 @@ class TestEsqueciSenha:
         assert usuario.check_password('NovaSenha@789')
 
     def test_token_invalido_apos_troca_de_senha(self, client):
-        """Token gerado com hash antigo é rejeitado após troca de senha"""
-        from django.core import signing
+        """Token emitido antes da troca de senha é rejeitado (uso único)"""
         comprador = CompradorFactory()
         usuario = UserFactory(password='Senha@Antiga123')
-        acesso = AcessoComprador.objects.create(comprador=comprador, usuario=usuario)
-        # Gerar token com hash antigo
-        token = signing.dumps(
-            f'{acesso.pk}:{usuario.password}',
-            salt='portal-reset-senha',
-        )
+        AcessoComprador.objects.create(comprador=comprador, usuario=usuario)
+        link = self._link(usuario)
         # Trocar a senha
         usuario.set_password('SenhaNovaQualquer@1')
         usuario.save()
         # Token antigo deve ser rejeitado
-        response = client.get(f'/portal/redefinir-senha/{token}/')
+        response = client.get(link)
+        assert response.status_code == 302
+        assert 'esqueci' in response.url
+
+    def test_token_expira_em_1_hora(self, client):
+        from unittest import mock
+        from portal_comprador.seguranca import token_redefinicao
+        comprador = CompradorFactory()
+        usuario = UserFactory(password='Senha@Antiga123')
+        AcessoComprador.objects.create(comprador=comprador, usuario=usuario)
+        link = self._link(usuario)
+        agora = token_redefinicao._now()
+        with mock.patch.object(type(token_redefinicao), '_now',
+                               return_value=agora + __import__('datetime').timedelta(minutes=61)):
+            response = client.get(link)
+        assert response.status_code == 302
+        assert 'esqueci' in response.url
+
+    def test_token_de_usuario_da_equipe_nao_serve(self, client):
+        """O link do portal só vale para contas do portal."""
+        staff = UserFactory(password='Senha@Antiga123')
+        response = client.get(self._link(staff))
         assert response.status_code == 302
         assert 'esqueci' in response.url
 
 
 @pytest.mark.django_db
 class TestVerificacaoEmail:
-    """Testes do fluxo de verificação de e-mail"""
+    """Confirmação da conta do auto-cadastro (sempre obrigatória)"""
 
-    def test_verificar_email_token_valido(self, client):
-        """Token válido marca email_verificado=True"""
-        from django.core import signing
-        comprador = CompradorFactory()
-        usuario = UserFactory()
+    def _pendente(self, email='pendente@exemplo.com'):
+        comprador = CompradorFactory(email=email)
+        usuario = UserFactory(username=f"comprador_{re.sub(r'[^0-9]', '', comprador.cpf)}",
+                              password='SenhaForte@123')
         acesso = AcessoComprador.objects.create(
             comprador=comprador, usuario=usuario, email_verificado=False
         )
-        token = signing.dumps(acesso.pk, salt='portal-email-verify')
-        response = client.get(f'/portal/verificar-email/{token}/')
+        return acesso
+
+    def test_verificar_email_token_valido(self, client):
+        """Token válido + senha do cadastro marca email_verificado=True e entra"""
+        from portal_comprador.seguranca import gerar_token_verificacao
+        acesso = self._pendente()
+        token = gerar_token_verificacao(acesso)
+        assert client.get(f'/portal/verificar-email/{token}/').status_code == 200
+        response = client.post(f'/portal/verificar-email/{token}/', {'senha': 'SenhaForte@123'})
         assert response.status_code == 302
+        assert response.url == '/portal/'
         acesso.refresh_from_db()
         assert acesso.email_verificado is True
+        assert client.session.get('_auth_user_id') == str(acesso.usuario.pk)
+
+    def test_token_antigo_so_com_pk_nao_vale(self, client):
+        """O formato antigo (só o pk assinado) não confirma mais nada."""
+        from django.core import signing
+        acesso = self._pendente()
+        token = signing.dumps(acesso.pk, salt='portal-email-verify')
+        response = client.get(f'/portal/verificar-email/{token}/')
+        assert response.status_code == 302 and 'login' in response.url
+        acesso.refresh_from_db()
+        assert acesso.email_verificado is False
 
     def test_verificar_email_token_invalido(self, client):
         """Token inválido redireciona para login com erro"""
@@ -350,64 +407,64 @@ class TestVerificacaoEmail:
         assert response.status_code == 302
         assert 'login' in response.url
 
-    def test_reenviar_verificacao_requer_login(self, client):
+    def test_reenviar_verificacao_get_nao_envia(self, client, mailoutbox):
+        """Reenvio só por POST: GET volta à tela de entrada sem enviar nada"""
         response = client.get('/portal/reenviar-verificacao/')
         assert response.status_code == 302
         assert 'login' in response.url
+        assert mailoutbox == []
 
-    def test_reenviar_verificacao_desabilitada(self, client, settings):
-        """Reenvio bloqueado quando PORTAL_EMAIL_VERIFICACAO=False"""
+    def test_reenviar_verificacao_setting_nao_desliga(self, client, settings, mailoutbox):
+        """PORTAL_EMAIL_VERIFICACAO=False não pula mais a confirmação nem o reenvio"""
         settings.PORTAL_EMAIL_VERIFICACAO = False
-        comprador = CompradorFactory()
-        usuario = UserFactory()
-        AcessoComprador.objects.create(
-            comprador=comprador, usuario=usuario, email_verificado=False
-        )
-        client.force_login(usuario)
-        response = client.get('/portal/reenviar-verificacao/')
+        acesso = self._pendente()
+        client.force_login(acesso.usuario)
+        response = client.post('/portal/reenviar-verificacao/')
         assert response.status_code == 302
+        assert len(mailoutbox) == 1
+        assert mailoutbox[0].to == [acesso.comprador.email]
 
-    def test_reenviar_verificacao_ja_verificado(self, client, settings):
-        """Comprador já verificado recebe mensagem info"""
-        settings.PORTAL_EMAIL_VERIFICACAO = True
+    def test_reenviar_verificacao_ja_verificado(self, client, mailoutbox):
+        """Comprador já verificado recebe mensagem info e nada é enviado"""
         comprador = CompradorFactory()
         usuario = UserFactory()
         AcessoComprador.objects.create(
             comprador=comprador, usuario=usuario, email_verificado=True
         )
         client.force_login(usuario)
-        response = client.get('/portal/reenviar-verificacao/')
+        response = client.post('/portal/reenviar-verificacao/')
         assert response.status_code == 302
         assert 'portal' in response.url
+        assert mailoutbox == []
 
-    def test_auto_cadastro_sem_verificacao_cria_verificado(self, client, settings):
-        """Com PORTAL_EMAIL_VERIFICACAO=False, email_verificado=True no cadastro"""
+    def test_auto_cadastro_setting_false_tambem_exige_confirmacao(self, client, settings):
+        """Com PORTAL_EMAIL_VERIFICACAO=False a conta nasce pendente mesmo assim"""
         settings.PORTAL_EMAIL_VERIFICACAO = False
-        comprador = CompradorFactory(email='teste@example.com')
+        comprador = CompradorFactory(cpf=gerar_cpf_valido(), email='teste@example.com')
         client.post('/portal/cadastro/', {
             'documento': re.sub(r'\D', '', comprador.cpf or ''),
             'email': comprador.email,
             'senha': 'SenhaForte@123',
             'confirmar_senha': 'SenhaForte@123',
         })
-        acesso = getattr(comprador, 'acesso_portal', None)
-        if acesso:
-            assert acesso.email_verificado is True
+        acesso = AcessoComprador.objects.get(comprador=comprador)
+        assert acesso.email_verificado is False
+        assert '_auth_user_id' not in client.session
 
     def test_auto_cadastro_com_verificacao_cria_nao_verificado(self, client, settings, mailoutbox):
         """Com PORTAL_EMAIL_VERIFICACAO=True, email_verificado=False e envia e-mail"""
         settings.PORTAL_EMAIL_VERIFICACAO = True
-        comprador = CompradorFactory(email='usuario@example.com')
+        comprador = CompradorFactory(cpf=gerar_cpf_valido(), email='usuario@example.com')
         client.post('/portal/cadastro/', {
             'documento': re.sub(r'\D', '', comprador.cpf or ''),
             'email': comprador.email,
             'senha': 'SenhaForte@123',
             'confirmar_senha': 'SenhaForte@123',
         })
-        acesso = getattr(comprador, 'acesso_portal', None)
-        if acesso:
-            assert acesso.email_verificado is False
-            assert len(mailoutbox) >= 1
+        acesso = AcessoComprador.objects.get(comprador=comprador)
+        assert acesso.email_verificado is False
+        assert len(mailoutbox) == 1
+        assert mailoutbox[0].to == ['usuario@example.com']
 
 
 @pytest.mark.django_db

@@ -4,8 +4,23 @@ Forms de autenticação e registro de usuários
 Desenvolvedor: Maxwell da Silva Oliveira
 """
 from django import forms
-from django.contrib.auth.forms import UserCreationForm, AuthenticationForm
+from django.contrib.auth.forms import UserCreationForm, AuthenticationForm, PasswordResetForm
 from django.contrib.auth.models import User
+
+
+class PasswordResetEquipeForm(PasswordResetForm):
+    """
+    "Esqueci a senha" da equipe (/accounts/password_reset/).
+
+    Contas do Portal do Comprador ficam de fora: elas recuperam a senha só pelo
+    portal, que envia o link ao e-mail do cadastro da imobiliária. Por aqui um
+    e-mail antigo de ``User.email`` serviria de porta dos fundos para a conta.
+    """
+
+    def get_users(self, email):
+        for user in super().get_users(email):
+            if not User.objects.filter(pk=user.pk, acesso_comprador__isnull=False).exists():
+                yield user
 
 
 class LoginForm(AuthenticationForm):

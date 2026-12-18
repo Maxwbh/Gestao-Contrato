@@ -88,6 +88,19 @@ def _modo_teste_notificacoes_desligado(settings):
     settings.TEST_RECIPIENT_PHONE = ''
 
 
+@pytest.fixture(autouse=True)
+def _limpa_cache_entre_testes():
+    """
+    O cache (LocMem) guarda contadores de limite de tentativas por IP e por
+    documento (login, cadastro e recuperação do portal). Todos os testes usam
+    o mesmo IP (127.0.0.1); sem limpar, um teste herdaria o limite de outro.
+    """
+    from django.core.cache import cache
+    cache.clear()
+    yield
+    cache.clear()
+
+
 @pytest.fixture
 def api_client():
     """Cliente HTTP do Django (sem DRF)"""

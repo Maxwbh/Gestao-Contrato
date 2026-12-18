@@ -14,6 +14,16 @@ from django.core.exceptions import ValidationError
 import re
 
 from core.models import Comprador
+from core.validators import validar_cnpj, validar_cpf
+
+
+def cadastros_do_documento(documento):
+    """Cadastros de comprador com o CPF/CNPJ (só dígitos), com ou sem máscara."""
+    if len(documento) == 11:
+        fmt = f'{documento[:3]}.{documento[3:6]}.{documento[6:9]}-{documento[9:]}'
+        return Comprador.objects.filter(models.Q(cpf=documento) | models.Q(cpf=fmt))
+    fmt = f'{documento[:2]}.{documento[2:5]}.{documento[5:8]}/{documento[8:12]}-{documento[12:]}'
+    return Comprador.objects.filter(models.Q(cnpj=documento) | models.Q(cnpj=fmt))
 
 
 class AutoCadastroForm(forms.Form):
@@ -60,16 +70,16 @@ class AutoCadastroForm(forms.Form):
     )
 
     def clean_documento(self):
-        """Limpa e valida o documento (CPF ou CNPJ)"""
+        """Limpa e valida o documento (CPF ou CNPJ, com dígitos verificadores)."""
         documento = self.cleaned_data['documento']
         # Remove caracteres não numéricos
         documento_limpo = re.sub(r'\D', '', documento)
 
         if len(documento_limpo) == 11:
-            # CPF
+            validar_cpf(documento_limpo)
             return documento_limpo
         elif len(documento_limpo) == 14:
-            # CNPJ
+            validar_cnpj(documento_limpo)
             return documento_limpo
         else:
             raise ValidationError('CPF deve ter 11 dígitos ou CNPJ deve ter 14 dígitos')
@@ -84,56 +94,45 @@ class AutoCadastroForm(forms.Form):
         return senha
 
     def clean(self):
+        """
+        Erros de formato (documento, senha fraca, senhas diferentes) ficam no
+        campo. O resto NÃO vira erro: sem contrato, cadastro sem e-mail, e-mail
+        que não confere e conta já existente recebem a mesma resposta neutra
+        na view (não revela quem é cliente — LGPD). Aqui só se apura:
+
+        - ``comprador``: cadastro cujo e-mail confere e pode abrir a conta
+          (None quando não há);
+        - ``acesso_existente``: a conta que já existe para o documento.
+        """
         cleaned_data = super().clean()
         senha = cleaned_data.get('senha')
         confirmar_senha = cleaned_data.get('confirmar_senha')
 
         if senha and confirmar_senha and senha != confirmar_senha:
-            raise ValidationError('As senhas não coincidem')
+            self.add_error('confirmar_senha', 'As senhas não coincidem')
 
         documento = cleaned_data.get('documento')
         email = cleaned_data.get('email')
+        cleaned_data['comprador'] = None
+        cleaned_data['acesso_existente'] = None
 
-        if documento:
+        if documento and not self.errors:
             # D34 (bug 35): o mesmo CPF/CNPJ pode ter um cadastro em cada
             # imobiliária. A conta (uma por documento) é criada com o cadastro
             # cujo e-mail confere; os demais só entram depois de verificados.
-            if len(documento) == 11:
-                cpf_formatado = f'{documento[:3]}.{documento[3:6]}.{documento[6:9]}-{documento[9:]}'
-                cadastros = Comprador.objects.filter(
-                    models.Q(cpf=documento) | models.Q(cpf=cpf_formatado)
-                )
-            else:
-                cnpj_formatado = f'{documento[:2]}.{documento[2:5]}.{documento[5:8]}/{documento[8:12]}-{documento[12:]}'
-                cadastros = Comprador.objects.filter(
-                    models.Q(cnpj=documento) | models.Q(cnpj=cnpj_formatado)
-                )
-            cadastros = list(cadastros.order_by('pk'))
+            cadastros = list(cadastros_do_documento(documento).order_by('pk'))
 
-            if not cadastros:
-                raise ValidationError('Nenhum contrato encontrado para este documento')
+            # A conta é uma por documento
+            cleaned_data['acesso_existente'] = next(
+                (c.acesso_portal for c in cadastros if hasattr(c, 'acesso_portal')), None)
 
-            # HU-21 RN-02: sem e-mail no cadastro não há como provar a identidade —
-            # antes a checagem era pulada e bastava saber o CPF para abrir a conta.
-            com_email = [c for c in cadastros if (c.email or '').strip()]
-            if not com_email:
-                raise ValidationError(
-                    'Seu cadastro não possui e-mail. Procure a imobiliária para '
-                    'atualizar seus dados antes de criar o acesso.'
-                )
+            # HU-21 RN-02: sem e-mail no cadastro não há como provar a identidade.
             informado = (email or '').strip().lower()
-            comprador = next(
-                (c for c in com_email if informado and c.email.strip().lower() == informado),
+            cleaned_data['comprador'] = next(
+                (c for c in cadastros
+                 if informado and (c.email or '').strip().lower() == informado),
                 None,
             )
-            if comprador is None:
-                raise ValidationError('E-mail não confere com o cadastro')
-
-            # Verificar se já tem acesso (a conta é uma por documento)
-            if any(hasattr(c, 'acesso_portal') for c in cadastros):
-                raise ValidationError('Já existe uma conta para este documento. Use a opção de login.')
-
-            cleaned_data['comprador'] = comprador
 
         return cleaned_data
 
@@ -216,10 +215,57 @@ class DadosPessoaisForm(forms.ModelForm):
             'notificar_whatsapp': forms.CheckboxInput(attrs={'class': 'form-check-input'}),
         }
 
-    def __init__(self, *args, **kwargs):
+    # Troca de e-mail: exige a senha atual e só vale depois da confirmação
+    # pelo link enviado ao NOVO endereço (a view envia). Até lá o e-mail
+    # gravado não muda.
+    senha_atual = forms.CharField(
+        required=False,
+        label='Senha atual (obrigatória para trocar o e-mail)',
+        strip=False,
+        widget=forms.PasswordInput(attrs={
+            'class': 'form-control',
+            'autocomplete': 'current-password',
+            'placeholder': 'Só para trocar o e-mail',
+        }),
+    )
+
+    field_order = [
+        'nome', 'cep', 'logradouro', 'numero', 'complemento', 'bairro', 'cidade', 'estado',
+        'email', 'senha_atual', 'telefone', 'celular',
+        'notificar_email', 'notificar_sms', 'notificar_whatsapp',
+    ]
+
+    def __init__(self, *args, usuario=None, **kwargs):
         super().__init__(*args, **kwargs)
+        self.usuario = usuario
+        self.email_original = self.instance.email or ''
+        self.novo_email = None
         # Marcar campos que o comprador NÃO pode alterar como readonly
         self.fields['nome'].widget.attrs['readonly'] = True
+
+    def clean(self):
+        cleaned_data = super().clean()
+        if 'email' not in cleaned_data:
+            return cleaned_data
+        novo = (cleaned_data.get('email') or '').strip()
+        if novo.lower() == self.email_original.strip().lower():
+            return cleaned_data
+        if not novo:
+            self.add_error('email', 'Para remover o e-mail, fale com a imobiliária.')
+            return cleaned_data
+        senha = cleaned_data.get('senha_atual') or ''
+        if not senha:
+            self.add_error('senha_atual', 'Informe a senha atual para trocar o e-mail.')
+        elif self.usuario is None or not self.usuario.check_password(senha):
+            self.add_error('senha_atual', 'Senha atual incorreta.')
+        else:
+            self.novo_email = novo
+        return cleaned_data
+
+    def _post_clean(self):
+        super()._post_clean()
+        # O e-mail novo fica pendente: o cadastro mantém o atual até a confirmação.
+        self.instance.email = self.email_original
 
 
 class AlterarSenhaCompradorForm(forms.Form):

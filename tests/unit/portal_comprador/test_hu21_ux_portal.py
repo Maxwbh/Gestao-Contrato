@@ -276,28 +276,34 @@ class TestPrimeiroAcessoERecuperacao:
         return sorted(c.numero_contrato for c in resp.context['contratos'])
 
     def test_mesma_lista_sem_novo_cadastro_nem_vinculo_interno(self, client):
-        comprador = CompradorFactory(email='primeiro.acesso@exemplo.com')
+        from core.validators import gerar_cpf_valido
+        comprador = CompradorFactory(cpf=gerar_cpf_valido(), email='primeiro.acesso@exemplo.com')
         ContratoFactory(comprador=comprador, numero_contrato='CTR-P1')
         ContratoFactory(comprador=comprador, numero_contrato='CTR-P2')
         ContratoFactory(numero_contrato='CTR-OUTRO')
         documento = re.sub(r'\D', '', comprador.cpf)
 
-        # 1) Primeiro acesso
+        # 1) Primeiro acesso: não entra logado; confirma pelo link do e-mail do cadastro
         resp = client.post('/portal/cadastro/', {
             'documento': documento, 'email': comprador.email,
             'senha': 'SenhaForte@123', 'confirmar_senha': 'SenhaForte@123',
         })
-        assert resp.status_code == 302
+        assert resp.status_code == 302 and resp.url == '/portal/login/'
+        assert '_auth_user_id' not in client.session
+        assert len(mail.outbox) == 1 and mail.outbox[0].to == [comprador.email]
+        confirmar = re.search(r'/portal/verificar-email/[^/\s]+/', mail.outbox[0].body).group(0)
+        resp = client.post(confirmar, {'senha': 'SenhaForte@123'})
+        assert resp.status_code == 302 and resp.url == '/portal/'
         antes = self._contratos_listados(client)
         assert antes == ['CTR-P1', 'CTR-P2']
-        client.get('/portal/logout/')
+        client.post('/portal/logout/')
 
         # 2) Recuperação de senha pelo link enviado por e-mail
         mail.outbox.clear()
         resp = client.post('/portal/esqueci-senha/', {'documento': documento})
         assert resp.status_code == 302
         assert len(mail.outbox) == 1
-        link = re.search(r'/portal/redefinir-senha/[^/\s]+/', mail.outbox[0].body).group(0)
+        link = re.search(r'/portal/redefinir-senha/[^/\s]+/[^/\s]+/', mail.outbox[0].body).group(0)
         resp = client.post(link, {'nova_senha': 'NovaSenha@789', 'confirmar_senha': 'NovaSenha@789'})
         assert resp.status_code == 302
 

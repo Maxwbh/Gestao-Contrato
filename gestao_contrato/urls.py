@@ -8,11 +8,19 @@ from django.contrib import admin
 from django.urls import path, include
 from django.conf import settings
 from django.conf.urls.static import static
+from django.contrib.auth import views as auth_views
+
+from accounts.forms import PasswordResetEquipeForm
 from drf_spectacular.views import SpectacularAPIView, SpectacularSwaggerView, SpectacularRedocView
 
 urlpatterns = [
     path('admin/', admin.site.urls),
     path('accounts/', include('accounts.urls')),
+    # "Esqueci a senha" da equipe: não atende contas do Portal do Comprador
+    # (essas usam /portal/esqueci-senha/, com o e-mail do cadastro).
+    path('accounts/password_reset/',
+         auth_views.PasswordResetView.as_view(form_class=PasswordResetEquipeForm),
+         name='password_reset'),
     # HU-28: fluxo de definição/reset de senha (convite por e-mail e "esqueci a senha").
     # Depois de accounts.urls para não sobrescrever accounts:login/logout.
     path('accounts/', include('django.contrib.auth.urls')),

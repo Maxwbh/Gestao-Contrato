@@ -447,10 +447,21 @@ VAPID_PRIVATE_KEY = config('VAPID_PRIVATE_KEY', default='')
 VAPID_CLAIMS_EMAIL = config('VAPID_CLAIMS_EMAIL', default='admin@example.com')
 
 # Portal do Comprador
-PORTAL_EMAIL_VERIFICACAO = False
+# A confirmação do e-mail do cadastro no auto-cadastro é OBRIGATÓRIA: sem ela
+# bastava saber CPF e e-mail para abrir a conta. A chave continua legível
+# (Parâmetros do Sistema, .env), mas nenhum valor desliga mais a verificação.
+PORTAL_EMAIL_VERIFICACAO = True
 
 # Aplicação
-SITE_URL = 'http://localhost:8000'
+# URL pública (sem barra final) usada nos links enviados por e-mail. Os links
+# nunca usam o Host do pedido, exceto em DEBUG com SITE_URL vazio.
+SITE_URL = config('SITE_URL', default='http://localhost:8000')
+
+# Quantos proxies reversos confiáveis ficam na frente da aplicação. O IP do
+# cliente é o N-ésimo valor do X-Forwarded-For contado da DIREITA (o proxy da
+# plataforma acrescenta o IP real no fim; os valores da esquerda podem ser
+# forjados). 0 = ignora o X-Forwarded-For e usa REMOTE_ADDR.
+NUM_PROXIES = config('NUM_PROXIES', default=1, cast=int)
 
 # APIs BCB — Índices Econômicos
 BCBAPI_URL = 'https://api.bcb.gov.br/dados/serie/bcdata.sgs.{}/dados'
@@ -547,16 +558,11 @@ LOGGING = {
 }
 
 # Sentry Configuration (opcional)
+# Sem dados pessoais (send_default_pii=False) e com filtro dos nomes em
+# português (senha, cpf, token...) — ver gestao_contrato/observabilidade.py.
 if config('SENTRY_DSN', default=None):
-    import sentry_sdk
-    from sentry_sdk.integrations.django import DjangoIntegration
-
-    sentry_sdk.init(
-        dsn=config('SENTRY_DSN'),
-        integrations=[DjangoIntegration()],
-        traces_sample_rate=1.0,
-        send_default_pii=True
-    )
+    from gestao_contrato.observabilidade import iniciar_sentry
+    iniciar_sentry(config('SENTRY_DSN'))
 
 # Security Settings for Production
 if not DEBUG:

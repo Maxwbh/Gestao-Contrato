@@ -89,8 +89,8 @@ PARAMETROS = [
      'Delay inicial de retry em segundos (dobra a cada tentativa)'),
 
     # ── Portal do Comprador ──────────────────────────────────────────────────
-    ('PORTAL_EMAIL_VERIFICACAO', 'portal', 'bool', 'False',
-     'Exige confirmação de e-mail após cadastro no portal'),
+    ('PORTAL_EMAIL_VERIFICACAO', 'portal', 'bool', 'True',
+     'Sem efeito: a confirmação do e-mail no cadastro do portal é sempre obrigatória'),
     ('PORTAL_NOME', 'portal', 'str', 'Portal do Comprador',
      'Nome exibido no portal do comprador'),
     ('PORTAL_URL_BASE', 'portal', 'str', '',

@@ -21,6 +21,8 @@ from django.contrib.auth.decorators import login_required
 import time
 import logging
 
+from core.utils.rede import ip_do_cliente
+
 logger = logging.getLogger(__name__)
 
 
@@ -45,12 +47,8 @@ def rate_limit(requests_per_minute, key_fn=None):
             if key_fn:
                 key_base = key_fn(request)
             else:
-                # IP real considerando proxy reverso
-                ip = (
-                    request.META.get('HTTP_X_FORWARDED_FOR', '').split(',')[0].strip()
-                    or request.META.get('REMOTE_ADDR', 'unknown')
-                )
-                key_base = ip
+                # IP real considerando proxy reverso (lido da direita, NUM_PROXIES)
+                key_base = ip_do_cliente(request) or 'unknown'
 
             # Janela de 60 segundos — chave inclui minuto atual para auto-reset
             window = int(time.time() // 60)
@@ -83,11 +81,7 @@ def rate_limit_by_user(requests_per_minute):
     def key_fn(request):
         if request.user.is_authenticated:
             return f'user:{request.user.pk}'
-        ip = (
-            request.META.get('HTTP_X_FORWARDED_FOR', '').split(',')[0].strip()
-            or request.META.get('REMOTE_ADDR', 'unknown')
-        )
-        return f'anon:{ip}'
+        return f'anon:{ip_do_cliente(request) or "unknown"}'
     return rate_limit(requests_per_minute, key_fn=key_fn)
 
 
