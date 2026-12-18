@@ -49,15 +49,19 @@ def _comprador_do_token(acesso, token):
     return dados.get('c')
 
 
-def _imobiliarias_do_cadastro(comprador):
-    """Imobiliárias de um cadastro (contratos e vínculo cadastral D17)."""
+def _imobiliarias_do_cadastro(comprador, somente=None):
+    """
+    Imobiliárias de um cadastro (contratos e vínculo cadastral D17). Com
+    ``somente``, só as desses IDs (escopo liberado pela aprovação, 13c).
+    """
     from core.models import Imobiliaria
-    return list(
-        Imobiliaria.objects.filter(
-            Q(contratos__comprador=comprador)
-            | Q(vinculos_comprador__comprador=comprador)
-        ).distinct().order_by('nome').values_list('nome', flat=True)
+    qs = Imobiliaria.objects.filter(
+        Q(contratos__comprador=comprador)
+        | Q(vinculos_comprador__comprador=comprador)
     )
+    if somente is not None:
+        qs = qs.filter(pk__in=somente)
+    return list(qs.distinct().order_by('nome').values_list('nome', flat=True))
 
 
 # =============================================================================
@@ -71,14 +75,23 @@ def meus_cadastros(request):
         messages.error(request, 'Acesso não autorizado.')
         return redirect('portal_comprador:login')
 
+    # Pedido "aguardando código" parado expira na leitura (sem rotina agendada).
+    svc.expirar_pedidos_vencidos(acesso=acesso)
     vinculos = list(
         VinculoCadastroPortal.objects.filter(acesso=acesso)
-        .select_related('comprador').order_by('-solicitado_em')
+        .select_related('comprador', 'acesso__comprador')
+        .prefetch_related('imobiliarias_aprovadas')
+        .order_by('-solicitado_em')
     )
     for v in vinculos:
-        # O nome da outra imobiliária só aparece depois de verificado.
+        # Verificado, mas o documento do cadastro mudou: não vale mais (RN-10).
+        v.vigente = svc.vinculo_vigente(v)
+        v.suspenso = v.status == v.STATUS_VERIFICADO and not v.vigente
+        # O nome da outra imobiliária só aparece depois de verificado, e só o
+        # das imobiliárias cujos contratos o vínculo libera.
         v.imobiliarias = (
-            _imobiliarias_do_cadastro(v.comprador) if v.status == v.STATUS_VERIFICADO else []
+            _imobiliarias_do_cadastro(v.comprador, svc.imobiliarias_liberadas(v))
+            if v.vigente else []
         )
     candidatos = []
     for c in svc.candidatos(acesso):
@@ -113,13 +126,13 @@ def solicitar_vinculo(request):
     canal = request.POST.get('canal', '')
     try:
         if canal == 'IMOBILIARIA':
-            svc.pedir_validacao_imobiliaria(acesso, comprador_id, request.user)
+            svc.pedir_validacao_imobiliaria(acesso, comprador_id, request.user, request=request)
             messages.success(
                 request,
                 'Pedido enviado. A imobiliária desse cadastro vai conferir seus dados; '
                 'os contratos aparecem aqui depois da confirmação.')
         else:
-            v = svc.solicitar_codigo(acesso, comprador_id, canal, request.user)
+            v = svc.solicitar_codigo(acesso, comprador_id, canal, request.user, request=request)
             messages.success(request, f'Enviamos um código para {v.destino_mascarado}.')
     except svc.ErroVinculo as e:
         messages.error(request, str(e))
@@ -135,7 +148,7 @@ def confirmar_vinculo(request, vinculo_id):
         return redirect('portal_comprador:login')
     vinculo = get_object_or_404(VinculoCadastroPortal, pk=vinculo_id, acesso=acesso)
     try:
-        svc.confirmar_codigo(vinculo, request.POST.get('codigo', ''))
+        svc.confirmar_codigo(vinculo, request.POST.get('codigo', ''), request=request)
         messages.success(request, 'Cadastro vinculado. Os contratos já aparecem em Meus contratos.')
     except svc.ErroVinculo as e:
         messages.error(request, str(e))
@@ -150,7 +163,10 @@ def revogar_vinculo(request, vinculo_id):
         return redirect('portal_comprador:login')
     vinculo = get_object_or_404(VinculoCadastroPortal, pk=vinculo_id, acesso=acesso)
     try:
-        svc.revogar(vinculo, request.user, 'Revogado pelo comprador no portal')
+        # A tela envia a situação que mostrava: se a imobiliária decidiu nesse
+        # meio-tempo, o pedido não é encerrado por engano (13a).
+        svc.revogar(vinculo, request.user, 'Revogado pelo comprador no portal',
+                    status_esperado=request.POST.get('situacao', ''), request=request)
         messages.success(request, 'Vínculo encerrado. Os contratos desse cadastro saíram do portal.')
     except svc.ErroVinculo as e:
         messages.error(request, str(e))
@@ -185,15 +201,30 @@ def gestao_vinculos(request):
     qs = svc.vinculos_da_imobiliaria(request.user)
     if filtro != 'todos':
         qs = qs.filter(status__in=_FILTROS_GESTAO[filtro])
-    vinculos = list(qs.select_related('decidido_por', 'revogado_por').order_by('-solicitado_em')[:200])
+    vinculos = list(
+        qs.select_related('decidido_por', 'revogado_por', 'acesso__comprador')
+        .prefetch_related('imobiliarias_aprovadas')
+        .order_by('-solicitado_em')[:200]
+    )
     locais = set(
         svc.vinculos_do_admin_local(request.user)
         .filter(pk__in=[v.pk for v in vinculos]).values_list('pk', flat=True)
     )
+    global_ = svc.eh_administrador_global(request.user)
+    minhas = set(svc.imobiliarias_administradas(request.user))
     for v in vinculos:
         v.documento_mascarado = _mascarar_documento(v.comprador.documento)
         # Fora do escopo local, só o administrador global chega aqui: intervenção.
         v.intervencao_global = v.pk not in locais
+        v.suspenso = v.status == v.STATUS_VERIFICADO and not svc.vinculo_vigente(v)
+        # Aprovação local: mostra para quais imobiliárias (do escopo de quem vê)
+        # os contratos foram liberados.
+        liberadas = svc.imobiliarias_liberadas(v) if v.status == v.STATUS_VERIFICADO else None
+        v.liberadas_nomes = None
+        if liberadas is not None:
+            visiveis = liberadas if global_ else liberadas & minhas
+            v.liberadas_nomes = sorted(i.nome for i in v.imobiliarias_aprovadas.all()
+                                       if i.pk in visiveis)
     return render(request, 'portal_comprador/gestao_vinculos.html', {
         'vinculos': vinculos,
         'filtro': filtro,

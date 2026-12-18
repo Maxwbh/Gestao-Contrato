@@ -15,6 +15,14 @@ class AcessoCompradorAdmin(admin.ModelAdmin):
     readonly_fields = ['data_criacao', 'ultimo_acesso']
     raw_id_fields = ['comprador', 'usuario']
 
+    def get_readonly_fields(self, request, obj=None):
+        # D34: depois de criada, a conta não troca de cadastro nem de usuário
+        # (o escopo do portal e os vínculos dependem do cadastro da conta).
+        campos = list(super().get_readonly_fields(request, obj))
+        if obj is not None:
+            campos += ['comprador', 'usuario']
+        return campos
+
 
 @admin.register(LogAcessoComprador)
 class LogAcessoCompradorAdmin(admin.ModelAdmin):
@@ -116,11 +124,16 @@ class VinculoCadastroPortalAdmin(admin.ModelAdmin):
         'acesso', 'comprador', 'status', 'metodo', 'canal_codigo', 'destino_mascarado',
         'codigo_expira_em', 'tentativas', 'envios_codigo', 'ultimo_envio_em', 'solicitado_em',
         'solicitado_por', 'verificado_em', 'decidido_por', 'decidido_em', 'revogado_em',
-        'revogado_por', 'motivo',
+        'revogado_por', 'motivo', 'motivo_decisao', 'decisao_intervencao_global',
+        'revogacao_intervencao_global', 'imobiliarias_aprovadas', 'documento_verificado',
     ]
 
     def has_add_permission(self, request):
         return False
 
     def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        # O histórico do vínculo (pedido, decisão, revogação) não é apagado.
         return False

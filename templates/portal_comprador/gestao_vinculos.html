@@ -46,7 +46,11 @@
                 <tr>
                     <td>{{ v.comprador.nome }}</td>
                     <td><code>{{ v.documento_mascarado }}</code></td>
-                    <td>{{ v.get_status_display }}</td>
+                    <td>
+                        {{ v.get_status_display }}
+                        {% if v.suspenso %}<div class="small text-warning-emphasis">Suspenso: o documento do cadastro mudou depois da verificação.</div>{% endif %}
+                        {% if v.liberadas_nomes is not None %}<div class="small text-muted">Contratos liberados: {{ v.liberadas_nomes|join:", "|default:"de outra imobiliária" }}</div>{% endif %}
+                    </td>
                     <td>{{ v.solicitado_em|date:"d/m/Y H:i" }}</td>
                     <td class="small">
                         {% if v.decidido_em %}

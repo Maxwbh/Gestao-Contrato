@@ -2290,6 +2290,12 @@ class LogAuditoria(models.Model):
         ('VINCULO_PORTAL_APROVADO', 'Vínculo de cadastro no portal aprovado'),
         ('VINCULO_PORTAL_RECUSADO', 'Vínculo de cadastro no portal recusado'),
         ('VINCULO_PORTAL_REVOGADO', 'Vínculo de cadastro no portal revogado'),
+        ('VINCULO_PORTAL_SOLICITADO', 'Vínculo de cadastro no portal solicitado'),
+        ('VINCULO_PORTAL_CODIGO_ENVIADO', 'Código de vínculo enviado'),
+        ('VINCULO_PORTAL_CODIGO_NAO_ENVIADO', 'Código de vínculo não enviado'),
+        ('VINCULO_PORTAL_CONFIRMADO', 'Vínculo de cadastro confirmado por código'),
+        ('VINCULO_PORTAL_CANCELADO', 'Vínculo de cadastro encerrado pelo comprador'),
+        ('VINCULO_PORTAL_EXPIRADO', 'Pedido de vínculo expirado'),
         ('USUARIO_CRIADO',      'Usuário criado'),
         ('USUARIO_DESATIVADO',  'Usuário desativado'),
         ('USUARIO_REATIVADO',   'Usuário reativado'),
@@ -2368,12 +2374,16 @@ def sanitizar_dados_auditoria(valor):
 
 
 def registrar_auditoria(request_or_user, acao, entidade='', entidade_pk=None, descricao='',
-                        dados=None):
+                        dados=None, estrito=False):
     """Registra evento de auditoria. Falha silenciosa para não interromper a operação.
 
     `dados` (D11) é o registro estruturado da alteração — normalmente
     `{'usuario_id', 'imobiliaria_id', 'antes', 'depois'}`. `acao` e
     `responsavel_id` são preenchidos aqui; chaves sensíveis são descartadas.
+
+    `estrito=True` propaga a falha: usado quando o registro é gravado na mesma
+    transação da mudança de estado, que então é desfeita junto (sem mudança
+    sem registro).
     """
     try:
         usuario = None
@@ -2395,7 +2405,8 @@ def registrar_auditoria(request_or_user, acao, entidade='', entidade_pk=None, de
             dados=dados,
         )
     except Exception:
-        pass
+        if estrito:
+            raise
 
 
 # ─── Monitor de Uso de IA ──────────────────────────────────────────────────────
