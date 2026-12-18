@@ -44,13 +44,14 @@
         <div class="bol-desc">{{ p.contrato.imovel.identificacao|default:p.contrato.imovel.loteamento|truncatechars:40 }} · Parcela {{ p.numero_parcela }} de {{ p.contrato.numero_parcelas }}</div>
         <div style="display:flex;justify-content:space-between;align-items:flex-end;gap:12px;margin-top:10px;flex-wrap:wrap;">
             <div>
-                <div class="bol-desc">{% if p.situacao.codigo == 'VENCIDO' %}Venceu em{% else %}Vence em{% endif %}</div>
-                <strong style="{% if p.situacao.codigo == 'VENCIDO' %}color:#B42318;{% endif %}">{{ p.data_vencimento|date:"d/m/Y" }}</strong>
+                <div class="bol-desc">{% if p.data_vencimento < hoje %}Venceu em{% else %}Vence em{% endif %}</div>
+                <strong style="{% if p.data_vencimento < hoje %}color:#B42318;{% endif %}">{{ p.data_vencimento|date:"d/m/Y" }}</strong>
                 <span class="situacao-tag {{ p.situacao.cor }}" style="margin-left:4px;">{{ p.situacao.rotulo }}</span>
             </div>
             <div style="text-align:right;">
-                <div class="bol-desc">{% if p.valor_atualizado %}Valor para pagar hoje{% else %}Valor{% endif %}</div>
+                <div class="bol-desc">{% if p.valor_atualizado %}Valor atualizado (para pagar hoje){% else %}Valor{% endif %}</div>
                 <div class="valor-grande">{% if p.valor_atualizado %}{{ p.valor_atualizado.total|moeda }}{% else %}{{ p.valor_atual|moeda }}{% endif %}</div>
+                {% if p.valor_atualizado %}<div class="bol-desc">Valor original: {{ p.valor_atual|moeda }}</div>{% endif %}
             </div>
         </div>
         {% if p.valor_atualizado %}{% include 'portal_comprador/_composicao_valor.html' with va=p.valor_atualizado %}{% endif %}
@@ -65,7 +66,7 @@
 {% endwith %}
 {% endif %}
 
-<!-- KPIs -->
+<!-- KPIs: mesmo escopo (contratos não cancelados) e mesmas regras dos filtros de Meus boletos -->
 <div class="stat-row">
     <div class="stat-chip blue">
         <div class="val">{{ stats_contratos.total|default:0 }}</div>
@@ -76,8 +77,8 @@
         <div class="lbl">Pagas</div>
     </div>
     <div class="stat-chip amber">
-        <div class="val">{{ stats_parcelas.pendentes|default:0 }}</div>
-        <div class="lbl">Pendentes</div>
+        <div class="val">{{ stats_parcelas.a_vencer|default:0 }}</div>
+        <div class="lbl">A vencer</div>
     </div>
     <div class="stat-chip red">
         <div class="val">{{ stats_parcelas.vencidas|default:0 }}</div>
@@ -102,7 +103,7 @@
             <div class="data" style="color:#B42318;">Venceu {{ parcela.data_vencimento|date:"d/m/Y" }}</div>
         </div>
         <div class="parcela-valor vencida">
-            {% if parcela.valor_atualizado %}{{ parcela.valor_atualizado.total|moeda }}<div style="font-size:.7rem;font-weight:400;">hoje, com multa e juros</div>{% else %}{{ parcela.valor_atual|moeda }}{% endif %}
+            {% if parcela.valor_atualizado %}{{ parcela.valor_atualizado.total|moeda }}<div style="font-size:.7rem;font-weight:400;">valor atualizado (hoje, com multa e juros)</div><div style="font-size:.7rem;font-weight:400;color:#5F6C88;">valor original {{ parcela.valor_atual|moeda }}</div>{% else %}{{ parcela.valor_atual|moeda }}{% endif %}
         </div>
     </div>
     {% endfor %}

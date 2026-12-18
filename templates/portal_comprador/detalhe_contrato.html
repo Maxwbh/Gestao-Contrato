@@ -69,13 +69,22 @@
                 <td style="padding:10px 16px;color:#5F6C88;">Entrada</td>
                 <td style="padding:10px 16px;text-align:right;font-weight:600;">{{ contrato.valor_entrada|moeda }}</td>
             </tr>
-            {% if r.valor_pago %}
+            {% if r.total_pago %}
             <tr style="border-bottom:1px solid #F4F7FC;">
-                <td style="padding:10px 16px;color:#5F6C88;">Já Pago</td>
-                <td style="padding:10px 16px;text-align:right;font-weight:600;color:#047857;">{{ r.valor_pago|moeda }}</td>
+                <td style="padding:10px 16px;color:#5F6C88;">Já Pago <small>(com a entrada)</small></td>
+                <td style="padding:10px 16px;text-align:right;font-weight:600;color:#047857;">{{ r.total_pago|moeda }}</td>
             </tr>
             {% endif %}
-            {% if r.saldo_devedor %}
+            {% if contrato_encerrado %}
+            {# Contrato cancelado não é cobrado: saldo zero, coerente com "Pendentes 0". #}
+            <tr style="border-bottom:1px solid #F4F7FC;">
+                <td style="padding:10px 16px;color:#5F6C88;">Saldo Devedor</td>
+                <td style="padding:10px 16px;text-align:right;font-weight:700;">{{ r.saldo_devedor|default:0|moeda }}</td>
+            </tr>
+            <tr>
+                <td colspan="2" style="padding:10px 16px;color:#5F6C88;font-size:.8rem;">Contrato encerrado: não há valores a pagar por este portal. Em caso de dúvida, fale com a imobiliária.</td>
+            </tr>
+            {% elif r.saldo_devedor %}
             <tr>
                 <td style="padding:10px 16px;color:#5F6C88;">Saldo Devedor</td>
                 <td style="padding:10px 16px;text-align:right;font-weight:700;color:var(--portal-primary);">{{ r.saldo_devedor|moeda }}</td>
@@ -102,6 +111,8 @@
     <div class="parcela-item">
         {% if parcela.pago %}
         <div class="parcela-icon pago"><i class="fas fa-check"></i></div>
+        {% elif contrato_encerrado %}
+        <div class="parcela-icon pendente"><i class="fas fa-ban"></i></div>
         {% elif parcela.data_vencimento < hoje %}
         <div class="parcela-icon vencida"><i class="fas fa-exclamation"></i></div>
         {% else %}
@@ -112,6 +123,8 @@
             <div class="data">
                 {% if parcela.pago %}
                 <span style="color:#047857;">Pago em {{ parcela.data_pagamento|date:"d/m/Y"|default:"—" }}</span>
+                {% elif contrato_encerrado %}
+                Contrato encerrado · vencimento {{ parcela.data_vencimento|date:"d/m/Y" }}
                 {% elif parcela.data_vencimento < hoje %}
                 <span style="color:#B42318;">Venceu {{ parcela.data_vencimento|date:"d/m/Y" }}</span>
                 {% else %}
@@ -119,8 +132,14 @@
                 {% endif %}
             </div>
         </div>
-        <div class="parcela-valor {% if not parcela.pago and parcela.data_vencimento < hoje %}vencida{% endif %}">
+        <div class="parcela-valor {% if parcela.valor_atualizado %}vencida{% endif %}">
+            {% if parcela.valor_atualizado %}
+            {{ parcela.valor_atualizado.total|moeda }}
+            <div style="font-size:.7rem;font-weight:400;">valor atualizado (hoje, com multa e juros)</div>
+            <div style="font-size:.7rem;font-weight:400;color:#5F6C88;">valor original {{ parcela.valor_atual|moeda }}</div>
+            {% else %}
             {{ parcela.valor_atual|moeda }}
+            {% endif %}
         </div>
     </div>
     {% endfor %}

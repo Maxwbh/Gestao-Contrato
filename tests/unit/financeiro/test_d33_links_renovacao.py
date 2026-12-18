@@ -136,7 +136,7 @@ class TestSegundaViaSimples:
         token, expira = p.token_publico, p.token_expira_em
         with patch('financeiro.services.boleto_service.BoletoService.gerar_segunda_via',
                    return_value=self._resultado()):
-            r = portal.get(reverse('portal_comprador:download_segunda_via', args=[p.pk]))
+            r = portal.post(reverse('portal_comprador:download_segunda_via', args=[p.pk]))
         assert r.status_code == 200
         p.refresh_from_db()
         assert (p.token_publico, p.token_expira_em) == (token, expira)

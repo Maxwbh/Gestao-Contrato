@@ -31,7 +31,7 @@ from core.utils.rede import ip_do_cliente
 from . import seguranca
 from financeiro.models import Parcela, StatusBoleto
 from financeiro.services.valor_atualizado import (
-    compoe_saldo_em_aberto, q_saldo_em_aberto, q_vencidas_em_aberto,
+    centavos, compoe_saldo_em_aberto, q_saldo_em_aberto, q_vencidas_em_aberto,
     valor_atualizado, valor_atualizado_parcela,
 )
 
@@ -125,12 +125,138 @@ def _preparar_pagamento(parcelas, hoje):
     from financeiro.services.boleto_publico import situacao_publica
     for p in parcelas:
         p.situacao = situacao_publica(p, hoje)
-        p.valor_atualizado = (
-            valor_atualizado_parcela(p, hoje)
-            if compoe_saldo_em_aberto(p) and p.data_vencimento < hoje else None
-        )
+        if p.situacao['pode_pagar'] and p.status_boleto == StatusBoleto.PROTESTADO:
+            # Boleto protestado: o título saiu da cobrança simples; o portal não
+            # oferece código de pagamento nem 2ª via (mesma regra das APIs).
+            p.situacao = dict(_SITUACAO_PROTESTADO)
+        p.valor_atualizado = _valor_atualizado_portal(p, hoje)
         p.tem_pdf = bool(getattr(p, 'tem_pdf_db', False)) or bool(p.boleto_pdf)
     return parcelas
+
+
+# Filtros de situação de "Meus boletos"; sem escolha, abre em "em_aberto".
+STATUS_MEUS_BOLETOS = ('em_aberto', 'todos', 'a_pagar', 'vencidos', 'pagos')
+
+# "Já paguei: enviar comprovante" vale para parcela vencida ou que vence em até
+# 30 dias (regra simples: um comprovante de parcela de anos à frente é engano).
+DIAS_ANTECEDENCIA_COMPROVANTE = 30
+
+# Limite de envios de comprovante por conta: 10 por hora (janela que começa no
+# primeiro envio; não depende da hora do relógio). Usa o limitador do portal
+# (seguranca.limite_excedido); cada envio (POST) conta.
+LIMITE_COMPROVANTES_POR_HORA = 10
+JANELA_LIMITE_COMPROVANTES = 3600
+
+
+def _pode_enviar_comprovante(parcela, hoje):
+    """Parcela em aberto, de contrato não cancelado, vencida ou a vencer em até 30 dias."""
+    return (
+        not parcela.pago
+        and parcela.contrato.status != StatusContrato.CANCELADO
+        and parcela.data_vencimento <= hoje + timedelta(days=DIAS_ANTECEDENCIA_COMPROVANTE)
+    )
+
+
+_SITUACAO_PROTESTADO = {
+    'codigo': 'PROTESTADO', 'rotulo': 'Protestado', 'cor': 'secondary', 'icone': 'fa-ban',
+    'titulo': 'Este boleto foi protestado e não deve ser pago por aqui',
+    'mensagem': 'Fale com a imobiliária para saber como regularizar esta parcela.',
+    'pode_pagar': False,
+}
+
+MSG_SEM_PAGAMENTO_BOLETO = (
+    'Este boleto foi cancelado, baixado ou protestado e não pode ser pago. '
+    'Fale com a imobiliária para receber um boleto novo.'
+)
+
+
+def _valor_atualizado_portal(parcela, hoje):
+    """
+    D32: valor de hoje (principal + multa + juros) da parcela vencida do saldo
+    em aberto, pelo cálculo compartilhado; None quando a parcela não está
+    vencida ou não compõe o saldo (paga ou de contrato cancelado).
+    """
+    if compoe_saldo_em_aberto(parcela) and parcela.data_vencimento < hoje:
+        return valor_atualizado_parcela(parcela, hoje)
+    return None
+
+
+def _valores_parcela_json(parcela, hoje):
+    """
+    Valores da parcela para as APIs do portal: `valor_original` (valor da
+    parcela) e `valor_atualizado` (valor de hoje com multa e juros, só para a
+    vencida em aberto; senão igual ao original quando em aberto, None quando
+    não há o que pagar). Campos novos: os antigos mantêm o significado.
+    """
+    va = _valor_atualizado_portal(parcela, hoje)
+    original = float(parcela.valor_atual)
+    if va is not None:
+        atualizado = float(va.total)
+    elif compoe_saldo_em_aberto(parcela):
+        atualizado = original
+    else:
+        atualizado = None
+    return {
+        'valor_original': original,
+        'valor_atualizado': atualizado,
+        'valor_multa': float(va.multa) if va else None,
+        'valor_juros': float(va.juros) if va else None,
+    }
+
+
+def motivo_sem_pagamento(parcela):
+    """
+    Motivo, em linguagem do comprador, pelo qual o portal não entrega meio de
+    pagamento (linha digitável, código de barras, Pix, PDF ou 2ª via) desta
+    parcela; None quando pode entregar.
+
+    Mesma regra do PDF original bloqueado (HU-13/HU-21): parcela paga, contrato
+    cancelado e boleto cancelado/baixado; e também boleto protestado.
+    """
+    from financeiro.services.boleto_publico import (
+        boleto_esta_cancelado, contrato_encerrado, parcela_esta_paga)
+    if parcela_esta_paga(parcela):
+        return 'Esta parcela já está paga. Não é necessário pagar novamente.'
+    if contrato_encerrado(parcela):
+        return ('O contrato desta parcela foi encerrado. Fale com a imobiliária antes '
+                'de fazer qualquer pagamento.')
+    if boleto_esta_cancelado(parcela) or parcela.status_boleto == StatusBoleto.PROTESTADO:
+        return MSG_SEM_PAGAMENTO_BOLETO
+    return None
+
+
+class ParametroInvalido(ValueError):
+    """Parâmetro de consulta inválido numa API do portal (responde 400)."""
+
+
+def _param_int(request, nome, padrao=None, minimo=None):
+    """Inteiro da query string; valor inválido → ParametroInvalido."""
+    bruto = request.GET.get(nome, '')
+    if bruto in ('', None):
+        return padrao
+    try:
+        valor = int(bruto)
+    except (TypeError, ValueError):
+        raise ParametroInvalido(f'O parâmetro "{nome}" deve ser um número inteiro.')
+    if minimo is not None and valor < minimo:
+        raise ParametroInvalido(f'O parâmetro "{nome}" deve ser maior ou igual a {minimo}.')
+    return valor
+
+
+def _param_data(request, nome):
+    """Data AAAA-MM-DD da query string; valor inválido → ParametroInvalido."""
+    from datetime import datetime as dt
+    bruto = request.GET.get(nome, '')
+    if not bruto:
+        return None
+    try:
+        return dt.strptime(bruto, '%Y-%m-%d').date()
+    except (TypeError, ValueError):
+        raise ParametroInvalido(f'O parâmetro "{nome}" deve ser uma data no formato AAAA-MM-DD.')
+
+
+def _erro_parametro(exc):
+    return JsonResponse({'sucesso': False, 'erro': str(exc)}, status=400)
 
 
 def _pdf_do_boleto(parcela):
@@ -348,11 +474,13 @@ def dashboard(request):
 
     hoje = timezone.localdate()  # D32: mesma data de referência das outras telas
 
-    # Contratos do comprador
+    # Contadores do painel com um único escopo: os contratos da conta que não
+    # foram cancelados (ativos, suspensos e quitados). Contratos, pagas, a
+    # vencer e vencidas contam o mesmo conjunto de contratos. "A vencer" e
+    # "Vencidas" usam a mesma regra dos filtros de Meus boletos (D32).
     contratos = Contrato.objects.filter(
         comprador_id__in=_cadastros_da_conta(request),
-        status=StatusContrato.ATIVO
-    ).select_related('imovel', 'imobiliaria')
+    ).exclude(status=StatusContrato.CANCELADO).select_related('imovel', 'imobiliaria')
 
     # Estatísticas gerais
     stats_contratos = contratos.aggregate(
@@ -364,13 +492,15 @@ def dashboard(request):
     parcelas = _parcelas_do_comprador(_cadastros_da_conta(request))
 
     # HU-21: pendentes e vencidas contam só contratos que continuam cobrados.
+    _no_escopo = ~Q(contrato__status=StatusContrato.CANCELADO)
     stats_parcelas = parcelas.aggregate(
-        total=Count('id'),
-        pagas=Count('id', filter=Q(pago=True)),
+        total=Count('id', filter=_no_escopo),
+        pagas=Count('id', filter=Q(pago=True) & _no_escopo),
         pendentes=Count('id', filter=_EM_ABERTO),
+        a_vencer=Count('id', filter=_EM_ABERTO & Q(data_vencimento__gte=hoje)),
         vencidas=Count('id', filter=_EM_ABERTO & Q(data_vencimento__lt=hoje)),
-        valor_total=Sum('valor_atual'),
-        valor_pago=Sum('valor_pago', filter=Q(pago=True)),
+        valor_total=Sum('valor_atual', filter=_no_escopo),
+        valor_pago=Sum('valor_pago', filter=Q(pago=True) & _no_escopo),
         valor_pendente=Sum('valor_atual', filter=_EM_ABERTO),
         valor_vencido=Sum('valor_atual', filter=_EM_ABERTO & Q(data_vencimento__lt=hoje)),
     )
@@ -385,10 +515,10 @@ def dashboard(request):
         hoje)
 
     # Próximas parcelas a vencer (próximos 30 dias)
-    proximas_parcelas = list(abertas.filter(
+    proximas_parcelas = _preparar_pagamento(list(abertas.filter(
         data_vencimento__gte=hoje,
         data_vencimento__lte=hoje + timedelta(days=30)
-    ).order_by('data_vencimento', 'contrato__numero_contrato')[:5])
+    ).order_by('data_vencimento', 'contrato__numero_contrato')[:5]), hoje)
 
     # Parcelas em atraso
     parcelas_atrasadas = _preparar_pagamento(list(abertas.filter(
@@ -499,10 +629,10 @@ def detalhe_contrato(request, contrato_id):
     hoje = timezone.localdate()  # D32: mesma data de referência das outras telas
 
     # Parcelas do contrato
-    parcelas = contrato.parcelas.all().order_by('numero_parcela')
+    parcelas_qs = contrato.parcelas.all().order_by('numero_parcela')
 
     # D32: pendentes e vencidas pela seleção compartilhada do saldo em aberto.
-    stats_parcelas = parcelas.aggregate(
+    stats_parcelas = parcelas_qs.aggregate(
         total=Count('id'),
         pagas=Count('id', filter=Q(pago=True)),
         pendentes=Count('id', filter=_EM_ABERTO),
@@ -521,6 +651,18 @@ def detalhe_contrato(request, contrato_id):
     if hasattr(contrato, 'get_resumo_financeiro'):
         resumo_financeiro = contrato.get_resumo_financeiro()
 
+    # Contrato cancelado não é cobrado (D32: sai inteiro do saldo em aberto):
+    # o saldo devedor mostrado é zero, coerente com "Pendentes 0".
+    contrato_encerrado = contrato.status == StatusContrato.CANCELADO
+    if contrato_encerrado and resumo_financeiro:
+        resumo_financeiro = dict(resumo_financeiro, saldo_devedor=Decimal('0.00'))
+
+    # D32: a parcela vencida mostra o valor atualizado (com o original ao lado),
+    # o mesmo número do painel e de Meus boletos.
+    parcelas = list(parcelas_qs.select_related('contrato'))
+    for p in parcelas:
+        p.valor_atualizado = _valor_atualizado_portal(p, hoje)
+
     context = {
         'comprador': comprador,
         'contrato': contrato,
@@ -528,6 +670,7 @@ def detalhe_contrato(request, contrato_id):
         'stats_parcelas': stats_parcelas,
         'intermediarias': intermediarias,
         'resumo_financeiro': resumo_financeiro,
+        'contrato_encerrado': contrato_encerrado,
         'progresso': contrato.calcular_progresso() if hasattr(contrato, 'calcular_progresso') else 0,
         'hoje': hoje,
     }
@@ -554,10 +697,12 @@ def meus_boletos(request):
 
     hoje = timezone.localdate()  # D32: mesma data de referência das outras telas
 
-    # Filtros
-    status_filtro = request.GET.get('status', 'todos')
-    if status_filtro not in ('todos', 'a_pagar', 'vencidos', 'pagos'):
-        status_filtro = 'todos'
+    # Filtros. Sem filtro escolhido, a tela abre no que falta pagar ("Em
+    # aberto"): vencidas primeiro (da mais antiga), depois as a vencer.
+    status_escolhido = request.GET.get('status')
+    status_filtro = status_escolhido or 'em_aberto'
+    if status_filtro not in STATUS_MEUS_BOLETOS:
+        status_filtro = 'em_aberto'
 
     # Lista de contratos para o filtro (só os do comprador)
     contratos = list(
@@ -582,17 +727,6 @@ def meus_boletos(request):
     if contrato_id:
         base = base.filter(contrato_id=contrato_id)
 
-    # Aplicar filtro de status (a pagar e vencidos: o mais urgente primeiro)
-    parcelas = base.order_by('-data_vencimento', 'contrato__numero_contrato')
-    if status_filtro == 'a_pagar':
-        parcelas = base.filter(_EM_ABERTO, data_vencimento__gte=hoje).order_by(
-            'data_vencimento', 'contrato__numero_contrato')
-    elif status_filtro == 'vencidos':
-        parcelas = base.filter(_EM_ABERTO, data_vencimento__lt=hoje).order_by(
-            'data_vencimento', 'contrato__numero_contrato')
-    elif status_filtro == 'pagos':
-        parcelas = base.filter(pago=True)
-
     # Estatísticas do recorte (contrato escolhido ou todos) em uma consulta
     _stats_qs = base.aggregate(
         total=Count('id'),
@@ -606,6 +740,26 @@ def meus_boletos(request):
         'vencidos': _stats_qs['vencidos'] or 0,
         'pagos':  _stats_qs['pagos'] or 0,
     }
+    stats['em_aberto'] = stats['a_pagar'] + stats['vencidos']
+
+    # Sem filtro escolhido e nada em aberto: mostra todos (evita tela vazia).
+    if not status_escolhido and status_filtro == 'em_aberto' and not stats['em_aberto']:
+        status_filtro = 'todos'
+
+    # Aplicar filtro de status (em aberto, a vencer e vencidos: o mais urgente
+    # primeiro — vencimento crescente põe as vencidas antes das a vencer)
+    parcelas = base.order_by('-data_vencimento', 'contrato__numero_contrato')
+    if status_filtro == 'em_aberto':
+        parcelas = base.filter(_EM_ABERTO).order_by(
+            'data_vencimento', 'contrato__numero_contrato', 'numero_parcela')
+    elif status_filtro == 'a_pagar':
+        parcelas = base.filter(_EM_ABERTO, data_vencimento__gte=hoje).order_by(
+            'data_vencimento', 'contrato__numero_contrato')
+    elif status_filtro == 'vencidos':
+        parcelas = base.filter(_EM_ABERTO, data_vencimento__lt=hoje).order_by(
+            'data_vencimento', 'contrato__numero_contrato')
+    elif status_filtro == 'pagos':
+        parcelas = base.filter(pago=True).order_by('-data_vencimento', 'contrato__numero_contrato')
 
     paginator = Paginator(parcelas, 20)
     page_number = request.GET.get('page', 1)
@@ -625,6 +779,7 @@ def meus_boletos(request):
         ultimos.setdefault(comp.parcela_id, comp)
     for p in page_obj.object_list:
         p.ultimo_comprovante = ultimos.get(p.pk)
+        p.pode_enviar_comprovante = _pode_enviar_comprovante(p, hoje)
 
     context = {
         'comprador': comprador,
@@ -661,6 +816,8 @@ def _servir_pdf_do_comprador(request, parcela_id, inline):
     )
 
     situacao = situacao_publica(parcela)
+    if situacao['pode_pagar'] and parcela.status_boleto == StatusBoleto.PROTESTADO:
+        situacao = _SITUACAO_PROTESTADO
     if not situacao['pode_pagar'] and situacao['codigo'] != 'NAO_EMITIDO':
         msg = f"{situacao['titulo']}. {situacao['mensagem']}"
         if inline:
@@ -1022,7 +1179,7 @@ def api_parcelas_contrato(request, contrato_id):
     )
 
     hoje = timezone.localdate()  # D32: mesma data de referência das telas
-    parcelas = contrato.parcelas.all().order_by('numero_parcela')
+    parcelas = contrato.parcelas.select_related('contrato').order_by('numero_parcela')
 
     data = []
     for parcela in parcelas:
@@ -1034,7 +1191,10 @@ def api_parcelas_contrato(request, contrato_id):
             'id': parcela.id,
             'numero_parcela': parcela.numero_parcela,
             'data_vencimento': parcela.data_vencimento.isoformat(),
+            # `valor` segue sendo o valor da parcela (original); o valor de
+            # hoje da vencida vem em `valor_atualizado` (D32).
             'valor': float(parcela.valor_atual),
+            **_valores_parcela_json(parcela, hoje),
             'pago': parcela.pago,
             'data_pagamento': parcela.data_pagamento.isoformat() if parcela.data_pagamento else None,
             'valor_pago': float(parcela.valor_pago) if parcela.valor_pago else None,
@@ -1129,28 +1289,24 @@ def api_portal_vencimentos(request):
         # 'pendente' e o padrão: o saldo em aberto
         qs = qs.filter(_EM_ABERTO)
 
-    # Filtros de período
-    data_inicio = request.GET.get('data_inicio', '')
-    data_fim = request.GET.get('data_fim', '')
+    # Filtros de período, contrato e paginação (valor inválido → 400)
+    try:
+        data_inicio = _param_data(request, 'data_inicio')
+        data_fim = _param_data(request, 'data_fim')
+        contrato_id = _param_int(request, 'contrato')
+        page = _param_int(request, 'page', 1, minimo=1)
+        per_page = min(_param_int(request, 'per_page', 50, minimo=1), 100)
+    except ParametroInvalido as exc:
+        return _erro_parametro(exc)
     if data_inicio:
-        from datetime import datetime as dt
-        qs = qs.filter(data_vencimento__gte=dt.strptime(data_inicio, '%Y-%m-%d').date())
+        qs = qs.filter(data_vencimento__gte=data_inicio)
     if data_fim:
-        from datetime import datetime as dt
-        qs = qs.filter(data_vencimento__lte=dt.strptime(data_fim, '%Y-%m-%d').date())
-
-    contrato_id = request.GET.get('contrato')
+        qs = qs.filter(data_vencimento__lte=data_fim)
     if contrato_id:
         qs = qs.filter(contrato_id=contrato_id)
 
     qs = qs.order_by('data_vencimento', 'numero_parcela')
 
-    # Paginação
-    try:
-        page = max(1, int(request.GET.get('page', 1)))
-        per_page = min(max(1, int(request.GET.get('per_page', 50))), 100)
-    except (ValueError, TypeError):
-        page, per_page = 1, 50
     totais = qs.aggregate(
         total=Count('id'),
         valor_total=Sum('valor_atual'),
@@ -1164,12 +1320,15 @@ def api_portal_vencimentos(request):
     for p in parcelas_page:
         dias_atraso = max(0, (hoje - p.data_vencimento).days) if not p.pago and p.data_vencimento < hoje else 0
         # D32: valor para pagar hoje da vencida, pelo cálculo compartilhado.
-        va = (valor_atualizado_parcela(p, hoje)
-              if compoe_saldo_em_aberto(p) and p.data_vencimento < hoje else None)
+        va = _valor_atualizado_portal(p, hoje)
+        # Código de pagamento só quando o boleto pode ser pago (item 4).
+        pode_pagar = motivo_sem_pagamento(p) is None
         parcelas_data.append({
             'valor_atualizado': float(va.total) if va else None,
+            'valor_original': float(p.valor_atual),
             'valor_multa': float(va.multa) if va else None,
             'valor_juros': float(va.juros) if va else None,
+            'pode_pagar': pode_pagar,
             'id': p.id,
             'contrato': {
                 'id': p.contrato.id,
@@ -1186,7 +1345,7 @@ def api_portal_vencimentos(request):
             'dias_atraso': dias_atraso,
             'tem_boleto': p.tem_boleto,
             'status_boleto': p.status_boleto,
-            'linha_digitavel': p.linha_digitavel or '',
+            'linha_digitavel': (p.linha_digitavel or '') if pode_pagar else '',
         })
 
     return JsonResponse({
@@ -1223,30 +1382,38 @@ def api_portal_boletos(request):
         contrato__comprador_id__in=_cadastros_da_conta(request)
     ).exclude(status_boleto=StatusBoleto.NAO_GERADO)
 
-    # Filtros
-    status_boleto = request.GET.get('status_boleto', '')
+    # Filtros e paginação (valor inválido → 400)
+    status_boleto = (request.GET.get('status_boleto', '') or '').upper()
+    if status_boleto and status_boleto not in StatusBoleto.values:
+        return _erro_parametro(ParametroInvalido(
+            'O parâmetro "status_boleto" deve ser um destes: '
+            + ', '.join(StatusBoleto.values) + '.'))
+    try:
+        contrato_id = _param_int(request, 'contrato')
+        page = _param_int(request, 'page', 1, minimo=1)
+        per_page = min(_param_int(request, 'per_page', 50, minimo=1), 100)
+    except ParametroInvalido as exc:
+        return _erro_parametro(exc)
     if status_boleto:
-        qs = qs.filter(status_boleto=status_boleto.upper())
-
-    contrato_id = request.GET.get('contrato')
+        qs = qs.filter(status_boleto=status_boleto)
     if contrato_id:
         qs = qs.filter(contrato_id=contrato_id)
 
     qs = qs.order_by('-data_vencimento', 'numero_parcela')
 
-    # Paginação
-    try:
-        page = max(1, int(request.GET.get('page', 1)))
-        per_page = min(max(1, int(request.GET.get('per_page', 50))), 100)
-    except (ValueError, TypeError):
-        page, per_page = 1, 50
     total = qs.count()
     offset = (page - 1) * per_page
     boletos_page = qs[offset:offset + per_page]
 
+    hoje = timezone.localdate()  # D32: mesma data de referência das telas
     boletos_data = []
     for p in boletos_page:
+        # Item 4: boleto cancelado/baixado/protestado, parcela paga ou contrato
+        # cancelado não devolve código de pagamento nem link do PDF.
+        pode_pagar = motivo_sem_pagamento(p) is None
         boletos_data.append({
+            **_valores_parcela_json(p, hoje),
+            'pode_pagar': pode_pagar,
             'id': p.id,
             'contrato': {
                 'id': p.contrato.id,
@@ -1260,9 +1427,9 @@ def api_portal_boletos(request):
             'pago': p.pago,
             'status_boleto': p.status_boleto,
             'nosso_numero': p.nosso_numero or '',
-            'linha_digitavel': p.linha_digitavel or '',
-            'url_visualizar': f'/portal/boletos/{p.id}/visualizar/',
-            'url_download': f'/portal/boletos/{p.id}/download/',
+            'linha_digitavel': (p.linha_digitavel or '') if pode_pagar else '',
+            'url_visualizar': f'/portal/boletos/{p.id}/visualizar/' if pode_pagar else '',
+            'url_download': f'/portal/boletos/{p.id}/download/' if pode_pagar else '',
         })
 
     return JsonResponse({
@@ -1310,6 +1477,12 @@ def _parcela_segunda_via_do_comprador(cadastros, parcela_id):
         # HU-21: contrato encerrado não é cobrado; a 2ª via levaria a um
         # pagamento indevido.
         return parcela, None, 'O contrato foi encerrado. Fale com a imobiliária', 400
+    motivo = motivo_sem_pagamento(parcela)
+    if motivo:
+        # Boleto cancelado/baixado/protestado: mesma regra do PDF original
+        # bloqueado; a 2ª via sairia com o mesmo nosso número de um título que
+        # não vale mais (pagamento não reconhecido ou em dobro).
+        return parcela, None, motivo, 400
     if not parcela.nosso_numero:
         return parcela, None, 'Boleto não foi gerado ainda', 400
 
@@ -1379,6 +1552,9 @@ def api_portal_link_publico(request, parcela_id):
         pk=parcela_id, contrato__comprador_id__in=_cadastros_da_conta(request)).first()
     if parcela is None:
         return JsonResponse({'sucesso': False, 'erro': 'Boleto não encontrado'}, status=404)
+    if parcela.status_boleto == StatusBoleto.PROTESTADO:
+        # Item 4: boleto protestado não ganha link de pagamento no portal.
+        return JsonResponse({'sucesso': False, 'erro': MSG_SEM_PAGAMENTO_BOLETO}, status=400)
     try:
         r = obter_link_publico(parcela, request, ORIGEM_PORTAL)
     except LinkNaoDisponivel as e:
@@ -1395,46 +1571,125 @@ def api_portal_link_publico(request, parcela_id):
     })
 
 
+# Item 7: limites da geração da 2ª via no portal. O gunicorn do Render corta a
+# requisição em 120 s; a 2ª via do portal usa um tempo de espera menor que o
+# padrão do BRCobrança (no pior caso ~25 s + ~25 s de espera do serviço
+# acordar + ~25 s da nova tentativa, bem abaixo de 120 s).
+SEGUNDA_VIA_TIMEOUT = 25          # segundos por chamada ao BRCobrança
+SEGUNDA_VIA_TENTATIVAS = 2
+SEGUNDA_VIA_ESPERA_ACORDAR = 20   # segundos esperando o serviço sair do cold start
+# A trava por parcela expira sozinha depois do limite do gunicorn (processo morto
+# não deixa a parcela travada para sempre).
+SEGUNDA_VIA_TRAVA_SEGUNDOS = 150
+
+MSG_SEGUNDA_VIA_EM_ANDAMENTO = (
+    'A 2ª via desta parcela já está sendo gerada. Aguarde alguns instantes; '
+    'o download começa assim que ficar pronta.'
+)
+MSG_SEGUNDA_VIA_FALHOU = (
+    'Não foi possível gerar a 2ª via agora: o serviço de boletos do banco não '
+    'respondeu. Tente de novo em alguns minutos. Se o problema continuar, fale '
+    'com a imobiliária.'
+)
+
+
+def _chave_trava_segunda_via(parcela_id):
+    return f'portal:segunda_via:trava:{parcela_id}'
+
+
+def _quer_json(request):
+    """O botão da tela pede a 2ª via por fetch e quer erros em JSON."""
+    return 'application/json' in request.headers.get('Accept', '')
+
+
+def _url_meus_boletos(request):
+    """
+    Volta para "Meus boletos" no filtro e na página em que o comprador estava
+    (status, contrato e página vêm do formulário; valores fora do esperado são
+    ignorados).
+    """
+    from urllib.parse import urlencode
+    dados = request.POST
+    params = {}
+    status = dados.get('status', '')
+    if status in STATUS_MEUS_BOLETOS:
+        params['status'] = status
+    for nome in ('contrato', 'page'):
+        valor = (dados.get(nome) or '').strip()
+        if valor.isdigit():
+            params[nome] = valor
+    url = reverse('portal_comprador:meus_boletos')
+    return f'{url}?{urlencode(params)}' if params else url
+
+
+def _falha_segunda_via(request, mensagem, status):
+    if _quer_json(request):
+        return JsonResponse({'sucesso': False, 'erro': mensagem}, status=status)
+    messages.error(request, mensagem)
+    return redirect(_url_meus_boletos(request))
+
+
+def _gerar_pdf_segunda_via(parcela, conta):
+    """Chama o BRCobrança com os limites de tempo do portal (sem Celery)."""
+    from financeiro.services.boleto_service import BoletoService
+    servico = BoletoService()
+    servico.timeout = SEGUNDA_VIA_TIMEOUT
+    servico.max_tentativas = SEGUNDA_VIA_TENTATIVAS
+    servico.cold_start_wait = SEGUNDA_VIA_ESPERA_ACORDAR
+    return servico.gerar_segunda_via(parcela, conta, data_referencia=timezone.localdate())
+
+
 @login_required(login_url='portal_comprador:login')
 @portal_rate_limit
+@require_POST
 def download_segunda_via(request, parcela_id):
     """
     Gera e baixa o PDF da 2ª via com juros/multa recalculados para hoje.
 
-    GET /portal/boletos/<parcela_id>/segunda-via/
+    POST /portal/boletos/<parcela_id>/segunda-via/ (com CSRF): gerar a 2ª via
+    chama o banco, então não acontece num GET. Uma geração por parcela de cada
+    vez: o segundo pedido simultâneo recebe "já está sendo gerada, aguarde".
+    Erros voltam em JSON para o botão da tela (Accept: application/json) ou
+    como mensagem em "Meus boletos", no mesmo filtro e página.
     """
     comprador = get_comprador_from_request(request)
     if not comprador:
         messages.error(request, 'Acesso não autorizado.')
         return redirect('portal_comprador:login')
 
-    parcela, conta, erro, _status = _parcela_segunda_via_do_comprador(
+    parcela, conta, erro, status = _parcela_segunda_via_do_comprador(
         _cadastros_da_conta(request), parcela_id)
     if erro:
-        messages.error(request, f'Não foi possível gerar a 2ª via: {erro}.')
-        return redirect('portal_comprador:meus_boletos')
+        return _falha_segunda_via(
+            request, f'Não foi possível gerar a 2ª via: {erro.rstrip(".")}.', status)
 
-    if hasattr(request.user, 'acesso_comprador'):
-        registrar_log_acesso(request, request.user.acesso_comprador, f'segunda_via_{parcela_id}')
+    chave = _chave_trava_segunda_via(parcela.pk)
+    if not cache.add(chave, request.user.pk, timeout=SEGUNDA_VIA_TRAVA_SEGUNDOS):
+        return _falha_segunda_via(request, MSG_SEGUNDA_VIA_EM_ANDAMENTO, 409)
 
     try:
-        from financeiro.services.boleto_service import BoletoService
-        resultado = BoletoService().gerar_segunda_via(
-            parcela, conta, data_referencia=timezone.localdate()
-        )
-    except Exception as e:
-        logger.exception("Erro segunda via parcela pk=%s: %s", parcela_id, e)
-        resultado = {'sucesso': False}
+        if hasattr(request.user, 'acesso_comprador'):
+            registrar_log_acesso(request, request.user.acesso_comprador, f'segunda_via_{parcela_id}')
+        try:
+            resultado = _gerar_pdf_segunda_via(parcela, conta) or {}
+        except Exception as e:
+            logger.exception('Portal: erro ao gerar 2ª via da parcela pk=%s: %s', parcela.pk, e)
+            resultado = {'sucesso': False}
+    finally:
+        cache.delete(chave)
 
     if resultado.get('sucesso') and resultado.get('pdf_content'):
         contrato = parcela.contrato
         fname = f'segunda_via_{contrato.numero_contrato}_parcela_{parcela.numero_parcela}.pdf'
         response = HttpResponse(resultado['pdf_content'], content_type='application/pdf')
         response['Content-Disposition'] = f'attachment; filename="{fname}"'
+        response['Cache-Control'] = 'private, no-store'
         return response
 
-    messages.error(request, 'Não foi possível gerar a 2ª via agora. Tente novamente mais tarde.')
-    return redirect('portal_comprador:meus_boletos')
+    # O detalhe técnico fica no log; o comprador recebe uma mensagem simples.
+    logger.warning('Portal: 2ª via da parcela pk=%s não gerada: %s',
+                   parcela.pk, resultado.get('erro') or 'sem PDF na resposta')
+    return _falha_segunda_via(request, MSG_SEGUNDA_VIA_FALHOU, 503)
 
 
 # =============================================================================
@@ -1470,6 +1725,13 @@ def api_portal_linha_digitavel(request, parcela_id):
             status=404
         )
 
+    # Item 4: sem código de pagamento para parcela paga, contrato cancelado ou
+    # boleto cancelado/baixado/protestado.
+    motivo = motivo_sem_pagamento(parcela)
+    if motivo:
+        return JsonResponse({'sucesso': False, 'erro': motivo, 'pago': parcela.pago}, status=400)
+
+    hoje = timezone.localdate()
     return JsonResponse({
         'sucesso': True,
         'parcela_id': parcela.pk,
@@ -1477,7 +1739,9 @@ def api_portal_linha_digitavel(request, parcela_id):
         'nosso_numero': parcela.nosso_numero,
         'linha_digitavel': parcela.linha_digitavel or '',
         'codigo_barras': parcela.codigo_barras or '',
+        # `valor` segue sendo o valor da parcela; o de hoje vem em `valor_atualizado`.
         'valor': float(parcela.valor_atual),
+        **_valores_parcela_json(parcela, hoje),
         'data_vencimento': parcela.data_vencimento.isoformat(),
         'pago': parcela.pago,
     })
@@ -1513,11 +1777,35 @@ def upload_comprovante(request, parcela_id):
         )
         return redirect('portal_comprador:meus_boletos')
 
+    hoje = timezone.localdate()  # data local (não UTC), como nas outras telas
+    if not _pode_enviar_comprovante(parcela, hoje):
+        # "Já paguei" só para parcela vencida ou que vence em até 30 dias.
+        messages.info(
+            request,
+            f'O envio de comprovante fica disponível a partir de {DIAS_ANTECEDENCIA_COMPROVANTE} '
+            'dias antes do vencimento da parcela.'
+        )
+        return redirect('portal_comprador:meus_boletos')
+
     pendente_existente = ComprovantePagamentoUpload.objects.filter(
         parcela=parcela,
         status=ComprovantePagamentoUpload.STATUS_PENDENTE,
     ).first()
 
+    # D32: o valor sugerido é o de hoje (com multa e juros) quando vencida.
+    valor_atualizado_hoje = _valor_atualizado_portal(parcela, hoje)
+    valor_sugerido = (valor_atualizado_hoje.total if valor_atualizado_hoje
+                      else centavos(parcela.valor_atual))
+
+    if request.method == 'POST' and seguranca.limite_excedido(
+            chave_limite_comprovantes(request.user), LIMITE_COMPROVANTES_POR_HORA,
+            JANELA_LIMITE_COMPROVANTES):
+        messages.warning(
+            request,
+            'Você já enviou muitos comprovantes na última hora. Aguarde um pouco e '
+            'tente de novo; se precisar, fale com a imobiliária.'
+        )
+        return redirect('portal_comprador:meus_boletos')
     if request.method == 'POST':
         form = ComprovanteUploadForm(request.POST, request.FILES)
         if form.is_valid():
@@ -1537,8 +1825,8 @@ def upload_comprovante(request, parcela_id):
             return redirect('portal_comprador:meus_boletos')
     else:
         form = ComprovanteUploadForm(initial={
-            'valor_informado': parcela.valor_total,
-            'data_pagamento_informada': timezone.now().date(),
+            'valor_informado': valor_sugerido,
+            'data_pagamento_informada': hoje,
             'forma_pagamento': 'PIX',
         })
 
@@ -1547,13 +1835,28 @@ def upload_comprovante(request, parcela_id):
         'form': form,
         'parcela': parcela,
         'pendente_existente': pendente_existente,
+        'valor_atualizado': valor_atualizado_hoje,
+        'hoje': hoje,
     })
+
+
+def chave_limite_comprovantes(usuario):
+    """Chave do limite de envios de comprovante da conta (seguranca.limite_excedido)."""
+    return f'comprovante:usuario:{usuario.pk}'
+
+
+LIMITE_HISTORICO = 200  # pagamentos mais recentes mostrados no histórico
 
 
 def historico_unificado(request):
     """
     Histórico unificado: pagamentos confirmados, comprovantes enviados e reajustes
     aplicados em todos os contratos do comprador.
+
+    D32: a parcela é a referência. Os pagamentos são os registros de pagamento
+    e também as parcelas pagas sem registro (baixa por outro caminho), para o
+    histórico nunca dizer "nenhum pagamento" quando há parcelas pagas.
+    Reajuste ainda não aplicado não entra.
     """
     from financeiro.models import HistoricoPagamento, Reajuste
     from .models import ComprovantePagamentoUpload
@@ -1563,24 +1866,49 @@ def historico_unificado(request):
         messages.error(request, 'Acesso não autorizado.')
         return redirect('portal_comprador:login')
 
-    pagamentos = (
+    cadastros = _cadastros_da_conta(request)
+    # Registros de pagamento + parcelas pagas sem registro (baixa por retorno,
+    # conciliação ou outro caminho que não grava o registro de pagamento).
+    registros_qs = (
         HistoricoPagamento.objects
-        .filter(parcela__contrato__comprador_id__in=_cadastros_da_conta(request))
+        .filter(parcela__contrato__comprador_id__in=cadastros)
         .select_related('parcela', 'parcela__contrato', 'parcela__contrato__imovel',
                         'parcela__contrato__imobiliaria')
-        .order_by('-data_pagamento', '-criado_em')[:200]
     )
+    com_registro = HistoricoPagamento.objects.filter(
+        parcela__contrato__comprador_id__in=cadastros).values('parcela_id')
+    pagas_sem_registro_qs = (
+        Parcela.objects
+        .filter(contrato__comprador_id__in=cadastros, pago=True)
+        .exclude(pk__in=com_registro)
+        .select_related('contrato', 'contrato__imovel', 'contrato__imobiliaria')
+        .defer('boleto_pdf_db')
+    )
+    total_pagamentos = registros_qs.count() + pagas_sem_registro_qs.count()
+    pagamentos = [
+        {'parcela': h.parcela, 'data_pagamento': h.data_pagamento, 'valor_pago': h.valor_pago,
+         'forma_pagamento': h.get_forma_pagamento_display() or h.forma_pagamento}
+        for h in registros_qs.order_by('-data_pagamento', '-criado_em')[:LIMITE_HISTORICO]
+    ] + [
+        {'parcela': p, 'data_pagamento': p.data_pagamento,
+         'valor_pago': p.valor_pago if p.valor_pago is not None else p.valor_atual,
+         'forma_pagamento': ''}
+        for p in pagas_sem_registro_qs.order_by('-data_pagamento', '-pk')[:LIMITE_HISTORICO]
+    ]
+    from datetime import date as _date
+    pagamentos.sort(key=lambda x: x['data_pagamento'] or _date.min, reverse=True)
+    pagamentos = pagamentos[:LIMITE_HISTORICO]
 
     comprovantes = (
         ComprovantePagamentoUpload.objects
-        .filter(parcela__contrato__comprador_id__in=_cadastros_da_conta(request))
+        .filter(parcela__contrato__comprador_id__in=cadastros)
         .select_related('parcela', 'parcela__contrato', 'parcela__contrato__imobiliaria')
         .order_by('-criado_em')[:50]
     )
 
     reajustes = (
         Reajuste.objects
-        .filter(contrato__comprador_id__in=_cadastros_da_conta(request))
+        .filter(contrato__comprador_id__in=cadastros, aplicado=True)
         .select_related('contrato')
         .order_by('-data_reajuste')[:50]
     )
@@ -1588,6 +1916,7 @@ def historico_unificado(request):
     return render(request, 'portal_comprador/historico_unificado.html', {
         'comprador': comprador,
         'pagamentos': pagamentos,
+        'total_pagamentos': total_pagamentos,
         'comprovantes': comprovantes,
         'reajustes': reajustes,
     })
@@ -1826,10 +2155,34 @@ def api_push_unsubscribe(request):
 # 35.5 — Linha do Tempo por Contrato
 # =============================================================================
 
+def _data_reajuste_aplicado(r):
+    """Data mostrada do reajuste aplicado: a da aplicação (local) ou a de referência."""
+    if r.data_aplicacao:
+        return timezone.localdate(r.data_aplicacao) if timezone.is_aware(r.data_aplicacao) \
+            else r.data_aplicacao.date()
+    return r.data_reajuste
+
+
+def _reajustes_aplicados(contrato):
+    """Só reajustes efetivamente aplicados nas parcelas (campo `aplicado`)."""
+    from financeiro.models import Reajuste
+    return Reajuste.objects.filter(contrato=contrato, aplicado=True)
+
+
+# Limite de notificações na linha do tempo (as mais recentes).
+LIMITE_NOTIFICACOES_TIMELINE = 100
+
+
 def portal_timeline(request, contrato_id):
+    """
+    Linha do tempo do contrato, em ordem cronológica: pagamentos, reajustes
+    aplicados e notificações efetivamente entregues (enviadas). O limite das
+    notificações vale depois de ordenar da mais recente para a mais antiga,
+    então as últimas nunca ficam de fora.
+    """
     from contratos.models import Contrato
-    from financeiro.models import HistoricoPagamento, Reajuste
-    from notificacoes.models import Notificacao
+    from financeiro.models import HistoricoPagamento
+    from notificacoes.models import Notificacao, StatusNotificacao
 
     comprador = get_comprador_from_request(request)
     if not comprador:
@@ -1843,7 +2196,7 @@ def portal_timeline(request, contrato_id):
     for p in (HistoricoPagamento.objects
               .filter(parcela__contrato=contrato)
               .select_related('parcela')
-              .order_by('data_pagamento')):
+              .order_by('-data_pagamento')):
         eventos.append({
             'tipo': 'pagamento',
             'data': p.data_pagamento,
@@ -1853,12 +2206,10 @@ def portal_timeline(request, contrato_id):
             'cor': '#2e7d32',
         })
 
-    for r in (Reajuste.objects
-              .filter(contrato=contrato)
-              .order_by('data_reajuste')):
+    for r in _reajustes_aplicados(contrato).order_by('-data_reajuste'):
         eventos.append({
             'tipo': 'reajuste',
-            'data': r.data_reajuste,
+            'data': _data_reajuste_aplicado(r),
             'titulo': f'Reajuste {r.indice_tipo} aplicado',
             'detalhe': f'{r.percentual:+.2f}% — parcelas {r.parcela_inicial}–{r.parcela_final}',
             'icone': 'fas fa-chart-line',
@@ -1866,19 +2217,22 @@ def portal_timeline(request, contrato_id):
         })
 
     for n in (Notificacao.objects
-              .filter(parcela__contrato=contrato)
+              .filter(parcela__contrato=contrato, status=StatusNotificacao.ENVIADA)
               .select_related('parcela')
-              .order_by('criado_em')[:100]):
+              .order_by('-data_envio', '-criado_em', '-pk')[:LIMITE_NOTIFICACOES_TIMELINE]):
+        quando = n.data_envio or n.criado_em
         eventos.append({
             'tipo': 'notificacao',
-            'data': n.criado_em.date() if n.criado_em else None,
+            'data': timezone.localdate(quando) if quando else None,
             'titulo': f'Notificação — {n.get_tipo_display() if hasattr(n, "get_tipo_display") else "Aviso"}',
             'detalhe': (n.assunto or '')[:80],
             'icone': 'fas fa-bell',
             'cor': '#1D4ED8',
         })
 
-    eventos.sort(key=lambda e: e['data'] or __import__('datetime').date.min)
+    from datetime import date as _date
+    # Exibição em ordem cronológica (a seleção acima já garantiu as mais recentes).
+    eventos.sort(key=lambda e: e['data'] or _date.min)
 
     return render(request, 'portal_comprador/timeline.html', {
         'comprador': comprador,
@@ -1888,8 +2242,9 @@ def portal_timeline(request, contrato_id):
 
 
 def portal_timeline_pdf(request, contrato_id):
+    """Extrato do contrato em PDF, em ordem cronológica pela data completa."""
     from contratos.models import Contrato
-    from financeiro.models import HistoricoPagamento, Reajuste
+    from financeiro.models import HistoricoPagamento
     from reportlab.lib.pagesizes import A4
     from reportlab.lib import colors
     from reportlab.platypus import SimpleDocTemplate, Table, TableStyle, Paragraph, Spacer
@@ -1913,28 +2268,30 @@ def portal_timeline_pdf(request, contrato_id):
     elementos.append(Paragraph(f'Comprador: {contrato.comprador.nome}', styles['Normal']))
     elementos.append(Spacer(1, 12))
 
-    dados = [['Data', 'Tipo', 'Descrição', 'Valor / Detalhe']]
-
+    # (data, ordem do tipo, linha): ordena pela data completa, não pelo texto
+    # "dd/mm/aaaa" (que punha o dia do mês na frente do ano).
+    linhas = []
     for p in (HistoricoPagamento.objects
               .filter(parcela__contrato=contrato)
-              .select_related('parcela')
-              .order_by('data_pagamento')):
-        dados.append([
+              .select_related('parcela')):
+        linhas.append((p.data_pagamento, 0, [
             p.data_pagamento.strftime('%d/%m/%Y'),
             'Pagamento',
             f'Parcela {p.parcela.numero_parcela}',
             f'R$ {p.valor_pago:,.2f}',
-        ])
+        ]))
 
-    for r in (Reajuste.objects.filter(contrato=contrato).order_by('data_reajuste')):
-        dados.append([
-            r.data_reajuste.strftime('%d/%m/%Y'),
+    for r in _reajustes_aplicados(contrato):
+        quando = _data_reajuste_aplicado(r)
+        linhas.append((quando, 1, [
+            quando.strftime('%d/%m/%Y'),
             'Reajuste',
             f'{r.indice_tipo}',
             f'{r.percentual:+.2f}%',
-        ])
+        ]))
 
-    dados.sort(key=lambda row: row[0] if row[0] != 'Data' else '')
+    linhas.sort(key=lambda item: (item[0], item[1]))
+    dados = [['Data', 'Tipo', 'Descrição', 'Valor / Detalhe']] + [linha for _, _, linha in linhas]
 
     t = Table(dados, colWidths=[70, 70, 220, 100])
     t.setStyle(TableStyle([

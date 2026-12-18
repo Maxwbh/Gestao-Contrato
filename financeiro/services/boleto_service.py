@@ -405,6 +405,9 @@ class BoletoService:
         # Configuracoes de retry
         self.max_tentativas = getattr(settings, 'BRCOBRANCA_MAX_TENTATIVAS', 3)
         self.delay_inicial = getattr(settings, 'BRCOBRANCA_DELAY_INICIAL', 2)
+        # Espera máxima pelo serviço sair do cold start; quem tem limite de tempo
+        # menor (ex.: 2ª via no portal) reduz este valor na instância.
+        self.cold_start_wait = getattr(settings, 'BRCOBRANCA_COLD_START_WAIT', 60)
 
     def _get_banco_brcobranca(self, codigo_banco):
         """Retorna o nome do banco para a API BRCobranca"""
@@ -1945,7 +1948,9 @@ class BoletoService:
         Polling com intervalo de 5s ate BRCOBRANCA_COLD_START_WAIT segundos.
         Retorna True se a API respondeu, False se esgotou o tempo.
         """
-        limite = getattr(settings, 'BRCOBRANCA_COLD_START_WAIT', 60)
+        limite = getattr(self, 'cold_start_wait', None)
+        if limite is None:
+            limite = getattr(settings, 'BRCOBRANCA_COLD_START_WAIT', 60)
         intervalo = 5
         inicio = time.monotonic()
         logger.info(
