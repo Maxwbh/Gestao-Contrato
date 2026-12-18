@@ -43,13 +43,24 @@
 {% for v in vinculos %}
 <section class="cad-card" aria-label="Cadastro vinculado">
     <h2>
-        {% if v.status == v.STATUS_VERIFICADO %}{{ v.imobiliarias|join:", "|default:"Outra imobiliária" }}{% else %}Cadastro em outra imobiliária{% endif %}
+        {% if v.vigente %}{{ v.imobiliarias|join:", "|default:"Outra imobiliária" }}{% else %}Cadastro em outra imobiliária{% endif %}
     </h2>
     <p>
+        {% if v.suspenso %}
+        <span class="cad-situacao pend">Suspenso</span>
+        {% elif v.expirado %}
+        <span class="cad-situacao">Pedido expirado</span>
+        {% else %}
         <span class="cad-situacao {% if v.status == v.STATUS_VERIFICADO %}ok{% elif v.status in 'AGUARDANDO_CODIGO AGUARDANDO_IMOBILIARIA' %}pend{% endif %}">{{ v.get_status_display }}</span>
+        {% endif %}
         {% if v.verificado_em %} · confirmado em {{ v.verificado_em|date:"d/m/Y" }} ({{ v.get_metodo_display|lower }}){% endif %}
         {% if v.revogado_em %} · encerrado em {{ v.revogado_em|date:"d/m/Y" }}{% endif %}
     </p>
+    {% if v.suspenso %}
+    <p>Os dados desse cadastro mudaram depois da confirmação. Os contratos dele saíram do portal; fale com a imobiliária.</p>
+    {% elif v.expirado %}
+    <p>O código não foi confirmado no prazo. Se quiser, peça o vínculo de novo.</p>
+    {% endif %}
 
     {% if v.status == v.STATUS_AGUARDANDO_CODIGO %}
         {% if v.codigo_hash %}
@@ -57,8 +68,9 @@
         <form method="post" action="{% url 'portal_comprador:confirmar_vinculo' v.pk %}" class="cad-codigo">
             {% csrf_token %}
             <label for="codigo-{{ v.pk }}" style="position:absolute;left:-9999px;">Código de confirmação</label>
+            {# Sem maxlength/pattern: colar "123 456" não corta o código; o script e o servidor ficam só com os dígitos. #}
             <input id="codigo-{{ v.pk }}" name="codigo" inputmode="numeric" autocomplete="one-time-code"
-                   maxlength="6" pattern="[0-9]{6}" required>
+                   maxlength="20" required data-codigo-vinculo>
             <button type="submit" class="cad-btn">Confirmar</button>
         </form>
         {% else %}
@@ -84,14 +96,15 @@
         </div>
     {% elif v.status == v.STATUS_AGUARDANDO_IMOBILIARIA %}
         <p>A imobiliária desse cadastro vai conferir seus dados. Os contratos aparecem depois da confirmação.</p>
-    {% elif v.status == v.STATUS_RECUSADO and v.motivo %}
-        <p>Motivo: {{ v.motivo }}</p>
+    {% elif v.status == v.STATUS_RECUSADO and v.motivo_decisao %}
+        <p>Motivo: {{ v.motivo_decisao }}</p>
     {% endif %}
 
     {% if v.status in 'AGUARDANDO_CODIGO AGUARDANDO_IMOBILIARIA VERIFICADO' %}
     <form method="post" action="{% url 'portal_comprador:revogar_vinculo' v.pk %}" class="cad-acoes"
           onsubmit="return confirm('Encerrar este vínculo? Os contratos desse cadastro saem do portal.');">
         {% csrf_token %}
+        <input type="hidden" name="situacao" value="{{ v.status }}">
         <button type="submit" class="cad-btn perigo">{% if v.status == v.STATUS_VERIFICADO %}Desvincular{% else %}Cancelar pedido{% endif %}</button>
     </form>
     {% endif %}
@@ -128,4 +141,16 @@
 {% endfor %}
 
 <p><a href="{% url 'portal_comprador:meus_contratos' %}" style="display:inline-flex;align-items:center;min-height:44px;color:var(--portal-primary);">Voltar para Meus contratos</a></p>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+// Código do vínculo: ao digitar ou colar ("123 456", "123-456"), fica só com os dígitos.
+document.querySelectorAll('[data-codigo-vinculo]').forEach(function (campo) {
+    campo.addEventListener('input', function () {
+        var digitos = campo.value.replace(/\D/g, '').slice(0, 6);
+        if (digitos !== campo.value) { campo.value = digitos; }
+    });
+});
+</script>
 {% endblock %}

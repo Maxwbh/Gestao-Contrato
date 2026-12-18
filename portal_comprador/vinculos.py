@@ -13,14 +13,24 @@ aparecer no portal depois de verificado:
 
 A coincidência de documento, sozinha, nunca libera nada. Os cadastros
 administrativos não são alterados nem unificados.
+
+Revisão do portal (item 13 e ajustes):
+- a aprovação pelo administrador de uma imobiliária libera só os contratos
+  das imobiliárias que ele administra (``imobiliarias_aprovadas``); o código
+  e a intervenção do administrador global liberam o cadastro todo;
+- o vínculo guarda o documento da verificação e deixa de valer se ele mudar;
+- intervalo e limites de envio valem por conta e cadastro, somando todos os
+  vínculos do par; pedido "aguardando código" parado expira;
+- cada mudança de estado grava o LogAuditoria na mesma transação.
 """
+import logging
 import re
 import secrets
 from datetime import timedelta
 
 from django.contrib.auth.hashers import check_password, make_password
 from django.db import IntegrityError, transaction
-from django.db.models import Q, Sum
+from django.db.models import Max, Q, Sum
 from django.utils import timezone
 
 from core.models import Comprador
@@ -37,6 +47,7 @@ ENVIO_MAX_POR_VINCULO = 5
 JANELA_LIMITES = timedelta(hours=24)
 
 _V = VinculoCadastroPortal
+logger = logging.getLogger(__name__)
 
 
 # =============================================================================
@@ -65,31 +76,194 @@ def _acesso_ativo(acesso):
 
 
 # =============================================================================
+# Auditoria (LogAuditoria, na mesma transação da mudança de estado)
+# =============================================================================
+
+def _imobiliarias_responsaveis(comprador_id):
+    """IDs das imobiliárias que respondem pelo cadastro (vínculo D17 ou contrato)."""
+    from core.models import Imobiliaria
+    return sorted(set(
+        Imobiliaria.objects.filter(
+            Q(contratos__comprador_id=comprador_id)
+            | Q(vinculos_comprador__comprador_id=comprador_id)
+        ).values_list('pk', flat=True)
+    ))
+
+
+_DESCRICOES_AUDITORIA = {
+    'VINCULO_PORTAL_SOLICITADO': 'Vínculo de cadastro no portal solicitado pelo comprador',
+    'VINCULO_PORTAL_CODIGO_ENVIADO': 'Código de vínculo enviado ao contato do cadastro',
+    'VINCULO_PORTAL_CODIGO_NAO_ENVIADO': 'Código de vínculo não enviado; código invalidado',
+    'VINCULO_PORTAL_CONFIRMADO': 'Vínculo de cadastro confirmado pelo comprador com o código',
+    'VINCULO_PORTAL_CANCELADO': 'Vínculo de cadastro encerrado pelo comprador no portal',
+    'VINCULO_PORTAL_EXPIRADO': 'Pedido de vínculo expirado sem confirmação do código',
+    'VINCULO_PORTAL_APROVADO': 'Vínculo de cadastro no portal aprovado',
+    'VINCULO_PORTAL_RECUSADO': 'Vínculo de cadastro no portal recusado',
+    'VINCULO_PORTAL_REVOGADO': 'Vínculo de cadastro no portal revogado',
+}
+
+
+def _registrar(quem, acao, vinculo, descricao='', **dados):
+    """
+    Grava o evento no LogAuditoria. Deve ser chamada dentro da transação da
+    mudança de estado: se o registro falhar, a mudança é desfeita junto.
+    ``dados`` traz a imobiliária responsável pelo cadastro vinculado.
+    """
+    from core.models import registrar_auditoria
+    responsaveis = _imobiliarias_responsaveis(vinculo.comprador_id)
+    registrar_auditoria(
+        quem, acao, entidade='VinculoCadastroPortal', entidade_pk=vinculo.pk,
+        descricao=descricao or _DESCRICOES_AUDITORIA[acao],
+        dados={
+            'vinculo_id': vinculo.pk,
+            'acesso_id': vinculo.acesso_id,
+            'comprador_id': vinculo.comprador_id,
+            'situacao': vinculo.status,
+            'imobiliaria_id': responsaveis[0] if len(responsaveis) == 1 else None,
+            'imobiliarias_responsaveis': responsaveis,
+            **dados,
+        },
+        estrito=True,
+    )
+
+
+# =============================================================================
 # Escopo do portal
 # =============================================================================
 
-def cadastros_da_conta(acesso):
+def _documento_confere(vinculo):
     """
-    IDs dos cadastros cujos contratos a conta enxerga: o cadastro próprio e os
-    vínculos VERIFICADOS cujo documento ainda coincide com o da conta. Vínculo
-    pendente, recusado ou revogado não entra.
+    O documento do cadastro vinculado continua o mesmo da verificação. Vínculo
+    anterior ao registro do documento (campo vazio) fica só com a comparação
+    com o documento da conta, feita por quem chama.
     """
-    if not _acesso_ativo(acesso):
-        return []
-    ids = [acesso.comprador_id]
+    if not vinculo.documento_verificado:
+        return True
+    return _documento_normalizado(vinculo.comprador) == vinculo.documento_verificado
+
+
+def _vinculos_vigentes(acesso):
+    """
+    Vínculos VERIFICADOS da conta que ainda valem: o documento do cadastro
+    vinculado coincide com o da conta e com o registrado na verificação.
+    """
     q_doc = q_mesmo_documento(acesso.comprador)
     if q_doc is None:
-        return ids
-    verificados = (
-        Comprador.objects.filter(q_doc)
-        .filter(vinculos_portal__acesso=acesso,
-                vinculos_portal__status=_V.STATUS_VERIFICADO)
-        .exclude(pk=acesso.comprador_id)
-        .values_list('pk', flat=True)
-        .distinct()
+        return []
+    vinculos = (
+        _V.objects.filter(acesso=acesso, status=_V.STATUS_VERIFICADO)
+        .exclude(comprador_id=acesso.comprador_id)
+        .filter(comprador__in=Comprador.objects.filter(q_doc))
+        .select_related('comprador')
+        .prefetch_related('imobiliarias_aprovadas')
     )
-    ids.extend(verificados)
-    return ids
+    return [v for v in vinculos if _documento_confere(v)]
+
+
+def vinculo_vigente(vinculo):
+    """True se o vínculo está VERIFICADO e ainda libera contratos (documento igual)."""
+    if vinculo.status != _V.STATUS_VERIFICADO or not _acesso_ativo(vinculo.acesso):
+        return False
+    q_doc = q_mesmo_documento(vinculo.acesso.comprador)
+    if q_doc is None or not Comprador.objects.filter(q_doc, pk=vinculo.comprador_id).exists():
+        return False
+    return _documento_confere(vinculo)
+
+
+def imobiliarias_liberadas(vinculo):
+    """
+    None quando o vínculo libera o cadastro todo (código enviado ao contato do
+    próprio cadastro, ou intervenção do administrador global); senão, o
+    conjunto das imobiliárias cujos contratos a aprovação liberou (13c).
+    """
+    if vinculo.metodo == _V.METODO_IMOBILIARIA and not vinculo.decisao_intervencao_global:
+        return {i.pk for i in vinculo.imobiliarias_aprovadas.all()}
+    return None
+
+
+def escopo_da_conta(acesso):
+    """
+    O que a conta enxerga: ``(cadastros_inteiros, {cadastro: {imobiliárias}})``.
+
+    - o cadastro próprio da conta, inteiro;
+    - cada vínculo VERIFICADO vigente: inteiro (código ou intervenção global)
+      ou só os contratos das imobiliárias cujo administrador aprovou.
+
+    Vínculo pendente, recusado, revogado ou com documento alterado não entra.
+    """
+    if not _acesso_ativo(acesso):
+        return [], {}
+    inteiros = [acesso.comprador_id]
+    parciais = {}
+    for v in _vinculos_vigentes(acesso):
+        liberadas = imobiliarias_liberadas(v)
+        if liberadas is None:
+            if v.comprador_id not in inteiros:
+                inteiros.append(v.comprador_id)
+        elif liberadas:
+            parciais.setdefault(v.comprador_id, set()).update(liberadas)
+    for cid in inteiros:
+        parciais.pop(cid, None)
+    return inteiros, parciais
+
+
+def q_do_escopo(escopo, prefixo=''):
+    """
+    Q dos contratos do escopo (``escopo_da_conta``). ``prefixo`` é o caminho
+    até o contrato: '' (Contrato), 'contrato__' (Parcela),
+    'parcela__contrato__' (comprovante, pagamento).
+    """
+    inteiros, parciais = escopo
+    if not inteiros:
+        return Q(pk__in=[])
+    q = Q(**{f'{prefixo}comprador_id__in': list(inteiros)})
+    for cid, imobs in parciais.items():
+        q |= Q(**{f'{prefixo}comprador_id': cid, f'{prefixo}imobiliaria_id__in': sorted(imobs)})
+    return q
+
+
+def q_contratos_da_conta(acesso, prefixo=''):
+    """Q dos contratos que a conta enxerga (ver ``q_do_escopo``)."""
+    return q_do_escopo(escopo_da_conta(acesso), prefixo)
+
+
+def cadastros_da_conta(acesso):
+    """
+    IDs dos cadastros com algum contrato visível para a conta: o cadastro
+    próprio e os vínculos VERIFICADOS vigentes. Para filtrar contratos, use
+    ``q_contratos_da_conta``: um cadastro aprovado pela imobiliária libera só
+    os contratos das imobiliárias de quem aprovou.
+    """
+    inteiros, parciais = escopo_da_conta(acesso)
+    return list(inteiros) + [c for c in parciais if c not in inteiros]
+
+
+def expirar_pedidos_vencidos(**filtros):
+    """
+    Encerra os pedidos "aguardando código" parados: sem código válido e com o
+    último envio (ou o pedido) há mais que a validade do código. Calculado na
+    leitura e na próxima ação, sem rotina agendada. Os contadores ficam no
+    registro e continuam valendo nos limites do par conta/cadastro.
+    """
+    agora = timezone.now()
+    limite = agora - CODIGO_VALIDADE
+    vencidos = _V.objects.filter(status=_V.STATUS_AGUARDANDO_CODIGO, **filtros).filter(
+        Q(ultimo_envio_em__lt=limite)
+        | Q(ultimo_envio_em__isnull=True, solicitado_em__lt=limite)
+    ).filter(Q(codigo_expira_em__isnull=True) | Q(codigo_expira_em__lt=agora))
+    encerrados = 0
+    for pk in list(vencidos.values_list('pk', flat=True)):
+        with transaction.atomic():
+            # Atualização condicional: um código enviado nesse meio-tempo
+            # mantém o pedido aberto.
+            n = vencidos.filter(pk=pk).update(
+                status=_V.STATUS_REVOGADO, revogado_em=agora, revogado_por=None,
+                motivo=_V.MOTIVO_EXPIRADO, codigo_hash='', codigo_expira_em=None,
+            )
+            if n:
+                _registrar(None, 'VINCULO_PORTAL_EXPIRADO', _V.objects.get(pk=pk))
+                encerrados += n
+    return encerrados
 
 
 def candidatos(acesso):
@@ -102,9 +276,12 @@ def candidatos(acesso):
     q_doc = q_mesmo_documento(acesso.comprador)
     if q_doc is None:
         return Comprador.objects.none()
+    mesmos = Comprador.objects.filter(q_doc)
+    # Pedido parado não segura o cadastro para sempre.
+    expirar_pedidos_vencidos(comprador__in=mesmos)
     ativos = _V.objects.filter(status__in=_V.STATUS_ATIVOS).values('comprador_id')
     return (
-        Comprador.objects.filter(q_doc)
+        mesmos
         .exclude(pk=acesso.comprador_id)
         .exclude(pk__in=ativos)
         .filter(acesso_portal__isnull=True)
@@ -122,12 +299,24 @@ def contatos_mascarados(comprador):
     }
 
 
+def normalizar_codigo(codigo):
+    """Só os dígitos: colar "123 456" ou "123-456" vale como 123456."""
+    return re.sub(r'\D', '', codigo or '')
+
+
 # =============================================================================
 # Fluxo do comprador
 # =============================================================================
 
 class ErroVinculo(Exception):
     """Pedido de vínculo recusado; a mensagem vai para a tela."""
+
+
+MSG_ENVIO_INDISPONIVEL = (
+    'Não foi possível enviar o código agora. Tente mais tarde ou peça a '
+    'validação à imobiliária.'
+)
+MSG_SITUACAO_MUDOU = 'A situação deste pedido mudou. Confira a tela antes de continuar.'
 
 
 def _candidato_valido(acesso, comprador_id):
@@ -138,12 +327,13 @@ def _candidato_valido(acesso, comprador_id):
     q_doc = q_mesmo_documento(acesso.comprador) if _acesso_ativo(acesso) else None
     if q_doc is None:
         raise ErroVinculo('Cadastro não encontrado ou já vinculado.')
+    livres = candidatos(acesso).values('pk')  # também expira pedidos parados
     pendentes_da_conta = _V.objects.filter(
         acesso=acesso, status=_V.STATUS_AGUARDANDO_CODIGO).values('comprador_id')
     comprador = (
         Comprador.objects.filter(q_doc, pk=comprador_id)
         .exclude(pk=acesso.comprador_id)
-        .filter(Q(pk__in=candidatos(acesso).values('pk')) | Q(pk__in=pendentes_da_conta))
+        .filter(Q(pk__in=livres) | Q(pk__in=pendentes_da_conta))
         .first()
     )
     if comprador is None:
@@ -151,23 +341,57 @@ def _candidato_valido(acesso, comprador_id):
     return comprador
 
 
-def _vinculo_aberto(acesso, comprador, status, usuario):
-    """Vínculo ativo da conta para o cadastro; cria se não houver."""
-    existente = _V.objects.filter(
+def _vinculo_aberto(acesso, comprador, status, usuario, quem=None):
+    """
+    Vínculo ativo da conta para o cadastro, travado para atualização; cria (e
+    audita o pedido) se não houver. Chamar dentro de uma transação.
+    """
+    existente = _V.objects.select_for_update().filter(
         acesso=acesso, comprador=comprador, status__in=_V.STATUS_ATIVOS
     ).first()
     if existente:
         return existente
     try:
         with transaction.atomic():
-            return _V.objects.create(
+            novo = _V.objects.create(
                 acesso=acesso, comprador=comprador, status=status, solicitado_por=usuario,
             )
+            _registrar(quem or usuario, 'VINCULO_PORTAL_SOLICITADO', novo)
     except IntegrityError:
         raise ErroVinculo('Este cadastro já tem um vínculo em andamento.')
+    return _V.objects.select_for_update().get(pk=novo.pk)
 
 
-def solicitar_codigo(acesso, comprador_id, canal, usuario):
+def _email_sem_servidor():
+    """
+    True quando não há servidor de e-mail configurado: sem ConfiguracaoEmail
+    ativa e o backend efetivo só escreve a mensagem no console/arquivo.
+    """
+    from django.conf import settings
+    from notificacoes.models import ConfiguracaoEmail
+    if ConfiguracaoEmail.objects.filter(ativo=True).exists():
+        return False
+    backend = getattr(settings, 'EMAIL_BACKEND', '') or ''
+    if backend == 'notificacoes.email_backend.ModoTesteEmailBackend':
+        backend = getattr(settings, 'EMAIL_BACKEND_REAL', '') or ''
+    return backend.endswith(('console.EmailBackend', 'filebased.EmailBackend'))
+
+
+def _codigo_pode_ir_para_o_console():
+    """O código só pode aparecer no console/log em modo de teste (D01) ou DEBUG."""
+    from django.conf import settings
+    from notificacoes.modo_teste import modo_teste_ativo
+    return bool(getattr(settings, 'DEBUG', False)) or modo_teste_ativo()
+
+
+def _ultimo_envio_do_par(acesso_id, comprador_id):
+    """Último código enviado ao cadastro por esta conta, em qualquer vínculo."""
+    return _V.objects.filter(
+        acesso_id=acesso_id, comprador_id=comprador_id,
+    ).aggregate(ultimo=Max('ultimo_envio_em'))['ultimo']
+
+
+def solicitar_codigo(acesso, comprador_id, canal, usuario, request=None):
     """
     Envia um código ao contato registrado no cadastro da outra imobiliária.
     Retorna o vínculo (AGUARDANDO_CODIGO). Levanta ErroVinculo.
@@ -184,23 +408,34 @@ def solicitar_codigo(acesso, comprador_id, canal, usuario):
     if not destino:
         raise ErroVinculo(
             'Esse cadastro não tem o contato escolhido. Peça a validação à imobiliária.')
+    if (canal == _V.CANAL_EMAIL and _email_sem_servidor()
+            and not _codigo_pode_ir_para_o_console()):
+        # Sem servidor de e-mail, a mensagem (com o código) iria para o
+        # console/log. Em produção isso nunca acontece: nada é gerado.
+        logger.warning('Vínculo D34: e-mail sem servidor configurado; código não gerado.')
+        raise ErroVinculo(MSG_ENVIO_INDISPONIVEL)
 
+    quem = request or usuario
     codigo = f'{secrets.randbelow(10 ** 6):06d}'
     contatos = contatos_mascarados(comprador)
     with transaction.atomic():
         # Serializa os pedidos da conta: dois pedidos simultâneos não passam
         # juntos pelas verificações de intervalo e de limite.
         AcessoComprador.objects.select_for_update().filter(pk=acesso.pk).first()
-        vinculo = _vinculo_aberto(acesso, comprador, _V.STATUS_AGUARDANDO_CODIGO, usuario)
-        vinculo = _V.objects.select_for_update().get(pk=vinculo.pk)
+        agora = timezone.now()
+        # Intervalo entre envios por conta e cadastro, olhando todos os
+        # vínculos do par: cancelar o pedido e pedir de novo não o contorna.
+        ultimo = _ultimo_envio_do_par(acesso.pk, comprador.pk)
+        if ultimo and agora - ultimo < ENVIO_INTERVALO_MINIMO:
+            raise ErroVinculo('Aguarde um minuto antes de pedir outro código.')
+        vinculo = _vinculo_aberto(acesso, comprador, _V.STATUS_AGUARDANDO_CODIGO, usuario, quem)
         if vinculo.status != _V.STATUS_AGUARDANDO_CODIGO:
             raise ErroVinculo('Este cadastro já está aguardando a validação da imobiliária.')
-        agora = timezone.now()
-        if vinculo.ultimo_envio_em and agora - vinculo.ultimo_envio_em < ENVIO_INTERVALO_MINIMO:
-            raise ErroVinculo('Aguarde um minuto antes de pedir outro código.')
-        if vinculo.ultimo_envio_em and vinculo.ultimo_envio_em < agora - JANELA_LIMITES:
-            # Janela vencida: os contadores deste vínculo deixam de contar.
+        # Janela vencida: os contadores deste vínculo deixam de contar. As
+        # tentativas podem ocorrer até a validade do código depois do envio.
+        if vinculo.ultimo_envio_em and vinculo.ultimo_envio_em < _inicio_janela_envios(agora):
             vinculo.envios_codigo = 0
+        if vinculo.ultimo_envio_em and vinculo.ultimo_envio_em < _inicio_janela_tentativas(agora):
             vinculo.tentativas = 0
         envios, falhas = _uso_do_par(acesso.pk, comprador.pk, agora, excluir=vinculo.pk)
         envios += vinculo.envios_codigo
@@ -220,7 +455,13 @@ def solicitar_codigo(acesso, comprador_id, canal, usuario):
         # vale para o par na janela, não para cada código.
         vinculo.envios_codigo += 1
         vinculo.ultimo_envio_em = agora
-        vinculo.save()
+        vinculo.save(update_fields=[
+            'canal_codigo', 'destino_mascarado', 'codigo_hash', 'codigo_expira_em',
+            'envios_codigo', 'tentativas', 'ultimo_envio_em',
+        ])
+        _registrar(quem, 'VINCULO_PORTAL_CODIGO_ENVIADO', vinculo,
+                   canal=canal, destino_mascarado=vinculo.destino_mascarado,
+                   envios_na_janela=envios + 1)
 
     minutos = int(CODIGO_VALIDADE.total_seconds() // 60)
     texto = (
@@ -236,48 +477,66 @@ def solicitar_codigo(acesso, comprador_id, canal, usuario):
             from notificacoes.services import ServicoWhatsApp
             ServicoWhatsApp.enviar(destino, texto)
     except EnvioBloqueadoModoTeste:
-        _invalidar_codigo(vinculo)
-        raise ErroVinculo('Envio bloqueado: o sistema está em modo de teste sem destinatário de teste.')
+        # Modo de teste sem destinatário de teste: o comprador vê a mensagem
+        # neutra; o detalhe técnico fica no log (sem o código).
+        _invalidar_codigo(vinculo, quem, 'modo de teste sem destinatário de teste')
+        raise ErroVinculo(MSG_ENVIO_INDISPONIVEL)
     except Exception:
-        _invalidar_codigo(vinculo)
-        raise ErroVinculo('Não foi possível enviar o código agora. Tente mais tarde.')
+        _invalidar_codigo(vinculo, quem, 'falha no envio')
+        raise ErroVinculo(MSG_ENVIO_INDISPONIVEL)
     return vinculo
+
+
+def _inicio_janela_envios(agora):
+    return agora - JANELA_LIMITES
+
+
+def _inicio_janela_tentativas(agora):
+    # Uma tentativa pode acontecer até a validade do código depois do último
+    # envio, que é o que data a linha: a janela recua essa validade para não
+    # esquecer tentativas feitas há menos de 24 h.
+    return agora - JANELA_LIMITES - CODIGO_VALIDADE
 
 
 def _uso_do_par(acesso_id, comprador_id, agora, excluir=None):
     """
     (códigos enviados, tentativas erradas) do par conta/cadastro na janela,
-    somando todos os vínculos do par (inclusive revogados). As tentativas só
-    existem até 10 min depois do envio, então o último envio data a linha.
+    somando todos os vínculos do par (inclusive revogados e expirados).
     """
-    qs = _V.objects.filter(
-        acesso_id=acesso_id, comprador_id=comprador_id,
-        ultimo_envio_em__gte=agora - JANELA_LIMITES,
-    )
+    qs = _V.objects.filter(acesso_id=acesso_id, comprador_id=comprador_id)
     if excluir is not None:
         qs = qs.exclude(pk=excluir)
-    tot = qs.aggregate(envios=Sum('envios_codigo'), falhas=Sum('tentativas'))
-    return tot['envios'] or 0, tot['falhas'] or 0
+    envios = qs.filter(ultimo_envio_em__gte=_inicio_janela_envios(agora)).aggregate(
+        t=Sum('envios_codigo'))['t']
+    falhas = qs.filter(ultimo_envio_em__gte=_inicio_janela_tentativas(agora)).aggregate(
+        t=Sum('tentativas'))['t']
+    return envios or 0, falhas or 0
 
 
-def _invalidar_codigo(vinculo):
+def _invalidar_codigo(vinculo, quem, motivo):
+    logger.warning('Vínculo D34 #%s: código não enviado (%s).', vinculo.pk, motivo)
+    with transaction.atomic():
+        n = _V.objects.filter(pk=vinculo.pk, status=_V.STATUS_AGUARDANDO_CODIGO).update(
+            codigo_hash='', codigo_expira_em=None)
+        if n:
+            _registrar(quem, 'VINCULO_PORTAL_CODIGO_NAO_ENVIADO', vinculo, motivo=motivo)
     vinculo.codigo_hash = ''
     vinculo.codigo_expira_em = None
-    vinculo.save(update_fields=['codigo_hash', 'codigo_expira_em'])
 
 
-def confirmar_codigo(vinculo, codigo):
+def confirmar_codigo(vinculo, codigo, request=None):
     """Confere o código. Retorna True se verificou; levanta ErroVinculo."""
-    erro = _conferir_codigo(vinculo, codigo)
+    erro = _conferir_codigo(vinculo, codigo, request)
     if erro:
         raise ErroVinculo(erro)
     return True
 
 
-def _conferir_codigo(vinculo, codigo):
+def _conferir_codigo(vinculo, codigo, request=None):
     """Grava o resultado da conferência e devolve a mensagem de erro (ou '')."""
     with transaction.atomic():
         vinculo = _V.objects.select_for_update().select_related('acesso__comprador').get(pk=vinculo.pk)
+        quem = request or vinculo.acesso.usuario
         if vinculo.status != _V.STATUS_AGUARDANDO_CODIGO or not vinculo.codigo_hash:
             return 'Não há código válido. Peça um novo código.'
         if not vinculo.codigo_expira_em or timezone.now() > vinculo.codigo_expira_em:
@@ -292,7 +551,7 @@ def _conferir_codigo(vinculo, codigo):
             vinculo.codigo_hash = ''
             vinculo.save(update_fields=['codigo_hash'])
             return 'Tentativas esgotadas. Peça a validação à imobiliária.'
-        codigo = re.sub(r'\D', '', codigo or '')
+        codigo = normalizar_codigo(codigo)
         if not codigo or not check_password(codigo, vinculo.codigo_hash):
             vinculo.tentativas += 1
             campos = ['tentativas']
@@ -312,41 +571,72 @@ def _conferir_codigo(vinculo, codigo):
         vinculo.metodo = (_V.METODO_CODIGO_EMAIL if vinculo.canal_codigo == _V.CANAL_EMAIL
                           else _V.METODO_CODIGO_WHATSAPP)
         vinculo.verificado_em = timezone.now()
+        vinculo.documento_verificado = _documento_normalizado(vinculo.comprador)
         vinculo.codigo_hash = ''
         vinculo.codigo_expira_em = None
-        vinculo.save()
+        vinculo.save(update_fields=[
+            'status', 'metodo', 'verificado_em', 'documento_verificado',
+            'codigo_hash', 'codigo_expira_em',
+        ])
+        _registrar(quem, 'VINCULO_PORTAL_CONFIRMADO', vinculo, metodo=vinculo.metodo)
     return ''
 
 
-def pedir_validacao_imobiliaria(acesso, comprador_id, usuario):
+def pedir_validacao_imobiliaria(acesso, comprador_id, usuario, request=None):
     """Contatos faltando ou divergentes: a imobiliária do cadastro decide."""
     comprador = _candidato_valido(acesso, comprador_id)
-    vinculo = _vinculo_aberto(acesso, comprador, _V.STATUS_AGUARDANDO_IMOBILIARIA, usuario)
-    if vinculo.status not in (_V.STATUS_AGUARDANDO_CODIGO, _V.STATUS_AGUARDANDO_IMOBILIARIA):
-        raise ErroVinculo('Este pedido não pode mais ser alterado.')
-    vinculo.status = _V.STATUS_AGUARDANDO_IMOBILIARIA
-    vinculo.codigo_hash = ''
-    vinculo.codigo_expira_em = None
-    vinculo.save()
+    quem = request or usuario
+    with transaction.atomic():
+        AcessoComprador.objects.select_for_update().filter(pk=acesso.pk).first()
+        vinculo = _vinculo_aberto(
+            acesso, comprador, _V.STATUS_AGUARDANDO_IMOBILIARIA, usuario, quem)
+        if vinculo.status not in (_V.STATUS_AGUARDANDO_CODIGO, _V.STATUS_AGUARDANDO_IMOBILIARIA):
+            raise ErroVinculo('Este pedido não pode mais ser alterado.')
+        if vinculo.status == _V.STATUS_AGUARDANDO_CODIGO:
+            vinculo.status = _V.STATUS_AGUARDANDO_IMOBILIARIA
+            vinculo.codigo_hash = ''
+            vinculo.codigo_expira_em = None
+            vinculo.save(update_fields=['status', 'codigo_hash', 'codigo_expira_em'])
+            _registrar(quem, 'VINCULO_PORTAL_SOLICITADO', vinculo,
+                       descricao='Comprador pediu a validação do vínculo à imobiliária')
     return vinculo
 
 
-def revogar(vinculo, usuario, motivo=''):
-    """
-    Encerra o vínculo (pendente ou verificado), mantendo o histórico. Usada
-    direto pelo comprador no portal; a gestão passa por
-    ``revogar_pela_gestao`` (permissão, motivo obrigatório e auditoria).
-    """
-    if vinculo.status not in _V.STATUS_ATIVOS:
-        raise ErroVinculo('Este vínculo já está encerrado.')
+def _aplicar_revogacao(vinculo, usuario, motivo):
+    """Grava a revogação num vínculo já travado (select_for_update)."""
     vinculo.status = _V.STATUS_REVOGADO
     vinculo.revogado_em = timezone.now()
     vinculo.revogado_por = usuario
     vinculo.motivo = _motivo_limpo(motivo)
     vinculo.codigo_hash = ''
     vinculo.codigo_expira_em = None
-    vinculo.save()
-    return vinculo
+    vinculo.save(update_fields=[
+        'status', 'revogado_em', 'revogado_por', 'motivo', 'codigo_hash',
+        'codigo_expira_em', 'revogacao_intervencao_global',
+    ])
+
+
+def revogar(vinculo, usuario, motivo='', status_esperado=None, request=None):
+    """
+    Encerramento pelo comprador no portal (pedido pendente ou vínculo
+    verificado), mantendo o histórico. A gestão usa ``revogar_pela_gestao``.
+
+    Relê o vínculo travado e grava só os campos da revogação: a decisão da
+    imobiliária e os contadores gravados nesse meio-tempo não são
+    sobrescritos. Com ``status_esperado`` (a situação que a tela mostrava),
+    recusa se ela já mudou — por exemplo, a imobiliária aprovou o pedido.
+    """
+    with transaction.atomic():
+        atual = _V.objects.select_for_update().get(pk=vinculo.pk)
+        if atual.status not in _V.STATUS_ATIVOS:
+            raise ErroVinculo('Este vínculo já está encerrado.')
+        if status_esperado is not None and atual.status != status_esperado:
+            raise ErroVinculo(MSG_SITUACAO_MUDOU)
+        situacao_anterior = atual.status
+        _aplicar_revogacao(atual, usuario, motivo)
+        _registrar(request or usuario, 'VINCULO_PORTAL_CANCELADO', atual,
+                   situacao_anterior=situacao_anterior, motivo=atual.motivo)
+    return atual
 
 
 # =============================================================================
@@ -439,26 +729,32 @@ def _motivo_limpo(motivo):
     return (motivo or '').strip()[:MOTIVO_MAX]
 
 
-def _auditar(usuario, acao, vinculo, papel, motivo, request=None):
-    from core.models import registrar_auditoria
+def _auditar(usuario, acao, vinculo, papel, motivo, request=None, **extra):
+    """Registro da decisão/revogação pela gestão (dentro da transação)."""
     global_ = papel == PAPEL_GLOBAL
-    descricao = {
-        'VINCULO_PORTAL_APROVADO': 'Vínculo de cadastro no portal aprovado',
-        'VINCULO_PORTAL_RECUSADO': 'Vínculo de cadastro no portal recusado',
-        'VINCULO_PORTAL_REVOGADO': 'Vínculo de cadastro no portal revogado',
-    }[acao]
+    descricao = _DESCRICOES_AUDITORIA[acao]
     if global_:
         descricao += ' (intervenção do administrador global)'
-    registrar_auditoria(
-        request or usuario, acao, entidade='VinculoCadastroPortal', entidade_pk=vinculo.pk,
+    _registrar(
+        request or usuario, acao, vinculo,
         descricao=f'{descricao}. Motivo: {motivo}' if motivo else descricao,
-        dados={
-            'vinculo_id': vinculo.pk,
-            'comprador_id': vinculo.comprador_id,
-            'intervencao_global': global_,
-            'motivo': motivo,
-            'imobiliarias_administradas': [] if global_ else imobiliarias_administradas(usuario),
-        },
+        intervencao_global=global_,
+        motivo=motivo,
+        imobiliarias_administradas=[] if global_ else imobiliarias_administradas(usuario),
+        **extra,
+    )
+
+
+def _imobiliarias_da_decisao(usuario, vinculo):
+    """
+    Imobiliárias cujos contratos a aprovação local libera: as que o usuário
+    administra e que respondem pelo cadastro vinculado (13c). Um cadastro
+    presente em várias imobiliárias não tem os contratos das outras liberados
+    pelo administrador de uma delas.
+    """
+    return sorted(
+        set(imobiliarias_administradas(usuario))
+        & set(_imobiliarias_responsaveis(vinculo.comprador_id))
     )
 
 
@@ -466,9 +762,10 @@ def decidir(vinculo, usuario, confirmar, motivo='', request=None):
     """
     Aprova ou recusa um vínculo pendente de validação.
 
-    - Administrador local: motivo obrigatório só na recusa.
+    - Administrador local: motivo obrigatório só na recusa. A aprovação libera
+      só os contratos das imobiliárias que ele administra (13c).
     - Administrador global: justificativa sempre obrigatória; a decisão fica
-      marcada como intervenção.
+      marcada como intervenção e libera o cadastro todo (D30).
     """
     papel = papel_na_decisao(usuario, vinculo)
     if papel is None:
@@ -479,7 +776,8 @@ def decidir(vinculo, usuario, confirmar, motivo='', request=None):
     if not confirmar and not motivo:
         raise ErroVinculo('Informe o motivo da recusa.')
     with transaction.atomic():
-        vinculo = _V.objects.select_for_update().get(pk=vinculo.pk)
+        vinculo = _V.objects.select_for_update().select_related(
+            'acesso__comprador', 'comprador').get(pk=vinculo.pk)
         if vinculo.status != _V.STATUS_AGUARDANDO_IMOBILIARIA:
             raise ErroVinculo('Este pedido não está pendente de validação.')
         agora = timezone.now()
@@ -487,18 +785,31 @@ def decidir(vinculo, usuario, confirmar, motivo='', request=None):
         vinculo.decidido_em = agora
         vinculo.motivo_decisao = motivo
         vinculo.decisao_intervencao_global = papel == PAPEL_GLOBAL
+        campos = ['decidido_por', 'decidido_em', 'motivo_decisao',
+                  'decisao_intervencao_global', 'status']
+        liberadas = []
         if confirmar:
             q_doc = q_mesmo_documento(vinculo.acesso.comprador)
             if q_doc is None or not Comprador.objects.filter(q_doc, pk=vinculo.comprador_id).exists():
                 raise ErroVinculo('O documento do cadastro não confere com o da conta.')
+            if papel == PAPEL_LOCAL:
+                liberadas = _imobiliarias_da_decisao(usuario, vinculo)
+                if not liberadas:
+                    raise ErroVinculo('Você não pode decidir este pedido.')
             vinculo.status = _V.STATUS_VERIFICADO
             vinculo.metodo = _V.METODO_IMOBILIARIA
             vinculo.verificado_em = agora
+            vinculo.documento_verificado = _documento_normalizado(vinculo.comprador)
+            campos += ['metodo', 'verificado_em', 'documento_verificado']
         else:
             vinculo.status = _V.STATUS_RECUSADO
-        vinculo.save()
-    _auditar(usuario, 'VINCULO_PORTAL_APROVADO' if confirmar else 'VINCULO_PORTAL_RECUSADO',
-             vinculo, papel, motivo, request)
+        vinculo.save(update_fields=campos)
+        if confirmar and papel == PAPEL_LOCAL:
+            vinculo.imobiliarias_aprovadas.set(liberadas)
+        _auditar(usuario, 'VINCULO_PORTAL_APROVADO' if confirmar else 'VINCULO_PORTAL_RECUSADO',
+                 vinculo, papel, motivo, request,
+                 imobiliarias_liberadas=(liberadas if papel == PAPEL_LOCAL else 'todas')
+                 if confirmar else [])
     return vinculo
 
 
@@ -517,9 +828,11 @@ def revogar_pela_gestao(vinculo, usuario, motivo, request=None):
             if papel == PAPEL_GLOBAL else 'Informe o motivo da revogação.')
     with transaction.atomic():
         vinculo = _V.objects.select_for_update().get(pk=vinculo.pk)
+        if vinculo.status not in _V.STATUS_ATIVOS:
+            raise ErroVinculo('Este vínculo já está encerrado.')
         vinculo.revogacao_intervencao_global = papel == PAPEL_GLOBAL
-        revogar(vinculo, usuario, motivo)
-    _auditar(usuario, 'VINCULO_PORTAL_REVOGADO', vinculo, papel, motivo, request)
+        _aplicar_revogacao(vinculo, usuario, motivo)
+        _auditar(usuario, 'VINCULO_PORTAL_REVOGADO', vinculo, papel, vinculo.motivo, request)
     return vinculo
 
 
@@ -556,6 +869,8 @@ def indicadores_compradores(user):
 
 __all__ = [
     'AcessoComprador', 'ErroVinculo', 'cadastros_da_conta', 'candidatos',
+    'escopo_da_conta', 'q_contratos_da_conta', 'q_do_escopo', 'vinculo_vigente',
+    'imobiliarias_liberadas', 'expirar_pedidos_vencidos', 'normalizar_codigo',
     'contatos_mascarados', 'solicitar_codigo', 'confirmar_codigo',
     'pedir_validacao_imobiliaria', 'revogar', 'vinculos_da_imobiliaria', 'decidir',
     'pode_decidir_vinculos', 'revogar_pela_gestao', 'papel_na_decisao',

@@ -80,8 +80,12 @@ def _vinculo(c, status, **kw):
 
 
 def _verificar(c):
-    return _vinculo(c, V.STATUS_VERIFICADO, metodo=V.METODO_IMOBILIARIA,
-                    verificado_em=timezone.now())
+    # Aprovação pela imobiliária libera só os contratos da imobiliária de
+    # quem aprovou (revisão D34, item 13c): aqui, a Beta.
+    v = _vinculo(c, V.STATUS_VERIFICADO, metodo=V.METODO_IMOBILIARIA,
+                 verificado_em=timezone.now())
+    v.imobiliarias_aprovadas.add(c['beta'])
+    return v
 
 
 def _token(acesso, comprador_id):
@@ -473,7 +477,9 @@ class TestValidacaoPelaImobiliaria:
 class TestRevogacao:
     def test_comprador_revoga(self, client, cenario):
         v = _verificar(cenario)
-        client.post(reverse('portal_comprador:revogar_vinculo', args=[v.pk]))
+        # a tela envia a situação que mostrava (revisão D34, item 13a)
+        client.post(reverse('portal_comprador:revogar_vinculo', args=[v.pk]),
+                    {'situacao': V.STATUS_VERIFICADO})
         v.refresh_from_db()
         assert v.status == V.STATUS_REVOGADO and v.revogado_por == cenario['acesso'].usuario
         resp = client.get(reverse('portal_comprador:detalhe_contrato', args=[cenario['cb'].pk]))
