@@ -1,12 +1,12 @@
 {% extends 'portal_comprador/portal_base.html' %}
-{% block title %}Redefinir Senha{% endblock %}
+{% block title %}Redefinir senha{% endblock %}
 
 {% block content %}
 <div style="max-width:400px;margin:32px auto 0;">
 
     <div style="text-align:center;margin-bottom:24px;">
-        <i class="fas fa-lock-open" style="font-size:2.5rem;color:var(--portal-primary);"></i>
-        <h5 style="margin:12px 0 4px;font-weight:700;color:#0B1533;">Redefinir Senha</h5>
+        <i class="fas fa-lock-open" style="font-size:2.5rem;color:var(--portal-primary);" aria-hidden="true"></i>
+        <h1 class="portal-titulo" style="margin:12px 0 4px;">Redefinir senha</h1>
         <p style="color:#5F6C88;font-size:.875rem;margin:0;">
             Crie uma nova senha para sua conta.
         </p>
@@ -18,30 +18,22 @@
                 {% csrf_token %}
 
                 <div style="margin-bottom:14px;">
-                    <label style="font-size:.82rem;font-weight:600;color:#35425E;display:block;margin-bottom:6px;">
-                        Nova Senha
-                    </label>
-                    <input type="password" name="nova_senha"
-                           class="form-control form-control-lg"
-                           placeholder="Mínimo 8 caracteres" autofocus>
-                    {% if form.nova_senha.errors %}
-                    <div style="color:#B42318;font-size:.78rem;margin-top:4px;">{{ form.nova_senha.errors|join:", " }}</div>
-                    {% endif %}
+                    <label for="id_nova_senha" class="portal-rotulo">Nova senha</label>
+                    <input type="password" name="nova_senha" id="id_nova_senha"
+                           class="form-control form-control-lg" autocomplete="new-password"
+                           aria-describedby="id_nova_senha_helptext"
+                           placeholder="Digite a nova senha" autofocus>
+                    <div id="id_nova_senha_helptext" style="font-size:.75rem;color:#5F6C88;margin-top:3px;">{{ form.nova_senha.help_text }}</div>
+                    {% include 'portal_comprador/_erros_campo.html' with erros=form.nova_senha.errors %}
                 </div>
 
                 <div style="margin-bottom:20px;">
-                    <label style="font-size:.82rem;font-weight:600;color:#35425E;display:block;margin-bottom:6px;">
-                        Confirmar Nova Senha
-                    </label>
-                    <input type="password" name="confirmar_senha"
-                           class="form-control form-control-lg"
+                    <label for="id_confirmar_senha" class="portal-rotulo">Confirmar nova senha</label>
+                    <input type="password" name="confirmar_senha" id="id_confirmar_senha"
+                           class="form-control form-control-lg" autocomplete="new-password"
                            placeholder="Repita a nova senha">
-                    {% if form.confirmar_senha.errors %}
-                    <div style="color:#B42318;font-size:.78rem;margin-top:4px;">{{ form.confirmar_senha.errors|join:", " }}</div>
-                    {% endif %}
-                    {% if form.non_field_errors %}
-                    <div style="color:#B42318;font-size:.78rem;margin-top:4px;">{{ form.non_field_errors|join:", " }}</div>
-                    {% endif %}
+                    {% include 'portal_comprador/_erros_campo.html' with erros=form.confirmar_senha.errors %}
+                    {% include 'portal_comprador/_erros_campo.html' with erros=form.non_field_errors %}
                 </div>
 
                 <button type="submit"

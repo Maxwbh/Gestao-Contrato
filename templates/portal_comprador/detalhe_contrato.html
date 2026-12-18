@@ -6,15 +6,17 @@
 
 {% block content %}
 <!-- Back link -->
-<a href="{% url 'portal_comprador:meus_contratos' %}" style="color:var(--portal-primary);font-size:.85rem;text-decoration:none;display:inline-flex;align-items:center;gap:4px;margin-bottom:12px;">
-    <i class="fas fa-arrow-left"></i> Meus Contratos
+<a href="{% url 'portal_comprador:meus_contratos' %}" style="color:var(--portal-primary);font-size:.85rem;text-decoration:none;display:inline-flex;align-items:center;gap:4px;min-height:44px;margin-bottom:4px;">
+    <i class="fas fa-arrow-left" aria-hidden="true"></i> Meus Contratos
 </a>
 
 <!-- Contrato header -->
 <div class="portal-card">
     <div class="portal-card-header" style="background:var(--portal-dark);">
-        <div style="font-size:.75rem;opacity:.8;">Contrato</div>
-        <div style="font-size:1.1rem;">{{ contrato.numero_contrato }}</div>
+        <h1 style="margin:0;color:#fff;font-weight:600;line-height:1.3;">
+            <span style="display:block;font-size:.75rem;opacity:.8;">Contrato</span>
+            <span style="display:block;font-size:1.1rem;">{{ contrato.numero_contrato }}</span>
+        </h1>
     </div>
     <div class="portal-card-body">
         <div style="font-size:1rem;font-weight:600;margin-bottom:4px;">
@@ -28,10 +30,11 @@
         {% with prog=progresso %}
         <div style="display:flex;justify-content:space-between;font-size:.75rem;color:#5F6C88;margin-bottom:4px;">
             <span>Pagamento</span>
-            <span style="font-weight:600;color:var(--portal-primary);">{{ prog|floatformat:0 }}% concluído</span>
+            <span style="font-weight:600;color:var(--portal-primary);">{{ prog|percentual }} concluído</span>
         </div>
-        <div class="progress-portal" style="height:10px;">
-            <div class="fill" style="width:{{ prog|floatformat:0 }}%;"></div>
+        <div class="progress-portal" style="height:10px;" role="progressbar" aria-label="Pagamento do contrato"
+             aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ prog|floatformat:'0u' }}">
+            <div class="fill" style="width:{{ prog|floatformat:'0u' }}%;"></div>
         </div>
         {% endwith %}
 
@@ -56,7 +59,7 @@
 <!-- Dados financeiros -->
 <div class="portal-card">
     <div class="portal-card-header">
-        <i class="fas fa-dollar-sign" style="margin-right:6px;"></i>Resumo Financeiro
+        <i class="fas fa-dollar-sign" style="margin-right:6px;" aria-hidden="true"></i>Resumo Financeiro
     </div>
     <div class="portal-card-body" style="padding:0;">
         {% with r=resumo_financeiro %}
@@ -105,18 +108,18 @@
 {% if parcelas %}
 <div class="portal-card">
     <div class="portal-card-header">
-        <i class="fas fa-calendar-alt" style="margin-right:6px;"></i>Parcelas
+        <i class="fas fa-calendar-alt" style="margin-right:6px;" aria-hidden="true"></i>Parcelas
     </div>
     {% for parcela in parcelas %}
     <div class="parcela-item">
         {% if parcela.pago %}
-        <div class="parcela-icon pago"><i class="fas fa-check"></i></div>
+        <div class="parcela-icon pago"><i class="fas fa-check" aria-hidden="true"></i></div>
         {% elif contrato_encerrado %}
-        <div class="parcela-icon pendente"><i class="fas fa-ban"></i></div>
+        <div class="parcela-icon pendente"><i class="fas fa-ban" aria-hidden="true"></i></div>
         {% elif parcela.data_vencimento < hoje %}
-        <div class="parcela-icon vencida"><i class="fas fa-exclamation"></i></div>
+        <div class="parcela-icon vencida"><i class="fas fa-exclamation" aria-hidden="true"></i></div>
         {% else %}
-        <div class="parcela-icon pendente"><i class="fas fa-clock"></i></div>
+        <div class="parcela-icon pendente"><i class="fas fa-clock" aria-hidden="true"></i></div>
         {% endif %}
         <div class="parcela-info">
             <div class="desc">Parcela {{ parcela.numero_parcela }}</div>
@@ -150,8 +153,8 @@
 <!-- 35.5: Link Linha do Tempo -->
 <div style="padding:12px 0 4px;text-align:center;">
     <a href="{% url 'portal_comprador:portal_timeline' contrato.pk %}"
-       style="color:var(--portal-primary);font-size:.85rem;text-decoration:none;">
-        <i class="fas fa-stream"></i> Ver Linha do Tempo deste Contrato
+       style="color:var(--portal-primary);font-size:.85rem;text-decoration:none;display:inline-flex;align-items:center;gap:6px;min-height:44px;">
+        <i class="fas fa-stream" aria-hidden="true"></i> Ver Linha do Tempo deste Contrato
     </a>
 </div>
 {% endblock %}

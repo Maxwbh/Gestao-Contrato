@@ -78,6 +78,9 @@ MIDDLEWARE = [
     'django.middleware.csrf.CsrfViewMiddleware',
     'django.contrib.auth.middleware.AuthenticationMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
+    # Revisão do portal (P2): sessão do comprador expira após inatividade
+    # (só a sessão aberta pelo login do portal; a da equipe não muda).
+    'portal_comprador.middleware.InatividadeCompradorMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
     'core.middleware.TrocaSenhaObrigatoriaMiddleware',  # HU-28: senha inicial → troca no 1º acesso
     'core.middleware.IsolamentoAcessoMiddleware',  # HU-21/HU-28: portal × operação + tenant
@@ -452,6 +455,9 @@ VAPID_CLAIMS_EMAIL = config('VAPID_CLAIMS_EMAIL', default='admin@example.com')
 # bastava saber CPF e e-mail para abrir a conta. A chave continua legível
 # (Parâmetros do Sistema, .env), mas nenhum valor desliga mais a verificação.
 PORTAL_EMAIL_VERIFICACAO = True
+# Minutos sem uso até a sessão do comprador expirar (janela deslizante; ver
+# portal_comprador/sessao.py). Não afeta a sessão da equipe.
+PORTAL_SESSAO_INATIVIDADE_MIN = config('PORTAL_SESSAO_INATIVIDADE_MIN', default=30, cast=int)
 
 # Aplicação
 # URL pública (sem barra final) usada nos links enviados por e-mail. Os links

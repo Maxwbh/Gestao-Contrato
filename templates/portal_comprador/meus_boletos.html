@@ -158,7 +158,7 @@
     <span class="material-icons" style="font-size:4rem;color:#DDE5F2;display:block;margin-bottom:12px;" aria-hidden="true">receipt_long</span>
     <p style="margin:0;">Nenhum boleto encontrado com este filtro.</p>
     {% if status_filtro != 'todos' or contrato_id %}
-    <a href="{% url 'portal_comprador:meus_boletos' %}?status=todos" style="color:var(--portal-primary);">Ver todos os boletos</a>
+    <a href="{% url 'portal_comprador:meus_boletos' %}?status=todos" style="color:var(--portal-primary);display:inline-flex;align-items:center;min-height:44px;">Ver todos os boletos</a>
     {% endif %}
 </div>
 {% endif %}

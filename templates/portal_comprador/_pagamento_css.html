@@ -11,6 +11,8 @@
     .pg-btn {
         display: flex; align-items: center; justify-content: center; gap: 6px;
         width: 100%; min-height: 44px; padding: 8px 14px; border-radius: 10px;
+        /* border-box: com width 100% + padding o botão passava 16 px da borda do card */
+        box-sizing: border-box; max-width: 100%; text-align: center; overflow-wrap: anywhere;
         font-size: .9rem; font-weight: 600; text-decoration: none; cursor: pointer;
         border: 1px solid var(--portal-primary); background: #fff; color: var(--portal-primary);
     }

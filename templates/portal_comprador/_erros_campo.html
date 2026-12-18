@@ -1,0 +1,2 @@
+{# Erros de um campo (ou do formulário), um por linha. Espera `erros` (ErrorList) e, opcional, `erros_id`. #}
+{% if erros %}<ul class="portal-erros"{% if erros_id %} id="{{ erros_id }}"{% endif %} role="alert">{% for erro in erros %}<li>{{ erro }}</li>{% endfor %}</ul>{% endif %}
