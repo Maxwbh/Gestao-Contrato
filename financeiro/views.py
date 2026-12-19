@@ -11607,6 +11607,11 @@ def download_boleto_publico(request, token):
     if not parcela.tem_boleto:
         return HttpResponse('Boleto não disponível.', status=404)
 
+    # Boleto protestado: a página mostra o aviso; o PDF não é entregue.
+    from .services.boleto_publico import situacao_publica
+    if not situacao_publica(parcela)['pode_pagar']:
+        return HttpResponse('Boleto não disponível.', status=404)
+
     filename = f'boleto_parcela_{parcela.numero_parcela}.pdf'
 
     # D40: boleto registrado no banco — o PDF é o do próprio título (guardado

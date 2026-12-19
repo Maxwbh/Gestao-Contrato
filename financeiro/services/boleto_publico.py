@@ -18,6 +18,7 @@ CONTRATO_ENCERRADO = 'CONTRATO_ENCERRADO'
 NAO_EMITIDO = 'NAO_EMITIDO'
 VENCIDO = 'VENCIDO'
 EM_ABERTO = 'EM_ABERTO'
+PROTESTADO = 'PROTESTADO'
 
 _STATUS_CANCELADO = (StatusBoleto.CANCELADO, StatusBoleto.BAIXADO)
 _COBRANCA_CANCELADA = (StatusCobranca.BAIXADA, StatusCobranca.ESTORNADA)
@@ -255,7 +256,8 @@ def situacao_publica(parcela, hoje=None) -> dict:
     Situação do boleto para o comprador.
 
     Retorna dict com:
-      codigo       — PAGO, CANCELADO, CONTRATO_ENCERRADO, NAO_EMITIDO, VENCIDO, EM_ABERTO
+      codigo       — PAGO, CONTRATO_ENCERRADO, CANCELADO, PROTESTADO, NAO_EMITIDO, VENCIDO,
+                     EM_ABERTO
       rotulo       — texto curto do selo
       cor          — classe de cor (success, danger, secondary, warning, primary)
       titulo       — frase principal
@@ -289,6 +291,16 @@ def situacao_publica(parcela, hoje=None) -> dict:
             'titulo': 'Este boleto foi cancelado e não deve ser pago',
             'mensagem': ('Se a parcela continua em aberto, peça um boleto novo à imobiliária. '
                          'Um pagamento feito com este boleto pode não ser reconhecido.'),
+            'pode_pagar': False,
+        }
+    if parcela.status_boleto == StatusBoleto.PROTESTADO:
+        # Título protestado saiu da cobrança simples: nem o portal nem o link
+        # público oferecem código de pagamento, PDF ou 2ª via.
+        return {
+            'codigo': PROTESTADO, 'rotulo': 'Protestado', 'cor': 'secondary',
+            'icone': 'fa-ban',
+            'titulo': 'Este boleto foi protestado e não deve ser pago por aqui',
+            'mensagem': 'Fale com a imobiliária para saber como regularizar esta parcela.',
             'pode_pagar': False,
         }
     if not parcela.tem_boleto:
