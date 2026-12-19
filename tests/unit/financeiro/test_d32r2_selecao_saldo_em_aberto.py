@@ -379,7 +379,7 @@ class TestMesmosNumeros:
 
     def test_whatsapp_segunda_via_informa_o_mesmo_valor(self, cenario):
         from notificacoes.whatsapp_bot import WhatsAppBotService
-        p = cenario['p']['boleto_cancelado']
+        p = cenario['p']['substituido']
         respostas = []
         sessao = mock.MagicMock(comprador=cenario['comprador'], numero_whatsapp='5531999990001')
         with mock.patch.object(WhatsAppBotService, '_responder',
@@ -390,6 +390,19 @@ class TestMesmosNumeros:
             WhatsAppBotService()._enviar_2a_via_parcela(sessao, p.pk, mock.MagicMock())
         valor = _total_brl(re.search(r'Valor: R\$ ([\d.,]+)', respostas[-1]).group(1))
         assert valor == valor_atualizado_parcela(p, cenario['hoje']).total
+
+    def test_whatsapp_recusa_segunda_via_de_boleto_cancelado(self, cenario):
+        """Mesma regra do portal: boleto cancelado não ganha 2ª via pelo WhatsApp."""
+        from notificacoes.whatsapp_bot import WhatsAppBotService
+        p = cenario['p']['boleto_cancelado']
+        respostas = []
+        sessao = mock.MagicMock(comprador=cenario['comprador'], numero_whatsapp='5531999990001')
+        with mock.patch.object(WhatsAppBotService, '_responder',
+                               side_effect=lambda tel, txt, cfg: respostas.append(txt)), \
+             mock.patch('financeiro.services.boleto_service.BoletoService.gerar_segunda_via') as gerar:
+            WhatsAppBotService()._enviar_2a_via_parcela(sessao, p.pk, mock.MagicMock())
+        gerar.assert_not_called()
+        assert 'não pode ser pago' in respostas[-1]
 
 
 # ── Data de referência ──────────────────────────────────────────────────────

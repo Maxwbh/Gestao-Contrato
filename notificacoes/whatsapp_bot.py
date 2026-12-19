@@ -558,6 +558,16 @@ class WhatsAppBotService:
             )
             return
 
+        from portal_comprador.views import motivo_sem_pagamento
+        parcelas = [p for p in parcelas if motivo_sem_pagamento(p) is None]
+        if not parcelas:
+            self._responder(
+                sessao.numero_whatsapp,
+                'Nenhum boleto disponível para 2ª via. Fale com a imobiliária.',
+                config_wa,
+            )
+            return
+
         linhas = [f'📋 *Boletos disponíveis para 2ª via*{self._sufixo_contrato(contrato)}\n']
         ids = []
         hoje = _hoje()
@@ -592,22 +602,34 @@ class WhatsAppBotService:
         ids = []
         hoje = _hoje()
         from financeiro.services.valor_atualizado import valor_atualizado_parcela
-        for i, p in enumerate(parcelas, 1):
+        from portal_comprador.views import motivo_sem_pagamento
+        disponiveis = []
+        for p in parcelas:
+            motivo = motivo_sem_pagamento(p)
+            marcador = '•'
+            if motivo is None:
+                disponiveis.append(p)
+                ids.append(p.pk)
+                marcador = f'{len(ids)}.'
             # D32: mesmo cálculo (e centavos) do painel, do portal e da 2ª via.
             va = valor_atualizado_parcela(p, hoje)
             venc = p.data_vencimento.strftime('%d/%m/%Y')
             linhas.append(
-                f'{i}. Parcela {p.numero_parcela} — Venc. {venc}\n'
+                f'{marcador} Parcela {p.numero_parcela} — Venc. {venc}\n'
                 f'   Principal: {_fmt_brl(va.principal)}\n'
                 f'   Juros + Multa: {_fmt_brl(va.encargos)}\n'
                 f'   *Total hoje: {_fmt_brl(va.total)}*\n'
             )
-            ids.append(p.pk)
+            if motivo:
+                linhas.append(motivo)
 
+        if not ids:
+            self._responder(sessao.numero_whatsapp, '\n'.join(linhas), config_wa)
+            return
         linhas.append('Deseja a 2ª via de alguma parcela? Responda com o *número* ou *0* para voltar.')
         self._set_estado(sessao, sessao.AGUARDA_SELECAO_BOLETO, {'parcelas_ids': ids, 'modo': 'atraso'})
         self._responder(sessao.numero_whatsapp, '\n'.join(linhas), config_wa)
-        _aquecer_cobranca_api(parcelas)
+        _aquecer_cobranca_api(disponiveis)
 
     def _fluxo_selecao_boleto(self, sessao, txt, config_wa):
         if txt == '0':
@@ -654,6 +676,13 @@ class WhatsAppBotService:
             parcela = Parcela.objects.select_related('contrato__imobiliaria').get(pk=parcela_id)
         except Parcela.DoesNotExist:
             self._responder(sessao.numero_whatsapp, 'Parcela não encontrada.', config_wa)
+            return
+
+        # Revalidar a seleção salva antes de recuperar ou emitir qualquer título.
+        from portal_comprador.views import motivo_sem_pagamento
+        motivo = motivo_sem_pagamento(parcela)
+        if motivo:
+            self._responder(sessao.numero_whatsapp, motivo, config_wa)
             return
 
         conta = parcela.contrato.get_conta_bancaria()

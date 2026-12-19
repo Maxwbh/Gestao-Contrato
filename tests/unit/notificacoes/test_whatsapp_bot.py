@@ -243,9 +243,11 @@ class TestFluxo2aVia(BotTestCase):
         sessao = _sessao(estado=SessaoConversaWhatsApp.MENU)
         parcela = MagicMock()
         parcela.numero_parcela = 1
+        parcela.pago = False
         parcela.data_vencimento = timezone.localdate()
         parcela.valor_atual = Decimal('850.00')
         parcela.pk = 99
+        parcela.calcular_juros_multa.return_value = (Decimal('0'), Decimal('0'))
         with patch.object(self.bot, '_parcelas_abertas', return_value=[parcela]):
             self.bot._iniciar_2a_via(sessao, self.config)
 
@@ -296,6 +298,7 @@ class TestFluxoAtraso(BotTestCase):
         sessao = _sessao()
         parcela = MagicMock()
         parcela.numero_parcela = 2
+        parcela.pago = False
         parcela.data_vencimento = timezone.localdate() - __import__('datetime').timedelta(days=10)
         parcela.valor_atual = Decimal('850.00')
         parcela.pk = 77
@@ -326,6 +329,7 @@ class TestFluxoComprovante(BotTestCase):
         sessao = _sessao()
         parcela = MagicMock()
         parcela.numero_parcela = 1
+        parcela.pago = False
         parcela.data_vencimento = timezone.localdate()
         parcela.valor_atual = Decimal('850.00')
         parcela.pk = 55
@@ -442,3 +446,39 @@ class TestEdgeCases(BotTestCase):
             self.bot.processar('5531999990001', '1', 'text', self.config)
 
         mock_menu.assert_called_once()
+
+class TestBloqueioSegundaVia(BotTestCase):
+    def _parcela(self, pk, status):
+        from datetime import timedelta
+        p = MagicMock(pk=pk, pago=False, numero_parcela=pk, status_boleto=status,
+                      status_cobranca=None, valor_atual=Decimal('100.00'),
+                      data_vencimento=timezone.localdate() - timedelta(days=1))
+        p.calcular_juros_multa.return_value = (Decimal('0'), Decimal('0'))
+        return p
+
+    def test_listas_numeram_apenas_boletos_disponiveis(self):
+        from financeiro.models import StatusBoleto
+        bloqueada = self._parcela(1, StatusBoleto.CANCELADO)
+        normal = self._parcela(2, StatusBoleto.GERADO)
+        for iniciar in (self.bot._iniciar_2a_via, self.bot._iniciar_atraso):
+            sessao = _sessao()
+            with patch.object(self.bot, '_exigir_contrato', return_value=None), \
+                    patch.object(self.bot, '_parcelas_abertas', return_value=[bloqueada, normal]), \
+                    patch('notificacoes.whatsapp_bot._aquecer_cobranca_api') as aquecer:
+                iniciar(sessao, self.config)
+                self.assertEqual(sessao.dados['parcelas_ids'], [2])
+                aquecer.assert_called_once_with([normal])
+
+    def test_menu_antigo_nao_entrega_titulo_bloqueado(self):
+        from financeiro.models import Parcela, StatusBoleto
+        for status in (StatusBoleto.CANCELADO, StatusBoleto.BAIXADO, StatusBoleto.PROTESTADO):
+            p = self._parcela(1, status)
+            with self.subTest(status=status), patch.object(Parcela.objects, 'select_related') as qs, \
+                    patch('financeiro.services.boleto_service.BoletoService') as servico, \
+                    patch.object(self.bot, '_enviar_boleto_registrado') as enviar:
+                qs.return_value.get.return_value = p
+                self.bot._enviar_2a_via_parcela(_sessao(), 1, self.config)
+                self.assertIn('não pode ser pago', self.ultima_resposta())
+                p.contrato.get_conta_bancaria.assert_not_called()
+                servico.assert_not_called()
+                enviar.assert_not_called()
