@@ -268,11 +268,104 @@ Estratégia adotada (aplicável via `configurar_cronjob.py` na raiz do repo):
 | Serviço | Keep-alive | Como acorda |
 |---------|-----------|-------------|
 | `gestao-contrato-web` | Seg–Sex 08h–18h, a cada 14 min (`GET /health/`) | Cron externo (cron-job.org) |
-| `brcobranca-api` | **Nenhum** — dorme quando ocioso | **Warm-up automático**: ao gerar boleto, o Django detecta o cold start e aguarda o serviço subir (até `BRCOBRANCA_COLD_START_WAIT`, padrão 60s). A 1ª geração do dia leva ~30–50s; as seguintes são imediatas |
+| Cobrança_API (motor de boletos) | **Nenhum** — dorme quando ocioso | **Warm-up do portal** (ver abaixo) e espera automática do cold start na geração (até `BRCOBRANCA_COLD_START_WAIT`, padrão 120 s nas telas internas; no portal, até 60 s). A 1ª geração depois do sono leva ~50–60 s; as seguintes são imediatas |
 | `evolution-api-test` | Nenhum | Reconecta via sessão salva no Supabase |
 
 Consumo estimado: ~225h/mês — folga de ~525h. Ver detalhes dos jobs em
 [CRONJOB.md](CRONJOB.md).
+
+---
+
+## 🧾 Motor de boletos: Cobrança_API no Render Free
+
+O motor de boletos é o **Cobrança_API** ([github.com/Maxwbh/cobranca-api](https://github.com/Maxwbh/cobranca-api)),
+também no plano gratuito do Render. Ele substitui o antigo serviço Ruby
+`brcobranca-api` (BRCobrança) e atende os dois modos de cobrança:
+
+| Modo | Contas (`provider`) | Caminho no código | Variável |
+|------|---------------------|-------------------|----------|
+| **Offline** (motor pyCobrança: boleto e CNAB) | `pycobranca` (e o legado `brcobranca`) | `BoletoService` | `BRCOBRANCA_URL` = URL do Cobrança_API (rotas `/api/health`, `/api/boleto`, `/api/boleto/multi`, `/api/remessa`, `/api/retorno`) |
+| **Registrado no banco** | `c6`, `sicoob`, `inter` | `Parcela._gerar_via_boleto_api` → `BoletoApiClient` | `BOLETO_API_URL` = URL do Cobrança_API (rotas `/cobranca`, `/credenciais`, `/carne`…) |
+
+Quando o mesmo serviço atende os dois modos, as duas variáveis recebem a
+mesma URL (por exemplo `https://cobranca-api-xxxx.onrender.com`). O nome
+`BRCOBRANCA_URL` ficou por compatibilidade: hoje aponta para o motor offline
+do Cobrança_API, não para o BRCobrança em Ruby.
+
+Variáveis do serviço web (`gestao-contrato-web`):
+
+```env
+BRCOBRANCA_URL=https://cobranca-api-xxxx.onrender.com
+BOLETO_API_URL=https://cobranca-api-xxxx.onrender.com
+# Caminho do GET usado para acordar o modo registrado; vazio = a URL base
+BOLETO_API_HEALTH_PATH=
+```
+
+### Warm-up antes do clique
+
+O serviço gratuito dorme depois de ~15 min sem tráfego e leva até ~1 min para
+acordar. Para o comprador não esperar esse tempo no clique:
+
+- ao abrir o **painel** ou **Meus boletos** do portal com algo a pagar (ou com
+  o botão "Gerar boleto"), o Django dispara, em segundo plano, um `GET` para o
+  motor das contas das parcelas da tela: offline → `BRCOBRANCA_URL/api/health`;
+  registrado → `BOLETO_API_URL` + `BOLETO_API_HEALTH_PATH`;
+- o robô do WhatsApp faz o mesmo ao listar as parcelas para a 2ª via;
+- thread daemon, timeout curto (`COBRANCA_API_AQUECIMENTO_TIMEOUT`, 10 s), sem
+  nova tentativa; no máximo **um disparo por host a cada 4 min**
+  (`COBRANCA_API_AQUECIMENTO_JANELA`, 240 s), contado no cache compartilhado
+  (chave `warmup:<host>`). Nunca bloqueia nem derruba a página;
+- desligar: `COBRANCA_API_AQUECIMENTO=False`.
+
+O warm-up não é keep-alive: só acorda o motor quando há alguém prestes a
+precisar dele, então não consome as 750 h/mês à toa.
+
+### Tempos do portal (gunicorn `--timeout 120`)
+
+| Caminho | Tempos | Pior caso |
+|---------|--------|-----------|
+| 2ª via offline (`BoletoService`) | 1ª chamada 20 s + espera do serviço acordar 60 s + 2ª chamada 20 s | **100 s** |
+| "Gerar boleto" offline de parcela vencida | emissão (100 s) + PDF com o valor de hoje (1 chamada de até 10 s, limitada ao que resta de 110 s) | **110 s** |
+| Registrado (`BoletoApiClient`) | 45 s por chamada, 2 tentativas, 2 s entre elas, **teto de 100 s** somando todas as chamadas da requisição (credencial, emissão, consulta do PDF) | **100 s** |
+
+O cold start de ~50–60 s cabe nos dois caminhos (offline: 20 + 60 = 80 s de
+cobertura; registrado: 100 s). As telas internas e as tarefas continuam com
+os tempos do settings (`BRCOBRANCA_*`, `BOLETO_API_*`).
+
+### 2ª via do boleto registrado (D40)
+
+Para contas com cobrança registrada (C6, Sicoob, Inter) **não há 2ª via
+local**: portal, tela da imobiliária e WhatsApp entregam o PDF e a linha
+digitável do título registrado (o banco cobra a multa e os juros registrados
+no pagamento) e mostram o valor atualizado (D32) só como informação. O PDF vem
+do que foi gravado na emissão ou, na falta dele, da consulta `GET
+/cobranca/{id}` (gravado em seguida na parcela). As contas offline continuam
+com a 2ª via com o valor de hoje. Ver a [HU-08](../analise/historias-usuario/HU-08.md).
+
+---
+
+## 🗄️ Cache no Redis (Key Value do Render)
+
+Com `REDIS_URL` (injetado no serviço web pelo `render.yaml`, a partir do Key
+Value `gestao-contrato-redis`), o cache do Django passa a ser o Redis,
+compartilhado pelos 2 workers do gunicorn. Isso vale para os limites de
+tentativas do portal (login, cadastro, comprovantes), a trava "uma 2ª via por
+parcela de cada vez" e o throttle do warm-up. Sem `REDIS_URL` (e nos testes),
+o cache é a memória de cada processo (LocMem).
+
+| Variável | Padrão | Uso |
+|----------|--------|-----|
+| `REDIS_URL` | — | Liga o cache no Redis |
+| `CACHE_KEY_PREFIX` | `gc` | Prefixo das chaves (o Evolution usa `evolution` no mesmo Redis) |
+| `CACHE_REDIS_CONNECT_TIMEOUT` | `1.0` | Segundos para conectar |
+| `CACHE_REDIS_SOCKET_TIMEOUT` | `1.0` | Segundos para cada leitura/escrita |
+
+**Queda do Redis não derruba o site.** O backend (`core.cache.RedisCacheTolerante`,
+o `RedisCache` do Django com uma camada a mais) trata a falha como cache vazio,
+sem novas tentativas: leituras devolvem vazio, escritas são ignoradas e
+`add` deixa passar. Os limites de tentativas e a trava da 2ª via ficam
+liberados (falha aberta) até o Redis voltar, com aviso no log (no máximo um por
+minuto por processo). O login do portal continua funcionando.
 
 ---
 
@@ -329,7 +422,9 @@ python manage.py collectstatic --no-input
 
 **Solução:**
 1. Verifique se `REDIS_URL` está configurado
-2. Redis é opcional para o plano gratuito (usado apenas para cache)
+2. O Redis é usado como cache compartilhado; fora do ar, o site segue
+   funcionando sem cache (limites do portal liberados) e o log mostra
+   "Cache Redis indisponível". Ver [Cache no Redis](#️-cache-no-redis-key-value-do-render)
 
 ---
 

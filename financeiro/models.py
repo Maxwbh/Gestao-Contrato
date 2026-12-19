@@ -1072,12 +1072,14 @@ class Parcela(TimeStampedModel):
         if txid is not None:
             self.pix_txid = txid
 
-    def _gerar_via_boleto_api(self, conta_bancaria, provider: str, force: bool, enviar_email: bool) -> dict:
+    def _gerar_via_boleto_api(self, conta_bancaria, provider: str, force: bool, enviar_email: bool,
+                              cliente=None) -> dict:
         """
         Emite cobrança registrada via Boleto-API gateway (C6/Sicoob).
 
         Chamado por gerar_boleto() quando conta_bancaria.provider != 'pycobranca'.
-        Persiste cobranca_id para conciliação push (webhook).
+        Persiste cobranca_id para conciliação push (webhook). `cliente`: um
+        BoletoApiClient já configurado (o portal passa um com tempos menores).
         """
         from financeiro.services.boleto_api_client import BoletoApiClient
 
@@ -1117,7 +1119,7 @@ class Parcela(TimeStampedModel):
         # offline cobrem exatamente os mesmos valores e datas.
         cobranca_payload.update(_encargos_para_gateway(contrato, self.data_vencimento))
 
-        client = BoletoApiClient()
+        client = cliente or BoletoApiClient()
         # Token stateless (Bearer) quando a conta já foi onboarded; None mantém
         # compatibilidade com o gateway/mocks que resolvem por tenant_id.
         bapi_token = getattr(conta_bancaria, 'bapi_token', '') or None
@@ -1140,7 +1142,7 @@ class Parcela(TimeStampedModel):
         # mantém o comportamento anterior (gateway resolve pelo tenant_id).
         if getattr(conta_bancaria, 'credenciais', None):
             from financeiro.services.boleto_api_onboarding import com_retry_credencial
-            resultado = com_retry_credencial(conta_bancaria, _emitir)
+            resultado = com_retry_credencial(conta_bancaria, _emitir, client=client)
         else:
             resultado = _emitir(bapi_token)
 
@@ -1219,7 +1221,8 @@ class Parcela(TimeStampedModel):
             return self.conta_bancaria
         return self.contrato.get_conta_bancaria()
 
-    def gerar_boleto(self, conta_bancaria=None, force=False, enviar_email=True, servico=None):
+    def gerar_boleto(self, conta_bancaria=None, force=False, enviar_email=True, servico=None,
+                     cliente_api=None):
         """
         Gera o boleto para esta parcela.
 
@@ -1230,6 +1233,8 @@ class Parcela(TimeStampedModel):
             servico: BoletoService já configurado (opcional; o portal do
                 comprador passa um com tempos de espera menores — D38). Só vale
                 para o fluxo CNAB/BRCobrança.
+            cliente_api: BoletoApiClient já configurado (opcional; idem, para a
+                cobrança registrada no Cobrança_API).
 
         Returns:
             dict: Dados do boleto gerado ou None se falhar
@@ -1281,7 +1286,8 @@ class Parcela(TimeStampedModel):
         if provider == PROVIDER_OFFLINE_LEGADO:
             provider = ProviderBoleto.PYCOBRANCA
         if provider != ProviderBoleto.PYCOBRANCA:
-            return self._gerar_via_boleto_api(conta_bancaria, provider, force, enviar_email)
+            return self._gerar_via_boleto_api(conta_bancaria, provider, force, enviar_email,
+                                              cliente=cliente_api)
 
         # Usar o serviço de boleto (fluxo CNAB/BRCobrança existente)
         havia_boleto = self.tem_boleto

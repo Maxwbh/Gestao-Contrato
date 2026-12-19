@@ -74,6 +74,19 @@ def _hoje():
     return timezone.localdate()
 
 
+def _aquecer_cobranca_api(parcelas):
+    """
+    Render Free: o comprador está a um passo de pedir a 2ª via; acorda em
+    segundo plano o Cobrança_API das parcelas listadas (uma vez por host a
+    cada ~4 min). Nunca bloqueia nem interrompe a conversa.
+    """
+    try:
+        from financeiro.services.aquecimento_cobranca_api import aquecer_para_parcelas
+        aquecer_para_parcelas(parcelas)
+    except Exception:  # noqa: BLE001
+        logger.warning('[ChatbotWA] warm-up do Cobrança_API não disparado', exc_info=True)
+
+
 _SAUDACOES = {'oi', 'olá', 'ola', 'bom dia', 'boa tarde', 'boa noite', 'menu', 'início', 'inicio', 'ajuda', 'help'}
 # RN-01: palavras que cancelam a etapa atual e voltam ao menu principal.
 _PALAVRAS_VOLTAR = {'voltar', 'cancelar', 'sair'}
@@ -560,6 +573,7 @@ class WhatsAppBotService:
         linhas.append('\nQual parcela deseja? Responda com o *número*. (*0* para voltar)')
         self._set_estado(sessao, sessao.AGUARDA_SELECAO_BOLETO, {'parcelas_ids': ids, 'modo': '2via'})
         self._responder(sessao.numero_whatsapp, '\n'.join(linhas), config_wa)
+        _aquecer_cobranca_api(parcelas)
 
     def _iniciar_atraso(self, sessao, config_wa):
         contrato = self._exigir_contrato(sessao, config_wa, 'atraso')
@@ -593,6 +607,7 @@ class WhatsAppBotService:
         linhas.append('Deseja a 2ª via de alguma parcela? Responda com o *número* ou *0* para voltar.')
         self._set_estado(sessao, sessao.AGUARDA_SELECAO_BOLETO, {'parcelas_ids': ids, 'modo': 'atraso'})
         self._responder(sessao.numero_whatsapp, '\n'.join(linhas), config_wa)
+        _aquecer_cobranca_api(parcelas)
 
     def _fluxo_selecao_boleto(self, sessao, txt, config_wa):
         if txt == '0':
@@ -650,6 +665,13 @@ class WhatsAppBotService:
             )
             return
 
+        from financeiro.services.boleto_registrado import boleto_registrado_por_api
+        if parcela.tem_boleto and boleto_registrado_por_api(parcela):
+            # D40: boleto registrado no banco — sem 2ª via local; envia o
+            # próprio título (o banco cobra a multa e os juros no pagamento).
+            self._enviar_boleto_registrado(sessao, parcela, conta, config_wa)
+            return
+
         resultado = BoletoService().gerar_segunda_via(parcela, conta, data_referencia=_hoje())
         if not resultado.get('sucesso'):
             self._responder(
@@ -682,6 +704,44 @@ class WhatsAppBotService:
                 pdf,
                 f'boleto_parcela_{parcela.numero_parcela}.pdf',
                 config_wa,
+            )
+
+    def _enviar_boleto_registrado(self, sessao, parcela, conta, config_wa):
+        """
+        D40: boleto registrado no banco (C6/Sicoob/Inter). Envia a linha
+        digitável, o Pix (se houver) e o PDF do próprio título; o valor de
+        hoje (D32) vai só como informação.
+        """
+        from financeiro.services.boleto_registrado import (
+            cliente_api_interativo, pdf_boleto_registrado,
+        )
+        from financeiro.services.valor_atualizado import valor_atualizado_parcela
+        total = valor_atualizado_parcela(parcela, _hoje()).total
+        valor_boleto = parcela.valor_boleto or parcela.valor_atual
+        venc = parcela.data_vencimento.strftime('%d/%m/%Y')
+        linhas = [
+            f'✅ *Boleto — Parcela {parcela.numero_parcela}*',
+            'Este boleto está registrado no banco e continua valendo depois do vencimento: '
+            'o banco acrescenta a multa e os juros no momento do pagamento.',
+            f'📋 Linha digitável:\n`{parcela.linha_digitavel or "(não disponível)"}`',
+        ]
+        if parcela.pix_copia_cola:
+            linhas.append(f'💠 Pix copia e cola:\n`{parcela.pix_copia_cola}`')
+        linhas.append(f'📅 Vencimento: {venc}')
+        linhas.append(f'💰 Valor do boleto: {_fmt_brl(valor_boleto)}')
+        if parcela.data_vencimento < _hoje():
+            linhas.append(f'ℹ️ Valor atualizado para hoje (só informação): {_fmt_brl(total)}')
+        self._responder(sessao.numero_whatsapp, '\n'.join(linhas), config_wa)
+
+        pdf = pdf_boleto_registrado(parcela, parcela.conta_bancaria or conta,
+                                    cliente=cliente_api_interativo())
+        if pdf:
+            self._enviar_pdf(
+                sessao.numero_whatsapp,
+                pdf,
+                f'boleto_parcela_{parcela.numero_parcela}.pdf',
+                config_wa,
+                legenda='📄 Boleto registrado no banco',
             )
 
     # -------------------------------------------------------------------------
@@ -1075,7 +1135,7 @@ class WhatsAppBotService:
         except Exception:
             logger.exception('[ChatbotWA] falha ao responder para %s', telefone)
 
-    def _enviar_pdf(self, telefone, pdf_bytes, filename, config_wa):
+    def _enviar_pdf(self, telefone, pdf_bytes, filename, config_wa, legenda='📄 Boleto — 2ª via'):
         """Envia PDF via Evolution API /message/sendMedia/{instancia}."""
         if not config_wa or config_wa.provedor != 'EVOLUTION':
             return
@@ -1100,7 +1160,7 @@ class WhatsAppBotService:
                 'mimetype': 'application/pdf',
                 'media': pdf_b64,
                 'fileName': filename,
-                'caption': '📄 Boleto — 2ª via',
+                'caption': legenda,
             }
             req = urllib.request.Request(
                 url,

@@ -1956,11 +1956,15 @@ class BoletoService:
         logger.info(
             f"brcobranca-api em cold start — aguardando ate {limite}s para acordar..."
         )
+        # Cada consulta e cada pausa usam no máximo o que resta do limite: a
+        # espera total não passa de `limite` (conta do portal, que roda dentro
+        # dos 120 s do gunicorn no Render).
         while time.monotonic() - inicio < limite:
+            restante = limite - (time.monotonic() - inicio)
             try:
                 response = requests.get(
                     f"{self.brcobranca_url}/api/health",
-                    timeout=intervalo,
+                    timeout=max(0.5, min(intervalo, restante)),
                 )
                 if response.status_code in [200, 404, 405]:
                     logger.info(
@@ -1969,7 +1973,10 @@ class BoletoService:
                     return True
             except Exception:
                 pass
-            time.sleep(intervalo)
+            restante = limite - (time.monotonic() - inicio)
+            if restante <= 0:
+                break
+            time.sleep(min(intervalo, restante))
         logger.error(f"brcobranca-api nao respondeu em {limite}s")
         return False
 

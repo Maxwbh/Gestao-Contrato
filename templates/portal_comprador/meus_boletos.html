@@ -131,7 +131,7 @@
             <details {% if status_filtro == 'vencidos' and forloop.first %}open{% endif %}>
                 <summary>
                     <i class="fas fa-wallet" aria-hidden="true"></i>
-                    {% if s.codigo == 'VENCIDO' %}Pagar com 2ª via{% else %}Ver formas de pagamento{% endif %}
+                    {% if s.codigo == 'VENCIDO' and not parcela.registrado %}Pagar com 2ª via{% else %}Ver formas de pagamento{% endif %}
                 </summary>
                 {% include 'portal_comprador/_pagamento_parcela.html' %}
             </details>

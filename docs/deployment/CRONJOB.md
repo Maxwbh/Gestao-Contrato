@@ -105,12 +105,17 @@ Consumo estimado: ~220h/mês — folga de ~530h dentro do limite de 750h.
 
 ### Job 2 — ~~Keep-Alive BRCobrança~~ (não usar)
 
-> ⚠️ **Removido da estratégia.** O `brcobranca-api` deve **dormir** quando não
-> há boletos sendo gerados. O Django detecta o cold start e aguarda o serviço
-> acordar automaticamente (até `BRCOBRANCA_COLD_START_WAIT`, padrão 60s) —
-> a primeira geração de boleto do dia leva ~30-50s, as seguintes são imediatas.
-> Se existir um job pingando `brcobranca-api-m4q9.onrender.com`, **desative-o**
-> (o `configurar_cronjob.py` faz isso automaticamente).
+> ⚠️ **Removido da estratégia.** O motor de boletos — hoje o **Cobrança_API**
+> no Render Free, que substituiu o antigo `brcobranca-api` em Ruby — deve
+> **dormir** quando não há boletos sendo gerados. Não há keep-alive: o portal
+> do comprador acorda o motor em segundo plano quando o comprador abre o painel
+> ou "Meus boletos" com algo a pagar (no máximo um `GET` por host a cada 4 min),
+> e a geração aguarda o cold start sozinha (telas internas: até
+> `BRCOBRANCA_COLD_START_WAIT`; portal: até 60 s). A primeira geração depois
+> do sono leva ~50–60 s; as seguintes são imediatas. Ver
+> [RENDER.md](RENDER.md#-motor-de-boletos-cobrança_api-no-render-free).
+> Se existir um job pingando o motor de boletos, **desative-o** (o
+> `configurar_cronjob.py` faz isso automaticamente para o host antigo).
 
 ---
 
@@ -420,7 +425,7 @@ Configurar no painel **Render → Environment Variables**:
 |----------|-------|-----------|
 | `TASK_TOKEN` | *(gerado automaticamente)* | Token de autenticação das tasks |
 | `SITE_URL` | `https://gestao-contrato-web-mt6j.onrender.com` | URL base para links de e-mail |
-| `BRCOBRANCA_URL` | `https://brcobranca-api-m4q9.onrender.com` | URL da API de boletos |
+| `BRCOBRANCA_URL` | `https://brcobranca-api-m4q9.onrender.com` (trocar pela URL do Cobrança_API) | Motor offline (pyCobrança) do Cobrança_API |
 | `BOUNCE_EMAIL_ADDRESS` | `bounces@msbrasil.inf.br` | Return-Path dos e-mails enviados |
 | `BOUNCE_IMAP_HOST` | `imap.zoho.com` | Servidor IMAP para bounce monitoring |
 | `BOUNCE_IMAP_PORT` | `993` | Porta IMAP SSL |

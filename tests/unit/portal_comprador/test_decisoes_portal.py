@@ -324,7 +324,7 @@ class TestGerarBoletoFluxo:
 
         def segunda(servico, parcela, conta, data_referencia=None):
             visto.update(sv_tentativas=servico.max_tentativas, sv_acordar=servico.cold_start_wait,
-                         sv_data=data_referencia)
+                         sv_timeout=servico.timeout, sv_data=data_referencia)
             return {'sucesso': True, 'pdf_content': PDF_ATUALIZADO}
 
         with patch.object(BoletoService, 'gerar_boleto', autospec=True, side_effect=emitir), \
@@ -337,8 +337,9 @@ class TestGerarBoletoFluxo:
         p.refresh_from_db()
         assert p.nosso_numero == 'NN-PORTAL-1' and p.status_boleto == StatusBoleto.GERADO
         # tempos do portal: as duas chamadas cabem no limite de 120 s do gunicorn
+        # (o PDF logo depois da emissão usa um tempo menor: o serviço está acordado)
         pior = (visto['timeout'] * visto['tentativas'] + visto['acordar']
-                + visto['timeout'] * visto['sv_tentativas'] + visto['sv_acordar'])
+                + visto['sv_timeout'] * visto['sv_tentativas'] + visto['sv_acordar'])
         assert pior < 120
         assert visto['sv_data'] == _hoje()
         assert LogAuditoria.objects.filter(acao='BOLETO_GERADO', entidade='Parcela',

@@ -51,7 +51,7 @@
             <!-- Valores atualizados -->
             <div class="card shadow-sm mb-4">
                 <div class="card-header bg-primary text-white">
-                    <h6 class="mb-0"><i class="fas fa-calculator me-2"></i>Valores Atualizados para Hoje</h6>
+                    <h6 class="mb-0"><i class="fas fa-calculator me-2"></i>Valores Atualizados para Hoje{% if mudancas.registrado_por_api %} (informativo){% endif %}</h6>
                 </div>
                 <div class="card-body">
                     <table class="table table-sm mb-0">
@@ -81,8 +81,42 @@
                 </div>
             </div>
 
+            {% if mudancas.tem_boleto and mudancas.registrado_por_api %}
+            <!-- D40: boleto registrado no banco — sem 2ª via local -->
+            <div class="card shadow-sm mb-4" id="cardBoletoRegistrado">
+                <div class="card-header">
+                    <h6 class="mb-0"><i class="fas fa-building-columns me-2" aria-hidden="true"></i>Boleto registrado no banco</h6>
+                </div>
+                <div class="card-body">
+                    <p class="mb-2">
+                        Este título está registrado no banco (nosso número
+                        <span class="font-monospace">{{ mudancas.nosso_numero }}</span>) e continua valendo depois do vencimento.
+                        Não há 2ª via gerada pelo sistema: envie ao comprador o próprio boleto registrado.
+                        <strong>O banco acrescenta a multa e os juros registrados no momento do pagamento.</strong>
+                    </p>
+                    <p class="small text-muted mb-3">
+                        O valor atualizado para hoje acima ({{ valor_total|moeda }}) é só informativo; não é enviado ao banco.
+                    </p>
+                    {% if parcela.linha_digitavel %}
+                    <label class="form-label small fw-semibold mb-1" for="linhaDigitavelRegistrado">Linha digitável</label>
+                    <input type="text" class="form-control form-control-sm font-monospace mb-2" id="linhaDigitavelRegistrado"
+                           value="{{ parcela.linha_digitavel }}" readonly>
+                    {% endif %}
+                    {% if parcela.pix_copia_cola %}
+                    <label class="form-label small fw-semibold mb-1" for="pixRegistrado">Pix copia e cola</label>
+                    <textarea class="form-control form-control-sm font-monospace mb-2" id="pixRegistrado" rows="2" readonly>{{ parcela.pix_copia_cola }}</textarea>
+                    {% endif %}
+                    {% if not mudancas.anterior_valido %}
+                    <div class="alert alert-danger mb-0 mt-2" role="alert">
+                        <i class="fas fa-triangle-exclamation me-2" aria-hidden="true"></i>
+                        <strong>O boleto não está ativo</strong> (situação: {{ mudancas.situacao_anterior }}) e não deve ser enviado ao comprador.
+                        Gere um novo boleto pela parcela.
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+            {% elif mudancas.tem_boleto %}
             <!-- HU-08: o que muda em relação ao boleto emitido -->
-            {% if mudancas.tem_boleto %}
             <div class="card shadow-sm mb-4" id="cardMudancasSegundaVia">
                 <div class="card-header">
                     <h6 class="mb-0"><i class="fas fa-list-check me-2" aria-hidden="true"></i>O que muda nesta segunda via</h6>
@@ -125,13 +159,6 @@
                         Gere um novo boleto pela parcela.
                     </div>
                     {% endif %}
-                    {% if mudancas.registrado_por_api and mudancas.muda_valor %}
-                    <p class="small text-muted mt-2 mb-0">
-                        <i class="fas fa-circle-info me-1" aria-hidden="true"></i>
-                        Este título foi registrado pelo banco por integração. O valor atualizado deste PDF não é
-                        enviado ao banco, que continua com o valor registrado.
-                    </p>
-                    {% endif %}
                 </div>
             </div>
             {% endif %}
@@ -143,7 +170,14 @@
                         <i class="fas fa-arrow-left me-1"></i> Voltar
                     </a>
                     <div class="d-flex flex-wrap gap-2">
-                        {% if parcela.tem_boleto %}
+                        {% if parcela.tem_boleto and mudancas.registrado_por_api %}
+                        {% if mudancas.anterior_valido %}
+                        <a href="{% url 'financeiro:segunda_via_boleto' parcela.pk|hashid %}?download=1"
+                           class="btn btn-primary fw-semibold" id="btnBaixarBoletoRegistrado">
+                            <i class="fas fa-file-pdf me-1"></i> Baixar boleto registrado
+                        </a>
+                        {% endif %}
+                        {% elif parcela.tem_boleto %}
                         <a href="{% url 'financeiro:download_boleto' parcela.pk|hashid %}" class="btn btn-outline-primary">
                             <i class="fas fa-download me-1"></i> Baixar boleto original
                         </a>

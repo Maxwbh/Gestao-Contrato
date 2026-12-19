@@ -1988,6 +1988,9 @@ def segunda_via_boleto(request, hid):
     Segunda via de boleto com juros/multa atualizados para hoje.
     GET → página de preview com valores atualizados.
     GET ?download=1 → gera PDF fresco via BRCobrança e retorna download.
+    D40: boleto registrado no banco (C6/Sicoob/Inter) não tem 2ª via local —
+    o download entrega o PDF do título registrado e o valor de hoje é só
+    informativo (o banco cobra a multa e os juros no pagamento).
     """
     pk = _hid_to_pk(hid)
     from financeiro.services.boleto_service import BoletoService
@@ -2016,6 +2019,22 @@ def segunda_via_boleto(request, hid):
 
         if not conta_bancaria:
             messages.error(request, 'Nenhuma conta bancária configurada para esta imobiliária.')
+            return redirect('financeiro:detalhe_parcela', hid=_encode_id(pk))
+
+        from .services.boleto_registrado import boleto_registrado_por_api, pdf_boleto_registrado
+        if boleto_registrado_por_api(parcela):
+            # D40: boleto registrado no banco — sem 2ª via local; entrega o PDF
+            # do próprio título (o banco cobra a multa e os juros registrados).
+            pdf = pdf_boleto_registrado(parcela, conta_bancaria) if parcela.tem_boleto else None
+            if pdf:
+                fname = f'boleto_{contrato.numero_contrato}_{parcela.numero_parcela}.pdf'
+                response = HttpResponse(pdf, content_type='application/pdf')
+                response['Content-Disposition'] = f'attachment; filename="{fname}"'
+                return response
+            messages.error(
+                request,
+                'Não foi possível obter o PDF do boleto registrado no banco. Tente de novo em '
+                'alguns minutos ou consulte a situação do título na página da parcela.')
             return redirect('financeiro:detalhe_parcela', hid=_encode_id(pk))
 
         servico = BoletoService()
@@ -2052,13 +2071,12 @@ def _mudancas_segunda_via(parcela, valor_total):
     bancária (decisão funcional pendente), então o boleto anterior continua
     válido enquanto o título não for cancelado ou baixado.
     """
-    from core.models import ProviderBoleto, PROVIDER_OFFLINE_LEGADO
+    from .services.boleto_registrado import boleto_registrado_por_api
     valor_anterior = parcela.valor_boleto or parcela.valor_atual
     anterior_valido = parcela.tem_boleto and parcela.status_boleto in (
         StatusBoleto.GERADO, StatusBoleto.REGISTRADO, StatusBoleto.VENCIDO,
     )
-    prov = parcela.provider or getattr(parcela.conta_bancaria, 'provider', '') or ''
-    registrado_por_api = bool(prov) and prov not in (ProviderBoleto.PYCOBRANCA, PROVIDER_OFFLINE_LEGADO)
+    registrado_por_api = boleto_registrado_por_api(parcela)
     return {
         'tem_boleto': parcela.tem_boleto,
         'nosso_numero': parcela.nosso_numero,
