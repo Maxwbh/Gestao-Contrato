@@ -60,7 +60,16 @@
     <div class="card-body">
       <h2 id="resumoTitulo" class="visually-hidden">Resumo do boleto</h2>
 
-      {% if situacao.pode_pagar %}
+      {% if situacao.pode_pagar and registrado %}
+        {# D40: boleto registrado no banco — paga-se o próprio título; o valor de hoje é só informativo. #}
+        <span class="rotulo">Valor do boleto</span>
+        <div class="valor-destaque" id="valorBoleto">{{ parcela.valor_boleto|default:parcela.valor_atual|moeda }}</div>
+        {% if valores_hoje.vencido %}
+          <div class="small text-muted" id="valorAtualizadoInformativo">
+            Valor atualizado hoje (informativo): <strong>{{ valores_hoje.valor_total_hoje|moeda }}</strong>
+          </div>
+        {% endif %}
+      {% elif situacao.pode_pagar %}
         <span class="rotulo">{% if valores_hoje.vencido %}Valor para pagamento hoje{% else %}Valor do boleto{% endif %}</span>
         <div class="valor-destaque {% if valores_hoje.vencido %}text-danger{% endif %}" id="valorBoleto">
           {% if valores_hoje.vencido %}{{ valores_hoje.valor_total_hoje|moeda }}{% else %}{{ parcela.valor_boleto|default:parcela.valor_atual|moeda }}{% endif %}
@@ -111,6 +120,15 @@
   </div>
   {% endif %}
 
+  {% if registrado %}
+  <div class="alert alert-info py-2 small" role="note" id="avisoBoletoRegistrado">
+    <i class="fas fa-building-columns me-1" aria-hidden="true"></i>
+    Este boleto está registrado no banco e continua valendo depois do vencimento.
+    Pague por ele: o banco acrescenta a multa e os juros no momento do pagamento.
+    {% if valores_hoje.vencido %}O valor atualizado mostrado acima é só informativo.{% endif %}
+  </div>
+  {% endif %}
+
   <!-- Como pagar: Pix, linha digitável e PDF -->
   <section class="card shadow-sm border-0 mb-3" aria-labelledby="pagarTitulo">
     <div class="card-body">
@@ -152,9 +170,13 @@
       {% endif %}
 
       <div class="d-grid gap-2">
-        <a href="{% url 'boleto_publico:download' token %}" class="btn btn-primary btn-alvo" target="_blank" rel="noopener">
+        {% if pdf_disponivel %}
+        <a href="{% url 'boleto_publico:download' token %}" class="btn btn-primary btn-alvo" target="_blank" rel="noopener" id="btnAbrirPdf">
           <i class="fas fa-file-pdf me-2" aria-hidden="true"></i>Abrir boleto em PDF
         </a>
+        {% else %}
+        <p class="small text-muted mb-0" id="semPdfRegistrado">O PDF deste boleto não está disponível agora. Use a linha digitável ou o Pix acima.</p>
+        {% endif %}
         <button class="btn btn-outline-secondary btn-alvo no-print" type="button" onclick="window.print()">
           <i class="fas fa-print me-2" aria-hidden="true"></i>Imprimir esta página
         </button>

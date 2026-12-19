@@ -76,6 +76,15 @@ O Render criará automaticamente:
 - ✅ PostgreSQL Database (`gestao-contrato-db`)
 - ✅ Redis Instance (`gestao-contrato-redis`)
 - ✅ Web Service (`gestao-contrato-web`)
+- ✅ Evolution API de testes (`evolution-api-test`)
+
+O Blueprint **não cria** o motor de boletos: o Cobrança_API é publicado no
+Render a partir do próprio repositório (ver
+[Motor de boletos](#-motor-de-boletos-cobrança_api-no-render-free)). O antigo
+serviço Ruby `brcobranca-api` saiu do `render.yaml`; se ele ainda existir na
+conta, apague-o à mão no painel (o Render não remove serviços tirados do
+Blueprint). O `Dockerfile.brcobranca` continua no repositório só para o
+desenvolvimento local (`docker-compose.yml`).
 
 ### 4. Configurar Variáveis de Ambiente
 
@@ -292,7 +301,9 @@ mesma URL (por exemplo `https://cobranca-api-xxxx.onrender.com`). O nome
 `BRCOBRANCA_URL` ficou por compatibilidade: hoje aponta para o motor offline
 do Cobrança_API, não para o BRCobrança em Ruby.
 
-Variáveis do serviço web (`gestao-contrato-web`):
+Variáveis do serviço web (`gestao-contrato-web`) — no `render.yaml` as três são
+`sync: false`, ou seja, definidas no painel do Render (Environment) com a URL
+do Cobrança_API:
 
 ```env
 BRCOBRANCA_URL=https://cobranca-api-xxxx.onrender.com
@@ -311,6 +322,8 @@ acordar. Para o comprador não esperar esse tempo no clique:
   motor das contas das parcelas da tela: offline → `BRCOBRANCA_URL/api/health`;
   registrado → `BOLETO_API_URL` + `BOLETO_API_HEALTH_PATH`;
 - o robô do WhatsApp faz o mesmo ao listar as parcelas para a 2ª via;
+- o link público do boleto (`/b/<token>/`) faz o mesmo quando o boleto é
+  registrado no banco e o PDF ainda precisa ser consultado no Cobrança_API;
 - thread daemon, timeout curto (`COBRANCA_API_AQUECIMENTO_TIMEOUT`, 10 s), sem
   nova tentativa; no máximo **um disparo por host a cada 4 min**
   (`COBRANCA_API_AQUECIMENTO_JANELA`, 240 s), contado no cache compartilhado
@@ -335,8 +348,8 @@ os tempos do settings (`BRCOBRANCA_*`, `BOLETO_API_*`).
 ### 2ª via do boleto registrado (D40)
 
 Para contas com cobrança registrada (C6, Sicoob, Inter) **não há 2ª via
-local**: portal, tela da imobiliária e WhatsApp entregam o PDF e a linha
-digitável do título registrado (o banco cobra a multa e os juros registrados
+local**: portal, tela da imobiliária, WhatsApp e link público do boleto
+(`/b/<token>/`) entregam o PDF e a linha digitável do título registrado (o banco cobra a multa e os juros registrados
 no pagamento) e mostram o valor atualizado (D32) só como informação. O PDF vem
 do que foi gravado na emissão ou, na falta dele, da consulta `GET
 /cobranca/{id}` (gravado em seguida na parcela). As contas offline continuam

@@ -28,6 +28,11 @@ API_BASE = "https://api.cron-job.org"
 
 # URLs dos serviços (conforme render.yaml / CRONJOB.md)
 URL_DJANGO     = "https://gestao-contrato-web-mt6j.onrender.com/health/"
+# Legado: URL do antigo serviço Ruby brcobranca-api, que o render.yaml não
+# cria mais (o motor de boletos é o Cobrança_API, publicado pelo próprio
+# repositório). Mantida só para encontrar e desativar keep-alives antigos que
+# ainda apontem para ele; o Cobrança_API não usa keep-alive (warm-up do portal,
+# do link público e do WhatsApp).
 URL_BRCOBRANCA = "https://brcobranca-api-m4q9.onrender.com"
 
 # Schedule: Seg-Sex (wdays 1-5), horas 8-18, a cada 14 min

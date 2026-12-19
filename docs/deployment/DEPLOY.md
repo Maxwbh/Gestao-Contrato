@@ -71,8 +71,10 @@ registrada C6/Sicoob/Inter) para a URL dele. Warm-up, tempos do portal e cache
 no Redis: ver [RENDER.md](RENDER.md#-motor-de-boletos-cobrança_api-no-render-free).
 
 > **Legado.** Os passos abaixo criavam o antigo serviço Ruby `brcobranca-api`
-> (BRCobrança/boleto_cnab_api), substituído pelo Cobrança_API. Ficam como
-> referência para quem ainda o usa.
+> (BRCobrança/boleto_cnab_api), substituído pelo Cobrança_API. O `render.yaml`
+> (Blueprint) não cria mais esse serviço; o `Dockerfile.brcobranca` continua
+> no repositório só para o desenvolvimento local (`docker-compose.yml`). Ficam
+> como referência para quem ainda o usa.
 
 1. Clique em **"New +"** → **"Web Service"**
 2. Conecte o repositório https://github.com/Maxwbh/boleto_cnab_api
