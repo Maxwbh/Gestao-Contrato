@@ -45,7 +45,7 @@ O Gestão de Contratos ajuda a equipe financeira a responder a essas perguntas s
 |---|---|
 | **[Loteadora ou imobiliária](docs/manual_imobiliaria.md)** | Localizar o imóvel no mapa, simular o parcelamento em Price ou SAC e conferir a entrada e os reforços antes de salvar o contrato. |
 | **[Escritório contábil](docs/manual_contador.md)** | Administrar várias imobiliárias, selecionar a carteira do mês e conferir o que foi recebido e o que ficou pendente por banco. |
-| **[Gestor](docs/screenshots/painel-conciliacao.png)** | Acompanhar valores em aberto, consultar faixas de atraso e identificar cobranças rejeitadas que exigem ação da equipe. |
+| **Gestor** | Acompanhar valores em aberto, consultar faixas de atraso e identificar cobranças rejeitadas que exigem ação da equipe. |
 | **[Comprador](docs/manual_comprador.md)** | Consultar parcelas mensais e intermediárias pelo celular, obter a segunda via e enviar um comprovante pelo portal. |
 
 ## Diferenciais
@@ -170,7 +170,7 @@ versão 3.2, já com a identidade visual nova.
   </tr>
   <tr>
     <td valign="top" width="50%"><strong>Contrato e parcelas</strong><br><img src="docs/screenshots/contrato-detalhe.png" alt="Detalhe do contrato com valores, progresso do pagamento e linha do tempo dos ciclos de reajuste"></td>
-    <td valign="top" width="50%"><strong>Cadastro de usuários e acessos</strong><br><img src="docs/screenshots/cadastro-usuario.png" alt="Cadastro de funcionário com perfil e acessos por imobiliária" width="360"></td>
+    <td valign="top" width="50%"><strong>Cobrança do Mês</strong><br><img src="docs/screenshots/hub-cobranca.png" alt="Etapas de geração de boletos, remessa, retorno e conciliação"></td>
   </tr>
   <tr>
     <td valign="top" width="50%"><strong>Retorno bancário (CNAB)</strong><br><img src="docs/screenshots/retorno-cnab.png" alt="Painel de retorno CNAB com arquivos processados, boletos liquidados e valor pago por banco"></td>
