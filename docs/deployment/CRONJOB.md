@@ -107,9 +107,11 @@ Consumo estimado: ~220h/mês — folga de ~530h dentro do limite de 750h.
 
 > ⚠️ **Removido da estratégia.** O motor de boletos — hoje o **Cobrança_API**
 > no Render Free, que substituiu o antigo `brcobranca-api` em Ruby — deve
-> **dormir** quando não há boletos sendo gerados. Não há keep-alive: o portal
+> **dormir** quando não há boletos sendo gerados. O `render.yaml` não cria
+> mais o `brcobranca-api`. Não há keep-alive: o portal
 > do comprador acorda o motor em segundo plano quando o comprador abre o painel
-> ou "Meus boletos" com algo a pagar (no máximo um `GET` por host a cada 4 min),
+> ou "Meus boletos" com algo a pagar (o robô do WhatsApp e o link público de
+> boleto registrado também) (no máximo um `GET` por host a cada 4 min),
 > e a geração aguarda o cold start sozinha (telas internas: até
 > `BRCOBRANCA_COLD_START_WAIT`; portal: até 60 s). A primeira geração depois
 > do sono leva ~50–60 s; as seguintes são imediatas. Ver
@@ -425,7 +427,9 @@ Configurar no painel **Render → Environment Variables**:
 |----------|-------|-----------|
 | `TASK_TOKEN` | *(gerado automaticamente)* | Token de autenticação das tasks |
 | `SITE_URL` | `https://gestao-contrato-web-mt6j.onrender.com` | URL base para links de e-mail |
-| `BRCOBRANCA_URL` | `https://brcobranca-api-m4q9.onrender.com` (trocar pela URL do Cobrança_API) | Motor offline (pyCobrança) do Cobrança_API |
+| `BRCOBRANCA_URL` | *(definir no painel — `sync: false`)* URL do Cobrança_API | Motor offline (pyCobrança) do Cobrança_API |
+| `BOLETO_API_URL` | *(definir no painel — `sync: false`)* URL do Cobrança_API | Cobrança registrada no banco (C6/Sicoob/Inter) |
+| `BOLETO_API_HEALTH_PATH` | *(definir no painel — `sync: false`; vazio = URL base)* | GET do warm-up do modo registrado |
 | `BOUNCE_EMAIL_ADDRESS` | `bounces@msbrasil.inf.br` | Return-Path dos e-mails enviados |
 | `BOUNCE_IMAP_HOST` | `imap.zoho.com` | Servidor IMAP para bounce monitoring |
 | `BOUNCE_IMAP_PORT` | `993` | Porta IMAP SSL |

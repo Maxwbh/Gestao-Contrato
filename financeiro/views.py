@@ -11432,6 +11432,71 @@ def _resposta_link_boleto_indisponivel(request):
     return response
 
 
+def _link_publico_registrado(parcela):
+    """D40: o boleto da parcela é registrado no banco pelo Cobrança_API."""
+    from .services.boleto_registrado import boleto_registrado_por_api
+    try:
+        return boleto_registrado_por_api(parcela)
+    except Exception as e:  # noqa: BLE001 — sem conta identificável: segue como offline
+        logger.warning('[boleto_publico] provedor da parcela pk=%s não identificado: %s',
+                       parcela.pk, e)
+        return False
+
+
+MSG_PUBLICO_REGISTRADO_SEM_PDF = (
+    'Não foi possível obter o PDF do boleto registrado no banco agora. Use a linha '
+    'digitável ou o Pix desta página, ou tente de novo em alguns minutos.'
+)
+MSG_PUBLICO_PDF_EM_ANDAMENTO = (
+    'O PDF deste boleto já está sendo preparado. Aguarde alguns instantes e tente de novo.'
+)
+
+
+def _pdf_registrado_link_publico(request, parcela, token, filename):
+    """
+    D40 — PDF do título registrado para o link público: o guardado na parcela
+    ou, na falta dele, o consultado no Cobrança_API (GET /cobranca/{id}) com os
+    tempos de quem responde dentro da requisição (os mesmos do portal e do
+    WhatsApp) e gravado na parcela. Nunca gera 2ª via local. A consulta usa a
+    mesma trava por parcela do portal (uma de cada vez).
+    """
+    from portal_comprador.views import (
+        _chave_trava_segunda_via, _destravar_parcela, _travar_parcela)
+    from .services.boleto_registrado import cliente_api_interativo, pdf_boleto_registrado
+
+    def _sem_cache(resp):
+        resp['X-Robots-Tag'] = 'noindex, nofollow'
+        resp['Cache-Control'] = 'private, no-store'
+        return resp
+
+    chave = None
+    if not (parcela.boleto_pdf_db or parcela.boleto_pdf):
+        if not parcela.cobranca_id:
+            logger.warning('[boleto_publico] registrado sem PDF nem cobranca_id: token=%s '
+                           'parcela_pk=%s', token, parcela.pk)
+            return _sem_cache(HttpResponse(MSG_PUBLICO_REGISTRADO_SEM_PDF, status=404))
+        chave = _chave_trava_segunda_via(parcela.pk)
+        if not _travar_parcela(chave, 'link_publico'):
+            return _sem_cache(HttpResponse(MSG_PUBLICO_PDF_EM_ANDAMENTO, status=409))
+    try:
+        try:
+            pdf = pdf_boleto_registrado(parcela, cliente=cliente_api_interativo())
+        except Exception as e:  # noqa: BLE001
+            logger.exception('[boleto_publico] erro no PDF registrado da parcela pk=%s: %s',
+                             parcela.pk, e)
+            pdf = None
+    finally:
+        if chave:
+            _destravar_parcela(chave)
+    if not pdf:
+        logger.warning('[boleto_publico] PDF registrado indisponível: token=%s parcela_pk=%s',
+                       token, parcela.pk)
+        return _sem_cache(HttpResponse(MSG_PUBLICO_REGISTRADO_SEM_PDF, status=503))
+    response = HttpResponse(pdf, content_type='application/pdf')
+    response['Content-Disposition'] = f'inline; filename="{filename}"'
+    return _sem_cache(response)
+
+
 def boleto_publico(request, token):
     """
     Exibe o boleto de uma parcela via token UUID público.
@@ -11458,7 +11523,8 @@ def boleto_publico(request, token):
 
     parcela = (
         Parcela.objects
-        .select_related('contrato', 'contrato__comprador', 'contrato__imobiliaria')
+        .select_related('contrato', 'contrato__comprador', 'contrato__imobiliaria',
+                        'conta_bancaria')
         .filter(token_publico=token)
         .first()
     )
@@ -11486,6 +11552,22 @@ def boleto_publico(request, token):
     # (pago, cancelado, contrato encerrado, ainda não emitido).
     from .services.boleto_publico import situacao_publica
     situacao = situacao_publica(parcela)
+
+    # D40: boleto registrado no banco (C6/Sicoob/Inter) — sem 2ª via local. A
+    # página oferece o próprio título (PDF, linha digitável, Pix) e mostra o
+    # valor de hoje só como informação: o banco acrescenta a multa e os juros
+    # registrados no pagamento. Contas offline seguem como antes.
+    registrado = situacao['pode_pagar'] and _link_publico_registrado(parcela)
+    tem_pdf_guardado = bool(parcela.boleto_pdf_db) or bool(parcela.boleto_pdf)
+    if registrado and not tem_pdf_guardado and parcela.cobranca_id:
+        # O PDF virá da consulta ao Cobrança_API no clique: acorda o serviço
+        # (Render Free) em segundo plano, como no portal e no WhatsApp.
+        try:
+            from .services.aquecimento_cobranca_api import aquecer_para_parcelas
+            aquecer_para_parcelas([parcela])
+        except Exception as e:  # noqa: BLE001 — o warm-up nunca derruba a página
+            logger.warning('[boleto_publico] warm-up não disparado: %s', e)
+
     response = render(request, 'financeiro/boleto_publico.html', {
         'parcela': parcela,
         'contrato': contrato,
@@ -11493,6 +11575,9 @@ def boleto_publico(request, token):
         'comprador_nome': contrato.comprador.nome,
         'situacao': situacao,
         'valores_hoje': parcela.calcular_valores_hoje() if situacao['pode_pagar'] else None,
+        'registrado': registrado,
+        # Registrado sem PDF guardado nem cobrança para consultar: sem botão de PDF.
+        'pdf_disponivel': not registrado or tem_pdf_guardado or bool(parcela.cobranca_id),
         'token': token,
     })
 
@@ -11508,7 +11593,7 @@ def download_boleto_publico(request, token):
     S-01: verifica expiração. S-06: headers de segurança.
     """
     parcela = (
-        Parcela.objects.select_related('contrato__imobiliaria')
+        Parcela.objects.select_related('contrato__imobiliaria', 'conta_bancaria')
         .filter(token_publico=token)
         .first()
     )
@@ -11523,6 +11608,11 @@ def download_boleto_publico(request, token):
         return HttpResponse('Boleto não disponível.', status=404)
 
     filename = f'boleto_parcela_{parcela.numero_parcela}.pdf'
+
+    # D40: boleto registrado no banco — o PDF é o do próprio título (guardado
+    # ou consultado no Cobrança_API); nunca uma 2ª via local.
+    if _link_publico_registrado(parcela):
+        return _pdf_registrado_link_publico(request, parcela, token, filename)
 
     if parcela.boleto_pdf_db:
         response = HttpResponse(bytes(parcela.boleto_pdf_db), content_type='application/pdf')

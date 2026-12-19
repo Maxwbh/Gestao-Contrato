@@ -66,7 +66,7 @@ Referência completa de variáveis: [ENV_PARAMETROS.md](../deployment/ENV_PARAME
 |------|-----------------------------------|
 | Nome no sistema | Provedor `pycobranca` da conta bancária (o valor legado `brcobranca` é aceito) |
 | Como a aplicação conversa | REST em `BRCOBRANCA_URL`: `/api/boleto`, `/api/boleto/multi`, `/api/remessa`, `/api/retorno`, `/api/bancos`, `/api/health` |
-| Implementação construída por este repositório | `Dockerfile.brcobranca` (Ruby 3.3) clona [boleto_cnab_api](https://github.com/Maxwbh/boleto_cnab_api) e [brcobranca](https://github.com/Maxwbh/brcobranca); usado por `docker-compose.yml` e pelo serviço `brcobranca-api` do `render.yaml` |
+| Implementação construída por este repositório | `Dockerfile.brcobranca` (Ruby 3.3) clona [boleto_cnab_api](https://github.com/Maxwbh/boleto_cnab_api) e [brcobranca](https://github.com/Maxwbh/brcobranca); usado só pelo `docker-compose.yml` (desenvolvimento local). O `render.yaml` não cria mais o serviço `brcobranca-api`: no Render o motor é o Cobrança_API, publicado pelo próprio repositório e apontado em `BRCOBRANCA_URL`/`BOLETO_API_URL` (ver [RENDER.md](../deployment/RENDER.md#-motor-de-boletos-cobrança_api-no-render-free)) |
 | Implementação publicada | `GET /api/info` responde `"Boleto CNAB API"`, versão 1.5.0 |
 | Bancos e layouts | Tabela em `financeiro/services/bancos.py`, conferida contra `GET /api/bancos` |
 
