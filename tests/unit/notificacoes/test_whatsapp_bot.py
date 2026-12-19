@@ -247,6 +247,7 @@ class TestFluxo2aVia(BotTestCase):
         parcela.data_vencimento = timezone.localdate()
         parcela.valor_atual = Decimal('850.00')
         parcela.pk = 99
+        parcela.calcular_juros_multa.return_value = (Decimal('0'), Decimal('0'))
         with patch.object(self.bot, '_parcelas_abertas', return_value=[parcela]):
             self.bot._iniciar_2a_via(sessao, self.config)
 
