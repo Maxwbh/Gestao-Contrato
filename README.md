@@ -29,15 +29,16 @@
 
 ## Sobre o produto
 
-O **Gestão de Contratos** é uma solução desenvolvida pela M&S do Brasil para
-administrar contratos de venda parcelada de imóveis, integrando gestão contratual,
-reajustes monetários, cobrança bancária, conciliação financeira e relacionamento
-com compradores.
+Para **contabilidades, imobiliárias e loteadoras** que vendem imóveis parcelados
+e querem controlar parcelas, reajustes e boletos sem planilhas paralelas.
 
-A plataforma atende **contabilidades, imobiliárias e loteadoras** que precisam
-centralizar a operação, automatizar rotinas financeiras e acompanhar seus
-recebíveis. Uma contabilidade administra várias imobiliárias no mesmo ambiente, e
-cada usuário enxerga só as imobiliárias a que tem acesso.
+O **Gestão de Contratos**, da M&S do Brasil, reúne num só lugar o contrato, o
+reajuste pelo índice oficial, a emissão do boleto, o retorno do banco e a baixa
+da parcela. O comprador consulta, paga e envia comprovante pelo portal ou pelo
+WhatsApp, sem precisar ligar para a imobiliária.
+
+Uma contabilidade administra várias imobiliárias no mesmo ambiente, e cada
+usuário enxerga só as imobiliárias a que tem acesso.
 
 | Entidade | Papel |
 |----------|-------|
@@ -59,8 +60,13 @@ cada usuário enxerga só as imobiliárias a que tem acesso.
   enquanto o reajuste do ciclo está pendente.
 - **Rotina mensal guiada**: o hub "Cobrança do Mês" leva da geração dos boletos ao
   retorno do banco, passo a passo.
-- **Comprador atendido sem ligação**: portal com 2ª via, histórico, simulador de
-  antecipação e notificações por e-mail, SMS e WhatsApp.
+- **Comprador atendido sem ligação**: no portal ele vê as parcelas,
+  inclusive as intermediárias, com o valor atualizado do dia; baixa a 2ª via ou
+  gera o boleto que ainda não foi emitido; envia o comprovante. Lembretes por
+  e-mail, SMS e WhatsApp, e chatbot de WhatsApp para 2ª via.
+- **O comprador paga o boleto certo**: boleto cancelado, baixado ou protestado
+  não aparece para pagamento, e o boleto registrado no banco é sempre o próprio
+  título, nunca uma cópia com outro valor.
 
 ## Funcionalidades
 
@@ -112,9 +118,11 @@ cada versão estão no [CHANGELOG](CHANGELOG.md).
 <details>
 <summary><strong>6. Portal do comprador</strong></summary>
 
-- Acesso por CPF/CNPJ e senha, contratos, boletos, histórico e linha do tempo.
-- Simulador de antecipação, envio de comprovante e atualização de dados.
-- Instalável no celular (PWA) com notificações push.
+- Acesso por CPF/CNPJ e senha, com confirmação do e-mail, bloqueio após tentativas erradas e sessão que expira por inatividade.
+- Contratos, parcelas mensais e intermediárias, boletos, histórico e linha do tempo, com o valor atualizado do dia (principal, multa e juros).
+- 2ª via, geração do boleto da parcela ainda sem boleto (vencida ou a vencer em até 30 dias), envio de comprovante e atualização de dados.
+- Vínculo de outros cadastros do mesmo comprador (por exemplo, em outra imobiliária) por código de verificação ou validação da imobiliária.
+- Instalável no celular (PWA); notificações push quando configuradas (chaves VAPID e worker Celery).
 </details>
 
 <details>
@@ -212,6 +220,11 @@ variáveis de ambiente e execução agendada estão em
 > plano gratuito do Render), a cobrança registrada concilia só por webhook. As
 > demais rotinas rodam por HTTP com um cron externo
 > ([CRONJOB.md](docs/deployment/CRONJOB.md)).
+>
+> **No plano gratuito do Render** o sistema usa o Redis gratuito como cache
+> compartilhado e acorda a Cobrança-API quando o comprador abre o portal ou a
+> página do boleto, para a 2ª via não esbarrar no tempo de partida do serviço
+> ([RENDER.md](docs/deployment/RENDER.md)).
 
 ## Segurança e segregação de dados
 
@@ -219,6 +232,7 @@ variáveis de ambiente e execução agendada estão em
 - **Credenciais bancárias cifradas** (Fernet) por conta; nunca devolvidas à interface.
 - **Webhooks autenticados** (HMAC-SHA256, token ou apikey), com comparação em tempo constante e recusa quando a chave não está configurada em produção.
 - **Pagamentos e baixas em transação**, com deduplicação de eventos da cobrança registrada e de transações OFX (pelo identificador da transação).
+- **Portal do comprador protegido**: confirmação do e-mail no cadastro, troca de e-mail só com a senha atual e aviso ao e-mail antigo, bloqueio por CPF após tentativas erradas e limites por IP.
 - **Uploads validados** pelo conteúdo do arquivo; usuário criado com senha inicial troca a senha no primeiro acesso.
 - Chaves de IA lidas só do ambiente, fora do banco.
 
@@ -289,15 +303,15 @@ Guias completos: [instalação e desenvolvimento](docs/development/SETUP.md) ·
 
 ## Qualidade, testes e versionamento
 
-- **CI** ([ci.yml](.github/workflows/ci.yml)): a cada PR roda só os testes de `tests/unit` dos módulos alterados, em paralelo e em SQLite, e bloqueia commits e descrições com referências a ferramentas de IA; comentários e revisões de PR também são verificados, com aviso. Mudanças só de documentação não executam testes. O selo do topo mostra o CI da branch `master`, não o de outras branches.
-- **Testes**: suíte pytest em `tests/` (unit, integration, functional). Execução completa em PostgreSQL 16, em 12/12/2026, no commit `67d0050` (`hml`, com o mesmo código da `master`):
+- **CI** ([ci.yml](.github/workflows/ci.yml)): a cada PR roda os testes unitários dos módulos alterados, em paralelo e em SQLite, e bloqueia commits e descrições com referências a ferramentas de IA; comentários e revisões de PR também são verificados, com aviso. Mudanças só de documentação não executam testes. O selo do topo mostra o CI da branch `master`, não o de outras branches.
+- **Testes**: suíte pytest em `tests/`. Execução completa em PostgreSQL 16, em 19/12/2026, no commit `5a33a4c` (`hml`):
 
-  | Coletados | Aprovados | Falhas | Ignorados | Erros |
-  |---:|---:|---:|---:|---:|
-  | 2.036 | 2.033 | 2 | 1 | 0 |
+  | Aprovados | Falhas | Ignorados | Erros |
+  |---:|---:|---:|---:|
+  | 3.814 | 0 | 1 | 0 |
 
-  As 2 falhas são de `tests/test_views.py::TestGerarDadosTesteView`: os testes esperam acesso anônimo a `/api/gerar-dados-teste/`, que desde a versão 3.2 só abre em DEBUG ou para administradores. Estão desatualizados frente a essa regra e ficam fora de `tests/unit`, por isso o CI não os executa. O teste ignorado exige a API do motor configurada.
-- **Cobertura**: **64,0%** medida nessa execução. A meta de 80% (`fail_under` em `.coveragerc`) não é atingida e não é exigida no CI.
+  O teste ignorado exige a API do motor configurada.
+- **Cobertura**: **64,0%** na última medição (12/12/2026). A meta de 80% (`fail_under` em `.coveragerc`) não é atingida e não é exigida no CI.
 - **Versão**: `MAJOR.MINOR` em [`VERSION`](VERSION); o `PATCH` conta os commits de código-fonte. Novidades por versão no [CHANGELOG](CHANGELOG.md).
 
 ```bash
