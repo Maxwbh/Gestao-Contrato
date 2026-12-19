@@ -26,6 +26,7 @@ from django.db.models import Sum, Count, Q
 from decimal import Decimal
 from datetime import timedelta
 import logging
+import time
 
 from contratos.models import Contrato, StatusContrato
 from core.permissions import portal_rate_limit
@@ -192,6 +193,10 @@ def _preparar_pagamento(parcelas, hoje):
             p.situacao = dict(_SITUACAO_PROTESTADO)
         p.valor_atualizado = _valor_atualizado_portal(p, hoje)
         p.tem_pdf = bool(getattr(p, 'tem_pdf_db', False)) or bool(p.boleto_pdf)
+        # D40: boleto registrado no banco — sem 2ª via local; a tela oferece o
+        # próprio título (PDF, linha digitável, Pix) e o valor de hoje como informação.
+        p.registrado = p.situacao['codigo'] in ('VENCIDO', 'EM_ABERTO') and _registrado_por_api(p)
+        p.consultar_pdf_registrado = p.registrado and not p.tem_pdf and bool(p.cobranca_id)
         # D38: parcela sem boleto — o portal gera o boleto ou diz por que não.
         p.emissao_portal = None
         if p.situacao['codigo'] == 'NAO_EMITIDO':
@@ -199,12 +204,16 @@ def _preparar_pagamento(parcelas, hoje):
             vencida = p.data_vencimento < hoje
             if not whatsapp:
                 whatsapp.append(_whatsapp_atendimento())
+            conta = _conta_da_segunda_via(p) if impedimento is None else None
             p.emissao_portal = {
                 'pode': impedimento is None,
                 'codigo': impedimento[0] if impedimento else '',
                 'mensagem': impedimento[1] if impedimento else '',
                 'vencida': vencida,
                 'contato': _contato_imobiliaria(p.contrato.imobiliaria, whatsapp[0]),
+                # D40: conta com cobrança registrada emite o título no banco;
+                # vencida, o banco soma multa e juros no pagamento.
+                'registrado': conta is not None and _registrado_por_api(p, conta),
             }
             if vencida:
                 p.situacao = dict(p.situacao, rotulo='Vencida, sem boleto', cor='danger',
@@ -213,6 +222,26 @@ def _preparar_pagamento(parcelas, hoje):
             elif impedimento is None:
                 p.situacao = dict(p.situacao, rotulo='Sem boleto')
     return parcelas
+
+
+def _aquecer_cobranca_api(parcelas):
+    """
+    Render Free: com algo a pagar na tela (ou "Gerar boleto"), acorda em
+    segundo plano o Cobrança_API que o clique vai usar (offline ou
+    registrado, pela conta de cada parcela). No máximo um disparo por host a
+    cada ~4 min; nunca bloqueia nem derruba a página.
+    """
+    try:
+        alvo = [
+            p for p in parcelas
+            if getattr(p, 'situacao', {}).get('pode_pagar')
+            or (getattr(p, 'emissao_portal', None) or {}).get('pode')
+        ]
+        if alvo:
+            from financeiro.services.aquecimento_cobranca_api import aquecer_para_parcelas
+            aquecer_para_parcelas(alvo)
+    except Exception as e:  # noqa: BLE001
+        logger.warning('Portal: warm-up do Cobrança_API não disparado: %s', e)
 
 
 # Filtros de situação de "Meus boletos"; sem escolha, abre em "em_aberto".
@@ -244,6 +273,14 @@ _SITUACAO_PROTESTADO = {
     'mensagem': 'Fale com a imobiliária para saber como regularizar esta parcela.',
     'pode_pagar': False,
 }
+
+# D40: boleto registrado no banco — o comprador paga o próprio título; o valor
+# de hoje aparece só como informação.
+MSG_INFO_BOLETO_REGISTRADO = (
+    'Este boleto está registrado no banco e continua valendo depois do vencimento. '
+    'Pague por ele: o banco acrescenta a multa e os juros no momento do pagamento. '
+    'O valor atualizado mostrado aqui é só informativo.'
+)
 
 MSG_SEM_PAGAMENTO_BOLETO = (
     'Este boleto foi cancelado, baixado ou protestado e não pode ser pago. '
@@ -577,7 +614,7 @@ def login_comprador(request):
         # do minuto).
         ip = get_client_ip(request) or 'sem-ip'
         rl_nome = f'portal_login_ip:{ip}'
-        if cache.get(f'portal_rl:{rl_nome}', 0) >= 5:
+        if seguranca.tentativas(rl_nome) >= 5:
             messages.error(request, 'Muitas tentativas de login. Aguarde 1 minuto e tente novamente.')
             return render(request, 'portal_comprador/login.html', {'form': LoginCompradorForm()})
 
@@ -725,6 +762,9 @@ def dashboard(request):
     )
     if proxima_obrigacao is not None and not hasattr(proxima_obrigacao, 'situacao'):
         _preparar_pagamento([proxima_obrigacao], hoje)
+    _aquecer_cobranca_api(
+        list(parcelas_atrasadas) + list(proximas_parcelas)
+        + ([proxima_obrigacao] if proxima_obrigacao is not None else []))
 
     # Últimos pagamentos
     ultimos_pagamentos = parcelas.filter(
@@ -974,6 +1014,7 @@ def meus_boletos(request):
     for p in page_obj.object_list:
         p.ultimo_comprovante = ultimos.get(p.pk)
         p.pode_enviar_comprovante = _pode_enviar_comprovante(p, hoje)
+    _aquecer_cobranca_api(page_obj.object_list)
 
     context = {
         'comprador': comprador,
@@ -1725,7 +1766,7 @@ def api_portal_segunda_via(request, parcela_id):
     from financeiro.services.valor_atualizado import valor_atualizado_parcela
     va = valor_atualizado_parcela(parcela, timezone.localdate())
 
-    return JsonResponse({
+    dados = {
         'sucesso': True,
         'nosso_numero': parcela.nosso_numero,
         'valor_original': float(va.principal),
@@ -1733,7 +1774,18 @@ def api_portal_segunda_via(request, parcela_id):
         'valor_multa': float(va.multa),
         'valor_total': float(va.total),
         'url_download': reverse('portal_comprador:download_segunda_via', args=[parcela.pk]),
-    })
+        'registrado': False,
+    }
+    if _registrado_por_api(parcela):
+        # D40: sem 2ª via local; o download entrega o título registrado e o
+        # valor de hoje é só informativo (o banco soma multa e juros no pagamento).
+        dados.update({
+            'registrado': True,
+            'linha_digitavel': parcela.linha_digitavel or '',
+            'pix_copia_cola': parcela.pix_copia_cola or '',
+            'observacao': MSG_INFO_BOLETO_REGISTRADO,
+        })
+    return JsonResponse(dados)
 
 
 @login_required(login_url='portal_comprador:login')
@@ -1778,13 +1830,41 @@ def api_portal_link_publico(request, parcela_id):
     })
 
 
-# Item 7: limites da geração da 2ª via no portal. O gunicorn do Render corta a
-# requisição em 120 s; a 2ª via do portal usa um tempo de espera menor que o
-# padrão do BRCobrança (no pior caso ~25 s + ~25 s de espera do serviço
-# acordar + ~25 s da nova tentativa, bem abaixo de 120 s).
-SEGUNDA_VIA_TIMEOUT = 25          # segundos por chamada ao BRCobrança
+# Item 7: limites da geração da 2ª via no portal (Render Free). O gunicorn
+# corta a requisição em 120 s; o Cobrança_API, também no plano gratuito, dorme
+# depois de ~15 min e leva ~50–60 s para acordar (o warm-up do painel e de
+# "Meus boletos" costuma acordá-lo antes do clique).
+#
+# Offline (pyCobrança, BoletoService): pior caso = 1ª chamada (20 s, o Render
+# segura o pedido enquanto o serviço acorda) + espera do serviço acordar
+# (60 s, consultando /api/health) + 2ª chamada (20 s) = 100 s < 120 s.
+# Cobertura do cold start: 20 + 60 = 80 s. Serviço acordado: o PDF sai em
+# poucos segundos na 1ª chamada.
+SEGUNDA_VIA_TIMEOUT = 20          # segundos por chamada ao motor offline
 SEGUNDA_VIA_TENTATIVAS = 2
-SEGUNDA_VIA_ESPERA_ACORDAR = 20   # segundos esperando o serviço sair do cold start
+SEGUNDA_VIA_ESPERA_ACORDAR = 60   # segundos esperando o serviço sair do cold start
+# D38: PDF com o valor de hoje logo depois de emitir, na mesma requisição: o
+# serviço acabou de responder (acordado); 1 chamada de até 10 s, limitada ao
+# que resta do orçamento. Pior caso: 100 s (emissão) + 10 s = 110 s < 120 s.
+SEGUNDA_VIA_TIMEOUT_DEPOIS_DA_EMISSAO = 10
+# Registrado (Cobrança_API → banco, BoletoApiClient): o padrão do settings
+# (30 s × 3 tentativas + backoff) passa de 120 s com o recadastro de
+# credencial. No portal: 45 s por chamada, 2 tentativas, 2 s entre elas e,
+# acima de tudo, um teto de 100 s somando TODAS as chamadas da requisição
+# (credencial, emissão e consulta do PDF): pior caso = 100 s < 120 s.
+# Cobertura do cold start: 45 + 2 + 53 = 100 s. Os mesmos tempos valem para o
+# robô do WhatsApp (financeiro.services.boleto_registrado).
+from financeiro.services.boleto_registrado import (  # noqa: E402
+    API_INTERATIVA_DELAY as BOLETO_API_PORTAL_DELAY,
+    API_INTERATIVA_LIMITE_TOTAL as BOLETO_API_PORTAL_LIMITE_TOTAL,
+    API_INTERATIVA_TENTATIVAS as BOLETO_API_PORTAL_TENTATIVAS,
+    API_INTERATIVA_TIMEOUT as BOLETO_API_PORTAL_TIMEOUT,
+)
+# Orçamento da requisição do portal (folga de 10 s para banco e resposta
+# dentro dos 120 s do gunicorn).
+ORCAMENTO_PORTAL_SEGUNDOS = 110
+# Abaixo disto, não vale começar mais uma chamada ao motor na mesma requisição.
+MINIMO_PARA_NOVA_CHAMADA = 5
 # A trava por parcela expira sozinha depois do limite do gunicorn (processo morto
 # não deixa a parcela travada para sempre).
 SEGUNDA_VIA_TRAVA_SEGUNDOS = 150
@@ -1837,27 +1917,82 @@ def _falha_segunda_via(request, mensagem, status):
 
 
 def _servico_boletos_portal(tentativas=SEGUNDA_VIA_TENTATIVAS,
-                            espera_acordar=SEGUNDA_VIA_ESPERA_ACORDAR):
-    """Serviço do BRCobrança com os limites de tempo do portal (sem Celery)."""
+                            espera_acordar=SEGUNDA_VIA_ESPERA_ACORDAR,
+                            timeout=SEGUNDA_VIA_TIMEOUT):
+    """Motor offline (pyCobrança) com os limites de tempo do portal (sem Celery)."""
     from financeiro.services.boleto_service import BoletoService
     servico = BoletoService()
-    servico.timeout = SEGUNDA_VIA_TIMEOUT
+    servico.timeout = timeout
     servico.max_tentativas = tentativas
     servico.cold_start_wait = espera_acordar
     return servico
 
 
-def _gerar_pdf_segunda_via(parcela, conta, depois_da_emissao=False):
+def _cliente_api_portal():
+    """Cliente do Cobrança_API registrado com os limites de tempo do portal."""
+    from financeiro.services.boleto_registrado import cliente_api_interativo
+    return cliente_api_interativo()
+
+
+def _gerar_pdf_segunda_via(parcela, conta, depois_da_emissao=False, restante=None):
     """
-    PDF da 2ª via com o valor de hoje. `depois_da_emissao` (D38): logo depois
-    de emitir o boleto na mesma requisição o serviço já está acordado; uma
-    tentativa só, para as duas chamadas caberem no limite do gunicorn.
+    PDF da 2ª via com o valor de hoje (só contas offline; D40).
+    `depois_da_emissao` (D38): logo depois de emitir o boleto na mesma
+    requisição o serviço já está acordado; uma tentativa curta, limitada ao
+    que resta do orçamento (`restante`), para as duas chamadas caberem no
+    limite do gunicorn. Sem tempo para mais uma chamada, devolve {}.
     """
     if depois_da_emissao:
-        servico = _servico_boletos_portal(tentativas=1, espera_acordar=0)
+        timeout = SEGUNDA_VIA_TIMEOUT_DEPOIS_DA_EMISSAO
+        if restante is not None:
+            if restante < MINIMO_PARA_NOVA_CHAMADA:
+                logger.warning('Portal: sem tempo para o PDF atualizado da parcela pk=%s '
+                               '(restam %.0f s)', parcela.pk, restante)
+                return {}
+            timeout = min(timeout, restante)
+        servico = _servico_boletos_portal(tentativas=1, espera_acordar=0, timeout=timeout)
     else:
         servico = _servico_boletos_portal()
     return servico.gerar_segunda_via(parcela, conta, data_referencia=timezone.localdate())
+
+
+def _travar_parcela(chave, usuario_pk):
+    """
+    Trava "uma geração por parcela de cada vez" (cache compartilhado). Sem
+    cache (Redis fora do ar), deixa passar e registra no log: melhor gerar
+    duas vezes do que não entregar o boleto.
+    """
+    try:
+        return bool(cache.add(chave, usuario_pk, timeout=SEGUNDA_VIA_TRAVA_SEGUNDOS))
+    except Exception as e:  # noqa: BLE001
+        logger.warning('Portal: cache indisponível na trava %s (%s); seguindo sem trava.', chave, e)
+        return True
+
+
+def _destravar_parcela(chave):
+    try:
+        cache.delete(chave)
+    except Exception as e:  # noqa: BLE001
+        logger.warning('Portal: cache indisponível ao soltar a trava %s (%s).', chave, e)
+
+
+def _registrado_por_api(parcela, conta=None):
+    """D40: boleto registrado no banco pelo Cobrança_API (sem 2ª via local)."""
+    from financeiro.services.boleto_registrado import boleto_registrado_por_api
+    return boleto_registrado_por_api(parcela, conta)
+
+
+def _pdf_registrado_portal(parcela, conta):
+    """D40: PDF do título registrado (guardado ou consultado com os tempos do portal)."""
+    from financeiro.services.boleto_registrado import pdf_boleto_registrado
+    return pdf_boleto_registrado(parcela, conta, cliente=_cliente_api_portal())
+
+
+MSG_BOLETO_REGISTRADO_SEM_PDF = (
+    'Não foi possível obter o PDF do boleto registrado no banco agora. Use a linha '
+    'digitável ou o Pix desta parcela, ou tente de novo em alguns minutos. Se o '
+    'problema continuar, fale com a imobiliária.'
+)
 
 
 @login_required(login_url='portal_comprador:login')
@@ -1866,6 +2001,9 @@ def _gerar_pdf_segunda_via(parcela, conta, depois_da_emissao=False):
 def download_segunda_via(request, parcela_id):
     """
     Gera e baixa o PDF da 2ª via com juros/multa recalculados para hoje.
+    D40: boleto registrado no banco (C6/Sicoob/Inter) não tem 2ª via local —
+    baixa o PDF do próprio título registrado (guardado ou consultado no
+    Cobrança_API com os tempos do portal).
 
     POST /portal/boletos/<parcela_id>/segunda-via/ (com CSRF): gerar a 2ª via
     chama o banco, então não acontece num GET. Uma geração por parcela de cada
@@ -1885,19 +2023,41 @@ def download_segunda_via(request, parcela_id):
             request, f'Não foi possível gerar a 2ª via: {erro.rstrip(".")}.', status)
 
     chave = _chave_trava_segunda_via(parcela.pk)
-    if not cache.add(chave, request.user.pk, timeout=SEGUNDA_VIA_TRAVA_SEGUNDOS):
+    if not _travar_parcela(chave, request.user.pk):
         return _falha_segunda_via(request, MSG_SEGUNDA_VIA_EM_ANDAMENTO, 409)
 
+    registrado = _registrado_por_api(parcela)
     try:
         if hasattr(request.user, 'acesso_comprador'):
-            registrar_log_acesso(request, request.user.acesso_comprador, f'segunda_via_{parcela_id}')
-        try:
-            resultado = _gerar_pdf_segunda_via(parcela, conta) or {}
-        except Exception as e:
-            logger.exception('Portal: erro ao gerar 2ª via da parcela pk=%s: %s', parcela.pk, e)
-            resultado = {'sucesso': False}
+            pagina = 'boleto_registrado' if registrado else 'segunda_via'
+            registrar_log_acesso(request, request.user.acesso_comprador, f'{pagina}_{parcela_id}')
+        if registrado:
+            # D40: boleto registrado no banco — entrega o PDF do próprio título
+            # (o banco cobra a multa e os juros registrados); sem 2ª via local.
+            try:
+                pdf = _pdf_registrado_portal(parcela, conta)
+            except Exception as e:
+                logger.exception('Portal: erro no PDF registrado da parcela pk=%s: %s', parcela.pk, e)
+                pdf = None
+            resultado = {'sucesso': bool(pdf), 'pdf_content': pdf,
+                         'erro': '' if pdf else 'PDF do título registrado indisponível'}
+        else:
+            try:
+                resultado = _gerar_pdf_segunda_via(parcela, conta) or {}
+            except Exception as e:
+                logger.exception('Portal: erro ao gerar 2ª via da parcela pk=%s: %s', parcela.pk, e)
+                resultado = {'sucesso': False}
     finally:
-        cache.delete(chave)
+        _destravar_parcela(chave)
+
+    if registrado:
+        if resultado.get('sucesso'):
+            contrato = parcela.contrato
+            return _resposta_pdf(
+                resultado['pdf_content'],
+                f'boleto_{contrato.numero_contrato}_{parcela.numero_parcela}.pdf')
+        logger.warning('Portal: PDF registrado da parcela pk=%s indisponível', parcela.pk)
+        return _falha_segunda_via(request, MSG_BOLETO_REGISTRADO_SEM_PDF, 503)
 
     if resultado.get('sucesso') and resultado.get('pdf_content'):
         contrato = parcela.contrato
@@ -1969,8 +2129,9 @@ def gerar_boleto_portal(request, parcela_id):
     vez (a mesma trava da 2ª via), tempos do BRCobrança do portal e erros em
     JSON para o botão ou como mensagem em "Meus boletos". A emissão é a da
     imobiliária (`Parcela.gerar_boleto`, conta efetiva da parcela, auditoria
-    BOLETO_GERADO); para a parcela vencida, o PDF entregue é o da 2ª via, com
-    o valor de hoje (D32), como na 2ª via do portal.
+    BOLETO_GERADO); para a parcela vencida de conta offline, o PDF entregue é
+    o da 2ª via, com o valor de hoje (D32), como na 2ª via do portal. Conta
+    com cobrança registrada (D40): o PDF é o do título registrado.
     """
     comprador = get_comprador_from_request(request)
     if not comprador:
@@ -1998,9 +2159,10 @@ def gerar_boleto_portal(request, parcela_id):
                                    contato, motivo=codigo)
 
     chave = _chave_trava_segunda_via(parcela.pk)
-    if not cache.add(chave, request.user.pk, timeout=SEGUNDA_VIA_TRAVA_SEGUNDOS):
+    if not _travar_parcela(chave, request.user.pk):
         return _falha_gerar_boleto(request, MSG_GERAR_BOLETO_EM_ANDAMENTO, 409)
 
+    inicio = time.monotonic()
     try:
         # Dentro da trava, de novo: outro pedido pode ter acabado de gerar.
         parcela.refresh_from_db()
@@ -2012,10 +2174,13 @@ def gerar_boleto_portal(request, parcela_id):
         if hasattr(request.user, 'acesso_comprador'):
             registrar_log_acesso(request, request.user.acesso_comprador,
                                  f'gerar_boleto_{parcela.pk}')
+        # Um cliente só para a emissão registrada e a consulta do PDF: o teto
+        # de tempo do portal vale para as duas juntas.
+        cliente_api = _cliente_api_portal()
         try:
             resultado = parcela.gerar_boleto(
                 conta_bancaria=conta, enviar_email=False,
-                servico=_servico_boletos_portal()) or {}
+                servico=_servico_boletos_portal(), cliente_api=cliente_api) or {}
         except Exception as e:
             logger.exception('Portal: erro ao gerar o boleto da parcela pk=%s: %s', parcela.pk, e)
             resultado = {'sucesso': False}
@@ -2040,9 +2205,19 @@ def gerar_boleto_portal(request, parcela_id):
             contrato.ultimo_mes_boleto_gerado = parcela.numero_parcela
             contrato.save(update_fields=['ultimo_mes_boleto_gerado'])
 
-        if parcela.data_vencimento < hoje:
+        if _registrado_por_api(parcela, conta):
+            # D40: boleto registrado — o PDF é o do próprio título (o banco
+            # cobra a multa e os juros registrados no pagamento), vencido ou não.
+            from financeiro.services.boleto_registrado import pdf_boleto_registrado
+            conteudo = resultado.get('pdf_content') or pdf_boleto_registrado(
+                parcela, conta, cliente=cliente_api)
+            sem_pdf = MSG_BOLETO_GERADO_SEM_PDF
+            nome = f'boleto_{contrato.numero_contrato}_{parcela.numero_parcela}.pdf'
+        elif parcela.data_vencimento < hoje:
+            restante = ORCAMENTO_PORTAL_SEGUNDOS - (time.monotonic() - inicio)
             try:
-                pdf = _gerar_pdf_segunda_via(parcela, conta, depois_da_emissao=True) or {}
+                pdf = _gerar_pdf_segunda_via(parcela, conta, depois_da_emissao=True,
+                                             restante=restante) or {}
             except Exception as e:
                 logger.exception('Portal: erro no PDF atualizado da parcela pk=%s: %s',
                                  parcela.pk, e)
@@ -2055,7 +2230,7 @@ def gerar_boleto_portal(request, parcela_id):
             sem_pdf = MSG_BOLETO_GERADO_SEM_PDF
             nome = f'boleto_{contrato.numero_contrato}_{parcela.numero_parcela}.pdf'
     finally:
-        cache.delete(chave)
+        _destravar_parcela(chave)
 
     if conteudo:
         return _resposta_pdf(conteudo, nome)

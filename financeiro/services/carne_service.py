@@ -329,25 +329,10 @@ def _pdf_boleto_registrado(parcela, conta) -> bytes:
     PDF do título já registrado no gateway (C6/Sicoob), sem registrar de novo:
     o gravado na parcela ou, na falta dele, o devolvido pela consulta da cobrança.
     """
-    if parcela.boleto_pdf_db:
-        return bytes(parcela.boleto_pdf_db)
-    if parcela.boleto_pdf:
-        try:
-            with parcela.boleto_pdf.open('rb') as f:
-                conteudo = f.read()
-            if conteudo:
-                return conteudo
-        except Exception:  # noqa: BLE001 — arquivo ausente no storage: tenta o gateway
-            logger.warning('[Carnê] PDF da parcela pk=%s ausente no storage', parcela.pk)
-    if parcela.cobranca_id:
-        from financeiro.services.boleto_api_client import BoletoApiClient
-        r = BoletoApiClient().consultar_cobranca(
-            parcela.cobranca_id, getattr(conta, 'tenant_id', '') or '',
-            parcela.provider or conta.provider,
-            bapi_token=(getattr(conta, 'bapi_token', '') or None),
-        )
-        if r.get('sucesso') and r.get('pdf_content'):
-            return r['pdf_content']
+    from financeiro.services.boleto_registrado import pdf_boleto_registrado
+    conteudo = pdf_boleto_registrado(parcela, conta, gravar=False)
+    if conteudo:
+        return conteudo
     raise RuntimeError(
         f'O PDF do boleto registrado da parcela {parcela.numero_parcela} não está disponível. '
         'O carnê não registra nova cobrança para parcela que já tem boleto; '

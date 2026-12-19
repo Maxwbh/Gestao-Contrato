@@ -260,6 +260,25 @@ DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 CRISPY_ALLOWED_TEMPLATE_PACKS = "bootstrap5"
 CRISPY_TEMPLATE_PACK = "bootstrap5"
 
+# Cache
+# Com REDIS_URL (Key Value do Render, injetado no serviço web) e fora dos
+# testes: Redis compartilhado pelos workers do gunicorn — limites de tentativas
+# do portal, trava da 2ª via e throttle do warm-up do Cobrança_API valem para o
+# serviço inteiro. Queda do Redis não derruba o site (core.cache). Nos testes e
+# sem REDIS_URL: LocMem. Ver gestao_contrato/cache_config.py.
+import sys as _sys_cache
+from gestao_contrato.cache_config import configuracao_cache as _configuracao_cache
+EM_TESTE = 'pytest' in _sys_cache.modules or (
+    len(_sys_cache.argv) > 1 and _sys_cache.argv[1] == 'test'
+)
+CACHES = _configuracao_cache(
+    config('REDIS_URL', default=''),
+    EM_TESTE,
+    prefixo=config('CACHE_KEY_PREFIX', default='gc'),
+    connect_timeout=config('CACHE_REDIS_CONNECT_TIMEOUT', default=1.0, cast=float),
+    socket_timeout=config('CACHE_REDIS_SOCKET_TIMEOUT', default=1.0, cast=float),
+)
+
 # Celery Configuration
 CELERY_BROKER_URL = config('REDIS_URL', default='redis://localhost:6379/0')
 CELERY_RESULT_BACKEND = config('REDIS_URL', default='redis://localhost:6379/0')
@@ -433,6 +452,21 @@ BOLETO_API_URL = config('BOLETO_API_URL', default='http://localhost:8001')
 BOLETO_API_TIMEOUT = config('BOLETO_API_TIMEOUT', default=30, cast=int)
 BOLETO_API_MAX_TENTATIVAS = config('BOLETO_API_MAX_TENTATIVAS', default=3, cast=int)
 BOLETO_API_DELAY_INICIAL = config('BOLETO_API_DELAY_INICIAL', default=2, cast=int)
+# Caminho do GET usado para acordar o Cobrança_API registrado (warm-up do
+# portal). Vazio = a URL base (BOLETO_API_URL).
+BOLETO_API_HEALTH_PATH = config('BOLETO_API_HEALTH_PATH', default='')
+
+# Warm-up do Cobrança_API (Render Free dorme após ~15 min sem tráfego e leva
+# até ~1 min para acordar). Ao abrir o painel ou "Meus boletos" com algo a
+# pagar, o portal dispara um GET em segundo plano para o motor das contas das
+# parcelas (offline → BRCOBRANCA_URL/api/health; registrado →
+# BOLETO_API_URL + BOLETO_API_HEALTH_PATH). No máximo um disparo por host a
+# cada COBRANCA_API_AQUECIMENTO_JANELA segundos (cache compartilhado). Nunca
+# bloqueia a página. Desligado nos testes.
+COBRANCA_API_AQUECIMENTO = config('COBRANCA_API_AQUECIMENTO', default=not EM_TESTE, cast=bool)
+COBRANCA_API_AQUECIMENTO_JANELA = config('COBRANCA_API_AQUECIMENTO_JANELA', default=240, cast=int)
+COBRANCA_API_AQUECIMENTO_TIMEOUT = config('COBRANCA_API_AQUECIMENTO_TIMEOUT', default=10, cast=int)
+
 # Segredo HMAC compartilhado entre Django e Boleto-API para assinar eventos push.
 # Deve ser o mesmo valor em EVENT_WEBHOOK_SECRET no Boleto-API.
 EVENT_WEBHOOK_SECRET = config('EVENT_WEBHOOK_SECRET', default='')

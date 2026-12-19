@@ -226,13 +226,15 @@ Gera segunda via com juros/multa recalculados pela BRCobrança.
 - **Rate limit**: 10 requisições por minuto por usuário.
 - Rejeita parcela já paga ou sem `nosso_numero`.
 - Retorna `nosso_numero`, `linha_digitavel`, `valor`, `vencimento`, `url_pdf`.
+- **Boleto registrado no banco (D40)**: `registrado: true`, com `linha_digitavel`, `pix_copia_cola` e `observacao`; o valor de hoje é só informativo e o download (`/portal/boletos/<id>/segunda-via/`) entrega o PDF do título registrado — guardado na parcela ou consultado no Cobrança_API —, sem 2ª via local.
 
 ### `POST /portal/boletos/<id>/gerar-boleto/` (D38)
 
 Gera o boleto da parcela em aberto **sem boleto**, vencida ou a vencer em até 30 dias, e baixa o PDF. Mesmo fluxo da 2ª via (`/portal/boletos/<id>/segunda-via/`): só POST com CSRF, uma geração por parcela de cada vez (mesma trava), tempos do BRCobrança do portal, erros em JSON para o botão ou como mensagem em "Meus boletos".
 
 - A emissão é a da imobiliária (`Parcela.gerar_boleto`, conta efetiva da parcela — RN-11), sem e-mail ao comprador, com auditoria `BOLETO_GERADO` e registro no log de acesso do portal (`gerar_boleto_<id>`).
-- Parcela vencida: o PDF entregue é o da 2ª via, com o valor de hoje (D32). A vencer: o PDF emitido.
+- Parcela vencida: o PDF entregue é o da 2ª via, com o valor de hoje (D32). A vencer: o PDF emitido. Conta com cobrança registrada (D40): sempre o PDF do título registrado.
+- Tempos (Render Free, gunicorn 120 s): offline até 100 s na emissão + até 10 s no PDF com o valor de hoje (orçamento de 110 s); registrado com teto de 100 s somando todas as chamadas ao Cobrança_API. Ver [RENDER.md](../deployment/RENDER.md).
 - Recusa: parcela paga, contrato cancelado, boleto cancelado/baixado/protestado, parcela que já tem boleto (409), fora da janela de 30 dias, reajuste pendente (HU-06) e imobiliária sem conta bancária — nos dois últimos, com os contatos da imobiliária e o WhatsApp de atendimento (D35), quando houver.
 
 ### `GET /portal/api/boletos/<id>/linha-digitavel/` (P3)

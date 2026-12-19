@@ -71,20 +71,42 @@ def link_absoluto(request, caminho):
     return caminho
 
 
+def _falha_cache(operacao, exc):
+    """
+    O cache (Redis no Render) não respondeu: os limites deixam passar (falha
+    aberta) e o portal segue funcionando; a falha fica no log.
+    """
+    logger.warning('Portal: cache indisponível em %s (%s); limite liberado.', operacao, exc)
+
+
 def limite_excedido(chave, limite, janela):
     """
     Conta uma tentativa em ``chave`` (janela fixa de ``janela`` segundos a
-    partir da primeira) e diz se o limite foi ultrapassado.
+    partir da primeira) e diz se o limite foi ultrapassado. Sem cache
+    (Redis fora do ar), não bloqueia: devolve False e registra no log.
     """
     k = f'portal_rl:{chave}'
-    if cache.add(k, 1, timeout=janela):
-        return 1 > limite
     try:
-        n = cache.incr(k)
-    except ValueError:  # expirou entre o add e o incr
-        cache.set(k, 1, timeout=janela)
-        n = 1
+        if cache.add(k, 1, timeout=janela):
+            return 1 > limite
+        try:
+            n = cache.incr(k)
+        except ValueError:  # expirou entre o add e o incr
+            cache.set(k, 1, timeout=janela)
+            n = 1
+    except Exception as e:  # noqa: BLE001 — Redis fora do ar não derruba o login
+        _falha_cache('limite_excedido', e)
+        return False
     return n > limite
+
+
+def tentativas(chave):
+    """Tentativas já contadas em ``chave`` (0 sem cache ou sem tentativas)."""
+    try:
+        return cache.get(f'portal_rl:{chave}', 0) or 0
+    except Exception as e:  # noqa: BLE001
+        _falha_cache('tentativas', e)
+        return 0
 
 
 # =============================================================================
@@ -100,18 +122,28 @@ def _k_bloqueio(documento):
 
 
 def documento_bloqueado(documento):
-    return bool(cache.get(_k_bloqueio(documento)))
+    try:
+        return bool(cache.get(_k_bloqueio(documento)))
+    except Exception as e:  # noqa: BLE001
+        _falha_cache('documento_bloqueado', e)
+        return False
 
 
 def registrar_falha_login(documento):
     """Conta uma falha; na 10ª em 15 min o documento fica bloqueado por 15 min."""
     if limite_excedido(_k_falhas(documento), LOGIN_FALHAS_MAX - 1, LOGIN_JANELA):
-        cache.set(_k_bloqueio(documento), 1, timeout=LOGIN_BLOQUEIO)
-        cache.delete(f'portal_rl:{_k_falhas(documento)}')
+        try:
+            cache.set(_k_bloqueio(documento), 1, timeout=LOGIN_BLOQUEIO)
+            cache.delete(f'portal_rl:{_k_falhas(documento)}')
+        except Exception as e:  # noqa: BLE001
+            _falha_cache('registrar_falha_login', e)
 
 
 def limpar_falhas_login(documento):
-    cache.delete_many([f'portal_rl:{_k_falhas(documento)}', _k_bloqueio(documento)])
+    try:
+        cache.delete_many([f'portal_rl:{_k_falhas(documento)}', _k_bloqueio(documento)])
+    except Exception as e:  # noqa: BLE001
+        _falha_cache('limpar_falhas_login', e)
 
 
 def documento_da_conta(acesso):

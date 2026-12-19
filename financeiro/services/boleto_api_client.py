@@ -65,11 +65,32 @@ class BoletoApiClient:
       sucesso=False → erro (str)
     """
 
-    def __init__(self):
+    def __init__(self, timeout=None, max_tentativas=None, delay_inicial=None,
+                 limite_total=None):
+        """
+        Sem argumentos, usa os tempos do settings (BOLETO_API_*). Quem tem
+        limite de tempo menor (o portal do comprador, que roda dentro dos
+        120 s do gunicorn no Render) passa os seus. `limite_total` (s) é o
+        tempo máximo somado de todas as chamadas feitas por esta instância,
+        contado a partir da primeira: cada tentativa usa no máximo o que
+        resta, e nenhuma começa depois de esgotado.
+        """
         self.base_url = getattr(settings, 'BOLETO_API_URL', 'http://localhost:8001').rstrip('/')
-        self.timeout = getattr(settings, 'BOLETO_API_TIMEOUT', 30)
-        self.max_tentativas = getattr(settings, 'BOLETO_API_MAX_TENTATIVAS', 3)
-        self.delay_inicial = getattr(settings, 'BOLETO_API_DELAY_INICIAL', 2)
+        self.timeout = timeout if timeout is not None else getattr(settings, 'BOLETO_API_TIMEOUT', 30)
+        self.max_tentativas = (max_tentativas if max_tentativas is not None
+                               else getattr(settings, 'BOLETO_API_MAX_TENTATIVAS', 3))
+        self.delay_inicial = (delay_inicial if delay_inicial is not None
+                              else getattr(settings, 'BOLETO_API_DELAY_INICIAL', 2))
+        self.limite_total = limite_total
+        self._prazo_final = None
+
+    def _restante(self):
+        """Segundos que restam do `limite_total` (None = sem limite)."""
+        if self.limite_total is None:
+            return None
+        if self._prazo_final is None:
+            self._prazo_final = time.monotonic() + self.limite_total
+        return self._prazo_final - time.monotonic()
 
     # ------------------------------------------------------------------ #
     # Chamada genérica com retry + logging
@@ -79,9 +100,17 @@ class BoletoApiClient:
         url = f'{self.base_url}{path}'
         delay = self.delay_inicial
         last_exc: Exception | None = None
+        resp = None
         for tentativa in range(1, self.max_tentativas + 1):
+            timeout = self.timeout
+            restante = self._restante()
+            if restante is not None:
+                if restante < 1:
+                    logger.warning('[BoletoAPI] limite de tempo esgotado antes de %s %s', method, path)
+                    break
+                timeout = min(timeout, restante)
             try:
-                resp = requests.request(method, url, timeout=self.timeout, **kwargs)
+                resp = requests.request(method, url, timeout=timeout, **kwargs)
                 if resp.status_code < 500:
                     return resp
                 logger.warning(
@@ -95,11 +124,15 @@ class BoletoApiClient:
                     method, path, tentativa, self.max_tentativas, exc,
                 )
             if tentativa < self.max_tentativas:
-                time.sleep(delay)
+                restante = self._restante()
+                time.sleep(delay if restante is None else max(0, min(delay, restante)))
                 delay = min(delay * 2, 30)
         if last_exc:
             raise last_exc
-        return resp  # type: ignore[return-value]  # última resposta 5xx
+        if resp is None:
+            # limite_total esgotado antes da primeira tentativa
+            raise requests.Timeout(f'Limite de tempo esgotado antes de {method} {path}')
+        return resp  # última resposta 5xx
 
     @staticmethod
     def _headers(bapi_token=None) -> dict:

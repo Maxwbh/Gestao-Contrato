@@ -2,7 +2,37 @@
 {# HU-21: meios de pagamento válidos de uma parcela do comprador. Espera `parcela` preparada pela view (situacao, valor_atualizado, tem_pdf). #}
 {% with s=parcela.situacao %}
 <div class="pg-bloco" data-pagamento="{{ parcela.pk }}">
-  {% if s.codigo == 'VENCIDO' %}
+  {% if s.codigo == 'VENCIDO' and parcela.registrado %}
+    {# D40: boleto registrado no banco — sem 2ª via local; paga-se o próprio título. #}
+    <p class="pg-nota" data-boleto-registrado-nota>
+      Este boleto está registrado no banco e continua valendo depois do vencimento. Pague por ele: o banco acrescenta a multa e os juros no momento do pagamento.{% if parcela.valor_atualizado %} Valor atualizado para hoje, só para informação: {{ parcela.valor_atualizado.total|moeda }}.{% endif %}
+    </p>
+    {% if parcela.pix_copia_cola %}
+      <label class="pg-rotulo" for="pix-{{ parcela.pk }}">Pix copia e cola</label>
+      <textarea class="pg-codigo" id="pix-{{ parcela.pk }}" rows="3" readonly>{{ parcela.pix_copia_cola }}</textarea>
+      <button type="button" class="pg-btn pg-btn-sucesso" data-copiar="pix-{{ parcela.pk }}" data-nome="Código Pix">
+        <i class="far fa-copy" aria-hidden="true"></i><span>Copiar código Pix</span>
+      </button>
+    {% endif %}
+    {% if parcela.linha_digitavel %}
+      <label class="pg-rotulo" for="linha-{{ parcela.pk }}">Linha digitável</label>
+      <textarea class="pg-codigo" id="linha-{{ parcela.pk }}" rows="2" readonly>{{ parcela.linha_digitavel }}</textarea>
+      <button type="button" class="pg-btn" data-copiar="linha-{{ parcela.pk }}" data-nome="Linha digitável">
+        <i class="far fa-copy" aria-hidden="true"></i><span>Copiar linha digitável</span>
+      </button>
+    {% endif %}
+    {% if parcela.tem_pdf %}
+      <a class="pg-btn pg-btn-primario" style="margin-top:8px;" href="{% url 'portal_comprador:download_boleto' parcela.pk %}">
+        <i class="fas fa-file-pdf" aria-hidden="true"></i>Baixar boleto (PDF)
+      </a>
+    {% elif parcela.consultar_pdf_registrado %}
+      <button type="button" class="pg-btn pg-btn-primario" style="margin-top:8px;" data-boleto-registrado="{{ parcela.pk }}">
+        <i class="fas fa-file-pdf" aria-hidden="true"></i><span>Baixar boleto (PDF)</span>
+      </button>
+    {% elif not parcela.pix_copia_cola and not parcela.linha_digitavel %}
+      <p class="pg-nota">Os dados deste boleto ainda não estão disponíveis aqui. Fale com a imobiliária.</p>
+    {% endif %}
+  {% elif s.codigo == 'VENCIDO' %}
     <p class="pg-nota">
       O boleto original venceu. Gere a 2ª via com o valor de hoje{% if parcela.valor_atualizado %} ({{ parcela.valor_atualizado.total|moeda }}, com multa e juros){% endif %}.
     </p>
@@ -28,8 +58,13 @@
       <a class="pg-btn pg-btn-primario" style="margin-top:8px;" href="{% url 'portal_comprador:download_boleto' parcela.pk %}">
         <i class="fas fa-file-pdf" aria-hidden="true"></i>Baixar boleto (PDF)
       </a>
+    {% elif parcela.consultar_pdf_registrado %}
+      {# D40: PDF do título registrado ainda não guardado — o portal consulta o banco. #}
+      <button type="button" class="pg-btn pg-btn-primario" style="margin-top:8px;" data-boleto-registrado="{{ parcela.pk }}">
+        <i class="fas fa-file-pdf" aria-hidden="true"></i><span>Baixar boleto (PDF)</span>
+      </button>
     {% endif %}
-    {% if not parcela.pix_copia_cola and not parcela.linha_digitavel and not parcela.tem_pdf %}
+    {% if not parcela.pix_copia_cola and not parcela.linha_digitavel and not parcela.tem_pdf and not parcela.consultar_pdf_registrado %}
       <p class="pg-nota">O boleto foi emitido, mas os dados para pagamento ainda não estão disponíveis aqui. Fale com a imobiliária.</p>
     {% endif %}
   {% elif s.codigo == 'NAO_EMITIDO' %}
@@ -37,7 +72,8 @@
     {% with e=parcela.emissao_portal %}
     {% if e.pode %}
       <p class="pg-nota">
-        {% if e.vencida %}Esta parcela venceu em {{ parcela.data_vencimento|date:"d/m/Y" }} e ainda não tem boleto. Gere o boleto com o valor de hoje{% if parcela.valor_atualizado %} ({{ parcela.valor_atualizado.total|moeda }}, com multa e juros){% endif %}.
+        {% if e.vencida and e.registrado %}Esta parcela venceu em {{ parcela.data_vencimento|date:"d/m/Y" }} e ainda não tem boleto. Gere o boleto registrado no banco: o banco acrescenta a multa e os juros no momento do pagamento{% if parcela.valor_atualizado %} (valor atualizado para hoje, só para informação: {{ parcela.valor_atualizado.total|moeda }}){% endif %}.
+        {% elif e.vencida %}Esta parcela venceu em {{ parcela.data_vencimento|date:"d/m/Y" }} e ainda não tem boleto. Gere o boleto com o valor de hoje{% if parcela.valor_atualizado %} ({{ parcela.valor_atualizado.total|moeda }}, com multa e juros){% endif %}.
         {% else %}Esta parcela vence em {{ parcela.data_vencimento|date:"d/m/Y" }} e ainda não tem boleto. Você pode gerá-lo agora.{% endif %}
       </p>
       <button type="button" class="pg-btn {% if e.vencida %}pg-btn-alerta{% else %}pg-btn-primario{% endif %}" data-gerar-boleto="{{ parcela.pk }}">

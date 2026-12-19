@@ -69,6 +69,15 @@
       erro: 'Não foi possível gerar o boleto agora. Tente novamente em alguns minutos.',
       arquivo: 'boleto_',
       concluido: 'Boleto gerado'
+    },
+    // D40: boleto registrado no banco — baixa o próprio título (sem 2ª via local).
+    'boleto-registrado': {
+      url: '{% url "portal_comprador:download_segunda_via" 0 %}',
+      gerando: 'Buscando o boleto…',
+      aviso: 'Buscando o boleto registrado no banco. Isso pode levar até um minuto; não feche a página.',
+      pronto: 'Download do boleto iniciado.',
+      erro: 'Não foi possível obter o boleto agora. Tente novamente em alguns minutos.',
+      arquivo: 'boleto_'
     }
   };
 
@@ -166,7 +175,9 @@
     b = ev.target.closest('[data-segunda-via]');
     if (b) { segundaVia(b, 'segunda-via'); return; }
     b = ev.target.closest('[data-gerar-boleto]');
-    if (b) { segundaVia(b, 'gerar-boleto'); }
+    if (b) { segundaVia(b, 'gerar-boleto'); return; }
+    b = ev.target.closest('[data-boleto-registrado]');
+    if (b) { segundaVia(b, 'boleto-registrado'); }
   });
 })();
 </script>

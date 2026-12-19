@@ -56,11 +56,23 @@ Sistema de Gestão de Contratos - Desenvolvido por Maxwell da Silva Oliveira
    SECRET_KEY=<gerar uma chave segura>
    DEBUG=False
    ALLOWED_HOSTS=gestao-contrato-web.onrender.com
-   BRCOBRANCA_URL=https://brcobranca-api.onrender.com
-   REDIS_URL=<opcional - adicionar se usar Redis>
+   # Motor de boletos: Cobrança_API (offline pyCobrança e registrado no banco)
+   BRCOBRANCA_URL=https://cobranca-api-xxxx.onrender.com
+   BOLETO_API_URL=https://cobranca-api-xxxx.onrender.com
+   REDIS_URL=<Key Value do Render: cache compartilhado (recomendado)>
    ```
 
-### Passo 3: Criar Web Service (BRCobranca API)
+### Passo 3: Criar o motor de boletos (Cobrança_API)
+
+O motor de boletos é o **Cobrança_API** ([github.com/Maxwbh/cobranca-api](https://github.com/Maxwbh/cobranca-api)),
+no plano gratuito do Render. Siga o README dele para criar o serviço e aponte
+`BRCOBRANCA_URL` (modo offline, motor pyCobrança) e `BOLETO_API_URL` (cobrança
+registrada C6/Sicoob/Inter) para a URL dele. Warm-up, tempos do portal e cache
+no Redis: ver [RENDER.md](RENDER.md#-motor-de-boletos-cobrança_api-no-render-free).
+
+> **Legado.** Os passos abaixo criavam o antigo serviço Ruby `brcobranca-api`
+> (BRCobrança/boleto_cnab_api), substituído pelo Cobrança_API. Ficam como
+> referência para quem ainda o usa.
 
 1. Clique em **"New +"** → **"Web Service"**
 2. Conecte o repositório https://github.com/Maxwbh/boleto_cnab_api
@@ -323,10 +335,11 @@ ALLOWED_HOSTS=seu-dominio.com,*.render.com
 # Database
 DATABASE_URL=postgres://user:pass@host:5432/dbname
 
-# BRCobranca API
-BRCOBRANCA_URL=https://brcobranca-api.onrender.com
+# Motor de boletos: Cobrança_API (offline pyCobrança e registrado no banco)
+BRCOBRANCA_URL=https://cobranca-api-xxxx.onrender.com
+BOLETO_API_URL=https://cobranca-api-xxxx.onrender.com
 
-# Redis (opcional)
+# Redis (cache compartilhado; sem ele, cache em memória de cada processo)
 REDIS_URL=redis://localhost:6379/0
 ```
 
