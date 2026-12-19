@@ -5,7 +5,8 @@
 <h1 align="center">Gestão de Contratos</h1>
 
 <p align="center">
-  Plataforma de gestão financeira e contratual imobiliária · <strong>um projeto M&S do Brasil</strong>
+  <strong>Gestão de vendas parceladas de imóveis e lotes</strong><br>
+  Contratos, reajustes, cobrança bancária e portal do comprador · M&S do Brasil
 </p>
 
 <p align="center">
@@ -16,7 +17,8 @@
 </p>
 
 <p align="center">
-  <a href="#sobre-o-produto">Sobre</a> ·
+  <a href="mailto:contato@msbrasil.inf.br?subject=Gest%C3%A3o%20de%20Contratos%20-%20Apresenta%C3%A7%C3%A3o"><strong>Solicitar apresentação</strong></a> ·
+  <a href="#como-cada-equipe-usa-o-sistema">Por perfil</a> ·
   <a href="#funcionalidades">Funcionalidades</a> ·
   <a href="#telas">Telas</a> ·
   <a href="#arquitetura-e-integrações">Arquitetura</a> ·
@@ -29,49 +31,47 @@
 
 ## Sobre o produto
 
-Para **contabilidades, imobiliárias e loteadoras** que vendem imóveis parcelados
-e querem controlar parcelas, reajustes e boletos sem planilhas paralelas.
+**Quais parcelas já podem ser cobradas? Quais aguardam reajuste? O que o banco já confirmou?**
 
-O **Gestão de Contratos**, da M&S do Brasil, reúne num só lugar o contrato, o
-reajuste pelo índice oficial, a emissão do boleto, o retorno do banco e a baixa
-da parcela. O comprador consulta, paga e envia comprovante pelo portal ou pelo
-WhatsApp, sem precisar ligar para a imobiliária.
+O Gestão de Contratos ajuda a equipe financeira a responder a essas perguntas sem cruzar planilhas de contratos, boletos e recebimentos. Cada parcela fica vinculada ao contrato do imóvel, com o histórico de reajustes e pagamentos disponível para consulta.
 
-Uma contabilidade administra várias imobiliárias no mesmo ambiente, e cada
-usuário enxerga só as imobiliárias a que tem acesso.
+[![Cobrança do Mês com seleção de imobiliária e competência, indicadores e etapas de geração, remessa, retorno e conciliação](docs/screenshots/hub-cobranca.png)](docs/screenshots/hub-cobranca.png)
 
-| Entidade | Papel |
-|----------|-------|
-| Contabilidade | Administra várias imobiliárias |
-| Imobiliária | Cedente dos contratos e titular das contas bancárias |
-| Imóvel | Lote, terreno, casa, apartamento ou sala comercial |
-| Comprador | Pessoa física ou jurídica que adquire o imóvel |
-| Contrato | Parcelas, reajustes, intermediárias, cobranças e notificações |
+*Cobrança do Mês · Tela da versão 3.2 com dados fictícios. Selecione a imagem para ampliar.*
+
+## Como cada equipe usa o sistema
+
+| Quem usa | O que consegue fazer |
+|---|---|
+| **[Loteadora ou imobiliária](docs/manual_imobiliaria.md)** | Localizar o imóvel no mapa, simular o parcelamento em Price ou SAC e conferir a entrada e os reforços antes de salvar o contrato. |
+| **[Escritório contábil](docs/manual_contador.md)** | Administrar várias imobiliárias, selecionar a carteira do mês e conferir o que foi recebido e o que ficou pendente por banco. |
+| **[Gestor](docs/screenshots/painel-conciliacao.png)** | Acompanhar valores em aberto, consultar faixas de atraso e identificar cobranças rejeitadas que exigem ação da equipe. |
+| **[Comprador](docs/manual_comprador.md)** | Consultar parcelas mensais e intermediárias pelo celular, obter a segunda via e enviar um comprovante pelo portal. |
 
 ## Diferenciais
 
-- **Do contrato à baixa no mesmo sistema**: cadastro, parcelas, reajuste, boleto,
-  remessa, retorno e conciliação, sem planilhas intermediárias.
-- **Dois trilhos de cobrança por conta bancária**: CNAB tradicional com motor
-  offline, ou cobrança registrada on-line (C6, Sicoob e Banco Inter) com Pix,
-  BoletoPix, Pix Automático e link de pagamento.
-- **Reajuste com índice oficial e rastro**: IPCA, IGP-M, INCC e outros importados
-  de IBGE e Banco Central, com histórico por ciclo e bloqueio de cobrança
-  enquanto o reajuste do ciclo está pendente.
-- **Rotina mensal guiada**: o hub "Cobrança do Mês" leva da geração dos boletos ao
-  retorno do banco, passo a passo.
-- **Comprador atendido sem ligação**: no portal ele vê as parcelas,
-  inclusive as intermediárias, com o valor atualizado do dia; baixa a 2ª via ou
-  gera o boleto que ainda não foi emitido; envia o comprovante. Lembretes por
-  e-mail, SMS e WhatsApp, e chatbot de WhatsApp para 2ª via.
-- **O comprador paga o boleto certo**: boleto cancelado, baixado ou protestado
-  não aparece para pagamento, e o boleto registrado no banco é sempre o próprio
-  título, nunca uma cópia com outro valor.
+### Do reajuste ao recebimento
+
+Imagine um lote vendido em 120 parcelas, com reforços anuais e correção pelo IPCA. Quando chega o mês do reajuste, a equipe precisa saber qual valor cobrar e se o banco recebeu o pagamento.
+
+1. **Confira o contrato.** Consulte o cronograma, os reforços e o histórico dos ciclos anteriores. O sistema importa índices como IPCA, IGP-M e INCC de fontes oficiais.
+2. **Resolva os reajustes pendentes.** O bloqueio de emissão sinaliza as parcelas que precisam de atualização antes da cobrança.
+3. **Escolha o fluxo da conta bancária.** Para contas com CNAB, gere a remessa e importe o retorno do banco. Nas contas integradas por API, acompanhe o registro e as confirmações on-line.
+4. **Confira os recebimentos.** Consulte as baixas por origem no painel de conciliação e abra as rejeições para investigar o motivo.
+
+### Autoatendimento pelo celular
+
+Quando o comprador pede uma segunda via, ele pode consultar o valor atualizado no [portal do comprador](docs/screenshots/portal-comprador.png) ou solicitar o boleto pelo WhatsApp. Para um boleto já registrado, o sistema recupera o título bancário. Boletos cancelados, baixados ou protestados ficam fora das opções de pagamento.
+
+### Integração bancária por conta
+
+A cobrança registrada tem integração com **C6, Sicoob e Banco Inter**. A disponibilidade de boleto, Pix, BoletoPix, Pix Automático e link de pagamento varia conforme o banco, o provedor e os serviços configurados. Consulte os [requisitos de integração](#arquitetura-e-integrações).
+
+**Quer avaliar o sistema para sua carteira?** [Solicite uma apresentação à M&S do Brasil](mailto:contato@msbrasil.inf.br?subject=Gest%C3%A3o%20de%20Contratos%20-%20Apresenta%C3%A7%C3%A3o). Para orientar a conversa, informe os bancos utilizados, o volume aproximado de contratos e a rotina que deseja conhecer.
 
 ## Funcionalidades
 
-Versão 3.2; o número completo, com o PATCH, aparece no sistema e as novidades de
-cada versão estão no [CHANGELOG](CHANGELOG.md).
+Explore os módulos da versão 3.2 ou confira as [novidades por versão](CHANGELOG.md).
 
 <details open>
 <summary><strong>1. Cadastros e ambiente multi-imobiliária</strong></summary>
@@ -85,7 +85,7 @@ cada versão estão no [CHANGELOG](CHANGELOG.md).
 <details>
 <summary><strong>2. Contratos imobiliários</strong></summary>
 
-- Wizard de criação em 4 etapas, com projeção das parcelas antes de salvar.
+- Assistente de criação em 4 etapas, com projeção das parcelas antes de salvar.
 - Prestações intermediárias, juros escalantes por ciclo, minutas versionadas.
 - Rescisão (fruição, multas e mora) e cessão de direitos calculadas a partir do contrato.
 </details>
@@ -111,7 +111,7 @@ cada versão estão no [CHANGELOG](CHANGELOG.md).
 <summary><strong>5. Conciliação financeira</strong></summary>
 
 - Baixa por retorno CNAB, webhook da cobrança registrada, extrato OFX ou registro manual.
-- Painel de conciliação: % conciliado, recebido por origem, aging e reinclusão de rejeitados.
+- Painel de conciliação: % conciliado, recebido por origem, faixas de atraso e reinclusão de rejeitados.
 - Antecipação e quitação com desconto, renegociação de parcelas e quitação automática do contrato.
 </details>
 
@@ -170,7 +170,7 @@ versão 3.2, já com a identidade visual nova.
   </tr>
   <tr>
     <td valign="top" width="50%"><strong>Contrato e parcelas</strong><br><img src="docs/screenshots/contrato-detalhe.png" alt="Detalhe do contrato com valores, progresso do pagamento e linha do tempo dos ciclos de reajuste"></td>
-    <td valign="top" width="50%"><strong>Cobrança do Mês</strong><br><img src="docs/screenshots/hub-cobranca.png" alt="Hub de cobrança com os passos gerar boletos, remessa, retorno e conciliação"></td>
+    <td valign="top" width="50%"><strong>Cadastro de usuários e acessos</strong><br><img src="docs/screenshots/cadastro-usuario.png" alt="Cadastro de funcionário com perfil e acessos por imobiliária" width="360"></td>
   </tr>
   <tr>
     <td valign="top" width="50%"><strong>Retorno bancário (CNAB)</strong><br><img src="docs/screenshots/retorno-cnab.png" alt="Painel de retorno CNAB com arquivos processados, boletos liquidados e valor pago por banco"></td>
