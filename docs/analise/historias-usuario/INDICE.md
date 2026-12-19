@@ -52,6 +52,7 @@
 | D38 | Parcela vencida (ou a vencer em 30 dias) sem boleto: "Gerar boleto atualizado" no portal, com o fluxo da 2ª via | HU-21 |
 | D39 | Simulador de antecipação do portal desativado (404) | HU-21 |
 | D40 | 2ª via do boleto registrado no banco usa o título registrado (sem 2ª via local; valor atualizado só informativo); vale também para o link público do boleto | HU-08, HU-21 |
+| D41 | Boleto protestado não pode ser pago pelo link público (mesma regra do portal: sem código de pagamento nem PDF) | HU-13, HU-21 |
 
 **12/2026 · hml · Revisão de UX, entrega 1 (Prevenção de erros)** — propostas de UX aplicadas às HUs 02, 04, 05, 09, 10, 17 e 28. Cada uma ganhou a seção "Experiência de uso (Revisão de UX — entrega 1)", com critérios de aceite de UX, o aceite de UX proposto, o cenário funcional a conferir e os itens fora do escopo. Nenhuma regra de negócio mudou. Pagamento parcial, crédito e estorno seguem na HU-29; perfis predefinidos além de ADMIN/COMUM aguardam decisão. Na [conferência com o código](../conferencia-ux-codigo.md), os bugs 41, 46, 47 e 48 passam a "Em andamento (UX entrega 1)".
 
@@ -68,6 +69,8 @@ A coluna anterior reproduz o índice antes da revisão. O resumo geral indicava 
 **19/12/2026 · hml · Cobrança_API no Render Free — decisão D40** — o motor de boletos passa a ser o Cobrança_API (modo offline pyCobrança e cobrança registrada C6/Sicoob/Inter), no plano gratuito do Render. D40: a 2ª via do boleto registrado no banco é o próprio título registrado; portal, tela da imobiliária e WhatsApp entregam o PDF e a linha digitável dele e mostram o valor atualizado (D32) só como informação; as contas offline mantêm a 2ª via com o valor de hoje. Aplicada à HU-08 (bloco de decisão e RN-06) e à HU-21 (bloco de decisão). Junto com a decisão: cache compartilhado no Redis, warm-up do Cobrança_API no portal e tempos do portal abaixo dos 120 s do gunicorn ([RENDER.md](../../deployment/RENDER.md)).
 
 **19/12/2026 · hml · D40 no link público e `render.yaml` sem o `brcobranca-api`** — o link público do boleto (`/b/<token>/`, D33) passa a seguir a D40: boleto registrado mostra o valor do título, o valor atualizado só como informação e o PDF do próprio título (guardado ou consultado no Cobrança_API, com os tempos e o warm-up do portal), sem 2ª via local; as regras da D33 não mudam. Aplicada à HU-08 (bloco de decisão e RN-06), à HU-21 (bloco de decisão) e à HU-13 (RN-08). O Blueprint do Render deixa de criar o serviço Ruby `brcobranca-api`; `BRCOBRANCA_URL`, `BOLETO_API_URL` e `BOLETO_API_HEALTH_PATH` passam a ser definidas no painel.
+
+**19/12/2026 · hml · Decisão D41** — o link público do boleto (`/b/<token>/`) passa a tratar o boleto protestado como o portal já tratava: mostra o aviso "Este boleto foi protestado e não deve ser pago por aqui", sem linha digitável, Pix nem PDF. A regra fica na `situacao_publica`, usada pelo portal e pelo link público. Aplicada à HU-13 (RN-09).
 
 Para encerrar a revisão de cada HU, registrar o commit avaliado, as regras verificadas, o teste executado e seu resultado. Identificar divergências e indicar se a correção cabe ao código ou à especificação. Atualizar a história e os dois índices juntos. A homologação funcional é uma etapa separada.
 
