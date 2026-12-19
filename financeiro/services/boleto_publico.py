@@ -43,6 +43,34 @@ def contrato_encerrado(parcela) -> bool:
     return parcela.contrato.status == StatusContrato.CANCELADO
 
 
+# Mensagem única do boleto que não pode ser pago (cancelado, baixado ou
+# protestado), usada no portal e no atendimento por WhatsApp.
+MSG_SEM_PAGAMENTO_BOLETO = (
+    'Este boleto foi cancelado, baixado ou protestado e não pode ser pago. '
+    'Fale com a imobiliária para receber um boleto novo.'
+)
+
+
+def motivo_sem_pagamento(parcela):
+    """
+    Motivo, em linguagem do comprador, pelo qual não se entrega meio de
+    pagamento (linha digitável, código de barras, Pix, PDF ou 2ª via) desta
+    parcela; None quando pode entregar.
+
+    Mesma regra do PDF original bloqueado (HU-13/HU-21): parcela paga, contrato
+    cancelado e boleto cancelado/baixado; e também boleto protestado. Regra
+    única do portal do comprador e do atendimento por WhatsApp.
+    """
+    if parcela_esta_paga(parcela):
+        return 'Esta parcela já está paga. Não é necessário pagar novamente.'
+    if contrato_encerrado(parcela):
+        return ('O contrato desta parcela foi encerrado. Fale com a imobiliária antes '
+                'de fazer qualquer pagamento.')
+    if boleto_esta_cancelado(parcela) or parcela.status_boleto == StatusBoleto.PROTESTADO:
+        return MSG_SEM_PAGAMENTO_BOLETO
+    return None
+
+
 def _data_pagamento(parcela):
     if parcela.data_pagamento:
         return parcela.data_pagamento

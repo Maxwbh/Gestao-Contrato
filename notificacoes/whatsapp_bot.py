@@ -558,7 +558,7 @@ class WhatsAppBotService:
             )
             return
 
-        from portal_comprador.views import motivo_sem_pagamento
+        from financeiro.services.boleto_publico import motivo_sem_pagamento
         parcelas = [p for p in parcelas if motivo_sem_pagamento(p) is None]
         if not parcelas:
             self._responder(
@@ -602,7 +602,7 @@ class WhatsAppBotService:
         ids = []
         hoje = _hoje()
         from financeiro.services.valor_atualizado import valor_atualizado_parcela
-        from portal_comprador.views import motivo_sem_pagamento
+        from financeiro.services.boleto_publico import motivo_sem_pagamento
         disponiveis = []
         for p in parcelas:
             motivo = motivo_sem_pagamento(p)
@@ -679,7 +679,7 @@ class WhatsAppBotService:
             return
 
         # Revalidar a seleção salva antes de recuperar ou emitir qualquer título.
-        from portal_comprador.views import motivo_sem_pagamento
+        from financeiro.services.boleto_publico import motivo_sem_pagamento
         motivo = motivo_sem_pagamento(parcela)
         if motivo:
             self._responder(sessao.numero_whatsapp, motivo, config_wa)
