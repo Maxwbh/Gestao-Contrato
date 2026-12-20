@@ -35,6 +35,9 @@ from core.utils.rede import ip_do_cliente
 from . import seguranca
 from . import sessao
 from financeiro.models import Parcela, StatusBoleto, StatusCobranca, TipoParcela
+# Regra e mensagem de "não pode pagar": as mesmas do atendimento por WhatsApp.
+from financeiro.services.boleto_publico import (
+    MSG_SEM_PAGAMENTO_BOLETO, motivo_sem_pagamento)
 from financeiro.services.valor_atualizado import (
     centavos, compoe_saldo_em_aberto, q_saldo_em_aberto, q_vencidas_em_aberto,
     valor_atualizado, valor_atualizado_parcela,
@@ -282,12 +285,6 @@ MSG_INFO_BOLETO_REGISTRADO = (
     'O valor atualizado mostrado aqui é só informativo.'
 )
 
-MSG_SEM_PAGAMENTO_BOLETO = (
-    'Este boleto foi cancelado, baixado ou protestado e não pode ser pago. '
-    'Fale com a imobiliária para receber um boleto novo.'
-)
-
-
 def _valor_atualizado_portal(parcela, hoje):
     """
     D32: valor de hoje (principal + multa + juros) da parcela vencida do saldo
@@ -320,27 +317,6 @@ def _valores_parcela_json(parcela, hoje):
         'valor_multa': float(va.multa) if va else None,
         'valor_juros': float(va.juros) if va else None,
     }
-
-
-def motivo_sem_pagamento(parcela):
-    """
-    Motivo, em linguagem do comprador, pelo qual o portal não entrega meio de
-    pagamento (linha digitável, código de barras, Pix, PDF ou 2ª via) desta
-    parcela; None quando pode entregar.
-
-    Mesma regra do PDF original bloqueado (HU-13/HU-21): parcela paga, contrato
-    cancelado e boleto cancelado/baixado; e também boleto protestado.
-    """
-    from financeiro.services.boleto_publico import (
-        boleto_esta_cancelado, contrato_encerrado, parcela_esta_paga)
-    if parcela_esta_paga(parcela):
-        return 'Esta parcela já está paga. Não é necessário pagar novamente.'
-    if contrato_encerrado(parcela):
-        return ('O contrato desta parcela foi encerrado. Fale com a imobiliária antes '
-                'de fazer qualquer pagamento.')
-    if boleto_esta_cancelado(parcela) or parcela.status_boleto == StatusBoleto.PROTESTADO:
-        return MSG_SEM_PAGAMENTO_BOLETO
-    return None
 
 
 # D38: "Gerar boleto atualizado" para a parcela em aberto sem boleto, vencida ou
