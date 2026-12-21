@@ -3283,11 +3283,36 @@ def configuracoes_sistema(request):
     return render(request, 'core/configuracoes_sistema.html', context)
 
 
+def _sem_permissao_parametros(request):
+    """
+    Parâmetros do sistema (SITE_URL, motor de boletos, SMTP, tokens) só para o
+    superusuário (D30), como a tela de configurações: quem troca o SITE_URL
+    desvia os links de senha e de confirmação enviados aos compradores.
+    """
+    if usuario_tem_permissao_total(request.user):
+        return None
+    return JsonResponse({'sucesso': False, 'erro': 'Sem permissão.'}, status=403)
+
+
+# Palavras que marcam um parâmetro como segredo, além do tipo "Senha / Token".
+_PALAVRAS_SEGREDO = ('PASSWORD', 'SENHA', 'SECRET', 'TOKEN', 'API_KEY', 'PRIVATE')
+MASCARA_SEGREDO = '********'
+
+
+def _parametro_e_segredo(chave, tipo):
+    from .models import ParametroSistema
+    chave = (chave or '').upper()
+    return tipo == ParametroSistema.TIPO_SECRET or any(p in chave for p in _PALAVRAS_SEGREDO)
+
+
 @login_required
 @require_http_methods(['POST'])
 def api_parametros_salvar_grupo(request):
     """POST /core/api/parametros/ — salva múltiplos ParametroSistema de um grupo."""
     from .models import ParametroSistema
+    negado = _sem_permissao_parametros(request)
+    if negado:
+        return negado
     try:
         data = json.loads(request.body)
         grupo = data.get('grupo', '')
@@ -3331,6 +3356,9 @@ def api_parametro_atualizar(request, parametro_id):
     """PATCH /core/api/parametros/<id>/ — atualiza valor de um ParametroSistema."""
     from .models import ParametroSistema
     from django.http import Http404
+    negado = _sem_permissao_parametros(request)
+    if negado:
+        return negado
     param = get_object_or_404(ParametroSistema, pk=parametro_id)
     try:
         data = json.loads(request.body)
@@ -3348,13 +3376,22 @@ def api_parametro_atualizar(request, parametro_id):
 @login_required
 @require_http_methods(['GET'])
 def api_parametros_exportar(request):
-    """GET /core/api/parametros/exportar/ — exporta todos os ParametroSistema como JSON."""
+    """
+    GET /core/api/parametros/exportar/ — exporta os ParametroSistema como JSON.
+    Senhas e tokens saem mascarados: o arquivo baixado não carrega segredos.
+    """
     from .models import ParametroSistema
     from django.http import HttpResponse
     import datetime
+    negado = _sem_permissao_parametros(request)
+    if negado:
+        return negado
     params = list(
         ParametroSistema.objects.values('chave', 'valor', 'tipo', 'grupo', 'descricao', 'modificado_manualmente')
     )
+    for p in params:
+        if p['valor'] and _parametro_e_segredo(p['chave'], p['tipo']):
+            p['valor'] = MASCARA_SEGREDO
     payload = {
         'exportado_em': datetime.datetime.now(datetime.UTC).isoformat().replace('+00:00', 'Z'),
         'total': len(params),

@@ -73,7 +73,9 @@ def get_comprador_from_request(request):
         return None
     try:
         acesso = request.user.acesso_comprador
-        if not acesso.ativo:
+        # Conta desativada ou ainda não confirmada pelo e-mail do cadastro não
+        # vê nada do portal, venha a sessão de onde vier.
+        if not acesso.ativo or not acesso.email_verificado:
             return None
         return acesso.comprador
     except (AttributeError, AcessoComprador.DoesNotExist):
@@ -1141,7 +1143,9 @@ def alterar_senha(request):
         form = AlterarSenhaCompradorForm(request.POST)
         if form.is_valid():
             user = request.user
-            if user.check_password(form.cleaned_data['senha_atual']):
+            if seguranca.senha_atual_bloqueada(user):
+                messages.error(request, seguranca.MENSAGEM_SENHA_ATUAL_BLOQUEADA)
+            elif seguranca.conferir_senha_atual(user, form.cleaned_data['senha_atual']):
                 user.set_password(form.cleaned_data['nova_senha'])
                 user.save()
                 update_session_auth_hash(request, user)  # Mantém logado

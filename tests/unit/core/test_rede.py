@@ -106,7 +106,7 @@ def test_log_de_acesso_grava_ip_valido():
     from portal_comprador.models import AcessoComprador, LogAcessoComprador
     from portal_comprador.views import registrar_log_acesso
     from tests.fixtures.factories import CompradorFactory, UserFactory
-    acesso = AcessoComprador.objects.create(comprador=CompradorFactory(), usuario=UserFactory())
+    acesso = AcessoComprador.objects.create(email_verificado=True, comprador=CompradorFactory(), usuario=UserFactory())
     registrar_log_acesso(_req('nao-e-ip, tambem-nao'), acesso, 'teste')
     assert LogAcessoComprador.objects.get().ip_acesso == '10.1.1.1'
 

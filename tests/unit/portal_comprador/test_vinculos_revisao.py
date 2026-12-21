@@ -425,7 +425,7 @@ class TestPedidoParadoExpira:
         v = self._parado(cenario)
         # Outra conta com o mesmo CPF (outro cadastro) pode pedir o vínculo.
         c = CompradorFactory(cpf=CPF, email='joao.c@exemplo.com')
-        outra = AcessoComprador.objects.create(comprador=c, usuario=UserFactory())
+        outra = AcessoComprador.objects.create(email_verificado=True, comprador=c, usuario=UserFactory())
         assert cenario['b'] in svc.candidatos(outra)
         v.refresh_from_db()
         assert v.status == V.STATUS_REVOGADO

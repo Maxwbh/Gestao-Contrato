@@ -52,6 +52,7 @@ def dados(django_db_setup, django_db_blocker):
             username='_smoke_comprador', password='pass',
         )
         AcessoComprador.objects.create(
+            email_verificado=True,
             comprador=comprador, usuario=usuario_comprador,
         )
 

@@ -61,6 +61,7 @@ class TestRegistrarLogAcesso:
         comprador = CompradorFactory()
         usuario = UserFactory()
         acesso = AcessoComprador.objects.create(
+            email_verificado=True,
             comprador=comprador,
             usuario=usuario
         )
@@ -104,6 +105,7 @@ class TestGetCompradorFromRequest:
         comprador_obj = CompradorFactory(nome='Carlos Teste')
         usuario = UserFactory()
         AcessoComprador.objects.create(
+            email_verificado=True,
             comprador=comprador_obj,
             usuario=usuario
         )
@@ -132,6 +134,7 @@ class TestAutoCadastroView:
         comprador = CompradorFactory()
         usuario = UserFactory()
         AcessoComprador.objects.create(
+            email_verificado=True,
             comprador=comprador,
             usuario=usuario
         )
@@ -158,6 +161,7 @@ class TestLoginCompradorView:
         comprador = CompradorFactory()
         usuario = UserFactory()
         AcessoComprador.objects.create(
+            email_verificado=True,
             comprador=comprador,
             usuario=usuario
         )
@@ -178,6 +182,7 @@ class TestLogoutCompradorView:
         comprador = CompradorFactory()
         usuario = UserFactory()
         AcessoComprador.objects.create(
+            email_verificado=True,
             comprador=comprador,
             usuario=usuario
         )
@@ -193,7 +198,7 @@ class TestLogoutCompradorView:
         """GET não encerra a sessão (evita logout por link/imagem de terceiros)."""
         comprador = CompradorFactory()
         usuario = UserFactory()
-        AcessoComprador.objects.create(comprador=comprador, usuario=usuario)
+        AcessoComprador.objects.create(email_verificado=True, comprador=comprador, usuario=usuario)
 
         client.force_login(usuario)
         response = client.get('/portal/logout/')
@@ -212,6 +217,7 @@ class TestAtivoFlag:
         comprador = CompradorFactory()
         usuario = UserFactory(password='senha123')
         AcessoComprador.objects.create(
+            email_verificado=True,
             comprador=comprador,
             usuario=usuario,
             ativo=False,
@@ -232,6 +238,7 @@ class TestAtivoFlag:
         comprador = CompradorFactory()
         usuario = UserFactory()
         AcessoComprador.objects.create(
+            email_verificado=True,
             comprador=comprador,
             usuario=usuario,
             ativo=False,
@@ -249,6 +256,7 @@ class TestAtivoFlag:
         comprador = CompradorFactory()
         usuario = UserFactory()
         AcessoComprador.objects.create(
+            email_verificado=True,
             comprador=comprador,
             usuario=usuario,
             ativo=True,
@@ -266,6 +274,7 @@ class TestAtivoFlag:
         comprador = CompradorFactory()
         usuario = UserFactory()
         AcessoComprador.objects.create(
+            email_verificado=True,
             comprador=comprador,
             usuario=usuario,
             ativo=False,
@@ -300,7 +309,7 @@ class TestEsqueciSenha:
         """Token válido exibe formulário de nova senha"""
         comprador = CompradorFactory()
         usuario = UserFactory(password='Senha@Antiga123')
-        AcessoComprador.objects.create(comprador=comprador, usuario=usuario)
+        AcessoComprador.objects.create(email_verificado=True, comprador=comprador, usuario=usuario)
         response = client.get(self._link(usuario))
         assert response.status_code == 200
 
@@ -309,7 +318,7 @@ class TestEsqueciSenha:
         from django.utils.encoding import force_bytes
         comprador = CompradorFactory()
         usuario = UserFactory(password='Senha@Antiga123')
-        AcessoComprador.objects.create(comprador=comprador, usuario=usuario)
+        AcessoComprador.objects.create(email_verificado=True, comprador=comprador, usuario=usuario)
         link = self._link(usuario)
         assert usuario.password not in link
         assert usuario.password.split('$')[-1] not in link
@@ -319,7 +328,7 @@ class TestEsqueciSenha:
         """POST com nova senha válida altera a senha e redireciona para login"""
         comprador = CompradorFactory()
         usuario = UserFactory(password='Senha@Antiga123')
-        AcessoComprador.objects.create(comprador=comprador, usuario=usuario)
+        AcessoComprador.objects.create(email_verificado=True, comprador=comprador, usuario=usuario)
         response = client.post(self._link(usuario), {
             'nova_senha': 'NovaSenha@789',
             'confirmar_senha': 'NovaSenha@789',
@@ -333,7 +342,7 @@ class TestEsqueciSenha:
         """Token emitido antes da troca de senha é rejeitado (uso único)"""
         comprador = CompradorFactory()
         usuario = UserFactory(password='Senha@Antiga123')
-        AcessoComprador.objects.create(comprador=comprador, usuario=usuario)
+        AcessoComprador.objects.create(email_verificado=True, comprador=comprador, usuario=usuario)
         link = self._link(usuario)
         # Trocar a senha
         usuario.set_password('SenhaNovaQualquer@1')
@@ -348,7 +357,7 @@ class TestEsqueciSenha:
         from portal_comprador.seguranca import token_redefinicao
         comprador = CompradorFactory()
         usuario = UserFactory(password='Senha@Antiga123')
-        AcessoComprador.objects.create(comprador=comprador, usuario=usuario)
+        AcessoComprador.objects.create(email_verificado=True, comprador=comprador, usuario=usuario)
         link = self._link(usuario)
         agora = token_redefinicao._now()
         with mock.patch.object(type(token_redefinicao), '_now',

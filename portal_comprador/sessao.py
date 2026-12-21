@@ -19,7 +19,7 @@ Duas camadas:
    real fica entre limite − 60 s e o limite).
 """
 import time
-from urllib.parse import urlsplit
+from urllib.parse import unquote, urlsplit
 
 from django.conf import settings
 from django.urls import reverse
@@ -68,6 +68,11 @@ def destino_pos_login(request):
     if not caminho.startswith(_PREFIXO_PORTAL) or caminho.startswith(_FORA_DO_NEXT):
         return padrao
     if '\\' in proximo or '//' in caminho:
+        return padrao
+    # "/portal/../admin/" e "/portal/%2e%2e/..." saem do portal depois que o
+    # navegador normaliza o caminho: segmentos "." e ".." não são aceitos.
+    segmentos = unquote(caminho).split('/')
+    if '.' in segmentos or '..' in segmentos or '\\' in unquote(caminho):
         return padrao
     return proximo
 

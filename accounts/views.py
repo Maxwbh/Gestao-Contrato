@@ -3,24 +3,56 @@ Views de autenticação e registro de usuários
 
 Desenvolvedor: Maxwell da Silva Oliveira
 """
+import hashlib
+
 from django.shortcuts import render, redirect
 from django.contrib.auth import login, logout, update_session_auth_hash
 from django.contrib.auth.decorators import login_required
 from django.contrib import messages
 from django.utils.http import url_has_allowed_host_and_scheme
 
+from core.utils import limites
+from core.utils.rede import ip_do_cliente
+
 from .forms import LoginForm, RegistroUsuarioForm, AlterarSenhaForm, PerfilUsuarioForm
 
 
+# Limites do login da equipe (contadores no cache, janela da 1ª falha):
+# - 10 falhas em 5 min por IP real param novas tentativas desse IP;
+# - 10 falhas em 15 min para o mesmo usuário param o login dele até a janela
+#   acabar (a mesma resposta exista ou não o usuário).
+LOGIN_IP_FALHAS = 10
+LOGIN_IP_JANELA = 5 * 60
+LOGIN_USUARIO_FALHAS = 10
+LOGIN_USUARIO_JANELA = 15 * 60
+MENSAGEM_MUITAS_TENTATIVAS = (
+    'Muitas tentativas de login. Aguarde alguns minutos e tente novamente.'
+)
+
+
+def _chaves_limite_login(request):
+    usuario = (request.POST.get('username') or '').strip().lower()[:150]
+    ip = ip_do_cliente(request) or 'sem-ip'
+    k_usuario = 'equipe_login_usuario:' + hashlib.sha256(usuario.encode()).hexdigest()[:32]
+    return f'equipe_login_ip:{ip}', k_usuario
+
+
 def login_view(request):
-    """View de login"""
+    """View de login da equipe (com limite de tentativas por IP e por usuário)."""
     if request.user.is_authenticated:
         return redirect('core:dashboard')
 
     if request.method == 'POST':
+        k_ip, k_usuario = _chaves_limite_login(request)
+        if (limites.total(k_ip) >= LOGIN_IP_FALHAS
+                or limites.total(k_usuario) >= LOGIN_USUARIO_FALHAS):
+            messages.error(request, MENSAGEM_MUITAS_TENTATIVAS)
+            return render(request, 'accounts/login.html', {'form': LoginForm()})
+
         form = LoginForm(request, data=request.POST)
         if form.is_valid():
             user = form.get_user()
+            limites.zerar(k_usuario)
             login(request, user)
             messages.success(request, f'Bem-vindo, {user.first_name or user.username}!')
 
@@ -33,7 +65,12 @@ def login_view(request):
                 return redirect(next_url)
             return redirect('core:dashboard')
         else:
-            messages.error(request, 'Usuário ou senha inválidos.')
+            if form.has_error('__all__', 'conta_do_portal'):
+                messages.error(request, form.error_messages['conta_do_portal'])
+            else:
+                limites.contar(k_ip, LOGIN_IP_JANELA)
+                limites.contar(k_usuario, LOGIN_USUARIO_JANELA)
+                messages.error(request, 'Usuário ou senha inválidos.')
     else:
         form = LoginForm()
 
@@ -105,7 +142,7 @@ def perfil_view(request):
 def alterar_senha_view(request):
     """View para alterar senha"""
     if request.method == 'POST':
-        form = AlterarSenhaForm(request.POST)
+        form = AlterarSenhaForm(request.POST, usuario=request.user)
         if form.is_valid():
             user = request.user
             if user.check_password(form.cleaned_data['senha_atual']):

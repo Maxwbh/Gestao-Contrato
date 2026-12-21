@@ -18,6 +18,8 @@ import re
 from core.models import Comprador
 from core.validators import validar_cnpj, validar_cpf
 
+from . import seguranca
+
 
 def tamanho_minimo_senha():
     """
@@ -294,7 +296,11 @@ class DadosPessoaisForm(forms.ModelForm):
         senha = cleaned_data.get('senha_atual') or ''
         if not senha:
             self.add_error('senha_atual', 'Informe a senha atual para trocar o e-mail.')
-        elif self.usuario is None or not self.usuario.check_password(senha):
+        elif self.usuario is None:
+            self.add_error('senha_atual', 'Senha atual incorreta.')
+        elif seguranca.senha_atual_bloqueada(self.usuario):
+            self.add_error('senha_atual', seguranca.MENSAGEM_SENHA_ATUAL_BLOQUEADA)
+        elif not seguranca.conferir_senha_atual(self.usuario, senha):
             self.add_error('senha_atual', 'Senha atual incorreta.')
         else:
             self.novo_email = novo

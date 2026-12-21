@@ -35,6 +35,7 @@ def comprador_com_contrato(db, client):
     comprador = CompradorFactory(nome='Comprador Portal')
     usuario = UserFactory()
     acesso = AcessoComprador.objects.create(
+        email_verificado=True,
         comprador=comprador, usuario=usuario, ativo=True,
     )
     contrato = Contrato.objects.create(

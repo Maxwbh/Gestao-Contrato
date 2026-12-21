@@ -6,6 +6,7 @@ Desenvolvedor: Maxwell da Silva Oliveira
 from django import forms
 from django.contrib.auth.forms import UserCreationForm, AuthenticationForm, PasswordResetForm
 from django.contrib.auth.models import User
+from django.contrib.auth.password_validation import validate_password
 
 
 class PasswordResetEquipeForm(PasswordResetForm):
@@ -40,6 +41,26 @@ class LoginForm(AuthenticationForm):
             'placeholder': 'Digite sua senha'
         })
     )
+
+    error_messages = {
+        **AuthenticationForm.error_messages,
+        'conta_do_portal': (
+            'Esta é uma conta do Portal do Comprador. Entre pelo portal, '
+            'com o CPF ou CNPJ e a senha.'
+        ),
+    }
+
+    def confirm_login_allowed(self, user):
+        """
+        A conta só do Portal do Comprador não entra por aqui: o login do
+        portal confere a confirmação do e-mail, o bloqueio por documento e a
+        expiração por inatividade, que esta tela não aplica.
+        """
+        super().confirm_login_allowed(user)
+        from core.middleware import IsolamentoAcessoMiddleware
+        if IsolamentoAcessoMiddleware._e_somente_comprador(user):
+            raise forms.ValidationError(
+                self.error_messages['conta_do_portal'], code='conta_do_portal')
 
 
 class RegistroUsuarioForm(UserCreationForm):
@@ -114,6 +135,11 @@ class RegistroUsuarioForm(UserCreationForm):
 
 class AlterarSenhaForm(forms.Form):
     """Formulário para alterar senha"""
+
+    def __init__(self, *args, usuario=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.usuario = usuario
+
     senha_atual = forms.CharField(
         label='Senha Atual',
         widget=forms.PasswordInput(attrs={
@@ -144,6 +170,13 @@ class AlterarSenhaForm(forms.Form):
 
         if nova_senha and confirmar_senha and nova_senha != confirmar_senha:
             raise forms.ValidationError('As senhas não conferem.')
+
+        # Mesma regra de senha do projeto (AUTH_PASSWORD_VALIDATORS).
+        if nova_senha and 'nova_senha' not in self.errors:
+            try:
+                validate_password(nova_senha, self.usuario)
+            except forms.ValidationError as e:
+                self.add_error('nova_senha', e)
 
         return cleaned_data
 

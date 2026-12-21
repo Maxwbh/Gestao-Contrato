@@ -287,7 +287,7 @@ def populacao(cenario):
     su = SuperUserFactory(username='super_a')
     AcessoUsuarioFactory(usuario=su, contabilidade=c['cont'], imobiliaria=c['im_a'])
     comprador = User.objects.create_user('comprador_x', 'comp@x.com', 'x')
-    AcessoComprador.objects.create(comprador=CompradorFactory(), usuario=comprador)
+    AcessoComprador.objects.create(email_verificado=True, comprador=CompradorFactory(), usuario=comprador)
     sem_vinculo = UserFactory(username='solto')
     return {'ativo': ativo, 'pendente': pendente, 'desativado': desativado, 'su': su,
             'comprador': comprador, 'outro': c['colega_b'], 'sem_vinculo': sem_vinculo}

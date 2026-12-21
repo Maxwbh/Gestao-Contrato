@@ -52,7 +52,7 @@ def _emitir(parcela, dias, pdf=True):
 
 
 def _logar(client, comprador):
-    acesso = AcessoComprador.objects.create(comprador=comprador, usuario=UserFactory())
+    acesso = AcessoComprador.objects.create(email_verificado=True, comprador=comprador, usuario=UserFactory())
     client.force_login(acesso.usuario)
     return acesso
 

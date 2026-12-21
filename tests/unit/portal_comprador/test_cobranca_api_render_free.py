@@ -70,7 +70,7 @@ def _hoje():
 @pytest.fixture
 def cenario(client):
     comprador = CompradorFactory()
-    acesso = AcessoComprador.objects.create(comprador=comprador, usuario=UserFactory())
+    acesso = AcessoComprador.objects.create(email_verificado=True, comprador=comprador, usuario=UserFactory())
     client.force_login(acesso.usuario)
     contrato = ContratoFactory(comprador=comprador, numero_contrato='CTR-RF')
     offline = ContaBancariaFactory(imobiliaria=contrato.imobiliaria)
@@ -215,8 +215,9 @@ class TestLoginSemCache:
     def test_login_certo_entra_com_o_cache_fora(self, client, conta_portal, caplog):
         quebrado = _cache_quebrado()
         with patch('portal_comprador.seguranca.cache', quebrado), \
+                patch('core.utils.limites.cache', quebrado), \
                 patch('portal_comprador.views.cache', quebrado), \
-                caplog.at_level('WARNING', logger='portal_comprador.seguranca'):
+                caplog.at_level('WARNING'):
             resp = client.post('/portal/login/', {'documento': conta_portal,
                                                   'senha': 'SenhaForte@123'})
         assert resp.status_code == 302 and resp.url == '/portal/'
@@ -225,6 +226,7 @@ class TestLoginSemCache:
     def test_login_errado_nao_da_500_com_o_cache_fora(self, client, conta_portal):
         quebrado = _cache_quebrado()
         with patch('portal_comprador.seguranca.cache', quebrado), \
+                patch('core.utils.limites.cache', quebrado), \
                 patch('portal_comprador.views.cache', quebrado):
             for _ in range(7):  # passa do limite de 5 por IP: sem cache, não bloqueia
                 resp = client.post('/portal/login/', {'documento': conta_portal, 'senha': 'errada'})
@@ -233,7 +235,9 @@ class TestLoginSemCache:
 
     def test_helpers_de_limite_falham_aberto(self):
         from portal_comprador import seguranca
-        with patch('portal_comprador.seguranca.cache', _cache_quebrado()):
+        quebrado = _cache_quebrado()
+        with patch('portal_comprador.seguranca.cache', quebrado), \
+                patch('core.utils.limites.cache', quebrado):
             assert seguranca.limite_excedido('x', 0, 60) is False
             assert seguranca.tentativas('x') == 0
             assert seguranca.documento_bloqueado('123') is False

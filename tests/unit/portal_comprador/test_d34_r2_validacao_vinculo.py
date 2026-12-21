@@ -35,7 +35,7 @@ def cenario():
     b = CompradorFactory(cpf=CPF, nome='Joao Beta')
     ContratoFactory(comprador=a, imovel__imobiliaria=alfa)
     ContratoFactory(comprador=b, imovel__imobiliaria=beta)
-    acesso = AcessoComprador.objects.create(comprador=a, usuario=UserFactory())
+    acesso = AcessoComprador.objects.create(email_verificado=True, comprador=a, usuario=UserFactory())
     return dict(alfa=alfa, beta=beta, a=a, b=b, acesso=acesso)
 
 

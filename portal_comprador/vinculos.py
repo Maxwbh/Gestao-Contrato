@@ -72,7 +72,8 @@ def q_mesmo_documento(comprador):
 
 
 def _acesso_ativo(acesso):
-    return acesso is not None and acesso.ativo
+    # Conta ainda não confirmada pelo e-mail do cadastro não enxerga nada.
+    return acesso is not None and acesso.ativo and acesso.email_verificado
 
 
 # =============================================================================

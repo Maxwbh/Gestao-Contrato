@@ -25,7 +25,7 @@ def _post(client, documento):
 class TestEsqueciSenhaRespostaNeutra:
     def test_conta_existente_envia_email(self, client):
         comprador = CompradorFactory(cpf='123.456.789-01', email='comp@exemplo.com')
-        AcessoComprador.objects.create(comprador=comprador, usuario=UserFactory())
+        AcessoComprador.objects.create(email_verificado=True, comprador=comprador, usuario=UserFactory())
 
         resp, _ = _post(client, '12345678901')
 
@@ -35,10 +35,10 @@ class TestEsqueciSenhaRespostaNeutra:
 
     def test_mesma_resposta_com_e_sem_conta(self, client):
         comprador = CompradorFactory(cpf='123.456.789-01', email='comp@exemplo.com')
-        AcessoComprador.objects.create(comprador=comprador, usuario=UserFactory())
+        AcessoComprador.objects.create(email_verificado=True, comprador=comprador, usuario=UserFactory())
         CompradorFactory(cpf='222.333.444-55', email='')  # sem conta no portal
         sem_email = CompradorFactory(cpf='333.444.555-66', email='')
-        AcessoComprador.objects.create(comprador=sem_email, usuario=UserFactory())
+        AcessoComprador.objects.create(email_verificado=True, comprador=sem_email, usuario=UserFactory())
 
         respostas = [
             _post(client, doc)

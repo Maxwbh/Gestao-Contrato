@@ -24,6 +24,8 @@ from django.utils.crypto import constant_time_compare, salted_hmac
 from django.utils.encoding import force_bytes
 from django.utils.http import base36_to_int, urlsafe_base64_encode
 
+from core.utils import limites
+
 logger = logging.getLogger(__name__)
 
 VALIDADE_CONFIRMACAO = 24 * 3600   # confirmação da conta e da troca de e-mail
@@ -85,28 +87,12 @@ def limite_excedido(chave, limite, janela):
     partir da primeira) e diz se o limite foi ultrapassado. Sem cache
     (Redis fora do ar), não bloqueia: devolve False e registra no log.
     """
-    k = f'portal_rl:{chave}'
-    try:
-        if cache.add(k, 1, timeout=janela):
-            return 1 > limite
-        try:
-            n = cache.incr(k)
-        except ValueError:  # expirou entre o add e o incr
-            cache.set(k, 1, timeout=janela)
-            n = 1
-    except Exception as e:  # noqa: BLE001 — Redis fora do ar não derruba o login
-        _falha_cache('limite_excedido', e)
-        return False
-    return n > limite
+    return limites.contar(f'portal_rl:{chave}', janela) > limite
 
 
 def tentativas(chave):
     """Tentativas já contadas em ``chave`` (0 sem cache ou sem tentativas)."""
-    try:
-        return cache.get(f'portal_rl:{chave}', 0) or 0
-    except Exception as e:  # noqa: BLE001
-        _falha_cache('tentativas', e)
-        return 0
+    return limites.total(f'portal_rl:{chave}')
 
 
 # =============================================================================
@@ -144,6 +130,42 @@ def limpar_falhas_login(documento):
         cache.delete_many([f'portal_rl:{_k_falhas(documento)}', _k_bloqueio(documento)])
     except Exception as e:  # noqa: BLE001
         _falha_cache('limpar_falhas_login', e)
+
+
+# =============================================================================
+# Senha atual (Alterar senha e troca de e-mail em Meus dados)
+# =============================================================================
+#
+# Quem está com a sessão de outra pessoa (aparelho compartilhado) não testa
+# senhas sem limite: 5 erros em 15 min param a conferência da senha atual da
+# conta até a janela acabar.
+
+SENHA_ATUAL_FALHAS_MAX = 5
+SENHA_ATUAL_JANELA = 15 * 60
+MENSAGEM_SENHA_ATUAL_BLOQUEADA = (
+    'Muitas tentativas com a senha atual. Aguarde 15 minutos e tente novamente.'
+)
+
+
+def _k_senha_atual(usuario):
+    return f'senha_atual:{usuario.pk}'
+
+
+def senha_atual_bloqueada(usuario):
+    return tentativas(_k_senha_atual(usuario)) >= SENHA_ATUAL_FALHAS_MAX
+
+
+def conferir_senha_atual(usuario, senha):
+    """
+    True quando ``senha`` é a senha da conta. Cada erro conta para o limite;
+    com o limite atingido não confere (devolve False) até a janela acabar.
+    """
+    if senha_atual_bloqueada(usuario):
+        return False
+    if usuario.check_password(senha):
+        return True
+    limite_excedido(_k_senha_atual(usuario), SENHA_ATUAL_FALHAS_MAX, SENHA_ATUAL_JANELA)
+    return False
 
 
 def documento_da_conta(acesso):
