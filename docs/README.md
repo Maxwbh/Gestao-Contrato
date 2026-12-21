@@ -26,7 +26,7 @@ Desenvolvido por **Maxwell da Silva Oliveira** (maxwbh@gmail.com) — M&S do Bra
 ### Manuais do Usuário Final
 - **[Manual do Contador (Administrador)](manual_contador.md)** — Acesso completo: contratos, financeiro, relatórios, administração
 - **[Manual da Imobiliária / Vendedor](manual_imobiliaria.md)** — Acesso filtrado por imobiliária: contratos, boletos, reajustes
-- **[Manual do Comprador](manual_comprador.md)** — Portal do comprador: boletos, histórico, simulador
+- **[Manual do Comprador](manual_comprador.md)** — Portal do comprador: entrada para o Guia do Usuário e o FAQ
 - **[Manual de Usuários (Administrador)](manual_usuarios.md)** — Cadastro e gestão de usuários do sistema (perfil, credencial, acessos)
 
 ### Deploy e Infraestrutura
@@ -59,8 +59,10 @@ Desenvolvido por **Maxwell da Silva Oliveira** (maxwbh@gmail.com) — M&S do Bra
 - **[CNPJ Alfanumérico 2026](compliance/CNPJ_2026.md)** — Formato IN RFB nº 2229/2024 — implementado ✅
 
 ### Portal do Comprador
-- **[Documentação Técnica](portal_comprador/PORTAL_COMPRADOR.md)** — Modelos, rotas, APIs, segurança
-- **[Guia do Usuário](portal_comprador/GUIA_USUARIO.md)** — Manual de uso para o comprador
+- **[Documentação Detalhada](portal_comprador/PORTAL_COMPRADOR.md)** — Modelos, regras das telas, segurança, configuração, URLs, APIs, testes
+- **[Guia do Usuário](portal_comprador/GUIA_USUARIO.md)** — Passo a passo de cada tela, com prints
+- **[Perguntas Frequentes](portal_comprador/FAQ.md)** — Dúvidas comuns do comprador
+- **[Prints do portal](screenshots/portal/)** — Telas em desktop e celular (dados fictícios)
 - **[Roadmap](portal_comprador/ROADMAP_PORTAL.md)** — Funcionalidades pendentes e priorizadas
 
 ### Troubleshooting
