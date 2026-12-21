@@ -28,7 +28,7 @@ SERVICE = 'financeiro.services.boleto_service.BoletoService.gerar_segunda_via'
 def portal(client):
     comprador = CompradorFactory()
     usuario = UserFactory()
-    AcessoComprador.objects.create(comprador=comprador, usuario=usuario)
+    AcessoComprador.objects.create(email_verificado=True, comprador=comprador, usuario=usuario)
     client.force_login(usuario)
     contrato = ContratoFactory(comprador=comprador)
     conta = ContaBancariaFactory(imobiliaria=contrato.imobiliaria)

@@ -102,7 +102,7 @@ def _url_portal(p):
 @pytest.fixture
 def portal(client, contrato):
     usuario = UserFactory()
-    AcessoComprador.objects.create(comprador=contrato.comprador, usuario=usuario, ativo=True)
+    AcessoComprador.objects.create(email_verificado=True, comprador=contrato.comprador, usuario=usuario, ativo=True)
     client.force_login(usuario)
     return client
 

@@ -67,7 +67,7 @@ def cenario(client):
                          celular='(31) 97777-2222')
     ca = ContratoFactory(comprador=a, imovel__imobiliaria=alfa, numero_contrato='CTR-ALFA')
     cb = ContratoFactory(comprador=b, imovel__imobiliaria=beta, numero_contrato='CTR-BETA')
-    acesso = AcessoComprador.objects.create(comprador=a, usuario=UserFactory())
+    acesso = AcessoComprador.objects.create(email_verificado=True, comprador=a, usuario=UserFactory())
     client.force_login(acesso.usuario)
     pa = _emitir(ca.parcelas.order_by('numero_parcela').first())
     pb = _emitir(cb.parcelas.order_by('numero_parcela').first())
@@ -374,7 +374,7 @@ class TestCodigo:
         assert not mail.outbox
 
     def test_token_de_outra_conta_404(self, client, cenario):
-        outra = AcessoComprador.objects.create(comprador=CompradorFactory(), usuario=UserFactory())
+        outra = AcessoComprador.objects.create(email_verificado=True, comprador=CompradorFactory(), usuario=UserFactory())
         resp = client.post(reverse('portal_comprador:solicitar_vinculo'),
                            {'cadastro': _token(outra, cenario['b'].pk), 'canal': 'EMAIL'})
         assert resp.status_code == 404
@@ -383,7 +383,7 @@ class TestCodigo:
         assert resp.status_code == 404
 
     def test_confirmar_vinculo_de_outra_conta_404(self, client, cenario):
-        outra = AcessoComprador.objects.create(comprador=CompradorFactory(), usuario=UserFactory())
+        outra = AcessoComprador.objects.create(email_verificado=True, comprador=CompradorFactory(), usuario=UserFactory())
         v = V.objects.create(acesso=outra, comprador=CompradorFactory(),
                              status=V.STATUS_AGUARDANDO_CODIGO)
         resp = client.post(reverse('portal_comprador:confirmar_vinculo', args=[v.pk]), {'codigo': '1'})
@@ -502,7 +502,7 @@ class TestRevogacao:
     def test_um_cadastro_so_fica_ativo_em_uma_conta(self, cenario):
         _verificar(cenario)
         from django.db import IntegrityError, transaction
-        outra = AcessoComprador.objects.create(comprador=CompradorFactory(), usuario=UserFactory())
+        outra = AcessoComprador.objects.create(email_verificado=True, comprador=CompradorFactory(), usuario=UserFactory())
         with pytest.raises(IntegrityError), transaction.atomic():
             V.objects.create(acesso=outra, comprador=cenario['b'], status=V.STATUS_AGUARDANDO_CODIGO)
 
@@ -542,6 +542,9 @@ class TestAutoCadastroCpfRepetido:
         assert acesso.comprador == b
         # a confirmação vai para o e-mail do cadastro escolhido
         assert [m.to for m in mail.outbox] == [['segundo@exemplo.com']]
-        # o outro cadastro não entra sozinho
+        # confirmada a conta, ela vê só o cadastro escolhido: o outro não entra sozinho
+        assert svc.cadastros_da_conta(acesso) == []
+        acesso.email_verificado = True
+        acesso.save(update_fields=['email_verificado'])
         assert svc.cadastros_da_conta(acesso) == [b.pk]
         assert a.pk not in svc.cadastros_da_conta(acesso)

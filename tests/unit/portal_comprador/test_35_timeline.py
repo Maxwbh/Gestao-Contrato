@@ -24,7 +24,7 @@ pytestmark = pytest.mark.django_db
 def comprador_logado(client):
     comprador = CompradorFactory()
     usuario = UserFactory()
-    AcessoComprador.objects.create(comprador=comprador, usuario=usuario)
+    AcessoComprador.objects.create(email_verificado=True, comprador=comprador, usuario=usuario)
     client.force_login(usuario)
     return {'comprador': comprador, 'usuario': usuario, 'client': client}
 

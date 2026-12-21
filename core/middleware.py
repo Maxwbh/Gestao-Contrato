@@ -117,9 +117,11 @@ class IsolamentoAcessoMiddleware:
     O alvo é resolvido pelos parâmetros da rota; objeto inexistente segue para
     a view (que responde 404 normalmente).
     """
+    # Sair e trocar a senha o comprador faz pelo portal (POST com CSRF, regra
+    # de senha do projeto e limite de tentativas da senha atual); as telas da
+    # equipe para isso não valem para a conta do portal.
     _LIVRE_COMPRADOR = (
-        '/portal/', '/b/', '/static/', '/media/', '/accounts/logout/',
-        '/accounts/alterar-senha/', '/notificacoes/track/',
+        '/portal/', '/b/', '/static/', '/media/', '/notificacoes/track/',
     )
 
     def __init__(self, get_response):

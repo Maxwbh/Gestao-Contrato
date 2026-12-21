@@ -77,7 +77,7 @@ def _emitir(parcela, dias, status=StatusBoleto.GERADO):
 @pytest.fixture
 def cenario(client):
     comprador = CompradorFactory()
-    acesso = AcessoComprador.objects.create(comprador=comprador, usuario=UserFactory())
+    acesso = AcessoComprador.objects.create(email_verificado=True, comprador=comprador, usuario=UserFactory())
     client.force_login(acesso.usuario)
     contrato = ContratoFactory(comprador=comprador, numero_contrato='CTR-VAL')
     ContaBancariaFactory(imobiliaria=contrato.imobiliaria)

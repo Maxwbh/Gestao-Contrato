@@ -31,6 +31,7 @@ def comprador_logado(client):
     comprador = CompradorFactory()
     usuario = UserFactory()
     acesso = AcessoComprador.objects.create(
+        email_verificado=True,
         comprador=comprador,
         usuario=usuario
     )

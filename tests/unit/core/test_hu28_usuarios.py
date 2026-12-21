@@ -235,7 +235,7 @@ class TestExclusividade:
         comprador = CompradorFactory()
         u = User.objects.create_user('comp', 'comp@x.com', 'x')
         from portal_comprador.models import AcessoComprador
-        AcessoComprador.objects.create(comprador=comprador, usuario=u)
+        AcessoComprador.objects.create(email_verificado=True, comprador=comprador, usuario=u)
         with pytest.raises(ValidationError):
             AcessoUsuario.objects.create(usuario=u, contabilidade=cont, imobiliaria=im_a)
 

@@ -109,7 +109,7 @@ def cenario(db):
                              nosso_numero='NN6', status_boleto=StatusBoleto.REGISTRADO)
     p['contrato_cancelado'] = _parcela(cancelado, 1, hoje - timedelta(days=30), '777.00',
                                        nosso_numero='NN7', status_boleto=StatusBoleto.REGISTRADO)
-    acesso = AcessoComprador.objects.create(comprador=comprador, usuario=UserFactory())
+    acesso = AcessoComprador.objects.create(email_verificado=True, comprador=comprador, usuario=UserFactory())
     vencidas = [p['registrado'], p['boleto_cancelado'], p['nao_emitido'], p['substituido']]
     yield {'operador': operador, 'imob': imob, 'acesso': acesso, 'hoje': hoje,
            'p': p, 'ativo': ativo, 'cancelado': cancelado, 'vencidas': vencidas,

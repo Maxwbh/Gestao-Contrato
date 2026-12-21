@@ -155,7 +155,7 @@ def cenario(db, client):
     emitida(3, 10, '500.00')
     emitida(4, -60, '900.00', pago=True, valor_pago=Decimal('900.00'),
             data_pagamento=hoje - timedelta(days=60))
-    acesso = AcessoComprador.objects.create(comprador=comprador, usuario=UserFactory())
+    acesso = AcessoComprador.objects.create(email_verificado=True, comprador=comprador, usuario=UserFactory())
     yield {'operador': operador, 'imob': imob, 'acesso': acesso, 'hoje': hoje,
            'vencidas': vencidas}
     cache.clear()
