@@ -289,7 +289,9 @@ class ContratoDetailView(LoginRequiredMixin, HashidMixin, TenantMixin, DetailVie
         from django.utils import timezone
 
         # Parcelas — compute from prefetch cache to avoid extra queries
-        hoje = timezone.now().date()
+        # Data local (a mesma de Parcela.esta_vencida), para o contador de
+        # atrasadas e o selo "Vencida" da linha nunca discordarem.
+        hoje = timezone.localdate()
         todas_parcelas = sorted(contrato.parcelas.all(), key=lambda p: p.numero_parcela)
         context['parcelas'] = todas_parcelas
         pagas = [p for p in todas_parcelas if p.pago]
@@ -304,9 +306,30 @@ class ContratoDetailView(LoginRequiredMixin, HashidMixin, TenantMixin, DetailVie
         # Computed from prefetch cache — avoids 5 extra DB queries
         total_p = len(todas_parcelas)
         context['progresso'] = (len(pagas) / total_p * 100) if total_p else 0
-        context['valor_pago'] = (
-            sum(p.valor_pago or Decimal('0') for p in pagas) + contrato.valor_entrada
+        valor_pago_parcelas = sum(p.valor_pago or Decimal('0') for p in pagas)
+        context['valor_pago_parcelas'] = valor_pago_parcelas
+        context['valor_pago'] = valor_pago_parcelas + contrato.valor_entrada
+
+        # Inadimplência no valor de hoje: o cálculo compartilhado do D32
+        # (principal + multa + juros, em centavos por parcela). Sem regra nova.
+        from financeiro.services.valor_atualizado import (
+            ValorAtualizado, valor_atualizado_parcela,
         )
+        vencidas = [p for p in pendentes if p.data_vencimento < hoje]
+        inadimplencia = ValorAtualizado(data_referencia=hoje)
+        for p in vencidas:
+            va = valor_atualizado_parcela(p, hoje)
+            p.encargos_hoje = va.encargos
+            p.total_hoje = va.total
+            inadimplencia = inadimplencia + va
+        context['inadimplencia'] = inadimplencia
+        context['contagem_parcelas'] = {
+            'todas': len(todas_parcelas),
+            'abertas': len(pendentes),
+            'vencidas': len(vencidas),
+            'a_vencer': len(pendentes) - len(vencidas),
+            'pagas': len(pagas),
+        }
         from financeiro.models import TipoParcela as _TP
         from contratos.models import TipoAmortizacao as _TA
         pendentes_normais = [p for p in pendentes if p.tipo_parcela == _TP.NORMAL]

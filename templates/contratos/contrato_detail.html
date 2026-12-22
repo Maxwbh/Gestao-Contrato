@@ -241,18 +241,46 @@
             justify-content:space-between; flex-wrap:wrap; }
     }
     #card-resumo-financeiro .card-body { position:relative; height:clamp(240px,28vw,350px); }
+    /* Entrega 1: indicadores explicados, inadimplência e filtros de parcelas */
+    .contrato-detail-v2 .stat-sub { font-size:.75rem; color:var(--ms-texto-2,#5F6C88); line-height:1.3; }
+    .ct-memoria summary { cursor:pointer; color:var(--ms-azul,#1D4ED8); font-size:.85rem; font-weight:600; }
+    .ct-memoria dl { margin:.6rem 0 0; padding:.8rem 1rem; background:var(--ct-soft); border-radius:.5rem; font-size:.85rem; }
+    .ct-memoria dt { font-weight:700; color:var(--ct-ink); margin-top:.4rem; }
+    .ct-memoria dt:first-child { margin-top:0; }
+    .ct-memoria dd { margin:0 0 .2rem; }
+    .ct-inadimplencia { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:.75rem;
+        padding:.85rem 1rem; border:1px solid #F3B4B4; border-left:5px solid #B91C1C; border-radius:.6rem; background:#FEF2F2; color:#7F1D1D; }
+    body.dark-mode .ct-inadimplencia { background:#3b1717; color:#fecaca; border-color:#7f1d1d; }
+    .ct-inad-texto { display:flex; flex-direction:column; gap:.15rem; }
+    .ct-inad-texto > strong { font-size:1.05rem; }
+    .ct-inad-acoes { display:flex; flex-wrap:wrap; gap:.5rem; }
+    .ct-inad-acoes .btn { min-height:40px; height:auto; display:inline-flex; align-items:center; gap:.4rem; text-transform:none; }
+    .ct-filtros { display:flex; flex-wrap:wrap; gap:.4rem; padding:.75rem 1rem; border-bottom:1px solid var(--ct-line); }
+    .ct-filtros button { border:1px solid var(--ct-line); background:#fff; color:var(--ct-ink); border-radius:999px;
+        padding:.3rem .8rem; font-size:.85rem; font-weight:600; cursor:pointer; min-height:36px; }
+    body.dark-mode .ct-filtros button { background:transparent; }
+    .ct-filtros button span { display:inline-block; margin-left:.3rem; padding:0 .45rem; border-radius:999px; background:var(--ct-soft); font-size:.78rem; }
+    .ct-filtros button[aria-pressed="true"] { background:var(--ct-ink); color:#fff; border-color:var(--ct-ink); }
+    body.dark-mode .ct-filtros button[aria-pressed="true"] { color:#0b1533; }
+    .ct-filtros button[aria-pressed="true"] span { background:rgba(255,255,255,.2); }
+    .ct-filtros .ct-f-vencidas { color:#B91C1C; border-color:#F3B4B4; }
+    .ct-tabela-parcelas { max-height:min(72vh, 820px); overflow-y:auto; }
+    @media(max-width:600px) { .ct-inad-acoes, .ct-inad-acoes .btn { width:100%; justify-content:center; } }
+    @media(max-width:460px) { .contrato-detail-v2 .stat-card .stat-sub { order:1; flex-basis:100%; } }
     /* Coluna flex sem largura mínima de conteúdo: a tabela rola dentro do cartão no celular */
     .contrato-detail-v2 .row > [class*="col-"] { min-width:0; }
     @media print {
-        .ct-actions, .ct-links, .ct-tools, .ct-back, body header, body footer, .navbar-fixed, nav.app-navbar, .sidenav, .breadcrumb,
+        .ct-actions, .ct-links, .ct-tools, .ct-back, .ct-filtros, .ct-inad-acoes, body header, body footer, .navbar-fixed, nav.app-navbar, .sidenav, .breadcrumb,
         .contrato-detail-v2 button, .contrato-detail-v2 .btn { display:none!important; }
-        .contrato-detail-v2 .table-responsive, .contrato-detail-v2 .card,
+        .contrato-detail-v2 .table-responsive, .contrato-detail-v2 .card, .ct-tabela-parcelas,
         .contrato-detail-v2 .card-body { max-height:none!important; overflow:visible!important; }
         .contrato-detail-v2 .card { display:block; box-shadow:none; }
         .contrato-detail-v2 tr, .ct-head, .info-grid > .card, #card-resumo-financeiro,
         .ct-metrics { break-inside:avoid; }
         .contrato-detail-v2 .card-header { break-after:avoid; }
         .contrato-detail-v2 thead { display:table-header-group; position:static!important; }
+        #ct-parcelas tr.parcela-row[hidden] { display:table-row!important; }
+        .ct-memoria dl { display:block; }
         .contrato-detail-v2 .table { font-size:8pt; }
         #card-resumo-financeiro .card-body { height:60mm!important; }
         #chartResumoFinanceiro { max-width:100%!important; max-height:56mm!important; }
@@ -353,53 +381,73 @@
         </div>
         {% endif %}
 
-        <!-- Estatisticas Rapidas + Progresso (bloco único e compacto) -->
-        <div class="ct-metrics mb-3">
+        <!-- Indicadores: cada um diz o que soma (memória de cálculo logo abaixo) -->
+        <div class="ct-metrics mb-2">
             <div>
                 <div class="card stat-card border-primary h-100">
+                    <div class="stat-sub">original, sem reajustes</div>
                     <div class="stat-value text-primary">{{ contrato.valor_total|moeda }}</div>
-                    <div class="stat-label">Valor Total</div>
+                    <div class="stat-label">Valor do contrato</div>
                 </div>
             </div>
             <div>
                 <div class="card stat-card border-success h-100">
+                    <div class="stat-sub">entrada + parcelas pagas</div>
                     <div class="stat-value text-success">{{ valor_pago|moeda }}</div>
-                    <div class="stat-label">Valor Pago</div>
+                    <div class="stat-label">Valor recebido</div>
                 </div>
             </div>
             <div>
                 <div class="card stat-card border-warning h-100">
+                    <div class="stat-sub">parcelas em aberto, reajustadas</div>
                     <div class="stat-value text-warning">{{ saldo_devedor|moeda }}</div>
-                    <div class="stat-label">Saldo Devedor</div>
+                    <div class="stat-label">Saldo devedor</div>
                 </div>
             </div>
             <div>
                 <div class="card stat-card border-info h-100">
-                    <div class="stat-value text-info">{{ parcelas_pagas }}/{{ contrato.numero_parcelas }}</div>
-                    <div class="stat-label">Parcelas Pagas</div>
+                    <div class="stat-sub">{{ parcelas_pagas }} de {{ contrato.numero_parcelas }} parcelas pagas</div>
+                    <div class="stat-value text-info">{{ progresso|floatformat:0 }}%</div>
+                    <div class="stat-label">Progresso</div>
                 </div>
             </div>
         </div>
 
-        <!-- Progresso em linha única -->
-        <div class="card mb-3">
-            <div class="card-body py-2 d-flex flex-wrap align-items-center gap-3">
-                <span class="small fw-semibold text-muted text-nowrap">Parcelas quitadas</span>
-                <div class="progress flex-grow-1" style="height:1.05rem; min-width:200px;">
-                    <div class="progress-bar {% if progresso >= 100 %}bg-success{% elif progresso >= 50 %}bg-info{% else %}bg-warning{% endif %}"
-                         role="progressbar" aria-label="Progresso das parcelas"
-                         style="width: {{ progresso|stringformat:'f' }}%"
-                         aria-valuenow="{{ progresso|stringformat:'f' }}"
-                         aria-valuemin="0"
-                         aria-valuemax="100">
-                        {{ progresso|floatformat:1 }}%
-                    </div>
-                </div>
-                <span class="small text-muted">{{ parcelas_pagas }} pagas · {{ parcelas_pendentes }} pendentes
-                    {% if parcelas_atrasadas > 0 %}· <span class="text-danger fw-bold">{{ parcelas_atrasadas }} em atraso!</span>{% endif %}
-                </span>
+        <details class="ct-memoria mb-3">
+            <summary>Como estes valores são calculados</summary>
+            <dl>
+                <dt>Valor do contrato</dt>
+                <dd>Valor original da venda, sem reajustes, juros ou multa.</dd>
+                <dt>Valor recebido</dt>
+                <dd>Entrada ({{ contrato.valor_entrada|moeda }}) + valor efetivamente pago nas {{ parcelas_pagas }} parcela(s) quitada(s) ({{ valor_pago_parcelas|moeda }}). O valor pago já inclui reajustes e, quando houve atraso, juros e multa.</dd>
+                <dt>Saldo devedor</dt>
+                <dd>{% if contrato.tipo_amortizacao == 'SAC' %}Soma da amortização{% else %}Soma do valor reajustado{% endif %} das parcelas normais ainda não pagas, sem juros e multa e sem as prestações intermediárias.</dd>
+                <dt>Por que recebido + saldo pode passar do valor do contrato</dt>
+                <dd>Os reajustes aumentam o valor das parcelas ao longo do contrato, e os juros e a multa dos atrasos entram no valor recebido. O valor do contrato continua o original.</dd>
+                <dt>Progresso</dt>
+                <dd>Parcelas pagas sobre o total de parcelas ({{ progresso|floatformat:1 }}%), não sobre valores.</dd>
+            </dl>
+        </details>
+
+        {% if parcelas_atrasadas > 0 and contrato.status != 'CANCELADO' %}
+        <!-- Alerta de inadimplência: valor de hoje pelo cálculo compartilhado (D32) -->
+        <div class="ct-inadimplencia mb-3" role="alert">
+            <div class="ct-inad-texto">
+                <strong><i class="fas fa-exclamation-circle" aria-hidden="true"></i>
+                    {{ parcelas_atrasadas }} parcela{{ parcelas_atrasadas|pluralize }} em atraso</strong>
+                <span>Atualizado hoje: <strong>{{ inadimplencia.total|moeda }}</strong>
+                    ({{ inadimplencia.principal|moeda }} em parcelas + {{ inadimplencia.encargos|moeda }} de juros e multa)</span>
+            </div>
+            <div class="ct-inad-acoes">
+                <a href="#ct-parcelas" class="btn btn-sm btn-danger" data-filtro-parcelas="vencidas">
+                    <i class="fas fa-list" aria-hidden="true"></i> Ver parcelas vencidas
+                </a>
+                <a href="{% url 'financeiro:renegociar_parcelas' contrato.pk %}" class="btn btn-sm btn-outline-danger">
+                    <i class="fas fa-handshake" aria-hidden="true"></i> Simular renegociação
+                </a>
             </div>
         </div>
+        {% endif %}
 
         <div class="ct-links" role="navigation" aria-label="Seções do contrato">
             <a href="#ct-parcelas">Parcelas{% if parcelas_atrasadas > 0 %} · {{ parcelas_atrasadas }} em atraso{% endif %}</a>
@@ -776,29 +824,40 @@
                     <form method="post" action="{% url 'financeiro:download_zip_boletos' contrato.pk %}" style="display:inline;">
                         {% csrf_token %}
                         <button type="submit" class="btn btn-sm btn-outline-secondary" title="Baixar todos os boletos em ZIP">
-                            <i class="fas fa-file-archive"></i> ZIP
+                            <i class="fas fa-file-archive"></i> Baixar boletos (ZIP)
                         </button>
                     </form>
                 </div>
             </div>
             <div class="card-body p-0">
-                <div class="table-responsive" style="max-height: 600px; overflow-y: auto;">
+                {% if parcelas %}
+                <div class="ct-filtros" role="group" aria-label="Filtrar parcelas">
+                    <button type="button" data-filtro="todas" aria-pressed="false">Todas <span>{{ contagem_parcelas.todas }}</span></button>
+                    <button type="button" data-filtro="abertas" aria-pressed="false">Em aberto <span>{{ contagem_parcelas.abertas }}</span></button>
+                    <button type="button" data-filtro="vencidas" aria-pressed="false" class="ct-f-vencidas">Vencidas <span>{{ contagem_parcelas.vencidas }}</span></button>
+                    <button type="button" data-filtro="a_vencer" aria-pressed="false">A vencer <span>{{ contagem_parcelas.a_vencer }}</span></button>
+                    <button type="button" data-filtro="pagas" aria-pressed="false">Pagas <span>{{ contagem_parcelas.pagas }}</span></button>
+                </div>
+                {% endif %}
+                <div class="table-responsive ct-tabela-parcelas">
                     <table class="table table-sm table-hover mb-0">
                         <thead class="table-light sticky-top">
                             <tr>
                                 <th class="text-center">#</th>
                                 <th>Vencimento</th>
                                 <th class="text-end">Valor</th>
+                                <th class="text-end" title="Valor da parcela + juros e multa, para pagamento hoje">Atualizado hoje</th>
                                 <th class="text-end col-amort d-none" title="Amortização do principal">Amort.</th>
                                 <th class="text-end col-amort d-none" title="Juros embutidos na parcela">Juros</th>
                                 <th class="text-center">Boleto</th>
                                 <th class="text-center">Status</th>
-                                <th class="text-center">Acoes</th>
+                                <th class="text-center">Ações</th>
                             </tr>
                         </thead>
                         <tbody>
                             {% for parcela in parcelas %}
-                            <tr class="parcela-row {% if parcela.pago %}paga{% elif parcela.esta_vencida %}atrasada{% elif parcela == proxima_parcela %}proxima{% endif %}">
+                            <tr class="parcela-row {% if parcela.pago %}paga{% elif parcela.esta_vencida %}atrasada{% elif parcela == proxima_parcela %}proxima{% endif %}"
+                                data-situacao="{% if parcela.pago %}pagas{% elif parcela.esta_vencida %}vencidas{% else %}a_vencer{% endif %}">
                                 <td class="text-center">
                                     <strong>{{ parcela.numero_parcela }}</strong>
                                 </td>
@@ -808,6 +867,12 @@
                                     {% if parcela.pago %}
                                     <br><small class="text-muted">Pago: {{ parcela.valor_pago|moeda }}</small>
                                     {% endif %}
+                                </td>
+                                <td class="text-end text-nowrap">
+                                    {% if parcela.total_hoje %}
+                                    <strong class="text-danger">{{ parcela.total_hoje|moeda }}</strong>
+                                    <br><small class="text-muted">+ {{ parcela.encargos_hoje|moeda }} de encargos</small>
+                                    {% else %}<span class="text-muted">—</span>{% endif %}
                                 </td>
                                 <td class="text-end font-monospace col-amort d-none" style="font-size:0.8rem;">
                                     {% if parcela.amortizacao %}{{ parcela.amortizacao|moeda }}{% else %}—{% endif %}
@@ -898,13 +963,14 @@
                             </tr>
                             {% empty %}
                             <tr>
-                                <td colspan="8" class="text-center text-muted py-4">
+                                <td colspan="9" class="text-center text-muted py-4">
                                     <i class="fas fa-info-circle"></i> Nenhuma parcela gerada
                                 </td>
                             </tr>
                             {% endfor %}
                         </tbody>
                     </table>
+                    <p class="ct-filtro-vazio text-muted text-center py-4 mb-0" hidden>Nenhuma parcela nesta situação.</p>
                 </div>
             </div>
         </div>
@@ -3105,6 +3171,47 @@ function _bindReajusteModal(contratoId) {
             chevron.style.transform = expanded ? 'rotate(0deg)' : 'rotate(180deg)';
         });
     }
+})();
+</script>
+
+<!-- Filtros rápidos das parcelas: abre em "Em aberto" (vencidas primeiro,
+     pela ordem de vencimento) e lembra o filtro ao voltar de um pagamento -->
+<script>
+(function() {
+    var grupo = document.querySelector('.ct-filtros');
+    if (!grupo) return;
+    var chave = 'ct-filtro-parcelas:{{ contrato.pk|hashid }}';
+    var linhas = document.querySelectorAll('#ct-parcelas tr.parcela-row');
+    var vazio = document.querySelector('#ct-parcelas .ct-filtro-vazio');
+    var validos = ['todas', 'abertas', 'vencidas', 'a_vencer', 'pagas'];
+
+    function aplicar(filtro, lembrar) {
+        if (validos.indexOf(filtro) < 0) filtro = 'abertas';
+        var visiveis = 0;
+        linhas.forEach(function(tr) {
+            var s = tr.dataset.situacao;
+            var mostra = filtro === 'todas' || s === filtro || (filtro === 'abertas' && s !== 'pagas');
+            tr.hidden = !mostra;
+            if (mostra) visiveis++;
+        });
+        if (vazio) vazio.hidden = visiveis > 0;
+        grupo.querySelectorAll('button[data-filtro]').forEach(function(b) {
+            b.setAttribute('aria-pressed', b.dataset.filtro === filtro ? 'true' : 'false');
+        });
+        if (lembrar) { try { sessionStorage.setItem(chave, filtro); } catch (e) {} }
+    }
+
+    grupo.addEventListener('click', function(ev) {
+        var b = ev.target.closest('button[data-filtro]');
+        if (b) aplicar(b.dataset.filtro, true);
+    });
+    document.querySelectorAll('[data-filtro-parcelas]').forEach(function(a) {
+        a.addEventListener('click', function() { aplicar(a.dataset.filtroParcelas, true); });
+    });
+
+    var inicial = new URLSearchParams(window.location.search).get('parcelas');
+    if (!inicial) { try { inicial = sessionStorage.getItem(chave); } catch (e) {} }
+    aplicar(inicial || 'abertas', false);
 })();
 </script>
 
