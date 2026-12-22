@@ -301,6 +301,8 @@ class ContratoDetailView(LoginRequiredMixin, HashidMixin, TenantMixin, DetailVie
 
         proximas = sorted((p for p in pendentes if p.data_vencimento >= hoje), key=lambda p: p.data_vencimento)
         context['proxima_parcela'] = proximas[0] if proximas else None
+        context['proximas_parcelas'] = proximas[:3]
+        context['total_boletos'] = sum(1 for p in todas_parcelas if p.tem_boleto)
         context['parcelas_atrasadas'] = sum(1 for p in pendentes if p.data_vencimento < hoje)
 
         # Computed from prefetch cache — avoids 5 extra DB queries
