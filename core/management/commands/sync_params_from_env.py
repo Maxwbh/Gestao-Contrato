@@ -17,7 +17,8 @@ from django.db import transaction
 PARAMETROS = [
     # ── E-mail SMTP ──────────────────────────────────────────────────────────
     ('EMAIL_BACKEND',    'email', 'str',    'django.core.mail.backends.console.EmailBackend',
-     'Backend Django de e-mail. Em produção: django.core.mail.backends.smtp.EmailBackend'),
+     'Backend Django de e-mail. SMTP: django.core.mail.backends.smtp.EmailBackend. '
+     'Render Free (SMTP bloqueado): notificacoes.email_brevo.BrevoEmailBackend + BREVO_API_KEY no ambiente'),
     ('EMAIL_HOST',       'email', 'str',    'localhost',
      'Servidor SMTP. Ex.: smtp.zoho.com, smtp.gmail.com'),
     ('EMAIL_PORT',       'email', 'int',    '587',

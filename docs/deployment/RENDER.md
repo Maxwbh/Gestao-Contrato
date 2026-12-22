@@ -100,20 +100,53 @@ ALLOWED_HOSTS=seu-app.onrender.com
 
 #### Variáveis Opcionais (mas recomendadas)
 
-##### E-mail (Gmail)
+##### E-mail no Render Free: Brevo (API HTTPS)
+
+O plano gratuito do Render bloqueia as conexões de saída nas portas de SMTP
+**25, 465 e 587** ([documentação do Render](https://render.com/docs/outbound-connections)).
+Com SMTP (Zoho, Gmail), nenhum e-mail sai: confirmação de conta do portal,
+"esqueci minha senha", código de vínculo e avisos de boleto. Por isso o
+sistema envia pela **API HTTPS do Brevo** (porta 443), grátis até
+300 e-mails por dia.
+
 ```env
-EMAIL_HOST=smtp.gmail.com
-EMAIL_PORT=587
-EMAIL_USE_TLS=True
-EMAIL_HOST_USER=seu-email@gmail.com
-EMAIL_HOST_PASSWORD=sua-senha-de-app
-DEFAULT_FROM_EMAIL=noreply@gestaocontrato.com.br
+EMAIL_BACKEND=notificacoes.email_brevo.BrevoEmailBackend
+BREVO_API_KEY=xkeysib-...          # só no painel do Render (sync: false)
+DEFAULT_FROM_EMAIL=cobranca@seudominio.com.br
 ```
 
-**Como obter a senha de app do Gmail:**
-1. Ative a verificação em 2 etapas: https://myaccount.google.com/security
-2. Gere uma senha de app: https://myaccount.google.com/apppasswords
-3. Use essa senha em `EMAIL_HOST_PASSWORD`
+**Passos no Brevo:**
+1. Crie a conta grátis em https://www.brevo.com.
+2. Na área de remetentes e domínios do Brevo, autentique o domínio do
+   remetente (registros SPF, DKIM e DMARC no DNS).
+3. Cadastre o remetente usado em `DEFAULT_FROM_EMAIL`.
+4. Na área de chaves de API do Brevo, gere uma chave e grave em
+   `BREVO_API_KEY` no painel do Render.
+5. Depois do deploy, confira em **Admin → Parâmetros do Sistema** se
+   `EMAIL_BACKEND` ficou `notificacoes.email_brevo.BrevoEmailBackend`. O
+   `sync_params_from_env` não sobrescreve um valor alterado à mão no Admin.
+
+`BREVO_API_KEY` vem só do ambiente: não é gravada no banco nem exibida no Admin.
+
+**Limitações do Brevo:** a API não aceita os cabeçalhos `Message-ID` e
+`Return-Path`, então os bounces aparecem no painel do Brevo
+(logs de e-mail transacional), e não na caixa `BOUNCE_EMAIL_ADDRESS`. Com versão
+HTML, o e-mail vai só em HTML.
+
+##### E-mail por SMTP (plano pago do Render)
+
+Em plano pago, as portas 465 e 587 ficam liberadas e o SMTP volta a funcionar:
+
+```env
+EMAIL_BACKEND=django.core.mail.backends.smtp.EmailBackend
+EMAIL_HOST=smtp.zoho.com
+EMAIL_PORT=465
+EMAIL_USE_SSL=True
+EMAIL_USE_TLS=False
+EMAIL_HOST_USER=seu-email@seudominio.com.br
+EMAIL_HOST_PASSWORD=sua-senha-de-app
+DEFAULT_FROM_EMAIL=seu-email@seudominio.com.br
+```
 
 ##### Twilio (SMS e WhatsApp)
 ```env
