@@ -25,6 +25,14 @@ logger = logging.getLogger(__name__)
 # SAFEGUARD DE AMBIENTE DE TESTE (D01 — ver notificacoes/modo_teste.py)
 # =============================================================================
 
+def _backend_real_por_api() -> bool:
+    """True quando o backend real de e-mail envia por API HTTPS (Brevo)."""
+    backend = getattr(settings, 'EMAIL_BACKEND', '') or ''
+    if backend == 'notificacoes.email_backend.ModoTesteEmailBackend':
+        backend = getattr(settings, 'EMAIL_BACKEND_REAL', '') or ''
+    return backend == 'notificacoes.email_brevo.BrevoEmailBackend'
+
+
 def _destinatario_email_teste(destinatario_real: str) -> str:
     """
     Destino efetivo de um e-mail. Em modo de teste, o TEST_RECIPIENT_EMAIL;
@@ -73,6 +81,12 @@ class ServicoEmail:
             if not config:
                 connection = None
                 from_email = settings.DEFAULT_FROM_EMAIL
+            elif _backend_real_por_api():
+                # Envio por API HTTPS (ex.: Brevo no Render Free, onde o SMTP
+                # é bloqueado): usa o backend configurado e só o remetente
+                # da configuração; host/porta/senha SMTP não se aplicam.
+                connection = None
+                from_email = f"{config.nome_remetente} <{config.email_remetente}>"
             else:
                 connection = get_connection(
                     backend='django.core.mail.backends.smtp.EmailBackend',

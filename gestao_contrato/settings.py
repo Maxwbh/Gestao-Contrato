@@ -310,6 +310,9 @@ EMAIL_HOST_USER = ''
 EMAIL_HOST_PASSWORD = ''
 DEFAULT_FROM_EMAIL = 'noreply@gestaocontrato.com.br'
 EMAIL_TIMEOUT = 10
+# Chave da API do Brevo (notificacoes.email_brevo.BrevoEmailBackend). Só do
+# ambiente: não é parâmetro do banco e nunca aparece no Admin.
+BREVO_API_KEY = config('BREVO_API_KEY', default='')
 
 # Twilio Configuration (SMS e WhatsApp)
 TWILIO_ACCOUNT_SID = ''

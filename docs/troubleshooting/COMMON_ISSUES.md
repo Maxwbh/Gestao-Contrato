@@ -114,10 +114,10 @@ REDIS_URL=(gerado automaticamente pelo Redis)
 
 ### Para notificações (opcional):
 ```env
-EMAIL_HOST=smtp.gmail.com
-EMAIL_PORT=587
-EMAIL_HOST_USER=seu-email@gmail.com
-EMAIL_HOST_PASSWORD=sua-senha-de-app
+# Render Free bloqueia SMTP (25, 465, 587): e-mail pela API do Brevo
+EMAIL_BACKEND=notificacoes.email_brevo.BrevoEmailBackend
+BREVO_API_KEY=xkeysib-...
+DEFAULT_FROM_EMAIL=cobranca@seudominio.com.br
 
 TWILIO_ACCOUNT_SID=seu-sid
 TWILIO_AUTH_TOKEN=seu-token
@@ -125,6 +125,14 @@ TWILIO_PHONE_NUMBER=+5511999999999
 ```
 
 **Nota:** ALLOWED_HOSTS não precisa ser configurado (detectado automaticamente).
+
+### E-mails não chegam no Render Free
+
+Sintoma: a tela diz que o e-mail foi enviado, mas nada chega; no log aparece `Network is unreachable`, `timed out` ou `[Portal] falha ao enviar e-mail`.
+
+Causa: o plano gratuito do Render bloqueia as portas de SMTP 25, 465 e 587.
+
+Solução: use o Brevo (`EMAIL_BACKEND=notificacoes.email_brevo.BrevoEmailBackend` e `BREVO_API_KEY`), conforme [RENDER.md](../deployment/RENDER.md). Se o log mostrar `Brevo recusou o e-mail (HTTP 401)`, a chave está errada; `HTTP 400` com remetente inválido indica que `DEFAULT_FROM_EMAIL` não está confirmado no Brevo.
 
 ---
 

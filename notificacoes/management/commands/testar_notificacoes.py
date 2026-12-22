@@ -91,6 +91,7 @@ class Command(BaseCommand):
         self._info('EMAIL_USE_SSL', str(use_ssl))
         self._info('EMAIL_HOST_USER', user or '(não configurado)')
         self._info('EMAIL_HOST_PASSWORD', self._mask(password))
+        self._info('BREVO_API_KEY', self._mask(getattr(settings, 'BREVO_API_KEY', '')))
         self._info('DEFAULT_FROM_EMAIL', from_email)
         self._info('TEST_MODE', str(test_mode))
         self._info('TEST_RECIPIENT_EMAIL', test_email or '(não configurado)')
@@ -102,6 +103,12 @@ class Command(BaseCommand):
                 'e-mails vão para o log, NÃO são enviados de verdade!\n'
                 '  → Defina EMAIL_BACKEND=django.core.mail.backends.smtp.EmailBackend no .env'
             )
+        elif backend.endswith('email_brevo.BrevoEmailBackend'):
+            if getattr(settings, 'BREVO_API_KEY', ''):
+                self._ok('EMAIL_BACKEND configurado para a API do Brevo (HTTPS)')
+            else:
+                self._err('EMAIL_BACKEND usa o Brevo, mas BREVO_API_KEY não está '
+                          'definida no ambiente — nenhum e-mail será enviado')
         else:
             self._ok('EMAIL_BACKEND configurado para SMTP')
 

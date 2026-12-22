@@ -69,7 +69,7 @@ A tabela abaixo documenta todos os parâmetros com seus grupos, tipos e defaults
 
 | Chave | Tipo | Padrão | Descrição |
 |-------|------|--------|-----------|
-| `EMAIL_BACKEND` | str | `django.core.mail.backends.console.EmailBackend` | Backend Django. Em produção: `django.core.mail.backends.smtp.EmailBackend` |
+| `EMAIL_BACKEND` | str | `django.core.mail.backends.console.EmailBackend` | Backend Django. SMTP: `django.core.mail.backends.smtp.EmailBackend`. Render Free: `notificacoes.email_brevo.BrevoEmailBackend` |
 | `EMAIL_HOST` | str | `localhost` | Servidor SMTP. Ex.: `smtp.zoho.com`, `smtp.gmail.com` |
 | `EMAIL_PORT` | int | `587` | Porta SMTP. 587 para TLS, 465 para SSL |
 | `EMAIL_USE_TLS` | bool | `True` | Ativar STARTTLS (porta 587) |
@@ -81,6 +81,8 @@ A tabela abaixo documenta todos os parâmetros com seus grupos, tipos e defaults
 
 > **Zoho:** `HOST=smtp.zoho.com PORT=465 USE_SSL=True USE_TLS=False`  
 > **Gmail:** `HOST=smtp.gmail.com PORT=587 USE_TLS=True USE_SSL=False`
+
+> **Render Free:** as portas de SMTP (25, 465, 587) são bloqueadas. Use `EMAIL_BACKEND=notificacoes.email_brevo.BrevoEmailBackend` e defina `BREVO_API_KEY` **só no ambiente** (não é parâmetro do banco nem aparece no Admin). Os campos `EMAIL_HOST`/`EMAIL_PORT`/`EMAIL_USE_*`/`EMAIL_HOST_*` não se aplicam ao Brevo. Passo a passo em [RENDER.md](RENDER.md).
 
 ### Grupo: Twilio SMS/WhatsApp (`twilio`)
 

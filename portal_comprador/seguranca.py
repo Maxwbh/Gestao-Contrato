@@ -284,13 +284,19 @@ def caminho_redefinicao(usuario):
 def _enviar(assunto, corpo, destino):
     if not destino:
         return
-    send_mail(
-        subject=assunto,
-        message=corpo,
-        from_email=settings.DEFAULT_FROM_EMAIL,
-        recipient_list=[destino],
-        fail_silently=True,
-    )
+    # A tela não muda com a falha (não revela se o e-mail existe), mas a falha
+    # fica no log: antes, com fail_silently=True, ela sumia sem registro.
+    try:
+        send_mail(
+            subject=assunto,
+            message=corpo,
+            from_email=settings.DEFAULT_FROM_EMAIL,
+            recipient_list=[destino],
+        )
+    except Exception:
+        from notificacoes.modo_teste import mascarar_email
+        logger.exception('[Portal] falha ao enviar e-mail "%s" para %s',
+                         assunto, mascarar_email(destino))
 
 
 def enviar_confirmacao_conta(request, acesso):

@@ -116,10 +116,20 @@ services:
         value: "+5531993257479"
 
       # ==========================================================================
-      # EMAIL — Zoho SMTP
+      # EMAIL — Brevo (API HTTPS)
       # ==========================================================================
+      # O Render Free bloqueia as portas de SMTP 25, 465 e 587; por isso o
+      # e-mail sai pela API HTTPS do Brevo (porta 443). Plano grátis do Brevo:
+      # 300 e-mails/dia. O remetente (DEFAULT_FROM_EMAIL) precisa estar
+      # confirmado no Brevo, com o domínio autenticado (SPF/DKIM).
+      # Em plano pago do Render, o SMTP do Zoho volta a funcionar: use
+      # EMAIL_BACKEND=django.core.mail.backends.smtp.EmailBackend com
+      # EMAIL_HOST=smtp.zoho.com, EMAIL_PORT=465 e EMAIL_USE_SSL=True.
       - key: EMAIL_BACKEND
-        value: "django.core.mail.backends.smtp.EmailBackend"
+        value: "notificacoes.email_brevo.BrevoEmailBackend"
+      # BREVO_API_KEY: definir manualmente no painel do Render (não vai ao banco)
+      - key: BREVO_API_KEY
+        sync: false
       - key: EMAIL_HOST
         value: "smtp.zoho.com"
       - key: EMAIL_PORT
@@ -132,7 +142,7 @@ services:
         value: "teste@msbrasil.inf.br"
       - key: DEFAULT_FROM_EMAIL
         value: "teste@msbrasil.inf.br"
-      # EMAIL_HOST_PASSWORD: definir manualmente no painel do Render
+      # EMAIL_HOST_PASSWORD: só para SMTP (plano pago); definir no painel do Render
       - key: EMAIL_HOST_PASSWORD
         sync: false
 
