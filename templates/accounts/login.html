@@ -88,8 +88,13 @@
             </form>
 
             <div class="register-link">
-                <p class="text-muted mb-0">Não tem uma conta?</p>
+                <a href="{% url 'password_reset' %}">Esqueci minha senha</a>
+                {% if permitir_auto_registro %}
+                <p class="text-muted mb-0 mt-3">Não tem uma conta?</p>
                 <a href="{% url 'accounts:registro' %}">Criar conta</a>
+                {% else %}
+                <p class="text-muted small mb-0 mt-3">Sem acesso? Peça ao administrador da sua conta.</p>
+                {% endif %}
             </div>
         </div>
     </div>

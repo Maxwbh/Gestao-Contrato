@@ -113,24 +113,16 @@
         {% endif %}
     </ul>
 
-    {% if modo_teste_ativo %}
-    <!-- Faixa permanente do modo de teste das notificações (D01) -->
-    <div id="faixa-modo-teste" class="faixa-modo-teste" role="status">
-        <i class="fas fa-flask" aria-hidden="true"></i>
-        <strong>Ambiente de teste.</strong>
-        Nenhuma notificação vai para compradores ou outros destinatários reais.
-        E-mails vão só para {% if modo_teste_email %}<strong>{{ modo_teste_email }}</strong>{% else %}<strong>ninguém (envio bloqueado: falta o e-mail de teste)</strong>{% endif %};
-        SMS e WhatsApp, só para {% if modo_teste_telefone %}<strong>{{ modo_teste_telefone }}</strong>{% else %}<strong>ninguém (envio bloqueado: falta o telefone de teste)</strong>{% endif %}.
-    </div>
-    {% endif %}
 
     <!-- Navbar -->
     <nav class="app-navbar" role="navigation">
         <div class="nav-wrapper container-fluid" style="padding: 0 1rem;">
             <!-- Hamburger (mobile) -->
-            <a href="#" data-target="mobile-sidenav" class="sidenav-trigger">
+            {% if user.is_authenticated %}
+            <a href="#" data-target="mobile-sidenav" class="sidenav-trigger" aria-label="Abrir menu">
                 <i class="material-icons">menu</i>
             </a>
+            {% endif %}
 
             <!-- Brand -->
             <a class="brand-logo truncate" href="{% url 'core:index' %}" style="position: relative; font-size: 1.3rem;">
@@ -147,6 +139,7 @@
 
             <!-- Desktop nav links -->
             <ul class="right hide-on-med-and-down">
+                {% if user.is_authenticated %}{# visitante só vê "Entrar" #}
                 {% with app=request.resolver_match.app_name url_name=request.resolver_match.url_name %}
                 {% with cob_urls='cobranca_hub boletos_painel remessa_painel retorno_painel painel_conciliacao_saude' %}
                 <!-- Cobrança dropdown (rotina mensal da contadora) -->
@@ -175,7 +168,7 @@
                 </li>
 
                 <!-- Cadastros dropdown -->
-                <li{% if app == 'core' and url_name != 'dashboard' and 'configuracoes' not in url_name and 'acesso' not in url_name and 'dados_teste' not in url_name %} class="nav-active"{% endif %}>
+                <li{% if app == 'core' and url_name != 'dashboard' and url_name != 'index' and 'configuracoes' not in url_name and 'acesso' not in url_name and 'dados_teste' not in url_name %} class="nav-active"{% endif %}>
                     <a class="dropdown-trigger" href="#!" data-target="dd-cadastros">
                         <i class="fas fa-database"></i> Cadastros
                         <i class="material-icons right">arrow_drop_down</i>
@@ -192,6 +185,7 @@
                 </li>
 
                 {% endwith %}
+                {% endif %}
 
                 {% if user.is_authenticated %}
                 <!-- User dropdown (Perfil · Modo Escuro · Admin · Sair) -->
@@ -359,30 +353,31 @@
 
     <!-- Footer -->
     <footer class="app-footer">
-        <div class="container center-align">
-            <p class="mb-0">
-                <strong>Sistema de Gestão de Contratos de Venda de Imóveis</strong>
-            </p>
-            <p class="mb-0">
-                Desenvolvido por <strong>Maxwell da Silva Oliveira</strong> |
-                <img src="{% static 'img/ms-simbolo-claro.svg' %}" alt="M&S do Brasil" height="24" style="vertical-align:middle;margin:0 6px;">
-                <a href="https://msbrasil.inf.br" target="_blank" class="white-text">M&S do Brasil LTDA</a>
-            </p>
-            <p class="mt-2 mb-0">
-                <a href="https://www.linkedin.com/in/maxwbh/" target="_blank" class="white-text me-3">
-                    <i class="fab fa-linkedin"></i> LinkedIn
-                </a>
-                <a href="https://github.com/Maxwbh/" target="_blank" class="white-text">
-                    <i class="fab fa-github"></i> GitHub
-                </a>
-            </p>
-            <p class="mt-1 mb-0" style="font-size:0.75rem; opacity:0.65;">
-                <span title="Commit: {{ system_version_info.commit }} | Build: {{ system_version_info.date }} | {{ system_version_info.env }}"
-                      style="cursor:help; border-bottom:1px dotted rgba(255,255,255,0.4);">
-                    v{{ system_version }}
-                </span>
-                &nbsp;|&nbsp; Página <span class="font-monospace">{{ page_id }}</span>
-            </p>
+        <div class="app-footer-inner">
+            <div class="app-footer-marca">
+                <img src="{% static 'img/ms-simbolo-fundo-claro.svg' %}" alt="" height="18" aria-hidden="true">
+                <span>Gestão de Contratos</span>
+                <span class="app-footer-sep" aria-hidden="true">·</span>
+                <a href="https://msbrasil.inf.br" target="_blank" rel="noopener">M&amp;S do Brasil</a>
+            </div>
+            <div class="app-footer-versao">
+                {% if modo_teste_ativo %}
+                <!-- Modo de teste das notificações (D01): selo discreto de HML; o detalhe abre no clique -->
+                <details id="faixa-modo-teste" class="selo-ambiente">
+                    <summary title="Ambiente de homologação: as notificações não vão para destinatários reais"><i class="fas fa-flask" aria-hidden="true"></i> HML</summary>
+                    <div class="selo-ambiente-detalhe" role="status">
+                        <strong>Ambiente de teste.</strong>
+                        Nenhuma notificação vai para compradores ou outros destinatários reais.
+                        E-mails vão só para {% if modo_teste_email %}<strong>{{ modo_teste_email }}</strong>{% else %}<strong>ninguém (envio bloqueado: falta o e-mail de teste)</strong>{% endif %};
+                        SMS e WhatsApp, só para {% if modo_teste_telefone %}<strong>{{ modo_teste_telefone }}</strong>{% else %}<strong>ninguém (envio bloqueado: falta o telefone de teste)</strong>{% endif %}.
+                    </div>
+                </details>
+                <span class="app-footer-sep" aria-hidden="true">·</span>
+                {% endif %}
+                <span title="Commit: {{ system_version_info.commit }} | Build: {{ system_version_info.date }} | {{ system_version_info.env }}">v{{ system_version }}</span>
+                <span class="app-footer-sep" aria-hidden="true">·</span>
+                <span>Página <span class="font-monospace">{{ page_id }}</span></span>
+            </div>
         </div>
     </footer>
 
