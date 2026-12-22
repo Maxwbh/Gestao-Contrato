@@ -241,8 +241,10 @@
             justify-content:space-between; flex-wrap:wrap; }
     }
     #card-resumo-financeiro .card-body { position:relative; height:clamp(240px,28vw,350px); }
+    /* Coluna flex sem largura mínima de conteúdo: a tabela rola dentro do cartão no celular */
+    .contrato-detail-v2 .row > [class*="col-"] { min-width:0; }
     @media print {
-        .ct-actions, .ct-links, .ct-tools, .ct-back, body header, body footer, .navbar-fixed,
+        .ct-actions, .ct-links, .ct-tools, .ct-back, body header, body footer, .navbar-fixed, nav.app-navbar, .sidenav, .breadcrumb,
         .contrato-detail-v2 button, .contrato-detail-v2 .btn { display:none!important; }
         .contrato-detail-v2 .table-responsive, .contrato-detail-v2 .card,
         .contrato-detail-v2 .card-body { max-height:none!important; overflow:visible!important; }
