@@ -47,7 +47,7 @@ def login_view(request):
         if (limites.total(k_ip) >= LOGIN_IP_FALHAS
                 or limites.total(k_usuario) >= LOGIN_USUARIO_FALHAS):
             messages.error(request, MENSAGEM_MUITAS_TENTATIVAS)
-            return render(request, 'accounts/login.html', {'form': LoginForm()})
+            return render(request, 'accounts/login.html', _contexto_login(LoginForm()))
 
         form = LoginForm(request, data=request.POST)
         if form.is_valid():
@@ -74,7 +74,7 @@ def login_view(request):
     else:
         form = LoginForm()
 
-    return render(request, 'accounts/login.html', {'form': form})
+    return render(request, 'accounts/login.html', _contexto_login(form))
 
 
 # D31: marcador (sem dado pessoal) para a página seguinte limpar favoritos e
@@ -90,6 +90,15 @@ def logout_view(request):
     response.set_cookie(MARCADOR_SAIDA, '1', max_age=300, samesite='Lax', httponly=False,
                         secure=request.is_secure())
     return response
+
+
+def _contexto_login(form):
+    """Contexto da tela de login: "Criar conta" só com auto-registro ligado."""
+    from django.conf import settings as _s
+    return {
+        'form': form,
+        'permitir_auto_registro': getattr(_s, 'PERMITIR_AUTO_REGISTRO', False),
+    }
 
 
 def registro_view(request):

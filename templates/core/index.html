@@ -59,6 +59,7 @@
         margin: 0 auto 1rem;
         max-width: 15ch;
         letter-spacing: -.02em;
+        color: #fff;   /* a regra global pinta títulos na tinta escura */
     }
     .lp-hero h1 .lp-hl { color: var(--lp-accent); }
     .lp-hero p.lp-sub {
@@ -146,7 +147,7 @@
     .lp-features .lp-section-head h2 { color: #fff; }
     .lp-features .lp-section-head .lp-kicker { color: var(--lp-accent); }
     .lp-feat-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1.6rem 1.4rem; max-width: 1120px; margin: 0 auto; }
-    .lp-feat h4 { font-size: 1.02rem; font-weight: 700; margin: 0 0 .7rem; display: flex; align-items: center; gap: .5rem; }
+    .lp-feat h4 { color: #fff; font-size: 1.02rem; font-weight: 700; margin: 0 0 .7rem; display: flex; align-items: center; gap: .5rem; }
     .lp-feat h4 i { color: var(--lp-accent); }
     .lp-feat ul { list-style: none; padding: 0; margin: 0; }
     .lp-feat li { color: #DDE5F2; font-size: .92rem; padding: .28rem 0 .28rem 1.35rem; position: relative; line-height: 1.4; }
@@ -185,12 +186,13 @@
                 <a href="{% url 'contratos:listar' %}" class="lp-btn lp-btn-ghost"><i class="fas fa-folder-open"></i> Ver contratos</a>
             {% else %}
                 <a href="{% url 'accounts:login' %}" class="lp-btn lp-btn-gold"><i class="fas fa-right-to-bracket"></i> Acessar o sistema</a>
-                <a href="{% url 'contratos:listar' %}" class="lp-btn lp-btn-ghost"><i class="fas fa-folder-open"></i> Ver contratos</a>
+                <a href="{% url 'portal_comprador:login' %}" class="lp-btn lp-btn-ghost"><i class="fas fa-user"></i> Sou comprador</a>
             {% endif %}
         </div>
     </section>
 
-    <!-- ===== Stats ===== -->
+    <!-- ===== Stats (só para quem entrou: os números são da operação) ===== -->
+    {% if user.is_authenticated %}
     <div class="lp-stats">
         <div class="lp-stat">
             <div class="lp-stat-ico"><i class="fas fa-building"></i></div>
@@ -213,6 +215,7 @@
             <div class="lp-stat-lbl">Compradores</div>
         </div>
     </div>
+    {% endif %}
 
     <!-- ===== Módulos ===== -->
     <section class="lp-section">
@@ -251,7 +254,7 @@
         <div class="lp-feat-grid">
             <div class="lp-feat">
                 <h4><i class="fas fa-layer-group"></i> Gestão Completa</h4>
-                <ul>
+                <ul class="list-unstyled">
                     <li>Contabilidades e Imobiliárias</li>
                     <li>Imóveis (lotes, terrenos, casas)</li>
                     <li>Cadastro de Compradores</li>
@@ -260,7 +263,7 @@
             </div>
             <div class="lp-feat">
                 <h4><i class="fas fa-coins"></i> Financeiro</h4>
-                <ul>
+                <ul class="list-unstyled">
                     <li>Geração automática de parcelas</li>
                     <li>Juros e multa configuráveis</li>
                     <li>Reajuste automático (IPCA/IGP-M/SELIC)</li>
@@ -269,7 +272,7 @@
             </div>
             <div class="lp-feat">
                 <h4><i class="fas fa-barcode"></i> Cobrança &amp; Pix</h4>
-                <ul>
+                <ul class="list-unstyled">
                     <li>Cobrança registrada C6/Sicoob</li>
                     <li>Pix, BoletoPix e Pix Automático</li>
                     <li>Remessa/retorno CNAB</li>
@@ -278,7 +281,7 @@
             </div>
             <div class="lp-feat">
                 <h4><i class="fas fa-chart-line"></i> Inteligência</h4>
-                <ul>
+                <ul class="list-unstyled">
                     <li>Dashboard com indicadores</li>
                     <li>Portal do comprador</li>
                     <li>Índices econômicos (API BCB)</li>
