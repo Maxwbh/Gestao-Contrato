@@ -188,6 +188,74 @@
     }
     /* sticky thead deve ficar abaixo do modal (modal z-index ~1050) */
     .table-responsive thead.sticky-top { z-index: 1; }
+    /* Resumo e navegação do contrato */
+    .contrato-detail-v2 { --ct-ink:#132d48; --ct-soft:#eef5fa; --ct-line:#d4e1ec; }
+    body.dark-mode .contrato-detail-v2 { --ct-ink:#edf5ff; --ct-soft:#1b2a43; --ct-line:#415371; }
+    .contrato-detail-v2 .ct-head { border-top:4px solid #087ca3; }
+    .ct-title, .ct-actions, .ct-links, .ct-tools, .ct-actions section {
+        display:flex; align-items:center; flex-wrap:wrap; gap:.6rem;
+    }
+    .ct-title { justify-content:space-between; overflow-wrap:anywhere; }
+    .ct-title h3 { color:var(--ct-ink); font-size:clamp(1.2rem,2vw,1.7rem); font-weight:700; margin:0 0 .35rem; }
+    .ct-title .badge { margin:0; float:none; height:auto; }
+    .ct-actions { border-top:1px solid var(--ct-line); margin-top:1rem; padding-top:.8rem; }
+    .ct-actions details { flex:1 1 12rem; min-width:0; }
+    .ct-actions details[open] { flex-basis:100%; }
+    .ct-actions summary, .ct-links a {
+        cursor:pointer; color:var(--ct-ink); background:var(--ct-soft);
+        padding:.7rem 1rem; border-radius:.45rem; font-weight:600; line-height:1.5;
+    }
+    .ct-actions summary { display:list-item; list-style:disclosure-closed inside; }
+    .ct-actions details[open] summary { list-style-type:disclosure-open; }
+    .ct-actions section { margin:.7rem 0; }
+    .ct-actions section strong { flex:0 0 8rem; color:var(--ct-ink); }
+    .ct-actions .btn, .ct-tools .btn, .ct-links a {
+        display:inline-flex; align-items:center; justify-content:center; gap:.4rem;
+        white-space:normal; min-height:44px; height:auto; line-height:1.35; text-transform:none;
+    }
+    .ct-links { margin:0 0 1rem; }
+    .ct-links a:hover, .ct-actions summary:hover { text-decoration:underline; }
+    .ct-links a:first-child { background:#006397; color:white; }
+    .contrato-detail-v2 [id^="ct-"], #card-relatorios { scroll-margin-top:6rem; }
+    .contrato-detail-v2 :focus-visible { outline:3px solid #1687bd; outline-offset:3px; }
+    .contrato-detail-v2 .info-grid { grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr)); }
+    .contrato-detail-v2 .info-value { overflow-wrap:anywhere; }
+    .contrato-detail-v2 .card-header, .ct-tools { flex-wrap:wrap; gap:.5rem; }
+    .contrato-detail-v2 .stat-card { display:flex; flex-direction:column-reverse; justify-content:center;
+        align-items:flex-start; gap:.25rem; padding:1rem; text-align:left; }
+    .contrato-detail-v2 .stat-value { font-size:clamp(1rem,1.7vw,1.45rem); font-variant-numeric:tabular-nums; overflow-wrap:anywhere; max-width:100%; }
+    .contrato-detail-v2 .stat-label, .contrato-detail-v2 .stat-value.text-warning { color:var(--ct-ink)!important; }
+    .ct-metrics { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:.8rem; }
+    .ct-metrics .stat-card { margin:0; }
+    @media(max-width:900px) { .ct-metrics { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+    @media(max-width:600px) {
+        .ct-actions details, .ct-actions section strong { flex-basis:100%; }
+        .ct-actions .btn, .ct-links a { flex:1 1 42%; }
+        .ct-links a:last-child:nth-child(odd) { flex-basis:100%; }
+        .contrato-detail-v2 .stat-card { padding:.8rem; }
+        .ct-tools { width:100%; }
+    }
+    @media(max-width:460px) {
+        .ct-metrics { grid-template-columns:1fr; gap:.4rem; }
+        .contrato-detail-v2 .stat-card { flex-direction:row-reverse; align-items:center;
+            justify-content:space-between; flex-wrap:wrap; }
+    }
+    #card-resumo-financeiro .card-body { position:relative; height:clamp(240px,28vw,350px); }
+    @media print {
+        .ct-actions, .ct-links, .ct-tools, .ct-back, body header, body footer, .navbar-fixed,
+        .contrato-detail-v2 button, .contrato-detail-v2 .btn { display:none!important; }
+        .contrato-detail-v2 .table-responsive, .contrato-detail-v2 .card,
+        .contrato-detail-v2 .card-body { max-height:none!important; overflow:visible!important; }
+        .contrato-detail-v2 .card { display:block; box-shadow:none; }
+        .contrato-detail-v2 tr, .ct-head, .info-grid > .card, #card-resumo-financeiro,
+        .ct-metrics { break-inside:avoid; }
+        .contrato-detail-v2 .card-header { break-after:avoid; }
+        .contrato-detail-v2 thead { display:table-header-group; position:static!important; }
+        .contrato-detail-v2 .table { font-size:8pt; }
+        #card-resumo-financeiro .card-body { height:60mm!important; }
+        #chartResumoFinanceiro { max-width:100%!important; max-height:56mm!important; }
+        .ct-metrics { grid-template-columns:repeat(2,minmax(0,1fr)); }
+    }
 </style>
 {% endblock %}
 
@@ -199,9 +267,9 @@
     <div class="col-12">
         <!-- Cabecalho: título grande + badge à direita (estilo preferido)
              com a toolbar de ações logo abaixo -->
-        <div class="card mb-3">
+        <div class="card mb-3 ct-head">
             <div class="card-body">
-                <div class="d-flex justify-content-between align-items-center">
+                <div class="ct-title">
                     <div>
                         <h3 class="mb-1">
                             <i class="fas fa-file-contract text-primary"></i>
@@ -218,7 +286,7 @@
                     </div>
                 </div>
                 <!-- Toolbar de ações (antes vivia no rodapé de ~5.000px) -->
-                <div class="d-flex flex-wrap gap-2 align-items-center border-top pt-3 mt-3">
+                <div class="ct-actions">
                     <a href="{{ voltar_url }}" class="btn btn-sm btn-secondary">
                         <i class="fas fa-arrow-left"></i> Voltar
                     </a>
@@ -226,16 +294,21 @@
                         <i class="fas fa-edit"></i> Editar Contrato
                     </a>
                     {% if contrato.status != 'CANCELADO' %}
+                    <details>
+                        <summary>Mais ações do contrato</summary>
+                        <section><strong>Financeiro</strong>
                     <a href="{% url 'financeiro:simulador_antecipacao' contrato.pk %}" class="btn btn-sm btn-outline-success">
                         <i class="fas fa-forward me-1"></i> Simular Antecipação
-                    </a>
-                    <a href="{% url 'financeiro:recibo_antecipacao' contrato.pk %}" class="btn btn-sm btn-outline-info"
-                       title="Baixar recibo das últimas antecipações">
-                        <i class="fas fa-file-pdf me-1"></i> Recibo
                     </a>
                     <a href="{% url 'financeiro:renegociar_parcelas' contrato.pk %}" class="btn btn-sm btn-outline-warning"
                        title="Renegociar parcelas em atraso">
                         <i class="fas fa-handshake me-1"></i> Renegociar
+                    </a>
+                        </section>
+                        <section><strong>Documentos</strong>
+                    <a href="{% url 'financeiro:recibo_antecipacao' contrato.pk %}" class="btn btn-sm btn-outline-info"
+                       title="Baixar recibo das últimas antecipações">
+                        <i class="fas fa-file-pdf me-1"></i> Recibo
                     </a>
                     <a href="{% url 'contratos:quadro_resumo' contrato.pk|hashid %}" class="btn btn-sm btn-outline-info">
                         <i class="fas fa-table me-1"></i> Quadro-Resumo
@@ -243,6 +316,8 @@
                     <a href="{% url 'contratos:minutas_listar' contrato.pk|hashid %}" class="btn btn-sm btn-outline-secondary">
                         <i class="fas fa-file-alt me-1"></i> Minutas
                     </a>
+                        </section>
+                        <section><strong>Simulações</strong>
                     <a href="{% url 'contratos:calcular_rescisao' contrato.pk|hashid %}" class="btn btn-sm btn-outline-danger"
                        title="Simula os valores de uma rescisão — não altera o contrato">
                         <i class="fas fa-file-contract me-1"></i> Simular rescisão
@@ -251,9 +326,13 @@
                        title="Simula a taxa de cessão — não muda o titular">
                         <i class="fas fa-exchange-alt me-1"></i> Simular cessão
                     </a>
+                        </section>
+                        <section class="border-top pt-3"><strong>Encerramento</strong>
                     <button type="button" class="btn btn-sm btn-danger" onclick="confirmarCancelamento()">
                         <i class="fas fa-ban"></i> Cancelar Contrato
                     </button>
+                        </section>
+                    </details>
                     {% endif %}
                 </div>
             </div>
@@ -273,26 +352,26 @@
         {% endif %}
 
         <!-- Estatisticas Rapidas + Progresso (bloco único e compacto) -->
-        <div class="row g-3 mb-3">
-            <div class="col-md-3 col-6">
+        <div class="ct-metrics mb-3">
+            <div>
                 <div class="card stat-card border-primary h-100">
                     <div class="stat-value text-primary">{{ contrato.valor_total|moeda }}</div>
                     <div class="stat-label">Valor Total</div>
                 </div>
             </div>
-            <div class="col-md-3 col-6">
+            <div>
                 <div class="card stat-card border-success h-100">
                     <div class="stat-value text-success">{{ valor_pago|moeda }}</div>
                     <div class="stat-label">Valor Pago</div>
                 </div>
             </div>
-            <div class="col-md-3 col-6">
+            <div>
                 <div class="card stat-card border-warning h-100">
                     <div class="stat-value text-warning">{{ saldo_devedor|moeda }}</div>
                     <div class="stat-label">Saldo Devedor</div>
                 </div>
             </div>
-            <div class="col-md-3 col-6">
+            <div>
                 <div class="card stat-card border-info h-100">
                     <div class="stat-value text-info">{{ parcelas_pagas }}/{{ contrato.numero_parcelas }}</div>
                     <div class="stat-label">Parcelas Pagas</div>
@@ -303,10 +382,10 @@
         <!-- Progresso em linha única -->
         <div class="card mb-3">
             <div class="card-body py-2 d-flex flex-wrap align-items-center gap-3">
-                <span class="small fw-semibold text-muted text-nowrap">Progresso do Pagamento</span>
+                <span class="small fw-semibold text-muted text-nowrap">Parcelas quitadas</span>
                 <div class="progress flex-grow-1" style="height:1.05rem; min-width:200px;">
                     <div class="progress-bar {% if progresso >= 100 %}bg-success{% elif progresso >= 50 %}bg-info{% else %}bg-warning{% endif %}"
-                         role="progressbar"
+                         role="progressbar" aria-label="Progresso das parcelas"
                          style="width: {{ progresso|stringformat:'f' }}%"
                          aria-valuenow="{{ progresso|stringformat:'f' }}"
                          aria-valuemin="0"
@@ -314,17 +393,28 @@
                         {{ progresso|floatformat:1 }}%
                     </div>
                 </div>
-                <span class="small text-muted text-nowrap">{{ parcelas_pagas }} pagas · {{ parcelas_pendentes }} pendentes
+                <span class="small text-muted">{{ parcelas_pagas }} pagas · {{ parcelas_pendentes }} pendentes
                     {% if parcelas_atrasadas > 0 %}· <span class="text-danger fw-bold">{{ parcelas_atrasadas }} em atraso!</span>{% endif %}
                 </span>
             </div>
         </div>
 
+        <div class="ct-links" role="navigation" aria-label="Seções do contrato">
+            <a href="#ct-parcelas">Parcelas{% if parcelas_atrasadas > 0 %} · {{ parcelas_atrasadas }} em atraso{% endif %}</a>
+            {% if parcelas %}<a href="#ct-boletos">Boletos</a>{% endif %}
+            {% if historico_pagamentos %}<a href="#ct-pagamentos">Pagamentos</a>{% endif %}
+            {% if total_intermediarias > 0 %}<a href="#ct-intermediarias">Intermediárias</a>{% endif %}
+            <a href="#ct-dados">Dados do contrato</a>
+            <a href="#card-relatorios">Relatórios</a>
+        </div>
+        {% if proxima_parcela %}
+        <p class="mb-3"><strong>Próximo vencimento</strong> · {{ proxima_parcela.data_vencimento|date:"d/m/Y" }}</p>
+        {% endif %}
         <!-- U-02: Timeline Visual de Ciclos de Reajuste -->
         {% if parcelas %}
         <div class="card mb-3">
             <div class="card-header d-flex justify-content-between align-items-center py-2">
-                <span><i class="fas fa-stream me-2"></i><strong>Timeline de Ciclos</strong></span>
+                <span><i class="fas fa-stream me-2"></i><strong>Ciclos de reajuste</strong></span>
                 <small class="text-muted">
                     {{ prazo_reajuste }} meses / ciclo
                     {% if contrato.tipo_correcao != 'FIXO' %} · {{ contrato.get_tipo_correcao_display }}{% endif %}
@@ -338,7 +428,7 @@
 
         <!-- Informações do contrato — grade responsiva (preenche a largura
              toda; antes ficava numa coluna fixa deixando metade vazia) -->
-        <div class="info-grid mb-3">
+        <div id="ct-dados" tabindex="-1" class="info-grid mb-3">
 
         <!-- Comprador -->
         <div class="card info-card primary mb-3">
@@ -661,13 +751,13 @@
 
         <!-- Parcelas / Intermediárias / Observações em largura total -->
 
-        <div class="card">
+        <div id="ct-parcelas" tabindex="-1" class="card">
             <div class="card-header bg-dark text-white d-flex justify-content-between align-items-center">
                 <span><i class="fas fa-list"></i> Parcelas</span>
-                <div class="d-flex align-items-center gap-2">
+                <div class="ct-tools">
                     {% if proxima_parcela %}
                     <span class="badge bg-warning text-dark">
-                        Proxima: {{ proxima_parcela.data_vencimento|date:"d/m/Y" }}
+                        Próxima: {{ proxima_parcela.data_vencimento|date:"d/m/Y" }}
                     </span>
                     {% endif %}
                     {% if tabela_juros %}
@@ -675,11 +765,11 @@
                             id="btn-toggle-amort"
                             onclick="toggleColunaAmort()"
                             title="Exibir/ocultar breakdown de amortização e juros">
-                        <i class="fas fa-calculator"></i> Amort/Juros
+                        <i class="fas fa-calculator"></i> Amortização e juros
                     </button>
                     {% endif %}
                     <button type="button" class="btn btn-sm btn-success" onclick="abrirModalCarne()">
-                        <i class="fas fa-file-invoice-dollar"></i> Gerar Carne
+                        <i class="fas fa-file-invoice-dollar"></i> Gerar carnê
                     </button>
                     <form method="post" action="{% url 'financeiro:download_zip_boletos' contrato.pk %}" style="display:inline;">
                         {% csrf_token %}
@@ -819,7 +909,7 @@
 
         <!-- Prestações Intermediárias (HU-13) -->
         {% if total_intermediarias > 0 %}
-        <div class="card mt-3">
+        <div id="ct-intermediarias" tabindex="-1" class="card mt-3">
             <div class="card-header bg-warning text-white d-flex justify-content-between align-items-center">
                 <span><i class="fas fa-hand-holding-usd"></i> Prestações Intermediárias</span>
                 <div>
@@ -1084,7 +1174,7 @@
         <!-- 3.2 Aba Boletos Gerados -->
         {% with boletos=parcelas|dictsort:"numero_parcela" %}
         {% if parcelas %}
-        <div class="card mt-4">
+        <div id="ct-boletos" tabindex="-1" class="card mt-4">
             <div class="card-header bg-success text-white d-flex justify-content-between align-items-center">
                 <span><i class="fas fa-barcode"></i> Boletos Gerados</span>
                 <span class="badge bg-light text-dark" id="badgeTotalBoletos">—</span>
@@ -1179,7 +1269,7 @@
 
         <!-- 3.19 Histórico de Pagamentos -->
         {% if historico_pagamentos %}
-        <div class="card mt-4">
+        <div id="ct-pagamentos" tabindex="-1" class="card mt-4">
             <div class="card-header bg-dark text-white d-flex justify-content-between align-items-center">
                 <span><i class="fas fa-history me-1"></i> Histórico de Pagamentos</span>
                 <span class="badge bg-light text-dark">{{ historico_pagamentos|length }} registro(s)</span>
@@ -1323,7 +1413,7 @@
         </div>
 
         <!-- Rodapé: só a volta (as ações do contrato ficam na toolbar do topo) -->
-        <div class="d-flex justify-content-between align-items-center mt-4">
+        <div class="ct-back d-flex justify-content-between align-items-center mt-4">
             <a href="{{ voltar_url }}" class="btn btn-secondary">
                 <i class="fas fa-arrow-left"></i> Voltar
             </a>
@@ -1790,6 +1880,7 @@
         },
         options: {
             responsive: true,
+            maintainAspectRatio: false,
             plugins: {
                 legend: { position: 'bottom', labels: { boxWidth: 12, font: { size: 11 } } },
                 tooltip: {
