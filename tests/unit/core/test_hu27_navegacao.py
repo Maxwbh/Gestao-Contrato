@@ -57,7 +57,7 @@ class TestCobrancaDoMesMenuEBusca:
         sidenav, dropdowns = _menus(client, user)
         resp = client.get(reverse('core:api_busca_global'), {'q': 'cobrança do mês'})
         telas = [r for r in resp.json()['results'] if r['tipo'] == 'tela']
-        assert telas and telas[0]['titulo'] == 'Cobrança do Mês'
+        assert telas and telas[0]['titulo'] == 'Cobrança do mês'
         destino = telas[0]['url']
         assert destino == reverse('financeiro:cobranca_hub')
         assert _href(destino) in sidenav

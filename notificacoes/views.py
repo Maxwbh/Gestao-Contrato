@@ -25,6 +25,36 @@ from .models import (
 )
 from .forms import ConfiguracaoEmailForm, ConfiguracaoWhatsAppForm, TemplateNotificacaoForm
 
+
+# =============================================================================
+# Integrações (servidores de e-mail e WhatsApp) — configuração global, válida
+# para todas as imobiliárias: só a administração global (superusuário, D30).
+# =============================================================================
+def _exige_permissao_total(user):
+    from core.models import usuario_tem_permissao_total
+    if not usuario_tem_permissao_total(user):
+        from django.core.exceptions import PermissionDenied
+        raise PermissionDenied
+
+
+class PermissaoTotalMixin(LoginRequiredMixin):
+    """Telas de integração: só superusuário (403 para os demais)."""
+    def dispatch(self, request, *args, **kwargs):
+        if request.user.is_authenticated:
+            _exige_permissao_total(request.user)
+        return super().dispatch(request, *args, **kwargs)
+
+
+def permissao_total_required(view):
+    from functools import wraps
+
+    @login_required
+    @wraps(view)
+    def _view(request, *args, **kwargs):
+        _exige_permissao_total(request.user)
+        return view(request, *args, **kwargs)
+    return _view
+
 logger = logging.getLogger(__name__)
 
 
@@ -98,7 +128,7 @@ def listar_notificacoes(request):
     return render(request, 'notificacoes/listar.html', context)
 
 
-@login_required
+@permissao_total_required
 def configuracoes(request):
     """Exibe as configuracoes de notificacoes"""
     context = {
@@ -113,7 +143,7 @@ def configuracoes(request):
 # CRUD VIEWS - CONFIGURACAO EMAIL
 # =============================================================================
 
-class ConfiguracaoEmailListView(LoginRequiredMixin, PaginacaoMixin, ListView):
+class ConfiguracaoEmailListView(PermissaoTotalMixin, PaginacaoMixin, ListView):
     """Lista todas as configuracoes de email"""
     model = ConfiguracaoEmail
     template_name = 'notificacoes/config_email_list.html'
@@ -140,7 +170,7 @@ class ConfiguracaoEmailListView(LoginRequiredMixin, PaginacaoMixin, ListView):
         return context
 
 
-class ConfiguracaoEmailCreateView(LoginRequiredMixin, CreateView):
+class ConfiguracaoEmailCreateView(PermissaoTotalMixin, CreateView):
     """Cria uma nova configuracao de email"""
     model = ConfiguracaoEmail
     form_class = ConfiguracaoEmailForm
@@ -156,7 +186,7 @@ class ConfiguracaoEmailCreateView(LoginRequiredMixin, CreateView):
         return super().form_invalid(form)
 
 
-class ConfiguracaoEmailUpdateView(LoginRequiredMixin, UpdateView):
+class ConfiguracaoEmailUpdateView(PermissaoTotalMixin, UpdateView):
     """Atualiza uma configuracao de email existente"""
     model = ConfiguracaoEmail
     form_class = ConfiguracaoEmailForm
@@ -175,7 +205,7 @@ class ConfiguracaoEmailUpdateView(LoginRequiredMixin, UpdateView):
         return super().form_invalid(form)
 
 
-class ConfiguracaoEmailDeleteView(LoginRequiredMixin, DeleteView):
+class ConfiguracaoEmailDeleteView(PermissaoTotalMixin, DeleteView):
     """Exclui uma configuracao de email"""
     model = ConfiguracaoEmail
     success_url = reverse_lazy('notificacoes:listar_config_email')
@@ -188,7 +218,7 @@ class ConfiguracaoEmailDeleteView(LoginRequiredMixin, DeleteView):
         return response
 
 
-@login_required
+@permissao_total_required
 def testar_conexao_email(request, pk):
     """Testa a conexao com o servidor de email"""
     config = get_object_or_404(ConfiguracaoEmail, pk=pk)
@@ -235,7 +265,7 @@ def testar_conexao_email(request, pk):
 # CRUD VIEWS - CONFIGURACAO WHATSAPP
 # =============================================================================
 
-class ConfiguracaoWhatsAppListView(LoginRequiredMixin, PaginacaoMixin, ListView):
+class ConfiguracaoWhatsAppListView(PermissaoTotalMixin, PaginacaoMixin, ListView):
     model = ConfiguracaoWhatsApp
     template_name = 'notificacoes/config_whatsapp_list.html'
     context_object_name = 'configuracoes'
@@ -259,7 +289,7 @@ class ConfiguracaoWhatsAppListView(LoginRequiredMixin, PaginacaoMixin, ListView)
         return context
 
 
-class ConfiguracaoWhatsAppCreateView(LoginRequiredMixin, CreateView):
+class ConfiguracaoWhatsAppCreateView(PermissaoTotalMixin, CreateView):
     model = ConfiguracaoWhatsApp
     form_class = ConfiguracaoWhatsAppForm
     template_name = 'notificacoes/config_whatsapp_form.html'
@@ -274,7 +304,7 @@ class ConfiguracaoWhatsAppCreateView(LoginRequiredMixin, CreateView):
         return super().form_invalid(form)
 
 
-class ConfiguracaoWhatsAppUpdateView(LoginRequiredMixin, UpdateView):
+class ConfiguracaoWhatsAppUpdateView(PermissaoTotalMixin, UpdateView):
     model = ConfiguracaoWhatsApp
     form_class = ConfiguracaoWhatsAppForm
     template_name = 'notificacoes/config_whatsapp_form.html'
@@ -291,7 +321,7 @@ class ConfiguracaoWhatsAppUpdateView(LoginRequiredMixin, UpdateView):
         return super().form_invalid(form)
 
 
-class ConfiguracaoWhatsAppDeleteView(LoginRequiredMixin, DeleteView):
+class ConfiguracaoWhatsAppDeleteView(PermissaoTotalMixin, DeleteView):
     model = ConfiguracaoWhatsApp
     success_url = reverse_lazy('notificacoes:listar_config_whatsapp')
     template_name = 'notificacoes/config_whatsapp_confirm_delete.html'
@@ -303,7 +333,7 @@ class ConfiguracaoWhatsAppDeleteView(LoginRequiredMixin, DeleteView):
         return response
 
 
-@login_required
+@permissao_total_required
 def testar_conexao_whatsapp(request, pk):
     """Testa a conexao com o provedor WhatsApp configurado."""
     config = get_object_or_404(ConfiguracaoWhatsApp, pk=pk)
@@ -394,7 +424,7 @@ def testar_conexao_whatsapp(request, pk):
         return JsonResponse({'status': 'error', 'message': f'Erro: {str(e)}'}, status=400)
 
 
-@login_required
+@permissao_total_required
 def configurar_webhook_evolution(request, pk):
     """
     Registra o webhook de delivery tracking na instância Evolution API.
