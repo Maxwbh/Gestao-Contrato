@@ -90,7 +90,9 @@ class TestConfirmacaoDesativar:
         client.force_login(staff)
         r = client.get(reverse('core:desativar_usuario', args=[staff.pk]))
         assert 'não pode desativar a própria conta' in r.content.decode()
-        assert '<form method="post"' not in r.content.decode()
+        # nenhum formulário de desativação (o "Sair" do menu não conta)
+        html = r.content.decode()
+        assert html.count('<form method="post"') == html.count('class="form-sair"')
 
     def test_admin_local_get_403(self, client, cenario):
         client.force_login(cenario['gestor'])

@@ -67,13 +67,13 @@ TELAS = (
          'parcelas prestacoes lista', icone='fa-list'),
     Tela('parcelas_mes', 'Parcelas do Mês', 'financeiro:parcelas_mes', 'Financeiro',
          'parcelas mes vencimento', icone='fa-calendar-alt'),
-    Tela('boletos_pendentes', 'Boletos Pendentes', 'financeiro:listar_parcelas', 'Financeiro',
+    Tela('boletos_pendentes', 'Boletos Pendentes', 'financeiro:listar_parcelas', 'Cobrança',
          'boletos pendentes nao gerados', query='status_boleto=NAO_GERADO', icone='fa-exclamation-circle'),
-    Tela('boletos_gerados', 'Boletos Gerados', 'financeiro:listar_parcelas', 'Financeiro',
+    Tela('boletos_gerados', 'Boletos Gerados', 'financeiro:listar_parcelas', 'Cobrança',
          'boletos gerados', query='status_boleto=GERADO', icone='fa-check-circle'),
-    Tela('reajustes_pendentes', 'Reajustes Pendentes', 'financeiro:reajustes_pendentes', 'Financeiro',
+    Tela('reajustes_pendentes', 'Reajustes Pendentes', 'financeiro:reajustes_pendentes', 'Contratos',
          'reajustes pendentes indice correcao', icone='fa-exclamation-triangle'),
-    Tela('reajustes_historico', 'Histórico de Reajustes', 'financeiro:listar_reajustes', 'Financeiro',
+    Tela('reajustes_historico', 'Histórico de Reajustes', 'financeiro:listar_reajustes', 'Contratos',
          'reajustes historico aplicados', icone='fa-history'),
     Tela('relatorios', 'Relatórios Financeiros', 'financeiro:relatorio_prestacoes_a_pagar', 'Financeiro',
          'relatorios prestacoes a pagar pagas posicao exportar', icone='fa-file-invoice'),
@@ -95,12 +95,13 @@ TELAS = (
          'imoveis lotes', icone='fa-home'),
     Tela('compradores', 'Compradores', 'core:listar_compradores', 'Cadastros',
          'compradores clientes', icone='fa-user-tie'),
-    Tela('usuarios', 'Usuários', 'core:listar_usuarios', 'Cadastros',
+    Tela('usuarios', 'Usuários', 'core:listar_usuarios', 'Administração',
          'usuarios equipe convite', visibilidade=GESTOR_USUARIOS, icone='fa-user-shield'),
-    Tela('acessos', 'Acessos de Usuários', 'core:listar_acessos', 'Cadastros',
+    Tela('acessos', 'Acessos de Usuários', 'core:listar_acessos', 'Administração',
          'acessos usuarios vinculos imobiliaria revogar', visibilidade=GESTOR_USUARIOS, icone='fa-key'),
-    # Comunicação (D35: Atendimentos WhatsApp, Notificações, Régua de cobrança —
-    # também em Cobrança — e Histórico de mensagens, mais as configurações)
+    # Comunicação (D35): só a operação do dia — Atendimentos WhatsApp, Notificações e
+    # Histórico de mensagens. Régua de cobrança fica em Cobrança; templates, servidores
+    # de e-mail e WhatsApp ficam em Administração › Configurações gerais.
     Tela('atendimentos_whatsapp', 'Atendimentos WhatsApp', 'notificacoes:atendimentos', 'Comunicação',
          'atendimentos whatsapp atendente conversa fila', visibilidade=ATENDENTE_WHATSAPP,
          icone='fa-headset'),
@@ -108,13 +109,14 @@ TELAS = (
          'painel de mensagens notificacoes envio entrega whatsapp email sms', icone='fa-comments'),
     Tela('historico_envios', 'Histórico de mensagens', 'notificacoes:listar', 'Comunicação',
          'historico envios notificacoes enviadas', icone='fa-history'),
-    Tela('templates_mensagens', 'Templates de Mensagens', 'notificacoes:listar_templates', 'Comunicação',
+    Tela('templates_mensagens', 'Templates de Mensagens', 'notificacoes:listar_templates', 'Administração',
          'templates modelos mensagens', icone='fa-file-alt'),
-    Tela('servidores_email', 'Servidores de E-mail', 'notificacoes:listar_config_email', 'Comunicação',
+    Tela('servidores_email', 'Servidores de E-mail', 'notificacoes:listar_config_email', 'Administração',
          'email smtp servidor', icone='fa-envelope'),
-    Tela('whatsapp', 'WhatsApp', 'notificacoes:listar_config_whatsapp', 'Comunicação',
+    Tela('whatsapp', 'WhatsApp', 'notificacoes:listar_config_whatsapp', 'Administração',
          'whatsapp configuracao', icone='fa-comment-dots'),
-    # Administração (só superusuário — D30)
+    # Administração: usuários (perfil da HU-28), configurações gerais (todos) e o resto
+    # só do superusuário (D30)
     Tela('configuracoes', 'Configurações do Sistema', 'core:configuracoes_sistema', 'Administração',
          'configuracoes sistema', visibilidade=PERMISSAO_TOTAL, icone='fa-sliders-h'),
     Tela('ia_custos', 'Custos de IA', 'core:ia_custos', 'Administração',
@@ -207,3 +209,58 @@ def atalhos_do_usuario(user) -> list[dict]:
     if usuario_tem_permissao_total(user):
         chaves += ATALHOS_ADMIN
     return [_como_resultado(por_chave[c]) for c in chaves if pode_ver(user, por_chave[c])]
+
+
+# ---------------------------------------------------------------------------
+# Seção do menu da tela atual (destaque no computador e grupo aberto no celular)
+# ---------------------------------------------------------------------------
+COBRANCA_URLS = frozenset({
+    'cobranca_hub', 'boletos_painel', 'remessa_painel', 'retorno_painel', 'painel_conciliacao_saude',
+})
+ADMIN_CORE = ('usuario', 'acesso', 'configuracoes', 'dados_teste', 'auditoria')
+ADMIN_NOTIFICACOES = ('config', 'template', 'webhook')
+
+
+def secao_do_menu(app: str | None, url_name: str | None) -> str:
+    """
+    Seção do menu a que a tela pertence: 'cobranca', 'financeiro', 'contratos',
+    'cadastros', 'comunicacao', 'administracao', 'conta' ou '' (início/sem seção).
+
+    A mesma regra serve ao destaque do menu do computador e ao grupo que abre
+    sozinho no celular, para os dois nunca discordarem.
+    """
+    app, nome = app or '', url_name or ''
+    if app == 'financeiro':
+        if nome in COBRANCA_URLS:
+            return 'cobranca'
+        if 'reajuste' in nome:
+            return 'contratos'
+        return 'financeiro'
+    if app == 'contratos':
+        return 'contratos'
+    if app == 'core':
+        if nome in ('dashboard', 'index', ''):
+            return ''
+        if nome.startswith('ia_') or any(p in nome for p in ADMIN_CORE):
+            return 'administracao'
+        return 'cadastros'
+    if app == 'notificacoes':
+        if 'regra' in nome:
+            return 'cobranca'
+        if any(p in nome for p in ADMIN_NOTIFICACOES):
+            return 'administracao'
+        return 'comunicacao'
+    if app == 'accounts':
+        return 'conta'
+    return ''
+
+
+def rotulo_do_perfil(user) -> str:
+    """Rótulo curto do perfil, mostrado junto do nome no menu da conta."""
+    if not getattr(user, 'is_authenticated', False):
+        return ''
+    if usuario_tem_permissao_total(user):
+        return 'Administrador do sistema'
+    if pode_gerenciar_usuarios(user):
+        return 'Administrador da conta'
+    return 'Equipe'

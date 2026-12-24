@@ -2803,3 +2803,98 @@ body.dark-mode .periodo-card, body.dark-mode .periodo-card .card-body { backgrou
     border: 1px solid var(--ms-linha, #DDE5F2); box-shadow: 0 12px 28px -12px rgba(13, 27, 75, .35);
 }
 @media (max-width: 600px) { .selo-ambiente-detalhe { position: fixed; left: 1rem; right: 1rem; bottom: 5rem; width: auto; } }
+
+/* ══════════════════════════════════════════════════════════════════════════
+   Menus (revisão de UX): Administração própria, conta separada, Sair por
+   POST, grupos que abrem no celular e barra que cabe nos notebooks
+   ══════════════════════════════════════════════════════════════════════════ */
+/* Sair: formulário POST (logout por CSRF não funciona) com aparência de item */
+.form-sair { margin: 0; display: block; }
+.form-sair button { font: inherit; cursor: pointer; border: 0; background: none; color: inherit; }
+nav.app-navbar li.nav-sair .form-sair button {
+    height: 62px; padding: 0 14px; color: rgba(255,255,255,.88); border-bottom: 3px solid transparent;
+}
+nav.app-navbar li.nav-sair .form-sair button:hover { background: rgba(255,255,255,.10); color: #fff; }
+nav.app-navbar li.nav-sair i { font-size: 1.05rem; }
+.app-dropdown .menu-sair {
+    display: flex; align-items: center; gap: 9px; width: 100%; padding: 9px 18px 9px 22px;
+    color: #B91C1C; font-size: .88rem; text-align: left; border-left: 3px solid transparent;
+}
+.app-dropdown .menu-sair:hover { background: #FEF2F2; border-left-color: #B91C1C; }
+
+/* Alerta de IA no item Administração */
+.badge-ia-alerta { background: #e53935; color: #fff; border-radius: 10px; font-size: .65rem; padding: 1px 5px; margin-left: 3px; vertical-align: middle; }
+
+/* Cabeçalho do menu da conta: nome + perfil (não clicável) */
+.app-dropdown .menu-conta-cab { display: flex !important; flex-direction: column; gap: 1px; text-transform: none !important;
+    letter-spacing: 0 !important; font-size: .85rem !important; background: #f8fafc !important; padding: 10px 18px !important; }
+.app-dropdown .menu-conta-cab small { font-weight: 400; color: #5F6C88; font-size: .75rem; }
+.app-navbar .account-name { display: inline-block; max-width: 110px; overflow: hidden; text-overflow: ellipsis;
+    white-space: nowrap; vertical-align: top; }
+
+/* Manutenção (Django Admin, Dados de Teste): separado e em tom de alerta */
+.app-dropdown .dropdown-header-item.menu-manutencao, #mobile-sidenav .dropdown-header-item.menu-manutencao { color: #9A3412 !important; background: #FFF7ED !important; }
+ul.app-dropdown li > a.menu-manutencao, #mobile-sidenav a.menu-manutencao { color: #9A3412 !important; }
+
+ul.app-dropdown { max-height: calc(100dvh - 80px) !important; overflow-y: auto; min-width: 260px; max-width: 320px; }
+nav.app-navbar ul.app-dropdown li > a i, nav.app-navbar ul.app-dropdown .dropdown-header-item i { height: auto; line-height: inherit; }
+nav.app-navbar a:focus-visible, nav.app-navbar button:focus-visible, .app-dropdown a:focus-visible,
+.app-dropdown button:focus-visible, #mobile-sidenav summary:focus-visible { outline: 2px solid currentColor; outline-offset: -3px; }
+
+/* Notebooks (993–1439px): a marca vira só o símbolo (os 8 itens ocupam
+   ~1.170px e, com o nome, a barra quebrava em duas linhas a 1.366px). As setas
+   continuam, indicando que o item abre um submenu. */
+@media (min-width: 993px) and (max-width: 1439px) {
+    nav.app-navbar .brand-logo span { display: none; }
+}
+@media (min-width: 993px) and (max-width: 1280px) {
+    nav.app-navbar ul a { padding: 0 9px; }
+    nav.app-navbar ul a .material-icons.right { margin-left: 0; }
+}
+@media (min-width: 993px) and (max-width: 1100px) {
+    nav.app-navbar ul a > i.fas { display: none; }
+}
+/* Abaixo de 993px (celular e tablet) o Materialize já troca a barra pelo menu lateral */
+
+/* ── Menu lateral (celular) ─────────────────────────────────────────────── */
+#mobile-sidenav { height: 100dvh; display: flex; flex-direction: column; padding-bottom: 0; }
+#mobile-sidenav > li { flex: 0 0 auto; }
+#mobile-sidenav .menu-conta-topo { background: var(--primary-color); padding: 16px; display: flex; flex-direction: column; gap: 2px; }
+#mobile-sidenav .menu-conta-nome { color: #fff; font-weight: 600; margin-top: 10px; line-height: 1.3; }
+#mobile-sidenav .menu-conta-perfil { color: rgba(255,255,255,.75); font-size: .8rem; line-height: 1.3; }
+#mobile-sidenav .menu-busca { font-weight: 600; background: var(--light-bg, #F4F7FC); }
+#mobile-sidenav summary { display: flex; align-items: center; gap: 16px; padding: 0 24px; cursor: pointer; font-weight: 600;
+    min-height: 48px; list-style: none; color: rgba(0,0,0,.87); }
+#mobile-sidenav summary::-webkit-details-marker { display: none; }
+#mobile-sidenav summary i { width: 20px; text-align: center; color: var(--secondary-color, #0EA5E9); }
+#mobile-sidenav summary::after { content: ""; margin-left: auto; width: 7px; height: 7px; border: solid currentColor;
+    border-width: 0 2px 2px 0; transform: rotate(45deg); }
+#mobile-sidenav details[open] > summary::after { transform: rotate(225deg); }
+#mobile-sidenav details[open] > summary, #mobile-sidenav summary:hover { background: rgba(0,155,190,.10); }
+#mobile-sidenav details.menu-grupo-atual > summary { box-shadow: inset 4px 0 0 var(--secondary-color, #0EA5E9); }
+#mobile-sidenav details li > a { height: auto; min-height: 44px; display: flex; align-items: center; gap: 12px;
+    line-height: 1.35; padding: 10px 16px 10px 40px; }
+#mobile-sidenav details li > a i { line-height: 1.35; height: auto; margin: 0; width: 18px; text-align: center; }
+#mobile-sidenav .dropdown-header-item { display: block; padding: 10px 16px 4px 40px; font-size: .72rem; font-weight: 700;
+    text-transform: uppercase; letter-spacing: .5px; color: #5F6C88; }
+/* Sair fixo no rodapé do menu lateral */
+#mobile-sidenav .menu-sair-rodape { margin-top: auto; position: sticky; bottom: 0; background: #fff;
+    border-top: 1px solid #DDE5F2; padding-bottom: env(safe-area-inset-bottom); }
+#mobile-sidenav .menu-sair { display: flex; align-items: center; gap: 16px; width: 100%; min-height: 52px; padding: 0 24px;
+    color: #B91C1C; font-weight: 600; }
+body.dark-mode #mobile-sidenav .menu-sair-rodape { background: #1e293b; border-top-color: #334155; }
+body.dark-mode #mobile-sidenav summary { color: #e2e8f0; }
+body.dark-mode .app-dropdown .menu-conta-cab { background: #1e293b !important; }
+/* Ícones dos submenus padronizados (o Materialize forçava 24px + 24px de margem) */
+.dropdown-content.app-dropdown li > a > i, .dropdown-content.app-dropdown .menu-sair > i {
+    font-size: 15px !important; width: 18px; height: auto !important; line-height: inherit !important;
+    margin: 0 !important; float: none !important; text-align: center; flex: 0 0 18px;
+}
+.app-dropdown .menu-conta-cab { align-items: flex-start; text-align: left; }
+#mobile-sidenav details li > a, #mobile-sidenav .menu-sair { box-sizing: border-box; }
+#mobile-sidenav details li > a { min-height: 44px; padding-top: 8px; padding-bottom: 8px; }
+#mobile-sidenav .dropdown-header-item { line-height: 1.3; }
+#mobile-sidenav details > ul > li { line-height: 1.3; }
+/* Itens dos submenus com 40px (o Materialize fixava 50px por item) */
+.dropdown-content.app-dropdown li { min-height: 0; }
+ul.dropdown-content.app-dropdown li > a, .dropdown-content.app-dropdown .menu-sair { min-height: 40px; padding-top: 8px; padding-bottom: 8px; line-height: 1.35; }
