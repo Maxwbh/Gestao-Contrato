@@ -141,17 +141,22 @@ def _contexto_navegacao(request) -> dict:
     (`pode_gerenciar_usuarios`), e os atalhos da busca seguem o perfil.
     """
     user = getattr(request, 'user', None)
+    vazio = {'pode_gerenciar_usuarios': False, 'nav_atalhos': [], 'nav_secao': '', 'nav_perfil_rotulo': ''}
     if not getattr(user, 'is_authenticated', False):
-        return {'pode_gerenciar_usuarios': False, 'nav_atalhos': []}
+        return vazio
     try:
         from core.models import pode_gerenciar_usuarios
-        from core.navegacao import atalhos_do_usuario
+        from core.navegacao import atalhos_do_usuario, rotulo_do_perfil, secao_do_menu
+        rm = getattr(request, 'resolver_match', None)
         return {
             'pode_gerenciar_usuarios': pode_gerenciar_usuarios(user),
             'nav_atalhos': atalhos_do_usuario(user),
+            # Seção do menu da tela atual: destaque no computador, grupo aberto no celular
+            'nav_secao': secao_do_menu(getattr(rm, 'app_name', ''), getattr(rm, 'url_name', '')),
+            'nav_perfil_rotulo': rotulo_do_perfil(user),
         }
     except Exception:
-        return {'pode_gerenciar_usuarios': False, 'nav_atalhos': []}
+        return vazio
 
 
 def _contexto_modo_teste() -> dict:

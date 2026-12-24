@@ -179,7 +179,9 @@ class TestSimulacaoCessao:
         assert 'Documentos' in html
         assert 'o histórico de pagamentos permanece no contrato' in html
         # não há fluxo de aprovação/efetivação na tela
-        assert '<form' in html and html.count('<form') == 1
+        # (os formulários "Sair" do menu não contam: só os da tela)
+        forms_da_tela = html.count('<form') - html.count('class="form-sair"')
+        assert '<form' in html and forms_da_tela == 1
 
     def test_valores_vem_do_calculo_do_modelo(self, cli, cenario):
         c = cenario['contrato_a']
