@@ -2841,10 +2841,10 @@ nav.app-navbar ul.app-dropdown li > a i, nav.app-navbar ul.app-dropdown .dropdow
 nav.app-navbar a:focus-visible, nav.app-navbar button:focus-visible, .app-dropdown a:focus-visible,
 .app-dropdown button:focus-visible, #mobile-sidenav summary:focus-visible { outline: 2px solid currentColor; outline-offset: -3px; }
 
-/* Notebooks (993–1439px): a marca vira só o símbolo (os 8 itens ocupam
-   ~1.170px e, com o nome, a barra quebrava em duas linhas a 1.366px). As setas
-   continuam, indicando que o item abre um submenu. */
-@media (min-width: 993px) and (max-width: 1439px) {
+/* Notebooks (993–1499px): a marca vira só o símbolo (os 8 itens e os
+   contadores ocupam ~1.230px e, com o nome, a barra quebrava em duas linhas).
+   As setas continuam, indicando que o item abre um submenu. */
+@media (min-width: 993px) and (max-width: 1499px) {
     nav.app-navbar .brand-logo span { display: none; }
 }
 @media (min-width: 993px) and (max-width: 1280px) {
@@ -2898,3 +2898,12 @@ body.dark-mode .app-dropdown .menu-conta-cab { background: #1e293b !important; }
 /* Itens dos submenus com 40px (o Materialize fixava 50px por item) */
 .dropdown-content.app-dropdown li { min-height: 0; }
 ul.dropdown-content.app-dropdown li > a, .dropdown-content.app-dropdown .menu-sair { min-height: 40px; padding-top: 8px; padding-bottom: 8px; line-height: 1.35; }
+/* Contadores compactos na barra e nos submenus (o "new badge" do Materialize
+   tem 3rem de largura mínima e fazia a barra quebrar em duas linhas) */
+nav.app-navbar .badge-notify, .app-dropdown .badge-notify, #mobile-sidenav .badge-notify {
+    float: none !important; display: inline-block; min-width: 18px !important; height: 18px !important;
+    line-height: 18px !important; padding: 0 5px !important; margin: 0 0 0 4px !important;
+    font-size: .68rem !important; font-weight: 700; border-radius: 9px; vertical-align: middle;
+    position: static !important; box-sizing: border-box; text-align: center;
+}
+.app-dropdown li > a .badge-notify, #mobile-sidenav li > a .badge-notify { margin-left: auto !important; }

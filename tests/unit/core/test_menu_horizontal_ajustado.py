@@ -169,3 +169,29 @@ def test_estilo_do_menu_fora_do_base():
     base = Path(settings.BASE_DIR, 'templates', 'base.html').read_text()
     assert '#mobile-sidenav summary' not in base
     assert '#mobile-sidenav summary' in Path(settings.BASE_DIR, 'static', 'css', 'custom.css').read_text()
+
+
+def test_contadores_ficam_no_menu_correspondente():
+    """Reajustes pendentes no item Contratos (não em Comunicação); remessa no item Cobrança."""
+    from pathlib import Path
+    from django.conf import settings
+    base = Path(settings.BASE_DIR, 'templates', 'base.html').read_text()
+    i = base.index("api_reajustes_pendentes_count")
+    reajustes = base[i:base.index('.catch', i)]
+    assert "getElementById('contratosDropdown')" in reajustes
+    assert 'notificacoesDropdown' not in reajustes
+    assert 'financeiro:reajustes_pendentes' in reajustes
+    j = base.index("api_cnab_boletos_pendentes_count")
+    remessa = base[j:base.index('.catch', j)]
+    assert "getElementById('cobrancaDropdown')" in remessa
+    assert 'id="contratosDropdown"' in base and 'id="cobrancaDropdown"' in base
+
+
+@pytest.mark.django_db
+def test_menu_lateral_fechado_fora_da_navegacao_por_teclado(client, comum):
+    """UX04: o menu do celular fechado não recebe foco (inert); o script o libera ao abrir."""
+    client.force_login(comum)
+    html = client.get(reverse('financeiro:listar_parcelas')).content.decode()
+    assert '<ul class="sidenav" id="mobile-sidenav" inert>' in html
+    assert 'onOpenStart: function() { sn.inert = false; }' in html
+    assert 'onCloseEnd: function() { sn.inert = true; }' in html

@@ -27,7 +27,7 @@
 <body class="grey lighten-4">
 
     <!-- Sidenav (mobile): conta no topo, busca, grupos (o da tela atual abre sozinho), Sair no rodapé -->
-    <ul class="sidenav" id="mobile-sidenav">
+    <ul class="sidenav" id="mobile-sidenav" inert>
         <li>
             <div class="user-view menu-conta-topo">
                 <span class="white-text brand-logo-text">
@@ -182,7 +182,7 @@
             <ul class="right hide-on-med-and-down">
                 {% if user.is_authenticated %}{# visitante só vê "Entrar" #}
                 <li{% if nav_secao == 'cobranca' %} class="nav-active"{% endif %}>
-                    <a class="dropdown-trigger" href="#!" data-target="dd-cobranca">
+                    <a class="dropdown-trigger" href="#!" data-target="dd-cobranca" id="cobrancaDropdown">
                         <i class="fas fa-coins" aria-hidden="true"></i> <span class="nav-rotulo">Cobrança</span>
                         <i class="material-icons right">arrow_drop_down</i>
                     </a>
@@ -194,7 +194,7 @@
                     </a>
                 </li>
                 <li{% if nav_secao == 'contratos' %} class="nav-active"{% endif %}>
-                    <a class="dropdown-trigger" href="#!" data-target="dd-contratos">
+                    <a class="dropdown-trigger" href="#!" data-target="dd-contratos" id="contratosDropdown">
                         <i class="fas fa-file-contract" aria-hidden="true"></i> <span class="nav-rotulo">Contratos</span>
                         <i class="material-icons right">arrow_drop_down</i>
                     </a>
@@ -657,7 +657,16 @@
     // ================================================================
     document.addEventListener('DOMContentLoaded', function() {
         // Sidenav
-        M.Sidenav.init(document.querySelectorAll('.sidenav'));
+        // Menu lateral fechado fica fora da navegação por teclado (inert): o Tab
+        // não vai para links invisíveis; ao abrir, o foco entra no menu.
+        document.querySelectorAll('.sidenav').forEach(function(sn) {
+            sn.inert = true;
+            M.Sidenav.init(sn, {
+                onOpenStart: function() { sn.inert = false; },
+                onOpenEnd: function() { var a = sn.querySelector('a[href]:not([href="#!"]), .js-abrir-busca, summary'); if (a) a.focus(); },
+                onCloseEnd: function() { sn.inert = true; }
+            });
+        });
 
         // Dropdowns
         M.Dropdown.init(document.querySelectorAll('.dropdown-trigger'), {
@@ -808,16 +817,22 @@
             .then(function(r) { return r.ok ? r.json() : null; })
             .then(function(data) {
                 if (data && data.count > 0) {
-                    var link = document.getElementById('notificacoesDropdown');
-                    if (link) {
+                    // Contador no item Contratos (onde ficam os Reajustes) e nos
+                    // links "Reajustes Pendentes" do submenu e do menu do celular
+                    var titulo = data.count + ' reajuste(s) pendente(s)';
+                    var alvos = [document.getElementById('contratosDropdown')].concat(
+                        Array.prototype.slice.call(document.querySelectorAll('a[href="{% url "financeiro:reajustes_pendentes" %}"]')));
+                    alvos.forEach(function(link, i) {
+                        if (!link || link.querySelector('.badge-reajustes')) return;
                         var badge = document.createElement('span');
-                        badge.className = 'new badge red badge-notify ms-1';
-                        badge.id = 'badgeReajustesPendentes';
+                        badge.className = 'new badge red badge-notify badge-reajustes ms-1';
+                        if (i === 0) badge.id = 'badgeReajustesPendentes';
                         badge.setAttribute('data-badge-caption', '');
                         badge.textContent = data.count;
-                        badge.title = data.count + ' reajuste(s) pendente(s)';
+                        badge.title = titulo;
+                        badge.setAttribute('aria-label', titulo);
                         link.appendChild(badge);
-                    }
+                    });
                 }
             })
             .catch(function() {});
@@ -827,15 +842,19 @@
             .then(function(r) { return r.ok ? r.json() : null; })
             .then(function(data) {
                 if (data && data.count > 0) {
-                    // Badge no link "Enviar Remessa ao Banco" no menu (href do painel)
-                    var links = document.querySelectorAll('a[href="{% url "financeiro:remessa_painel" %}"]');
+                    // Contador no item Cobrança e nos links "Enviar Remessa ao Banco"
+                    // (submenu e celular), para o aviso aparecer sem abrir o menu
+                    var links = [document.getElementById('cobrancaDropdown')].concat(
+                        Array.prototype.slice.call(document.querySelectorAll('a[href="{% url "financeiro:remessa_painel" %}"]')));
                     links.forEach(function(link) {
+                        if (!link) return;
                         if (!link.querySelector('.badge-remessa')) {
                             var badge = document.createElement('span');
                             badge.className = 'new badge orange badge-notify badge-remessa ms-1';
                             badge.setAttribute('data-badge-caption', '');
                             badge.textContent = data.count;
                             badge.title = data.count + ' boleto(s) aguardando remessa';
+                            badge.setAttribute('aria-label', badge.title);
                             link.appendChild(badge);
                         }
                     });
