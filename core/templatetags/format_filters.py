@@ -89,3 +89,23 @@ def percentual(valor):
     valor_formatado = '{:.2f}'.format(valor).replace('.', ',')
 
     return f'{valor_formatado}%'
+
+
+@register.filter
+def mascarar_final(valor, visiveis=3):
+    """
+    Mostra só os últimos caracteres de um dado sensível: '12345678' -> '•••••678'.
+
+    Para conta e convênio na tela do contrato, que não precisam aparecer
+    inteiros para conferência (o cadastro da conta continua com o valor todo).
+    """
+    texto = str(valor or '').strip()
+    if not texto:
+        return ''
+    try:
+        visiveis = max(int(visiveis), 0)
+    except (TypeError, ValueError):
+        visiveis = 3
+    if len(texto) <= visiveis:
+        return '•' * len(texto)
+    return '•' * (len(texto) - visiveis) + texto[-visiveis:]

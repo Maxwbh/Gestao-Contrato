@@ -192,30 +192,66 @@
     .contrato-detail-v2 { --ct-ink:#132d48; --ct-soft:#eef5fa; --ct-line:#d4e1ec; }
     body.dark-mode .contrato-detail-v2 { --ct-ink:#edf5ff; --ct-soft:#1b2a43; --ct-line:#415371; }
     .contrato-detail-v2 .ct-head { border-top:4px solid #087ca3; }
-    .ct-title, .ct-actions, .ct-links, .ct-tools, .ct-actions section {
+    .ct-title, .ct-actions, .ct-tools {
         display:flex; align-items:center; flex-wrap:wrap; gap:.6rem;
     }
     .ct-title { justify-content:space-between; overflow-wrap:anywhere; }
     .ct-title h3 { color:var(--ct-ink); font-size:clamp(1.2rem,2vw,1.7rem); font-weight:700; margin:0 0 .35rem; }
     .ct-title .badge { margin:0; float:none; height:auto; }
     .ct-actions { border-top:1px solid var(--ct-line); margin-top:1rem; padding-top:.8rem; }
-    .ct-actions details { flex:1 1 12rem; min-width:0; }
-    .ct-actions details[open] { flex-basis:100%; }
-    .ct-actions summary, .ct-links a {
-        cursor:pointer; color:var(--ct-ink); background:var(--ct-soft);
-        padding:.7rem 1rem; border-radius:.45rem; font-weight:600; line-height:1.5;
-    }
-    .ct-actions summary { display:list-item; list-style:disclosure-closed inside; }
-    .ct-actions details[open] summary { list-style-type:disclosure-open; }
-    .ct-actions section { margin:.7rem 0; }
-    .ct-actions section strong { flex:0 0 8rem; color:var(--ct-ink); }
-    .ct-actions .btn, .ct-tools .btn, .ct-links a {
+    .ct-actions .btn, .ct-tools .btn, .ct-menu > summary {
         display:inline-flex; align-items:center; justify-content:center; gap:.4rem;
-        white-space:normal; min-height:44px; height:auto; line-height:1.35; text-transform:none;
+        white-space:normal; min-height:40px; height:auto; line-height:1.35; text-transform:none;
     }
-    .ct-links { margin:0 0 1rem; }
-    .ct-links a:hover, .ct-actions summary:hover { text-decoration:underline; }
-    .ct-links a:first-child { background:#006397; color:white; }
+    /* Menus Financeiro e Mais ações */
+    .contrato-detail-v2 .ct-head, .contrato-detail-v2 .ct-head > .card-body { overflow:visible; }
+    .contrato-detail-v2 .ct-head:hover { transform:none; }
+    .ct-head { position:relative; z-index:25; }
+    .ct-menu { position:relative; }
+    .ct-menu > summary { list-style:none; cursor:pointer; }
+    .ct-menu > summary::-webkit-details-marker { display:none; }
+    .ct-menu > summary::after { content:"\25BE"; font-size:.8em; margin-left:.15rem; }
+    .ct-menu-lista { position:absolute; z-index:30; top:calc(100% + .35rem); left:0; min-width:260px;
+        background:#fff; border:1px solid var(--ct-line); border-radius:.6rem; padding:.35rem;
+        box-shadow:0 14px 32px -14px rgba(13,27,75,.35); display:flex; flex-direction:column; }
+    body.dark-mode .ct-menu-lista { background:#16223a; }
+    .ct-menu-lista a, .ct-menu-lista button { display:flex; align-items:flex-start; gap:.65rem; width:100%; text-align:left;
+        padding:.55rem .7rem; border:0; background:none; border-radius:.4rem; color:var(--ct-ink); font-size:.9rem; cursor:pointer; }
+    .ct-menu-lista a:hover, .ct-menu-lista button:hover, .ct-menu-lista a:focus-visible, .ct-menu-lista button:focus-visible { background:var(--ct-soft); }
+    .ct-menu-lista i { width:1.1rem; margin-top:.15rem; text-align:center; color:var(--ms-azul,#1D4ED8); }
+    .ct-menu-lista span { display:flex; flex-direction:column; }
+    .ct-menu-lista small { color:var(--ms-texto-2,#5F6C88); font-size:.75rem; }
+    .ct-menu-lista hr { margin:.3rem .2rem; border:0; border-top:1px solid var(--ct-line); }
+    .ct-menu-lista .ct-menu-perigo, .ct-menu-lista .ct-menu-perigo i { color:#B91C1C; }
+    /* Abas */
+    .ct-abas { position:sticky; top:0; z-index:20; display:flex; gap:.25rem; overflow-x:auto; scrollbar-width:thin;
+        margin:0 0 1rem; padding:.35rem; background:var(--light-bg,#F4F5F7); border-bottom:1px solid var(--ct-line); }
+    body.dark-mode .ct-abas { background:var(--dark-bg,#0f172a); }
+    .ct-abas button { flex:0 0 auto; border:0; background:none; color:var(--ct-ink); font-weight:600; font-size:.92rem;
+        padding:.55rem .9rem; border-radius:.45rem; cursor:pointer; white-space:nowrap; min-height:40px; }
+    .ct-abas button:hover { background:var(--ct-soft); }
+    .ct-abas button[aria-selected="true"] { background:var(--ct-ink); color:#fff; }
+    body.dark-mode .ct-abas button[aria-selected="true"] { color:#0b1533; }
+    .ct-abas button span { display:inline-block; margin-left:.25rem; padding:0 .4rem; border-radius:999px; background:var(--ct-soft); color:var(--ct-ink); font-size:.75rem; }
+    .ct-abas button .ct-aba-alerta { background:#B91C1C; color:#fff; }
+    @media screen { .ct-oculto { display:none !important; } }
+    .ct-proximas li { display:grid; grid-template-columns:minmax(7rem,1fr) 6.5rem 7.5rem minmax(6rem,auto); gap:.5rem; align-items:center;
+        padding:.45rem 0; border-bottom:1px solid var(--ct-line); }
+    .ct-proximas li:last-child { border-bottom:0; }
+    .ct-proximas-boleto { color:var(--ms-texto-2,#5F6C88); font-size:.8rem; text-align:right; }
+    .ct-docs { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr)); gap:.6rem; }
+    .ct-docs form { margin:0; }
+    .ct-docs button { font:inherit; }
+    /* Na aba Boletos, a lista de boletos vem antes da configuração */
+    #ct-paineis { display:flex; flex-direction:column; }
+    #ct-paineis > * { min-width:0; }
+    #ct-paineis[data-aba-ativa="boletos"] > #ct-boletos { order:-1; margin-top:0 !important; margin-bottom:1rem; }
+    .ct-docs a, .ct-docs button { display:flex; gap:.7rem; align-items:flex-start; width:100%; height:100%; text-align:left; padding:.8rem 1rem;
+        border:1px solid var(--ct-line); border-radius:.6rem; background:none; color:var(--ct-ink); cursor:pointer; }
+    .ct-docs a:hover, .ct-docs button:hover { background:var(--ct-soft); }
+    .ct-docs i { font-size:1.2rem; color:var(--ms-azul,#1D4ED8); margin-top:.1rem; }
+    .ct-docs span { display:flex; flex-direction:column; }
+    .ct-docs small { color:var(--ms-texto-2,#5F6C88); }
     .contrato-detail-v2 [id^="ct-"], #card-relatorios { scroll-margin-top:6rem; }
     .contrato-detail-v2 :focus-visible { outline:3px solid #1687bd; outline-offset:3px; }
     .contrato-detail-v2 .info-grid { grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr)); }
@@ -229,9 +265,13 @@
     .ct-metrics .stat-card { margin:0; }
     @media(max-width:900px) { .ct-metrics { grid-template-columns:repeat(2,minmax(0,1fr)); } }
     @media(max-width:600px) {
-        .ct-actions details, .ct-actions section strong { flex-basis:100%; }
-        .ct-actions .btn, .ct-links a { flex:1 1 42%; }
-        .ct-links a:last-child:nth-child(odd) { flex-basis:100%; }
+        .ct-actions > .btn, .ct-actions > .ct-menu { flex:1 1 42%; }
+        .ct-actions > .ct-menu > summary { width:100%; }
+        .ct-actions { position:relative; }
+        .ct-actions > .ct-menu { position:static; }
+        .ct-menu-lista { left:0; right:0; min-width:0; }
+        .ct-proximas li { grid-template-columns:1fr auto; }
+        .ct-proximas-boleto { text-align:left; }
         .contrato-detail-v2 .stat-card { padding:.8rem; }
         .ct-tools { width:100%; }
     }
@@ -265,12 +305,41 @@
     .ct-filtros button[aria-pressed="true"] span { background:rgba(255,255,255,.2); }
     .ct-filtros .ct-f-vencidas { color:#B91C1C; border-color:#F3B4B4; }
     .ct-tabela-parcelas { max-height:min(72vh, 820px); overflow-y:auto; }
+    /* Celular: cada parcela vira um cartão (sem rolagem lateral) */
+    @media(max-width:600px) {
+        .ct-tabela-parcelas { max-height:none; overflow:visible; }
+        .ct-tabela-parcelas table, .ct-tabela-parcelas tbody, .ct-tabela-parcelas td { display:block; width:100%; }
+        .ct-tabela-parcelas thead { display:none; }
+        .ct-tabela-parcelas tr.parcela-row { display:grid; grid-template-columns:1fr auto; gap:.35rem .75rem; align-items:center;
+            padding:.75rem .9rem; border-bottom:1px solid var(--ct-line); }
+        .ct-tabela-parcelas tr.parcela-row[hidden] { display:none !important; }
+        .ct-tabela-parcelas tr.parcela-row > td { padding:0 !important; border:0 !important; text-align:left !important; background:none !important; }
+        .ct-tabela-parcelas tr.parcela-row > td::before { display:block; font-size:.7rem; font-weight:600; text-transform:uppercase;
+            letter-spacing:.03em; color:var(--ms-texto-2,#5F6C88); }
+        .ct-tabela-parcelas td:nth-child(1) { order:1; }
+        .ct-tabela-parcelas td:nth-child(1)::before { content:"Parcela"; }
+        .ct-tabela-parcelas td:nth-child(8) { order:2; text-align:right !important; }
+        .ct-tabela-parcelas td:nth-child(2) { order:3; }
+        .ct-tabela-parcelas td:nth-child(2)::before { content:"Vencimento"; }
+        .ct-tabela-parcelas td:nth-child(3) { order:4; text-align:right !important; }
+        .ct-tabela-parcelas td:nth-child(3)::before { content:"Valor"; }
+        .ct-tabela-parcelas td:nth-child(4) { order:5; grid-column:1 / -1; }
+        .ct-tabela-parcelas td:nth-child(4)::before { content:"Atualizado hoje"; }
+        .ct-tabela-parcelas tr.paga td:nth-child(4), .ct-tabela-parcelas tr[data-situacao="a_vencer"] td:nth-child(4) { display:none; }
+        .ct-tabela-parcelas td:nth-child(5), .ct-tabela-parcelas td:nth-child(6) { order:6; }
+        .ct-tabela-parcelas td:nth-child(5)::before { content:"Amortização"; }
+        .ct-tabela-parcelas td:nth-child(6)::before { content:"Juros"; }
+        .ct-tabela-parcelas td:nth-child(7) { order:7; }
+        .ct-tabela-parcelas td:nth-child(7)::before { content:"Boleto"; }
+        .ct-tabela-parcelas td:nth-child(9) { order:8; text-align:right !important; }
+        .ct-tabela-parcelas td:nth-child(9) .btn { min-width:40px; min-height:40px; }
+    }
     @media(max-width:600px) { .ct-inad-acoes, .ct-inad-acoes .btn { width:100%; justify-content:center; } }
     @media(max-width:460px) { .contrato-detail-v2 .stat-card .stat-sub { order:1; flex-basis:100%; } }
     /* Coluna flex sem largura mínima de conteúdo: a tabela rola dentro do cartão no celular */
     .contrato-detail-v2 .row > [class*="col-"] { min-width:0; }
     @media print {
-        .ct-actions, .ct-links, .ct-tools, .ct-back, .ct-filtros, .ct-inad-acoes, body header, body footer, .navbar-fixed, nav.app-navbar, .sidenav, .breadcrumb,
+        .ct-actions, .ct-abas, .ct-tools, .ct-back, .ct-filtros, .ct-inad-acoes, body header, body footer, .navbar-fixed, nav.app-navbar, .sidenav, .breadcrumb,
         .contrato-detail-v2 button, .contrato-detail-v2 .btn { display:none!important; }
         .contrato-detail-v2 .table-responsive, .contrato-detail-v2 .card, .ct-tabela-parcelas,
         .contrato-detail-v2 .card-body { max-height:none!important; overflow:visible!important; }
@@ -315,53 +384,62 @@
                         </span>
                     </div>
                 </div>
-                <!-- Toolbar de ações (antes vivia no rodapé de ~5.000px) -->
+                <!-- Barra de ações: 4 entradas (Voltar, Editar, Financeiro, Mais ações) -->
                 <div class="ct-actions">
                     <a href="{{ voltar_url }}" class="btn btn-sm btn-secondary">
-                        <i class="fas fa-arrow-left"></i> Voltar
+                        <i class="fas fa-arrow-left" aria-hidden="true"></i> Voltar
                     </a>
                     <a href="{% url 'contratos:editar' contrato.pk|hashid %}" class="btn btn-sm btn-primary">
-                        <i class="fas fa-edit"></i> Editar Contrato
+                        <i class="fas fa-edit" aria-hidden="true"></i> Editar contrato
                     </a>
                     {% if contrato.status != 'CANCELADO' %}
-                    <details>
-                        <summary>Mais ações do contrato</summary>
-                        <section><strong>Financeiro</strong>
-                    <a href="{% url 'financeiro:simulador_antecipacao' contrato.pk %}" class="btn btn-sm btn-outline-success">
-                        <i class="fas fa-forward me-1"></i> Simular Antecipação
-                    </a>
-                    <a href="{% url 'financeiro:renegociar_parcelas' contrato.pk %}" class="btn btn-sm btn-outline-warning"
-                       title="Renegociar parcelas em atraso">
-                        <i class="fas fa-handshake me-1"></i> Renegociar
-                    </a>
-                        </section>
-                        <section><strong>Documentos</strong>
-                    <a href="{% url 'financeiro:recibo_antecipacao' contrato.pk %}" class="btn btn-sm btn-outline-info"
-                       title="Baixar recibo das últimas antecipações">
-                        <i class="fas fa-file-pdf me-1"></i> Recibo
-                    </a>
-                    <a href="{% url 'contratos:quadro_resumo' contrato.pk|hashid %}" class="btn btn-sm btn-outline-info">
-                        <i class="fas fa-table me-1"></i> Quadro-Resumo
-                    </a>
-                    <a href="{% url 'contratos:minutas_listar' contrato.pk|hashid %}" class="btn btn-sm btn-outline-secondary">
-                        <i class="fas fa-file-alt me-1"></i> Minutas
-                    </a>
-                        </section>
-                        <section><strong>Simulações</strong>
-                    <a href="{% url 'contratos:calcular_rescisao' contrato.pk|hashid %}" class="btn btn-sm btn-outline-danger"
-                       title="Simula os valores de uma rescisão — não altera o contrato">
-                        <i class="fas fa-file-contract me-1"></i> Simular rescisão
-                    </a>
-                    <a href="{% url 'contratos:calcular_cessao' contrato.pk|hashid %}" class="btn btn-sm btn-outline-warning"
-                       title="Simula a taxa de cessão — não muda o titular">
-                        <i class="fas fa-exchange-alt me-1"></i> Simular cessão
-                    </a>
-                        </section>
-                        <section class="border-top pt-3"><strong>Encerramento</strong>
-                    <button type="button" class="btn btn-sm btn-danger" onclick="confirmarCancelamento()">
-                        <i class="fas fa-ban"></i> Cancelar Contrato
-                    </button>
-                        </section>
+                    <details class="ct-menu">
+                        <summary class="btn btn-sm btn-outline-primary"><i class="fas fa-dollar-sign" aria-hidden="true"></i> Financeiro</summary>
+                        <div class="ct-menu-lista">
+                            <a href="#ct-parcelas" data-aba-destino="parcelas" data-filtro-parcelas="abertas">
+                                <i class="fas fa-hand-holding-usd" aria-hidden="true"></i>
+                                <span>Registrar pagamento<small>Escolha a parcela em aberto</small></span>
+                            </a>
+                            <button type="button" onclick="abrirModalCarne()">
+                                <i class="fas fa-file-invoice-dollar" aria-hidden="true"></i>
+                                <span>Gerar carnê<small>Boletos das próximas parcelas</small></span>
+                            </button>
+                            <a href="{% url 'financeiro:simulador_antecipacao' contrato.pk %}">
+                                <i class="fas fa-forward" aria-hidden="true"></i>
+                                <span>Simular antecipação</span>
+                            </a>
+                            <a href="{% url 'financeiro:renegociar_parcelas' contrato.pk %}">
+                                <i class="fas fa-handshake" aria-hidden="true"></i>
+                                <span>Renegociar<small>Parcelas em atraso</small></span>
+                            </a>
+                            <a href="{% url 'financeiro:recibo_antecipacao' contrato.pk %}">
+                                <i class="fas fa-file-pdf" aria-hidden="true"></i>
+                                <span>Emitir recibo<small>Das últimas antecipações</small></span>
+                            </a>
+                        </div>
+                    </details>
+                    <details class="ct-menu">
+                        <summary class="btn btn-sm btn-outline-secondary"><i class="fas fa-ellipsis-h" aria-hidden="true"></i> Mais ações</summary>
+                        <div class="ct-menu-lista">
+                            <a href="{% url 'contratos:quadro_resumo' contrato.pk|hashid %}">
+                                <i class="fas fa-table" aria-hidden="true"></i><span>Quadro-resumo</span>
+                            </a>
+                            <a href="{% url 'contratos:minutas_listar' contrato.pk|hashid %}">
+                                <i class="fas fa-file-alt" aria-hidden="true"></i><span>Minutas</span>
+                            </a>
+                            <a href="{% url 'contratos:calcular_cessao' contrato.pk|hashid %}">
+                                <i class="fas fa-exchange-alt" aria-hidden="true"></i>
+                                <span>Simular cessão<small>Não muda o titular</small></span>
+                            </a>
+                            <a href="{% url 'contratos:calcular_rescisao' contrato.pk|hashid %}">
+                                <i class="fas fa-file-contract" aria-hidden="true"></i>
+                                <span>Simular rescisão<small>Não altera o contrato</small></span>
+                            </a>
+                            <hr>
+                            <button type="button" class="ct-menu-perigo" onclick="confirmarCancelamento()">
+                                <i class="fas fa-ban" aria-hidden="true"></i><span>Cancelar contrato</span>
+                            </button>
+                        </div>
                     </details>
                     {% endif %}
                 </div>
@@ -439,7 +517,7 @@
                     ({{ inadimplencia.principal|moeda }} em parcelas + {{ inadimplencia.encargos|moeda }} de juros e multa)</span>
             </div>
             <div class="ct-inad-acoes">
-                <a href="#ct-parcelas" class="btn btn-sm btn-danger" data-filtro-parcelas="vencidas">
+                <a href="#ct-parcelas" class="btn btn-sm btn-danger" data-aba-destino="parcelas" data-filtro-parcelas="vencidas">
                     <i class="fas fa-list" aria-hidden="true"></i> Ver parcelas vencidas
                 </a>
                 <a href="{% url 'financeiro:renegociar_parcelas' contrato.pk %}" class="btn btn-sm btn-outline-danger">
@@ -449,20 +527,37 @@
         </div>
         {% endif %}
 
-        <div class="ct-links" role="navigation" aria-label="Seções do contrato">
-            <a href="#ct-parcelas">Parcelas{% if parcelas_atrasadas > 0 %} · {{ parcelas_atrasadas }} em atraso{% endif %}</a>
-            {% if parcelas %}<a href="#ct-boletos">Boletos</a>{% endif %}
-            {% if historico_pagamentos %}<a href="#ct-pagamentos">Pagamentos</a>{% endif %}
-            {% if total_intermediarias > 0 %}<a href="#ct-intermediarias">Intermediárias</a>{% endif %}
-            <a href="#ct-dados">Dados do contrato</a>
-            <a href="#card-relatorios">Relatórios</a>
+        <!-- Abas: o cabeçalho, os indicadores e o alerta ficam fora delas -->
+        <div class="ct-abas" role="tablist" aria-label="Seções do contrato">
+            <button type="button" role="tab" id="aba-geral" data-aba="geral" aria-controls="ct-paineis">Visão geral</button>
+            <button type="button" role="tab" id="aba-parcelas" data-aba="parcelas" aria-controls="ct-paineis">Parcelas <span>{{ contagem_parcelas.todas }}</span>{% if parcelas_atrasadas > 0 %} <span class="ct-aba-alerta" title="Parcelas em atraso">{{ parcelas_atrasadas }}</span>{% endif %}</button>
+            <button type="button" role="tab" id="aba-boletos" data-aba="boletos" aria-controls="ct-paineis">Boletos <span>{{ total_boletos }}</span></button>
+            <button type="button" role="tab" id="aba-reajustes" data-aba="reajustes" aria-controls="ct-paineis">Reajustes</button>
+            <button type="button" role="tab" id="aba-dados" data-aba="dados" aria-controls="ct-paineis">Dados do contrato</button>
+            <button type="button" role="tab" id="aba-documentos" data-aba="documentos" aria-controls="ct-paineis">Documentos</button>
+            <button type="button" role="tab" id="aba-relatorios" data-aba="relatorios" aria-controls="ct-paineis">Relatórios</button>
         </div>
-        {% if proxima_parcela %}
-        <p class="mb-3"><strong>Próximo vencimento</strong> · {{ proxima_parcela.data_vencimento|date:"d/m/Y" }}</p>
-        {% endif %}
+        <div id="ct-paineis">
+
+        <!-- Visão geral: próximos vencimentos -->
+        <div data-ct-aba="geral" class="card mb-3">
+            <div class="card-header py-2"><span><i class="fas fa-calendar-alt me-2" aria-hidden="true"></i><strong>Próximos vencimentos</strong></span></div>
+            <div class="card-body py-2">
+                {% if proximas_parcelas %}
+                <ul class="ct-proximas list-unstyled mb-0">
+                    {% for p in proximas_parcelas %}
+                    <li><span>Parcela {{ p.numero_parcela }}/{{ contagem_parcelas.todas }}</span><span>{{ p.data_vencimento|date:"d/m/Y" }}</span><strong>{{ p.valor_atual|moeda }}</strong><span class="ct-proximas-boleto">{% if p.tem_boleto %}Boleto gerado{% else %}Sem boleto{% endif %}</span></li>
+                    {% endfor %}
+                </ul>
+                {% else %}
+                <p class="text-muted mb-0">Nenhuma parcela a vencer.</p>
+                {% endif %}
+            </div>
+        </div>
+
         <!-- U-02: Timeline Visual de Ciclos de Reajuste -->
         {% if parcelas %}
-        <div class="card mb-3">
+        <div data-ct-aba="geral reajustes" class="card mb-3">
             <div class="card-header d-flex justify-content-between align-items-center py-2">
                 <span><i class="fas fa-stream me-2"></i><strong>Ciclos de reajuste</strong></span>
                 <small class="text-muted">
@@ -478,10 +573,10 @@
 
         <!-- Informações do contrato — grade responsiva (preenche a largura
              toda; antes ficava numa coluna fixa deixando metade vazia) -->
-        <div id="ct-dados" tabindex="-1" class="info-grid mb-3">
+        <div id="ct-dados" tabindex="-1" data-ct-aba="geral dados boletos" class="info-grid mb-3">
 
         <!-- Comprador -->
-        <div class="card info-card primary mb-3">
+        <div data-ct-aba="geral dados" class="card info-card primary mb-3">
             <div class="card-header bg-primary text-white">
                 <i class="fas fa-user"></i> Comprador
             </div>
@@ -510,7 +605,7 @@
         </div>
 
         <!-- Imovel -->
-        <div class="card info-card success mb-3">
+        <div data-ct-aba="geral dados" class="card info-card success mb-3">
             <div class="card-header bg-success text-white">
                 <i class="fas fa-home"></i> Imovel
             </div>
@@ -539,7 +634,7 @@
         </div>
 
         <!-- Valores -->
-        <div class="card info-card warning mb-3">
+        <div data-ct-aba="dados" class="card info-card warning mb-3">
             <div class="card-header bg-warning text-white">
                 <i class="fas fa-dollar-sign"></i> Valores
             </div>
@@ -574,7 +669,7 @@
         </div>
 
         <!-- Configuracoes -->
-        <div class="card info-card info mb-3">
+        <div data-ct-aba="dados" class="card info-card info mb-3">
             <div class="card-header bg-info text-white">
                 <i class="fas fa-cog"></i> Configuracoes
             </div>
@@ -635,7 +730,7 @@
         </div>
 
         <!-- Cláusulas Contratuais -->
-        <div class="card info-card mb-3" style="border-left:4px solid #6f42c1;">
+        <div data-ct-aba="dados" class="card info-card mb-3" style="border-left:4px solid #6f42c1;">
             <div class="card-header text-white" style="background-color:#6f42c1;">
                 <i class="fas fa-file-alt"></i> Cláusulas Contratuais
             </div>
@@ -659,8 +754,9 @@
             </div>
         </div>
 
-        <!-- Parâmetros de Intermediárias -->
-        <div class="card info-card mb-3" style="border-left:4px solid #fd7e14;">
+        <!-- Parâmetros de Intermediárias (só quando o contrato usa) -->
+        {% if total_intermediarias > 0 or contrato.intermediarias_reduzem_pmt or contrato.intermediarias_reajustadas %}
+        <div data-ct-aba="dados" class="card info-card mb-3" style="border-left:4px solid #fd7e14;">
             <div class="card-header text-white" style="background-color:#fd7e14;">
                 <i class="fas fa-sliders-h"></i> Parâmetros de Intermediárias
             </div>
@@ -687,9 +783,10 @@
                 </div>
             </div>
         </div>
+        {% endif %}
 
         <!-- Configuração de Boleto -->
-        <div class="card info-card mb-3" style="border-left:4px solid #047857;">
+        <div data-ct-aba="dados boletos" class="card info-card mb-3" style="border-left:4px solid #047857;">
             <div class="card-header text-white" style="background-color:#047857;">
                 <i class="fas fa-barcode"></i> Configuração de Boleto
             </div>
@@ -762,7 +859,7 @@
         </div>
 
         <!-- Conta Bancaria da Imobiliaria -->
-        <div class="card info-card success mb-3">
+        <div data-ct-aba="dados boletos" class="card info-card success mb-3">
             <div class="card-header bg-success text-white">
                 <i class="fas fa-university"></i> Conta Bancaria
             </div>
@@ -778,12 +875,12 @@
                 </div>
                 <div class="info-item">
                     <div class="info-label">Conta</div>
-                    <div class="info-value">{{ conta_bancaria.conta }}{% if conta_bancaria.conta_dv %}-{{ conta_bancaria.conta_dv }}{% endif %}</div>
+                    <div class="info-value font-monospace" title="Dado completo no cadastro da conta">{{ conta_bancaria.conta|mascarar_final:3 }}{% if conta_bancaria.conta_dv %}-{{ conta_bancaria.conta_dv }}{% endif %}</div>
                 </div>
                 {% if conta_bancaria.convenio %}
                 <div class="info-item">
                     <div class="info-label">Convenio</div>
-                    <div class="info-value">{{ conta_bancaria.convenio }}</div>
+                    <div class="info-value font-monospace" title="Dado completo no cadastro da conta">{{ conta_bancaria.convenio|mascarar_final:3 }}</div>
                 </div>
                 {% endif %}
                 <div class="info-item">
@@ -801,7 +898,7 @@
 
         <!-- Parcelas / Intermediárias / Observações em largura total -->
 
-        <div id="ct-parcelas" tabindex="-1" class="card">
+        <div id="ct-parcelas" tabindex="-1" data-ct-aba="parcelas" class="card">
             <div class="card-header bg-dark text-white d-flex justify-content-between align-items-center">
                 <span><i class="fas fa-list"></i> Parcelas</span>
                 <div class="ct-tools">
@@ -977,7 +1074,7 @@
 
         <!-- Prestações Intermediárias (HU-13) -->
         {% if total_intermediarias > 0 %}
-        <div id="ct-intermediarias" tabindex="-1" class="card mt-3">
+        <div id="ct-intermediarias" tabindex="-1" data-ct-aba="parcelas" class="card mt-3">
             <div class="card-header bg-warning text-white d-flex justify-content-between align-items-center">
                 <span><i class="fas fa-hand-holding-usd"></i> Prestações Intermediárias</span>
                 <div>
@@ -1045,7 +1142,7 @@
 
         <!-- Observacoes -->
         {% if contrato.observacoes %}
-        <div class="card mt-3">
+        <div data-ct-aba="geral dados" class="card mt-3">
             <div class="card-header bg-light">
                 <i class="fas fa-sticky-note"></i> Observacoes
             </div>
@@ -1057,7 +1154,7 @@
 
         <!-- Reajustes + Juros Escalantes lado a lado (largura total) — antes
              ficavam espremidos na coluna esquerda, deixando a direita vazia -->
-        <div class="row mt-1">
+        <div data-ct-aba="reajustes" class="row mt-1">
             <div class="col-lg-7">
                 <!-- Historico de Reajustes -->
                 <div class="card mb-3">
@@ -1229,7 +1326,7 @@
 
         <!-- Resumo Financeiro em largura total -->
             <!-- F3-03: Resumo Financeiro por Mês (Chart.js) -->
-            <div class="card mb-3" id="card-resumo-financeiro">
+            <div data-ct-aba="relatorios" class="card mb-3" id="card-resumo-financeiro">
                 <div class="card-header py-2 d-flex justify-content-between align-items-center">
                     <span><i class="fas fa-chart-bar me-2 text-info"></i><strong>Resumo Financeiro</strong></span>
                     <small class="text-muted">últimos 12 meses</small>
@@ -1242,7 +1339,7 @@
         <!-- 3.2 Aba Boletos Gerados -->
         {% with boletos=parcelas|dictsort:"numero_parcela" %}
         {% if parcelas %}
-        <div id="ct-boletos" tabindex="-1" class="card mt-4">
+        <div id="ct-boletos" tabindex="-1" data-ct-aba="boletos" class="card mt-4">
             <div class="card-header bg-success text-white d-flex justify-content-between align-items-center">
                 <span><i class="fas fa-barcode"></i> Boletos Gerados</span>
                 <span class="badge bg-light text-dark" id="badgeTotalBoletos">—</span>
@@ -1337,7 +1434,7 @@
 
         <!-- 3.19 Histórico de Pagamentos -->
         {% if historico_pagamentos %}
-        <div id="ct-pagamentos" tabindex="-1" class="card mt-4">
+        <div id="ct-pagamentos" tabindex="-1" data-ct-aba="parcelas" class="card mt-4">
             <div class="card-header bg-dark text-white d-flex justify-content-between align-items-center">
                 <span><i class="fas fa-history me-1"></i> Histórico de Pagamentos</span>
                 <span class="badge bg-light text-dark">{{ historico_pagamentos|length }} registro(s)</span>
@@ -1393,7 +1490,20 @@
         {% endif %}
 
         <!-- 3.18 Aba Relatórios do Contrato -->
-        <div class="card mt-4" id="card-relatorios">
+        <!-- Documentos do contrato -->
+        <div data-ct-aba="documentos" class="card mb-3">
+            <div class="card-header py-2"><span><i class="fas fa-folder-open me-2" aria-hidden="true"></i><strong>Documentos</strong></span></div>
+            <div class="card-body">
+                <div class="ct-docs">
+                    <a href="{% url 'contratos:quadro_resumo' contrato.pk|hashid %}"><i class="fas fa-table" aria-hidden="true"></i><span><strong>Quadro-resumo</strong><small>Resumo das condições do contrato</small></span></a>
+                    <a href="{% url 'contratos:minutas_listar' contrato.pk|hashid %}"><i class="fas fa-file-alt" aria-hidden="true"></i><span><strong>Minutas</strong><small>Minutas geradas e modelos</small></span></a>
+                    <a href="{% url 'financeiro:recibo_antecipacao' contrato.pk %}"><i class="fas fa-file-pdf" aria-hidden="true"></i><span><strong>Recibo de antecipação</strong><small>Das últimas antecipações</small></span></a>
+                    {% if total_boletos %}<form method="post" action="{% url 'financeiro:download_zip_boletos' contrato.pk %}">{% csrf_token %}<button type="submit"><i class="fas fa-file-archive" aria-hidden="true"></i><span><strong>Boletos (ZIP)</strong><small>Todos os boletos gerados</small></span></button></form>{% endif %}
+                </div>
+            </div>
+        </div>
+
+        <div data-ct-aba="relatorios" class="card mt-4" id="card-relatorios">
             <div class="card-header d-flex justify-content-between align-items-center"
                  style="background:linear-gradient(135deg,#1D4ED8,#1D4ED8);color:#fff;cursor:pointer;"
                  data-bs-toggle="collapse" data-bs-target="#relatorios-body" aria-expanded="false">
@@ -1479,6 +1589,8 @@
                 </div>
             </div>
         </div>
+
+        </div><!-- /#ct-paineis -->
 
         <!-- Rodapé: só a volta (as ações do contrato ficam na toolbar do topo) -->
         <div class="ct-back d-flex justify-content-between align-items-center mt-4">
@@ -3171,6 +3283,96 @@ function _bindReajusteModal(contratoId) {
             chevron.style.transform = expanded ? 'rotate(0deg)' : 'rotate(180deg)';
         });
     }
+})();
+</script>
+
+<!-- Abas do contrato e menus de ações -->
+<script>
+(function() {
+    var barra = document.querySelector('.ct-abas');
+    if (!barra) return;
+    var chave = 'ct-aba:{{ contrato.pk|hashid }}';
+    var botoes = barra.querySelectorAll('[role=tab]');
+    var blocos = document.querySelectorAll('[data-ct-aba]');
+    var abas = Array.prototype.map.call(botoes, function(b) { return b.dataset.aba; });
+
+    function ativar(aba, lembrar) {
+        if (abas.indexOf(aba) < 0) aba = 'geral';
+        botoes.forEach(function(b) {
+            var sel = b.dataset.aba === aba;
+            b.setAttribute('aria-selected', sel ? 'true' : 'false');
+            b.tabIndex = sel ? 0 : -1;
+        });
+        blocos.forEach(function(el) {
+            el.classList.toggle('ct-oculto', el.dataset.ctAba.split(' ').indexOf(aba) < 0);
+        });
+        var paineis = document.getElementById('ct-paineis');
+        if (paineis) paineis.dataset.abaAtiva = aba;
+        // Gráficos e tabelas que estavam ocultos recalculam o tamanho
+        window.dispatchEvent(new Event('resize'));
+        if (lembrar) { try { sessionStorage.setItem(chave, aba); } catch (e) {} }
+    }
+    window.ctAtivarAba = ativar;
+
+    barra.addEventListener('click', function(ev) {
+        var b = ev.target.closest('[role=tab]');
+        if (b) ativar(b.dataset.aba, true);
+    });
+    barra.addEventListener('keydown', function(ev) {
+        if (ev.key !== 'ArrowRight' && ev.key !== 'ArrowLeft') return;
+        var atual = Array.prototype.indexOf.call(botoes, document.activeElement);
+        if (atual < 0) return;
+        var prox = (atual + (ev.key === 'ArrowRight' ? 1 : -1) + botoes.length) % botoes.length;
+        botoes[prox].focus(); ativar(botoes[prox].dataset.aba, true);
+    });
+
+    // Links para uma seção (#ct-..., #card-...) abrem a aba dela antes de rolar
+    document.addEventListener('click', function(ev) {
+        var a = ev.target.closest('a[href^="#"], [data-aba-destino]');
+        if (!a) return;
+        var destino = a.dataset.abaDestino;
+        var href = a.getAttribute('href') || '', alvo = null;
+        if (/^#[A-Za-z][\w-]*$/.test(href)) alvo = document.querySelector(href);
+        if (!destino && alvo) {
+            var dono = alvo.closest('[data-ct-aba]');
+            if (dono) destino = dono.dataset.ctAba.split(' ')[0];
+        }
+        if (!destino) return;
+        ativar(destino, true);
+        var menu = a.closest('details.ct-menu'); if (menu) menu.open = false;
+        if (alvo) { ev.preventDefault(); alvo.scrollIntoView({behavior: 'smooth', block: 'start'}); }
+    });
+
+    var params = new URLSearchParams(window.location.search);
+    var inicial = params.get('aba') || (params.get('parcelas') ? 'parcelas' : null);
+    if (!inicial && window.location.hash) {
+        var h = /^#[A-Za-z][\w-]*$/.test(window.location.hash) ? document.querySelector(window.location.hash) : null;
+        var d = h && h.closest('[data-ct-aba]');
+        if (d) inicial = d.dataset.ctAba.split(' ')[0];
+    }
+    if (!inicial) { try { inicial = sessionStorage.getItem(chave); } catch (e) {} }
+    ativar(inicial || 'geral', false);
+
+    // Menus: um aberto por vez; fecham com clique fora ou Esc
+    var menus = document.querySelectorAll('details.ct-menu');
+    menus.forEach(function(m) {
+        m.addEventListener('toggle', function() {
+            if (m.open) menus.forEach(function(o) { if (o !== m) o.open = false; });
+        });
+    });
+    document.addEventListener('click', function(ev) {
+        menus.forEach(function(m) { if (m.open && !m.contains(ev.target)) m.open = false; });
+    });
+    document.addEventListener('keydown', function(ev) {
+        if (ev.key === 'Escape') menus.forEach(function(m) {
+            if (m.open) { m.open = false; m.querySelector('summary').focus(); }
+        });
+    });
+    menus.forEach(function(m) {
+        m.querySelectorAll('.ct-menu-lista button').forEach(function(b) {
+            b.addEventListener('click', function() { m.open = false; });
+        });
+    });
 })();
 </script>
 
