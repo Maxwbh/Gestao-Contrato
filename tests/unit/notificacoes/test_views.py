@@ -62,7 +62,7 @@ class TestConfiguracoes:
 
     def test_configuracoes_exibe_opcoes(self, client, user_factory):
         """Usuário autenticado vê opções de configuração"""
-        user = user_factory()
+        user = user_factory(is_superuser=True)  # integrações: só superusuário
         user.set_password('test123')
         user.save()
         client.login(username=user.username, password='test123')
@@ -86,7 +86,7 @@ class TestConfiguracaoEmailViews:
 
     def test_list_exibe_configs(self, client, user_factory):
         """List exibe configurações existentes"""
-        user = user_factory()
+        user = user_factory(is_superuser=True)  # integrações: só superusuário
         user.set_password('test123')
         user.save()
         client.login(username=user.username, password='test123')
@@ -104,7 +104,7 @@ class TestConfiguracaoEmailViews:
 
     def test_create_get(self, client, user_factory):
         """GET no create retorna formulário"""
-        user = user_factory()
+        user = user_factory(is_superuser=True)  # integrações: só superusuário
         user.set_password('test123')
         user.save()
         client.login(username=user.username, password='test123')
@@ -114,7 +114,7 @@ class TestConfiguracaoEmailViews:
 
     def test_create_post_valido(self, client, user_factory):
         """POST válido cria configuração"""
-        user = user_factory()
+        user = user_factory(is_superuser=True)  # integrações: só superusuário
         user.set_password('test123')
         user.save()
         client.login(username=user.username, password='test123')
@@ -136,7 +136,7 @@ class TestConfiguracaoEmailViews:
 
     def test_update_get(self, client, user_factory):
         """GET no update retorna formulário preenchido"""
-        user = user_factory()
+        user = user_factory(is_superuser=True)  # integrações: só superusuário
         user.set_password('test123')
         user.save()
         client.login(username=user.username, password='test123')
@@ -154,7 +154,7 @@ class TestConfiguracaoEmailViews:
 
     def test_delete_get(self, client, user_factory):
         """GET no delete mostra confirmação"""
-        user = user_factory()
+        user = user_factory(is_superuser=True)  # integrações: só superusuário
         user.set_password('test123')
         user.save()
         client.login(username=user.username, password='test123')
@@ -172,7 +172,7 @@ class TestConfiguracaoEmailViews:
 
     def test_delete_post(self, client, user_factory):
         """POST no delete remove configuração"""
-        user = user_factory()
+        user = user_factory(is_superuser=True)  # integrações: só superusuário
         user.set_password('test123')
         user.save()
         client.login(username=user.username, password='test123')
@@ -341,7 +341,7 @@ class TestTestarConexaoEmail:
 
     def test_testar_conexao_config_inexistente(self, client, user_factory):
         """Testar conexão com config inexistente retorna 404"""
-        user = user_factory()
+        user = user_factory(is_superuser=True)  # integrações: só superusuário
         user.set_password('test123')
         user.save()
         client.login(username=user.username, password='test123')

@@ -2841,18 +2841,34 @@ nav.app-navbar ul.app-dropdown li > a i, nav.app-navbar ul.app-dropdown .dropdow
 nav.app-navbar a:focus-visible, nav.app-navbar button:focus-visible, .app-dropdown a:focus-visible,
 .app-dropdown button:focus-visible, #mobile-sidenav summary:focus-visible { outline: 2px solid currentColor; outline-offset: -3px; }
 
-/* Notebooks (993–1499px): a marca vira só o símbolo (os 8 itens e os
-   contadores ocupam ~1.230px e, com o nome, a barra quebrava em duas linhas).
-   As setas continuam, indicando que o item abre um submenu. */
-@media (min-width: 993px) and (max-width: 1499px) {
+/* Busca da barra: só a lupa por padrão (as faixas abaixo mostram o texto) */
+nav.app-navbar .nav-busca-texto, nav.app-navbar .nav-busca-curto, nav.app-navbar .nav-busca-btn kbd { display: none; }
+/* Larguras da barra (computador), para seguir sempre em uma linha com os
+   8 itens, os contadores e a busca:
+   - a marca mostra só o símbolo até 2.239px (a busca vale mais que o nome);
+   - até 1.279px os itens ficam sem ícone e mais juntos;
+   - a busca é só a lupa até 1.365px, "Buscar Ctrl K" até 1.799px e o texto
+     completo a partir de 1.800px. As setas continuam em todas as larguras. */
+@media (min-width: 993px) and (max-width: 2239px) {
     nav.app-navbar .brand-logo span { display: none; }
 }
-@media (min-width: 993px) and (max-width: 1280px) {
-    nav.app-navbar ul a { padding: 0 9px; }
+@media (min-width: 993px) and (max-width: 1599px) {
     nav.app-navbar ul a .material-icons.right { margin-left: 0; }
 }
-@media (min-width: 993px) and (max-width: 1100px) {
+@media (min-width: 993px) and (max-width: 1279px) {
+    nav.app-navbar ul a { padding: 0 7px; }
     nav.app-navbar ul a > i.fas { display: none; }
+}
+@media (min-width: 993px) and (max-width: 1099px) {
+    nav.app-navbar ul a { padding: 0 5px; }
+}
+@media (min-width: 1366px) and (max-width: 1799px) {
+    nav.app-navbar .nav-busca-curto, nav.app-navbar .nav-busca-btn kbd { display: inline; }
+}
+@media (min-width: 1800px) {
+    nav.app-navbar .nav-busca-texto, nav.app-navbar .nav-busca-btn kbd { display: inline; }
+    nav.app-navbar .nav-busca-btn { min-width: 330px; }
+    nav.app-navbar .nav-busca-btn kbd { margin-left: auto; }
 }
 /* Abaixo de 993px (celular e tablet) o Materialize já troca a barra pelo menu lateral */
 
@@ -2907,3 +2923,19 @@ nav.app-navbar .badge-notify, .app-dropdown .badge-notify, #mobile-sidenav .badg
     position: static !important; box-sizing: border-box; text-align: center;
 }
 .app-dropdown li > a .badge-notify, #mobile-sidenav li > a .badge-notify { margin-left: auto !important; }
+
+/* ── Busca visível na barra (computador) ─────────────────────────────────
+   Larga (texto + Ctrl K) quando sobra espaço; "Buscar" ou só a lupa nas
+   larguras menores, para a barra seguir em uma linha. */
+nav.app-navbar li.nav-busca { display: flex; align-items: center; height: 62px; padding: 0 8px 0 0; }
+nav.app-navbar .nav-busca-btn {
+    display: flex; align-items: center; gap: 8px; height: 38px; padding: 0 10px; cursor: pointer;
+    border-radius: 8px; border: 1px solid rgba(255,255,255,.22); background: rgba(255,255,255,.08);
+    color: rgba(255,255,255,.85); font: inherit; font-size: .85rem; white-space: nowrap;
+}
+nav.app-navbar .nav-busca-btn:hover { background: rgba(255,255,255,.16); color: #fff; }
+nav.app-navbar .nav-busca-btn i { height: auto; line-height: 1; font-size: .95rem; }
+nav.app-navbar .nav-busca-btn kbd {
+    font: 600 .68rem/1 inherit; padding: 3px 5px; border-radius: 4px;
+    background: rgba(255,255,255,.14); color: rgba(255,255,255,.85); border: 0;
+}
