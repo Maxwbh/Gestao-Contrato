@@ -18,7 +18,7 @@ from django.core.management.base import BaseCommand
 
 from ._dados_brasil import (  # dados brasileiros válidos p/ massa de teste
     gerar_pessoa, gerar_empresa, gerar_endereco, gerar_telefones, gerar_email,
-    gerar_cpf, gerar_cnpj, gerar_coordenadas, ENDERECOS,
+    gerar_cpf, gerar_cnpj, cnpj_com_dv, gerar_coordenadas, ENDERECOS,
 )
 from django.utils import timezone
 from django.db import transaction
@@ -378,8 +378,13 @@ class Command(BaseCommand):
 
     def criar_contabilidade(self):
         """Cria 1 Contabilidade (get_or_create — idempotente)"""
+        # CNPJ com DV válido (o Cobrança_API recusa documento inválido). Base
+        # antiga (DV errado) é corrigida no lugar para manter a idempotência.
+        cnpj = cnpj_com_dv('12345678')
+        Contabilidade.objects.filter(cnpj='12.345.678/0001-90').exclude(
+            cnpj=cnpj).update(cnpj=cnpj)
         obj, created = Contabilidade.objects.get_or_create(
-            cnpj='12.345.678/0001-90',
+            cnpj=cnpj,
             defaults={
                 'nome': 'Contabilidade Sete Lagoas',
                 'razao_social': 'M&S Contabilidade e Consultoria LTDA',
@@ -423,7 +428,11 @@ class Command(BaseCommand):
         ]
 
         for i, d in enumerate(dados[:quantidade]):
-            cnpj = f'23.456.78{i}/0001-{10+i:02d}'
+            # CNPJ com DV válido: sem isso o serviço recusa todos os boletos
+            # ("documento_cedente: CPF/CNPJ brasileiro inválido").
+            cnpj = cnpj_com_dv(f'2345678{i}')
+            Imobiliaria.objects.filter(cnpj=f'23.456.78{i}/0001-{10+i:02d}').exclude(
+                cnpj=cnpj).update(cnpj=cnpj)
             imobiliaria, created = Imobiliaria.objects.get_or_create(
                 cnpj=cnpj,
                 defaults={
@@ -475,7 +484,9 @@ class Command(BaseCommand):
                 'agencia_dv': '0',
                 'conta': '12345678',
                 'conta_dv': '9',
-                'convenio': '12345678',  # 8 dígitos — BB: convenio(8) + seq(9) = 17
+                # 7 dígitos — BB: convenio(7) + seq(10) = 17. O Cobrança_API só
+                # aceita convênio de 4, 6 ou 7 dígitos (8 recusa o boleto).
+                'convenio': '1234567',
                 'carteira': '18',
                 'layout_cnab': 'CNAB_400',  # motor gera 240/400, mas só lê retorno 400 do BB
                 'nosso_numero_atual': 1,
@@ -563,6 +574,8 @@ class Command(BaseCommand):
                         numero_remessa_cnab_atual=1,
                         provider=provider,
                         tenant_id=tenant_id,
+                        # Padrões da conta: modo Off (pycobranca) e ambiente HML.
+                        boleto_api_ambiente='homologacao',
                         account_config=config.get('account_config'),
                         ativo=True,
                     )
@@ -578,6 +591,9 @@ class Command(BaseCommand):
                     if conta.provider != provider:
                         conta.provider = provider
                         update_fields.append('provider')
+                    if conta.convenio != config['convenio']:
+                        conta.convenio = config['convenio']
+                        update_fields.append('convenio')
                     if conta.carteira != config['carteira']:
                         conta.carteira = config['carteira']
                         update_fields.append('carteira')
@@ -590,6 +606,12 @@ class Command(BaseCommand):
                     if conta.account_config != config.get('account_config'):
                         conta.account_config = config.get('account_config')
                         update_fields.append('account_config')
+                    # Massa de teste nunca cobra de verdade: sempre homologação.
+                    if conta.boleto_api_ambiente != 'homologacao':
+                        conta.boleto_api_ambiente = 'homologacao'
+                        conta.set_bapi_token('')
+                        update_fields += ['boleto_api_ambiente', 'bapi_token_cifrado',
+                                          'bapi_token_criado_em']
                     if update_fields:
                         conta.save(update_fields=update_fields)
 
@@ -1365,7 +1387,10 @@ class Command(BaseCommand):
             else:
                 # Offline/CNAB: formato nosso_numero varia por banco
                 if conta.banco == '001' and conta.convenio:
-                    nosso_numero_fmt = str(conta.convenio).zfill(8) + seq_str
+                    # BB, 17 posições: convênio de 7 → 7 + 10; outros → 8 + 9.
+                    conv = ''.join(c for c in str(conta.convenio) if c.isdigit())
+                    nosso_numero_fmt = (conv + seq_str.zfill(10) if len(conv) == 7
+                                        else conv.zfill(8) + seq_str)
                 else:
                     nosso_numero_fmt = seq_str.zfill(10)
                 parcela.nosso_numero = nosso_numero_fmt
@@ -1643,7 +1668,7 @@ class Command(BaseCommand):
         from financeiro.models import Parcela, StatusBoleto
 
         CAMPOS_OBRIG_BANCO = {
-            '001': {'convenio': 'Convênio (4-8 dígitos)'},
+            '001': {'convenio': 'Convênio (4, 6 ou 7 dígitos)'},
             '033': {'convenio': 'Convênio (7 dígitos)'},
             '104': {'convenio': 'Convênio (6 dígitos)', 'emissao': 'Emissão (1 dígito)', 'codigo_beneficiario': 'Código Beneficiário'},
             '748': {'convenio': 'Convênio', 'posto': 'Posto (2 dígitos)', 'byte_idt': 'Byte IDT (1 dígito)'},

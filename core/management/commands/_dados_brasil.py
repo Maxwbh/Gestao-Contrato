@@ -114,9 +114,18 @@ def gerar_cpf(rnd=random, formatado=True) -> str:
     return f'{d[:3]}.{d[3:6]}.{d[6:9]}-{d[9:]}' if formatado else d
 
 
+def cnpj_com_dv(raiz8: str, formatado=True) -> str:
+    """CNPJ fixo (raiz de 8 dígitos, matriz 0001) com os dígitos verificadores
+    corretos — para dados de teste estáveis entre execuções."""
+    return _cnpj_dv([int(c) for c in raiz8] + [0, 0, 0, 1], formatado)
+
+
 def gerar_cnpj(rnd=random, formatado=True) -> str:
     """CNPJ com DV válido (matriz 0001)."""
-    base = [rnd.randint(0, 9) for _ in range(8)] + [0, 0, 0, 1]
+    return _cnpj_dv([rnd.randint(0, 9) for _ in range(8)] + [0, 0, 0, 1], formatado)
+
+
+def _cnpj_dv(base, formatado):
     for pesos in ([5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2],
                   [6, 5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2]):
         soma = sum(v * p for v, p in zip(base, pesos))

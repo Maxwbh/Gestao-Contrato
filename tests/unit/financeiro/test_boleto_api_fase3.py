@@ -57,7 +57,7 @@ class TestClienteEndpoints:
         client = BoletoApiClient()
         with patch.object(client, '_request', return_value=_resp(201, {'bapi_token': 'bapi_new'})):
             r = client.criar_credenciais('t', 'c6', {'client_id': 'a'})
-        assert r == {'sucesso': True, 'bapi_token': 'bapi_new'}
+        assert r['sucesso'] is True and r['bapi_token'] == 'bapi_new'
 
     def test_criar_credenciais_sem_token(self):
         client = BoletoApiClient()

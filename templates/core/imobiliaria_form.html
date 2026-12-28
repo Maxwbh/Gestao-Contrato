@@ -729,6 +729,35 @@
                             <i class="fas fa-check-circle me-1"></i>Credenciais já cadastradas — preencha para substituir.
                         </div>
 
+                        <div class="row">
+                            <div class="col-md-6 mb-3">
+                                <label class="form-label" for="boleto_api_ambiente">Ambiente</label>
+                                <select class="form-select" id="boleto_api_ambiente">
+                                    <option value="homologacao">Homologação (sandbox do banco)</option>
+                                    <option value="producao">Produção</option>
+                                </select>
+                                <small class="text-muted">Em produção, cada boleto emitido é uma cobrança real.
+                                    Trocar o ambiente troca o token no próximo uso.</small>
+                            </div>
+                        </div>
+
+                        <!-- Integração com o serviço: só na edição (a conta precisa existir) -->
+                        <div id="boletoapi_integracao" class="border rounded p-2 mb-3" style="display:none;">
+                            <div class="small mb-2" id="boletoapi_integracao_status" aria-live="polite"></div>
+                            <div class="d-flex flex-wrap gap-2">
+                                <button type="button" class="btn btn-sm btn-outline-primary" id="btn_bapi_recadastrar"
+                                        onclick="boletoApiAcao('recadastrar')">
+                                    <i class="fas fa-sync-alt me-1"></i>Recadastrar no serviço
+                                </button>
+                                <button type="button" class="btn btn-sm btn-outline-primary" id="btn_bapi_eventos"
+                                        onclick="boletoApiAcao('inscrever-eventos')">
+                                    <i class="fas fa-bell me-1"></i>Inscrever eventos e testar
+                                </button>
+                            </div>
+                            <small class="text-muted d-block mt-2">Salve a conta antes: as ações usam as credenciais
+                                e o ambiente já gravados. Nenhum token ou segredo aparece nesta tela.</small>
+                        </div>
+
                         <h6 class="text-muted mb-2"><i class="fas fa-sliders-h me-2"></i>Parâmetros da conta (account_config)</h6>
                         <!-- C6 -->
                         <div class="row acfg-group" data-provider="c6" style="display:none;">
@@ -1127,6 +1156,9 @@ function abrirModalConta() {
     document.getElementById('tenant_id').value = '';
     const cs = document.getElementById('cred_status');
     if (cs) cs.style.display = 'none';
+    document.getElementById('boleto_api_ambiente').value = 'homologacao';
+    const bi = document.getElementById('boletoapi_integracao');
+    if (bi) bi.style.display = 'none';
     atualizarVisibilidadeProvider();
     configurarMeios('pycobranca', {}, true);
     editandoIndex = -1;
@@ -1305,6 +1337,56 @@ function validarCamposBanco(dados) {
     return erros;
 }
 
+// Estado da integração com o serviço de cobrança registrada (sem segredos).
+function _dataHora(iso) {
+    return iso ? new Date(iso).toLocaleString('pt-BR') : '';
+}
+function _mostrarIntegracaoBoletoApi(conta) {
+    const box = document.getElementById('boletoapi_integracao');
+    if (!box) return;
+    const registrada = ['c6', 'sicoob', 'inter'].includes(conta.provider || '');
+    box.style.display = registrada ? '' : 'none';
+    if (!registrada) return;
+    const amb = conta.boleto_api_ambiente === 'producao' ? 'Produção' : 'Homologação';
+    const linhas = [];
+    linhas.push(conta.tem_bapi_token
+        ? `<i class="fas fa-check-circle text-success me-1"></i>Token ativo (${amb})` +
+          (conta.bapi_token_criado_em ? ` desde ${_dataHora(conta.bapi_token_criado_em)}` : '')
+        : `<i class="fas fa-exclamation-circle text-warning me-1"></i>Sem token — use “Recadastrar no serviço” (${amb}).`);
+    linhas.push(conta.tem_evento_secret
+        ? `<i class="fas fa-check-circle text-success me-1"></i>Eventos inscritos` +
+          (conta.eventos_inscritos_em ? ` em ${_dataHora(conta.eventos_inscritos_em)}` : '')
+        : '<i class="fas fa-exclamation-circle text-warning me-1"></i>Eventos não inscritos — liquidações não chegam sozinhas.');
+    document.getElementById('boletoapi_integracao_status').innerHTML = linhas.join('<br>');
+}
+
+async function boletoApiAcao(acao) {
+    const contaId = document.getElementById('conta_id').value;
+    if (!contaId) return;
+    const botoes = [document.getElementById('btn_bapi_recadastrar'), document.getElementById('btn_bapi_eventos')];
+    botoes.forEach(b => { if (b) b.disabled = true; });
+    try {
+        const resp = await fetch(`/api/contas/${contaId}/boleto-api/${acao}/`, {
+            method: 'POST',
+            headers: { 'X-CSRFToken': '{{ csrf_token }}' },
+        });
+        const data = await resp.json();
+        if (data.status === 'success') {
+            window.showToast(data.message, (data.teste_ok === false) ? 'warning' : 'success');
+        } else {
+            window.showErrorModal(data.message || 'Falha ao falar com o serviço de cobrança.');
+        }
+        const r = await fetch(`/api/contas/${contaId}/`);
+        const d = await r.json();
+        if (d.status === 'success') _mostrarIntegracaoBoletoApi(d.conta);
+    } catch (e) {
+        window.showErrorModal('Falha ao falar com o serviço de cobrança.');
+        console.error(e);
+    } finally {
+        botoes.forEach(b => { if (b) b.disabled = false; });
+    }
+}
+
 async function editarConta(contaId) {
     try {
         const response = await fetch(`/api/contas/${contaId}/`);
@@ -1349,6 +1431,8 @@ async function editarConta(contaId) {
             if (cf) cf.value = '';
             const cs = document.getElementById('cred_status');
             if (cs) cs.style.display = conta.tem_credenciais ? '' : 'none';
+            document.getElementById('boleto_api_ambiente').value = conta.boleto_api_ambiente || 'homologacao';
+            _mostrarIntegracaoBoletoApi(conta);
 
             document.getElementById('modalContaTitle').innerHTML = '<i class="fas fa-edit me-2"></i>Editar Conta Bancária';
             _getModalContaBancaria()?.open();
@@ -1398,6 +1482,7 @@ async function salvarConta() {
     if (prov === 'c6' || prov === 'sicoob' || prov === 'inter') {
         formData.account_config = _coletarAccountConfig(prov);
         formData.credenciais = _coletarCredenciais();
+        formData.boleto_api_ambiente = document.getElementById('boleto_api_ambiente').value;
     }
 
     // Validação básica

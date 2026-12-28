@@ -235,14 +235,27 @@ class BoletoApiClient:
 
         return self._classificar_erro(resp, 'registrar_cobranca')
 
-    def criar_credenciais(self, tenant_id: str, provider: str, credenciais: dict) -> dict:
+    def criar_credenciais(self, tenant_id: str, provider: str, credenciais: dict,
+                          ambiente: str = 'homologacao') -> dict:
         """
         POST /credenciais — provisiona as credenciais do banco no gateway e
         recebe o token bapi_ de uso diário. Onboarding: uma vez por conta ou
         no recadastro após 401.
+
+        Cobrança_API ≥ 3.1: `provider` é o caminho (`on`), `banco` a
+        instituição, `credentials` o esquema do banco e `ambiente` decide
+        sandbox ou produção (sem ele, homologação). O provider da conta
+        ('c6', 'sicoob', 'inter', 'itau') é o próprio nome do banco no serviço.
         """
-        payload = {'tenant_id': tenant_id, 'provider': provider, 'credenciais': credenciais or {}}
-        logger.info('[BoletoAPI] criar_credenciais tenant=%s provider=%s', tenant_id, provider)
+        payload = {
+            'tenant_id': tenant_id,
+            'provider': 'on',
+            'banco': provider,
+            'ambiente': ambiente or 'homologacao',
+            'credentials': credenciais or {},
+        }
+        logger.info('[BoletoAPI] criar_credenciais tenant=%s banco=%s ambiente=%s',
+                    tenant_id, provider, payload['ambiente'])
         try:
             resp = self._request('POST', '/credenciais', json=payload)
         except requests.RequestException as exc:
@@ -255,8 +268,65 @@ class BoletoApiClient:
             token = data.get('bapi_token') or data.get('token') or ''
             if not token:
                 return {'sucesso': False, 'erro': 'Boleto-API não retornou bapi_token'}
-            return {'sucesso': True, 'bapi_token': token}
+            ambiente_resp = str(data.get('ambiente') or '')
+            if ambiente_resp and ambiente_resp != payload['ambiente']:
+                # O serviço gravou em outro ambiente: o token não serve para o
+                # que a conta pediu — não é guardado.
+                return {'sucesso': False,
+                        'erro': (f'O serviço cadastrou as credenciais em "{ambiente_resp}", '
+                                 f'mas a conta pede "{payload["ambiente"]}".')}
+            return {'sucesso': True, 'bapi_token': token,
+                    'ambiente': ambiente_resp or payload['ambiente'],
+                    'certificado': data.get('certificado')}
         return self._classificar_erro(resp, 'criar_credenciais')
+
+    # ------------------------------------------------------------------ #
+    # Inscrição dos eventos do tenant (/config/webhook-eventos)
+    # ------------------------------------------------------------------ #
+
+    def _eventos(self, method, sufixo, tenant_id, bapi_token, op, **kwargs):
+        try:
+            return self._request(method, f'/config/webhook-eventos{sufixo}',
+                                 params={'tenant_id': tenant_id},
+                                 headers=self._headers(bapi_token), **kwargs), None
+        except requests.RequestException as exc:
+            return None, {'sucesso': False, 'erro': f'Falha de conexão com Boleto-API: {exc}'}
+
+    def inscrever_eventos(self, tenant_id, url, bapi_token) -> dict:
+        """
+        PUT /config/webhook-eventos — aponta os eventos do tenant para `url`.
+        Na criação (201) o segredo HMAC vem inteiro, uma vez só; na troca de
+        URL (200) ele volta mascarado e é preciso rotacioná-lo para conhecê-lo.
+        """
+        resp, erro = self._eventos('PUT', '', tenant_id, bapi_token, 'inscrever_eventos',
+                                   json={'url': url})
+        if erro:
+            return erro
+        if resp.status_code in (200, 201):
+            data = resp.json()
+            return {'sucesso': True, 'criada': resp.status_code == 201,
+                    'secret': data.get('secret', '') if resp.status_code == 201 else ''}
+        return self._classificar_erro(resp, 'inscrever_eventos')
+
+    def rotacionar_segredo_eventos(self, tenant_id, bapi_token) -> dict:
+        """POST /config/webhook-eventos/segredo — segredo novo, inteiro, uma vez só."""
+        resp, erro = self._eventos('POST', '/segredo', tenant_id, bapi_token, 'rotacionar_segredo')
+        if erro:
+            return erro
+        if resp.status_code == 200:
+            return {'sucesso': True, 'secret': resp.json().get('secret', '')}
+        return self._classificar_erro(resp, 'rotacionar_segredo_eventos')
+
+    def testar_eventos(self, tenant_id, bapi_token) -> dict:
+        """POST /config/webhook-eventos/teste — o serviço manda um `ping` assinado."""
+        resp, erro = self._eventos('POST', '/teste', tenant_id, bapi_token, 'testar_eventos')
+        if erro:
+            return erro
+        if resp.status_code == 200:
+            data = resp.json()
+            return {'sucesso': bool(data.get('entregue')), 'status_code': data.get('status_code'),
+                    'erro': data.get('erro') or ''}
+        return self._classificar_erro(resp, 'testar_eventos')
 
     def emitir_bolepix(self, tenant_id, provider, account_config, cobranca, bapi_token=None) -> dict:
         """POST /bolepix — boleto com QR Pix (C6). Retorna ext_ref + linha + pix_copia_cola."""

@@ -1940,6 +1940,12 @@ def api_obter_conta_bancaria(request, conta_id):
             # Segredos nunca voltam ao cliente — só a indicação de que existem.
             'tem_credenciais': bool(conta.credenciais_cifradas),
             'tem_bapi_token': bool(conta.bapi_token_cifrado),
+            'boleto_api_ambiente': conta.boleto_api_ambiente,
+            'bapi_token_criado_em': (conta.bapi_token_criado_em.isoformat()
+                                     if conta.bapi_token_criado_em else None),
+            'tem_evento_secret': bool(conta.evento_secret_cifrado),
+            'eventos_inscritos_em': (conta.eventos_inscritos_em.isoformat()
+                                     if conta.eventos_inscritos_em else None),
             'agencia': conta.agencia,
             'conta': conta.conta,
             'convenio': conta.convenio,
@@ -2028,6 +2034,9 @@ def api_criar_conta_bancaria(request):
             descricao=data.get('descricao', ''),
             provider=provider,
             tenant_id=tenant_id,
+            boleto_api_ambiente=(data.get('boleto_api_ambiente')
+                                 if data.get('boleto_api_ambiente') in AMBIENTES_BOLETO_API
+                                 else 'homologacao'),
             account_config=account_config,
             metodos_habilitados=data.get('metodos') or [],
             modelo_boleto=data.get('modelo_boleto') or 'simples',
@@ -2098,8 +2107,18 @@ def api_atualizar_conta_bancaria(request, conta_id):
         # Credenciais (cifradas): só grava quando enviadas e não-vazias — no
         # edit, deixar em branco preserva as credenciais já cadastradas.
         _cred = data.get('credenciais')
+        _trocar_token = False
         if isinstance(_cred, dict) and any((v or '').strip() for v in _cred.values()):
             conta.credenciais = {k: v for k, v in _cred.items() if (v or '').strip()}
+            _trocar_token = True
+        if data.get('boleto_api_ambiente') in AMBIENTES_BOLETO_API:
+            if data['boleto_api_ambiente'] != conta.boleto_api_ambiente:
+                _trocar_token = True
+            conta.boleto_api_ambiente = data['boleto_api_ambiente']
+        if _trocar_token and conta.bapi_token_cifrado:
+            # O token vale para as credenciais e o ambiente em que foi
+            # cadastrado: mudou um dos dois, o próximo uso recadastra.
+            conta.set_bapi_token('')
         conta.agencia = data.get('agencia', conta.agencia)
         conta.conta = data.get('conta', conta.conta)
         conta.convenio = data.get('convenio', conta.convenio)
@@ -2155,6 +2174,81 @@ def api_atualizar_conta_bancaria(request, conta_id):
     except Exception as e:
         logger.exception("Erro ao atualizar conta bancaria conta_id=%s: %s", conta_id, e)
         return JsonResponse({'status': 'error', 'message': str(e)}, status=500)
+
+
+AMBIENTES_BOLETO_API = ('homologacao', 'producao')
+
+
+def _conta_registrada_do_usuario(request, conta_id):
+    """Conta de cobrança registrada que o usuário pode administrar, ou um erro."""
+    from django.core.exceptions import PermissionDenied
+    from .mixins import verificar_acesso_tenant
+    conta = get_object_or_404(ContaBancaria, pk=conta_id, ativo=True)
+    try:
+        verificar_acesso_tenant(request, conta.imobiliaria)
+    except PermissionDenied:
+        return None, JsonResponse({'status': 'error', 'message': 'Sem acesso a esta conta.'},
+                                  status=403)
+    if conta.provider == ProviderBoleto.PYCOBRANCA or not conta.tenant_id:
+        return None, JsonResponse(
+            {'status': 'error',
+             'message': 'Só contas de cobrança registrada (C6, Sicoob, Inter) usam o serviço.'},
+            status=400)
+    return conta, None
+
+
+@login_required
+@require_http_methods(["POST"])
+def api_conta_boleto_api_recadastrar(request, conta_id):
+    """
+    Recadastra no Cobrança_API as credenciais guardadas (cifradas) da conta,
+    no ambiente escolhido, e troca o token. Nenhum segredo sai da resposta.
+    """
+    conta, erro = _conta_registrada_do_usuario(request, conta_id)
+    if erro:
+        return erro
+    from financeiro.services.boleto_api_onboarding import onboard_conta
+    r = onboard_conta(conta)
+    if not r.get('sucesso'):
+        return JsonResponse({'status': 'error', 'message': r.get('erro', 'Falha no recadastro.')},
+                            status=502)
+    rotulo = dict(ContaBancaria._meta.get_field('boleto_api_ambiente').choices).get(
+        r.get('ambiente'), r.get('ambiente'))
+    return JsonResponse({'status': 'success', 'ambiente': r.get('ambiente'),
+                         'message': f'Credenciais recadastradas em {rotulo}. Token trocado.'})
+
+
+@login_required
+@require_http_methods(["POST"])
+def api_conta_boleto_api_inscrever_eventos(request, conta_id):
+    """
+    Inscreve a URL deste sistema para os eventos do tenant da conta, guarda o
+    segredo HMAC (cifrado) e devolve o resultado do `ping` de teste.
+    """
+    conta, erro = _conta_registrada_do_usuario(request, conta_id)
+    if erro:
+        return erro
+    from urllib.parse import quote
+    from financeiro.services.boleto_api_onboarding import inscrever_eventos_conta
+    from django.conf import settings as _settings
+    url = request.build_absolute_uri(reverse('financeiro:webhook_boleto_api'))
+    # Atrás do proxy do Render a requisição chega em http; o serviço só
+    # entrega eventos em https — fora do DEBUG, o endereço é sempre https.
+    if url.startswith('http://') and not _settings.DEBUG:
+        url = 'https://' + url[len('http://'):]
+    url = f'{url}?tenant={quote(conta.tenant_id)}'
+    r = inscrever_eventos_conta(conta, url)
+    if not r.get('sucesso'):
+        return JsonResponse({'status': 'error', 'message': r.get('erro', 'Falha na inscrição.')},
+                            status=502)
+    teste = r.get('teste') or {}
+    if teste.get('sucesso'):
+        msg = 'Eventos inscritos. O teste chegou e a assinatura conferiu.'
+    else:
+        msg = ('Eventos inscritos, mas o teste não chegou'
+               + (f": {teste.get('erro')}" if teste.get('erro') else '.'))
+    return JsonResponse({'status': 'success', 'teste_ok': bool(teste.get('sucesso')),
+                         'url': url, 'message': msg})
 
 
 @login_required

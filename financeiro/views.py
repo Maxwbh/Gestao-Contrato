@@ -12011,25 +12011,47 @@ def webhook_boleto_api(request):
     import json as _json_mod
 
     raw_body = request.body
-    secret = getattr(_settings, 'EVENT_WEBHOOK_SECRET', '')
-    if not secret and not getattr(_settings, 'DEBUG', False):
+    # Segredos candidatos: o da inscrição de eventos de cada conta do tenant
+    # (Cobrança_API: um tenant por conta, um segredo por tenant — a URL inscrita
+    # leva ?tenant=<id>) e, como reserva, o global EVENT_WEBHOOK_SECRET.
+    from core.models import ContaBancaria as _Conta
+    tenant = (request.GET.get('tenant') or '').strip()
+    segredos = []
+    if tenant:
+        for cifrado in (_Conta.objects.filter(tenant_id=tenant)
+                        .exclude(evento_secret_cifrado='')
+                        .values_list('evento_secret_cifrado', flat=True)):
+            from core.crypto import decrypt_str
+            s = decrypt_str(cifrado)
+            if s:
+                segredos.append(s)
+    global_secret = getattr(_settings, 'EVENT_WEBHOOK_SECRET', '')
+    if global_secret:
+        segredos.append(global_secret)
+    if not segredos and not getattr(_settings, 'DEBUG', False):
         return JsonResponse(
-            {'erro': 'Webhook não configurado (EVENT_WEBHOOK_SECRET)'}, status=503)
-    if secret:
+            {'erro': 'Webhook não configurado: inscreva os eventos na conta bancária'},
+            status=503)
+    if segredos:
         sig_header = request.headers.get('X-Signature', '')
-        expected = 'sha256=' + _hmac.new(
-            secret.encode(),
-            raw_body,
-            _hashlib.sha256,
-        ).hexdigest()
-        if not _hmac.compare_digest(expected, sig_header):
-            logger.warning('[BoletoAPI webhook] assinatura inválida — rejeitado')
+        valido = False
+        for s in segredos:
+            expected = 'sha256=' + _hmac.new(s.encode(), raw_body, _hashlib.sha256).hexdigest()
+            # sem curto-circuito: o tempo não revela qual segredo confere
+            valido = _hmac.compare_digest(expected, sig_header) or valido
+        if not valido:
+            logger.warning('[BoletoAPI webhook] assinatura inválida — rejeitado (tenant=%s)', tenant)
             return JsonResponse({'erro': 'Assinatura inválida'}, status=401)
 
     try:
         payload = _json_mod.loads(raw_body)
     except (ValueError, _json_mod.JSONDecodeError):
         return JsonResponse({'erro': 'JSON inválido'}, status=400)
+
+    # Teste da inscrição (POST /config/webhook-eventos/teste): assinatura já
+    # conferida acima; não há cobrança a casar.
+    if str((payload or {}).get('event', '')).strip() == 'ping':
+        return JsonResponse({'status': 'ok', 'event': 'ping'}, status=200)
 
     cobranca_id = str(payload.get('id', '')).strip()
     event = str(payload.get('event', '')).strip()

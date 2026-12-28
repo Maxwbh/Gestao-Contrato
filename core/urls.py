@@ -84,6 +84,10 @@ urlpatterns = [
     path('api/contas/<int:conta_id>/', views.api_obter_conta_bancaria, name='api_obter_conta'),
     path('api/contas/<int:conta_id>/atualizar/', views.api_atualizar_conta_bancaria, name='api_atualizar_conta'),
     path('api/contas/<int:conta_id>/excluir/', views.api_excluir_conta_bancaria, name='api_excluir_conta'),
+    path('api/contas/<int:conta_id>/boleto-api/recadastrar/', views.api_conta_boleto_api_recadastrar,
+         name='api_conta_boleto_api_recadastrar'),
+    path('api/contas/<int:conta_id>/boleto-api/inscrever-eventos/',
+         views.api_conta_boleto_api_inscrever_eventos, name='api_conta_boleto_api_inscrever_eventos'),
 
     # HU-28 — Gestão de Usuários do Sistema (só administradores)
     path('usuarios/', views.UsuarioListView.as_view(), name='listar_usuarios'),
