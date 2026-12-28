@@ -44,12 +44,12 @@
             </div>
         </li>
         {% if user.is_authenticated %}
-        <li class="menu-lateral-controle"><button type="button" class="js-recolher-menu" aria-expanded="true" aria-label="Recolher menu" title="Recolher menu"><i class="fas fa-angle-double-left" aria-hidden="true"></i><span class="menu-lateral-txt">Recolher menu</span></button></li>
+        <li class="menu-lateral-controle"><button type="button" class="js-recolher-menu" aria-expanded="true" aria-label="Recolher menu"><i class="fas fa-angle-double-left" aria-hidden="true"></i><span class="menu-lateral-txt">Recolher menu</span></button></li>
         <!-- HU-27: busca (telas, contratos, compradores, parcelas), favoritos e recentes no celular -->
         <li><a href="#!" class="js-abrir-busca sidenav-close menu-busca" aria-haspopup="dialog"><i class="fas fa-search left" aria-hidden="true"></i> Buscar, favoritos e recentes</a></li>
         <li{% if nav_secao == 'inicio' %} class="menu-inicio-atual"{% endif %}><a href="{% url 'core:dashboard' %}" class="menu-inicio"><i class="fas fa-home" aria-hidden="true"></i> Início</a></li>
         <li><details name="mobile-menu"{% if nav_secao == 'cobranca' %} open class="menu-grupo-atual"{% endif %}>
-            <summary><i class="fas fa-coins" aria-hidden="true"></i>Cobrança</summary>
+            <summary><i class="fas fa-barcode" aria-hidden="true"></i>Cobrança</summary>
             <ul>
                 <li><a href="{% url 'financeiro:cobranca_hub' %}"><i class="fas fa-route" aria-hidden="true"></i> <strong>Cobrança do mês</strong></a></li>
                 <li><span class="dropdown-header-item">Boletos</span></li>
@@ -87,7 +87,7 @@
             </ul>
         </details></li>
         <li><details name="mobile-menu"{% if nav_secao == 'cadastros' %} open class="menu-grupo-atual"{% endif %}>
-            <summary><i class="fas fa-database" aria-hidden="true"></i>Cadastros</summary>
+            <summary><i class="fas fa-folder-open" aria-hidden="true"></i>Cadastros</summary>
             <ul>
                 <li><a href="{% url 'core:listar_contabilidades' %}"><i class="fas fa-calculator" aria-hidden="true"></i> Contabilidades</a></li>
                 <li><a href="{% url 'core:listar_imobiliarias' %}"><i class="fas fa-building" aria-hidden="true"></i> Imobiliárias</a></li>
@@ -96,12 +96,12 @@
             </ul>
         </details></li>
         <li><details name="mobile-menu"{% if nav_secao == 'comunicacao' %} open class="menu-grupo-atual"{% endif %}>
-            <summary><i class="fas fa-bell" aria-hidden="true"></i>Comunicação</summary>
+            <summary><i class="fas fa-comments" aria-hidden="true"></i>Comunicação</summary>
             <ul>
                 {% if nav_atende_whatsapp %}
                 <li><a href="{% url 'notificacoes:atendimentos' %}"><i class="fas fa-headset" aria-hidden="true"></i> Atendimentos WhatsApp{% if nav_atendimentos_aguardando %} <span class="badge-atendimentos" title="{{ nav_atendimentos_aguardando }} atendimento(s) aguardando resposta">{{ nav_atendimentos_aguardando }}</span>{% endif %}</a></li>
                 {% endif %}
-                <li><a href="{% url 'notificacoes:painel_mensagens' %}"><i class="fas fa-comments" aria-hidden="true"></i> Notificações</a></li>
+                <li><a href="{% url 'notificacoes:painel_mensagens' %}"><i class="fas fa-bell" aria-hidden="true"></i> Notificações</a></li>
                 <li><a href="{% url 'notificacoes:listar' %}"><i class="fas fa-history" aria-hidden="true"></i> Histórico de mensagens</a></li>
                 <li><a href="{% url 'notificacoes:listar_templates' %}"><i class="fas fa-file-alt" aria-hidden="true"></i> Modelos de mensagens</a></li>
             </ul>
@@ -200,7 +200,7 @@
                 <li{% if nav_secao == 'inicio' %} class="nav-active"{% endif %}><a href="{% url 'core:dashboard' %}" class="nav-inicio" aria-label="Início" title="Início"{% if nav_secao == 'inicio' %} aria-current="page"{% endif %}><i class="fas fa-home" aria-hidden="true"></i> <span class="nav-rotulo">Início</span></a></li>
                 <li{% if nav_secao == 'cobranca' %} class="nav-active"{% endif %}>
                     <a class="dropdown-trigger" href="#!" data-target="dd-cobranca" id="cobrancaDropdown">
-                        <i class="fas fa-coins" aria-hidden="true"></i> <span class="nav-rotulo">Cobrança</span>
+                        <i class="fas fa-barcode" aria-hidden="true"></i> <span class="nav-rotulo">Cobrança</span>
                         <i class="material-icons right">arrow_drop_down</i>
                     </a>
                 </li>
@@ -218,13 +218,13 @@
                 </li>
                 <li{% if nav_secao == 'cadastros' %} class="nav-active"{% endif %}>
                     <a class="dropdown-trigger" href="#!" data-target="dd-cadastros">
-                        <i class="fas fa-database" aria-hidden="true"></i> <span class="nav-rotulo">Cadastros</span>
+                        <i class="fas fa-folder-open" aria-hidden="true"></i> <span class="nav-rotulo">Cadastros</span>
                         <i class="material-icons right">arrow_drop_down</i>
                     </a>
                 </li>
                 <li{% if nav_secao == 'comunicacao' %} class="nav-active"{% endif %}>
                     <a class="dropdown-trigger" href="#!" data-target="dd-notificacoes" id="notificacoesDropdown">
-                        <i class="fas fa-bell" aria-hidden="true"></i> <span class="nav-rotulo">Comunicação</span>
+                        <i class="fas fa-comments" aria-hidden="true"></i> <span class="nav-rotulo">Comunicação</span>
                         <i class="material-icons right">arrow_drop_down</i>
                     </a>
                 </li>
@@ -306,7 +306,7 @@
         {% if nav_atende_whatsapp %}
         <li><a href="{% url 'notificacoes:atendimentos' %}"><i class="fas fa-headset" aria-hidden="true"></i> Atendimentos WhatsApp{% if nav_atendimentos_aguardando %} <span class="badge-atendimentos" title="{{ nav_atendimentos_aguardando }} atendimento(s) aguardando resposta">{{ nav_atendimentos_aguardando }}</span>{% endif %}</a></li>
         {% endif %}
-        <li><a href="{% url 'notificacoes:painel_mensagens' %}"><i class="fas fa-comments" aria-hidden="true"></i> Notificações</a></li>
+        <li><a href="{% url 'notificacoes:painel_mensagens' %}"><i class="fas fa-bell" aria-hidden="true"></i> Notificações</a></li>
         <li><a href="{% url 'notificacoes:listar' %}"><i class="fas fa-history" aria-hidden="true"></i> Histórico de mensagens</a></li>
         <li><a href="{% url 'notificacoes:listar_templates' %}"><i class="fas fa-file-alt" aria-hidden="true"></i> Modelos de mensagens</a></li>
     </ul>
@@ -708,10 +708,6 @@
             var alternar = document.getElementById('menu-lateral-toggle');
             var recolher = sn && sn.querySelector('.js-recolher-menu');
             if (!sn) return;
-            // dica com o nome de cada item (útil com o menu recolhido)
-            sn.querySelectorAll('summary, .menu-inicio, .menu-busca').forEach(function(el) {
-                if (!el.title) el.title = el.textContent.trim();
-            });
             function sincronizar() {
                 var ativo = raiz.classList.contains('menu-lateral');
                 var recolhido = raiz.classList.contains('menu-lateral-recolhido');
@@ -724,8 +720,9 @@
                 if (recolher) {
                     var txt = recolhido ? 'Expandir menu' : 'Recolher menu';
                     recolher.setAttribute('aria-expanded', recolhido ? 'false' : 'true');
-                    recolher.setAttribute('aria-label', txt); recolher.title = txt;
+                    recolher.setAttribute('aria-label', txt);
                     recolher.querySelector('.menu-lateral-txt').textContent = txt;
+                    recolher.setAttribute('data-rotulo', txt);
                     var ic = recolher.querySelector('i');
                     ic.classList.toggle('fa-angle-double-left', !recolhido);
                     ic.classList.toggle('fa-angle-double-right', recolhido);
@@ -746,14 +743,41 @@
                 raiz.classList.toggle('menu-lateral-recolhido');
                 guardar(); sincronizar();
             });
-            // recolhido: abrir um grupo expande o menu (os itens precisam do nome)
+            // UX20 — recolhido: um clique no grupo expande o menu e deixa o grupo
+            // ABERTO (sem isto, o <details> alternava e fechava o grupo da tela atual)
             sn.querySelectorAll('summary').forEach(function(s) {
-                s.addEventListener('click', function() {
+                s.addEventListener('click', function(e) {
                     if (lateralFixo() && raiz.classList.contains('menu-lateral-recolhido')) {
-                        raiz.classList.remove('menu-lateral-recolhido'); guardar(); sincronizar();
+                        e.preventDefault();
+                        raiz.classList.remove('menu-lateral-recolhido');
+                        s.parentElement.open = true;
+                        esconderDica(); guardar(); sincronizar();
                     }
                 });
             });
+            // UX21 — recolhido: o nome do módulo aparece ao lado do ícone com o
+            // mouse E com o foco do teclado (o title nativo não aparece no foco).
+            // Fica fora do menu (position: fixed) para não ser cortado pela rolagem.
+            var dica = document.createElement('div');
+            dica.className = 'menu-lateral-dica'; dica.setAttribute('aria-hidden', 'true');
+            document.body.appendChild(dica);
+            function mostrarDica(el) {
+                if (!(lateralFixo() && raiz.classList.contains('menu-lateral-recolhido'))) return;
+                var r = el.getBoundingClientRect();
+                dica.textContent = el.getAttribute('data-rotulo');
+                dica.style.top = (r.top + r.height / 2) + 'px';
+                dica.style.left = (r.right + 8) + 'px';
+                dica.classList.add('visivel');
+            }
+            function esconderDica() { dica.classList.remove('visivel'); }
+            sn.querySelectorAll('summary, .menu-inicio, .js-recolher-menu').forEach(function(el) {
+                if (!el.hasAttribute('data-rotulo')) el.setAttribute('data-rotulo', el.title || el.textContent.trim());
+                el.addEventListener('mouseenter', function() { mostrarDica(el); });
+                el.addEventListener('focus', function() { mostrarDica(el); });
+                el.addEventListener('mouseleave', esconderDica);
+                el.addEventListener('blur', esconderDica);
+            });
+            sn.addEventListener('scroll', esconderDica);
             if (telaGrande.addEventListener) telaGrande.addEventListener('change', sincronizar);
             sincronizar();
         })();

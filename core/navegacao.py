@@ -117,7 +117,7 @@ TELAS = (
          'atendimentos whatsapp atendente conversa fila', visibilidade=ATENDENTE_WHATSAPP,
          icone='fa-headset'),
     Tela('painel_mensagens', 'Notificações', 'notificacoes:painel_mensagens', 'Comunicação',
-         'painel de mensagens notificacoes envio entrega whatsapp email sms', icone='fa-comments'),
+         'painel de mensagens notificacoes envio entrega whatsapp email sms', icone='fa-bell'),
     Tela('historico_envios', 'Histórico de mensagens', 'notificacoes:listar', 'Comunicação',
          'historico envios notificacoes enviadas', icone='fa-history'),
     Tela('templates_mensagens', 'Modelos de mensagens', 'notificacoes:listar_templates', 'Comunicação',
@@ -228,11 +228,13 @@ def atalhos_do_usuario(user) -> list[dict]:
 COBRANCA_URLS = frozenset({
     'cobranca_hub', 'boletos_painel', 'remessa_painel', 'retorno_painel', 'painel_conciliacao_saude',
 })
+# Parcelas sem/com boleto (Cobrança) usam a lista de parcelas com este filtro
+FILTROS_BOLETO_COBRANCA = frozenset({'NAO_GERADO', 'GERADO'})
 ADMIN_CORE = ('usuario', 'acesso', 'configuracoes', 'dados_teste', 'auditoria')
 ADMIN_NOTIFICACOES = ('config', 'webhook')  # modelos de mensagens ficam em Comunicação
 
 
-def secao_do_menu(app: str | None, url_name: str | None) -> str:
+def secao_do_menu(app: str | None, url_name: str | None, params=None) -> str:
     """
     Seção do menu a que a tela pertence: 'inicio', 'cobranca', 'financeiro',
     'contratos', 'cadastros', 'comunicacao', 'relatorios', 'administracao',
@@ -240,12 +242,18 @@ def secao_do_menu(app: str | None, url_name: str | None) -> str:
 
     A mesma regra serve ao destaque do menu do computador e ao grupo que abre
     sozinho no celular, para os dois nunca discordarem.
+
+    `params` são os parâmetros da URL (request.GET): a lista de parcelas é uma
+    só tela, e o filtro de boleto (sem/com boleto) é o que a põe em Cobrança.
     """
     app, nome = app or '', url_name or ''
     if app == 'financeiro':
         if nome.startswith(('relatorio_', 'exportar_relatorio')):
             return 'relatorios'
         if nome in COBRANCA_URLS:
+            return 'cobranca'
+        if nome == 'listar_parcelas' and params is not None and \
+                params.get('status_boleto') in FILTROS_BOLETO_COBRANCA:
             return 'cobranca'
         if 'reajuste' in nome:
             return 'contratos'

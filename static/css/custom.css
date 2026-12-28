@@ -2871,7 +2871,7 @@ nav.app-navbar .nav-busca-texto, nav.app-navbar .nav-busca-curto, nav.app-navbar
     nav.app-navbar ul a { padding: 0 5px; }
 }
 @media (min-width: 1280px) and (max-width: 1365px) {
-    nav.app-navbar ul a { padding: 0 4px; }
+    nav.app-navbar ul a { padding: 0 3px; }
 }
 @media (min-width: 1366px) and (max-width: 1439px) {
     nav.app-navbar ul a { padding: 0 8px; }
@@ -3051,3 +3051,28 @@ nav.app-navbar .nav-busca-btn kbd {
 
     body.dark-mode #mobile-sidenav .js-recolher-menu { color: #cbd5e1; }
 }
+
+/* ── UX21: menu lateral recolhido ───────────────────────────────────────────
+   Dica com o nome do módulo (mouse e foco do teclado), fora do menu para não
+   ser cortada pela rolagem. */
+.menu-lateral-dica {
+    position: fixed; z-index: 1100; transform: translateY(-50%); pointer-events: none;
+    background: #0F1B3D; color: #fff; font-size: .8rem; font-weight: 600; line-height: 1.2;
+    padding: 6px 10px; border-radius: 6px; box-shadow: 0 4px 14px rgba(0,0,0,.2);
+    white-space: nowrap; opacity: 0; transition: opacity .12s ease;
+}
+.menu-lateral-dica.visivel { opacity: 1; }
+@media (max-width: 992px) { .menu-lateral-dica { display: none; } }
+
+/* Pendências do grupo: com o grupo fechado (ou o menu recolhido), um ponto no
+   ícone avisa que há contador lá dentro (reajustes, remessa, atendimentos). */
+#mobile-sidenav details > summary { position: relative; }
+#mobile-sidenav details:not([open]):has(.badge-notify, .badge-atendimentos) > summary::before,
+html.menu-lateral-recolhido #mobile-sidenav details:has(.badge-notify, .badge-atendimentos) > summary::before {
+    content: ""; position: absolute; top: 12px; left: 36px; width: 9px; height: 9px; border-radius: 50%;
+    background: #DC2626; box-shadow: 0 0 0 2px #fff;
+}
+@media (min-width: 993px) {
+    html.menu-lateral-recolhido #mobile-sidenav details:has(.badge-notify, .badge-atendimentos) > summary::before { left: 36px; top: 10px; }
+}
+body.dark-mode #mobile-sidenav details:has(.badge-notify, .badge-atendimentos) > summary::before { box-shadow: 0 0 0 2px #1e293b; }
