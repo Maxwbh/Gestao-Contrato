@@ -1,12 +1,11 @@
 """
 P3 da revisão de UX: protótipo do menu lateral.
 
-- é opcional: o padrão continua sendo o menu superior (o servidor não marca o
-  <html> com nenhuma classe; a preferência fica no navegador);
+- é opcional: o padrão continua sendo o menu superior;
 - a opção fica no menu da conta e o botão de recolher fica no topo do menu
   lateral;
-- a preferência é aplicada no <head>, antes de pintar a página, e só para
-  quem está logado;
+- a preferência é do usuário (perfil) e vem do servidor como classe no
+  <html> (4ª revisão de UX, UX23) — antes ficava no navegador;
 - o menu lateral reaproveita o menu do celular (mesmos grupos e itens).
 """
 import pytest
@@ -48,12 +47,15 @@ class TestMenuLateralPrototipo:
         assert 'class="js-recolher-menu" aria-expanded="true" aria-label="Recolher menu"' in sn
         assert sn.index('js-recolher-menu') < sn.index('menu-inicio')
 
-    def test_preferencia_aplicada_no_head_so_para_logado(self, client, comum):
+    def test_preferencia_vem_do_servidor_no_html(self, client, comum):
+        from core.models import PerfilUsuario
         html = _html(client, comum)
-        head = html[:html.index('</head>')]
-        assert "localStorage.getItem('menuLateral')==='1'" in head
-        assert "menu-lateral-recolhido" in head
+        assert "localStorage.getItem('menuLateral')" not in html
+        PerfilUsuario.objects.filter(usuario=comum).update(menu_lateral=True, menu_lateral_recolhido=True)
+        html = _html(client, comum)
+        assert '<html lang="pt-BR" class="menu-lateral menu-lateral-recolhido">' in html
+        assert 'role="menuitemcheckbox" aria-checked="true"' in html
         client.logout()
         anonimo = _html(client)
-        assert "localStorage.getItem('menuLateral')" not in anonimo[:anonimo.index('</head>')]
+        assert 'class="menu-lateral' not in anonimo[:anonimo.index('<head>')]
         assert 'id="menu-lateral-toggle"' not in anonimo

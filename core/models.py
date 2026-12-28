@@ -1792,6 +1792,12 @@ class PerfilUsuario(TimeStampedModel):
         verbose_name='Perfil de acesso')
     deve_trocar_senha = models.BooleanField(
         default=False, verbose_name='Deve trocar senha no próximo acesso')
+    # UX23: preferências do menu por usuário (antes ficavam no navegador e
+    # valiam para todos que usavam o mesmo computador)
+    menu_lateral = models.BooleanField(
+        default=False, verbose_name='Usar menu lateral')
+    menu_lateral_recolhido = models.BooleanField(
+        default=False, verbose_name='Menu lateral recolhido')
 
     class Meta:
         verbose_name = 'Perfil de Usuário'
@@ -1803,6 +1809,43 @@ class PerfilUsuario(TimeStampedModel):
     @property
     def is_admin(self) -> bool:
         return self.papel == self.PAPEL_ADMIN
+
+
+class FavoritoNavegacao(models.Model):
+    """
+    Favorito da navegação (busca/menu), por usuário.
+
+    Guarda só um endereço interno do sistema e o título exibido. O acesso à
+    tela continua sendo verificado pela própria tela: o favorito é um atalho.
+    """
+    TIPO_TELA = 'tela'
+    TIPO_CONTRATO = 'contrato'
+    TIPO_PARCELA = 'parcela'
+    TIPO_CHOICES = [(TIPO_TELA, 'Tela'), (TIPO_CONTRATO, 'Contrato'), (TIPO_PARCELA, 'Parcela')]
+    LIMITE = 12
+
+    usuario = models.ForeignKey(
+        'auth.User', on_delete=models.CASCADE, related_name='favoritos_navegacao',
+        verbose_name='Usuário')
+    url = models.CharField(max_length=500, verbose_name='Endereço')
+    titulo = models.CharField(max_length=150, verbose_name='Título')
+    tipo = models.CharField(max_length=10, choices=TIPO_CHOICES, default=TIPO_TELA, verbose_name='Tipo')
+    ordem = models.PositiveSmallIntegerField(default=0, verbose_name='Ordem')
+    criado_em = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name = 'Favorito da navegação'
+        verbose_name_plural = 'Favoritos da navegação'
+        ordering = ['ordem', '-criado_em']
+        constraints = [
+            models.UniqueConstraint(fields=['usuario', 'url'], name='favorito_nav_usuario_url_unico'),
+        ]
+
+    def __str__(self):
+        return f'{self.usuario.get_username()} — {self.titulo}'
+
+    def como_dict(self) -> dict:
+        return {'url': self.url, 'titulo': self.titulo, 'tipo': self.tipo}
 
 
 class ConviteUsuario(models.Model):

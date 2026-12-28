@@ -1,7 +1,9 @@
 /*
- * HU-27 / D31 — ao sair, os favoritos e recentes da busca (localStorage) são
- * apagados deste navegador, seja o "Sair" um link, um formulário (POST) ou um
- * botão com `formaction`.
+ * HU-27 / D31 — ao sair, os recentes da busca (localStorage) são apagados
+ * deste navegador, seja o "Sair" um link, um formulário (POST) ou um botão
+ * com `formaction`. Os favoritos ficam no servidor, por usuário (4ª revisão de
+ * UX, P2), e continuam depois de sair; as chaves antigas de favoritos deste
+ * navegador (`gc_nav_fav_*`), se ainda existirem, também são apagadas.
  *
  * Duas camadas, independentes do elemento usado para sair:
  *  1. No navegador: um único ouvinte de `click` e um de `submit` no documento
