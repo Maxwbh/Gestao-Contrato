@@ -238,12 +238,14 @@ def test_contadores_ficam_no_menu_correspondente():
 
 @pytest.mark.django_db
 def test_menu_lateral_fechado_fora_da_navegacao_por_teclado(client, comum):
-    """UX04: o menu do celular fechado não recebe foco (inert); o script o libera ao abrir."""
+    """UX04: o menu do celular fechado não recebe foco (inert); o script o libera ao abrir.
+    Exceção (P3): com o protótipo do menu lateral ligado, no computador, ele fica visível e focável."""
     client.force_login(comum)
     html = client.get(reverse('financeiro:listar_parcelas')).content.decode()
     assert '<ul class="sidenav" id="mobile-sidenav" inert>' in html
     assert 'onOpenStart: function() { sn.inert = false; }' in html
-    assert 'onCloseEnd: function() { sn.inert = true; }' in html
+    assert 'onCloseEnd: function() { sn.inert = !lateralFixo(); }' in html
+    assert "return raiz.classList.contains('menu-lateral') && telaGrande.matches;" in html
 
 
 @pytest.mark.django_db

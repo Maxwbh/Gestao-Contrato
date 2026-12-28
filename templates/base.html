@@ -23,6 +23,10 @@
     <link rel="apple-touch-icon" href="{% static 'img/icon-180.png' %}">
 
     {% block extra_css %}{% endblock %}
+    {% if user.is_authenticated %}
+    <script>/* P3: protótipo do menu lateral — preferência guardada neste navegador */
+    (function(){try{var d=document.documentElement;if(localStorage.getItem('menuLateral')==='1'){d.classList.add('menu-lateral');if(localStorage.getItem('menuLateralRecolhido')==='1')d.classList.add('menu-lateral-recolhido');}}catch(e){}})();</script>
+    {% endif %}
 </head>
 <body class="grey lighten-4">
 
@@ -40,6 +44,7 @@
             </div>
         </li>
         {% if user.is_authenticated %}
+        <li class="menu-lateral-controle"><button type="button" class="js-recolher-menu" aria-expanded="true" aria-label="Recolher menu" title="Recolher menu"><i class="fas fa-angle-double-left" aria-hidden="true"></i><span class="menu-lateral-txt">Recolher menu</span></button></li>
         <!-- HU-27: busca (telas, contratos, compradores, parcelas), favoritos e recentes no celular -->
         <li><a href="#!" class="js-abrir-busca sidenav-close menu-busca" aria-haspopup="dialog"><i class="fas fa-search left" aria-hidden="true"></i> Buscar, favoritos e recentes</a></li>
         <li{% if nav_secao == 'inicio' %} class="menu-inicio-atual"{% endif %}><a href="{% url 'core:dashboard' %}" class="menu-inicio"><i class="fas fa-home" aria-hidden="true"></i> Início</a></li>
@@ -327,6 +332,7 @@
         <li><a href="{% url 'accounts:perfil' %}"><i class="fas fa-user" aria-hidden="true"></i> Meu perfil</a></li>
         <li><a href="{% url 'accounts:alterar_senha' %}"><i class="fas fa-key" aria-hidden="true"></i> Alterar senha</a></li>
         <li><a href="#!" id="dark-mode-toggle" title="Alternar modo escuro"><i class="dm-icon fas fa-moon" id="dm-icon" aria-hidden="true"></i> Modo escuro</a></li>
+        <li><a href="#!" id="menu-lateral-toggle" role="menuitemcheckbox" aria-checked="false"><i class="fas fa-columns" aria-hidden="true"></i> <span class="menu-lateral-rotulo">Menu lateral (protótipo)</span></a></li>
         <li class="divider" tabindex="-1"></li>
         <li><form method="post" action="{% url 'accounts:logout' %}" class="form-sair">{% csrf_token %}<button type="submit" class="menu-sair"><i class="fas fa-sign-out-alt" aria-hidden="true"></i> Sair</button></form></li>
     </ul>
@@ -657,14 +663,73 @@
         // Sidenav
         // Menu lateral fechado fica fora da navegação por teclado (inert): o Tab
         // não vai para links invisíveis; ao abrir, o foco entra no menu.
+        // P3 (protótipo): no modo "menu lateral", em telas de computador, o mesmo
+        // menu do celular fica fixo à esquerda (240px, ou 64px recolhido).
+        var raiz = document.documentElement;
+        var telaGrande = window.matchMedia('(min-width: 993px)');
+        function lateralFixo() { return raiz.classList.contains('menu-lateral') && telaGrande.matches; }
         document.querySelectorAll('.sidenav').forEach(function(sn) {
-            sn.inert = true;
+            sn.inert = !lateralFixo();
             M.Sidenav.init(sn, {
                 onOpenStart: function() { sn.inert = false; },
                 onOpenEnd: function() { var a = sn.querySelector('a[href]:not([href="#!"]), .js-abrir-busca, summary'); if (a) a.focus(); },
-                onCloseEnd: function() { sn.inert = true; }
+                onCloseEnd: function() { sn.inert = !lateralFixo(); }
             });
         });
+        (function menuLateral() {
+            var sn = document.getElementById('mobile-sidenav');
+            var alternar = document.getElementById('menu-lateral-toggle');
+            var recolher = sn && sn.querySelector('.js-recolher-menu');
+            if (!sn) return;
+            // dica com o nome de cada item (útil com o menu recolhido)
+            sn.querySelectorAll('summary, .menu-inicio, .menu-busca').forEach(function(el) {
+                if (!el.title) el.title = el.textContent.trim();
+            });
+            function sincronizar() {
+                var ativo = raiz.classList.contains('menu-lateral');
+                var recolhido = raiz.classList.contains('menu-lateral-recolhido');
+                var inst = M.Sidenav.getInstance(sn);
+                if (!(inst && inst.isOpen)) sn.inert = !lateralFixo();
+                if (alternar) {
+                    alternar.setAttribute('aria-checked', ativo ? 'true' : 'false');
+                    alternar.querySelector('.menu-lateral-rotulo').textContent = ativo ? 'Voltar ao menu superior' : 'Menu lateral (protótipo)';
+                }
+                if (recolher) {
+                    var txt = recolhido ? 'Expandir menu' : 'Recolher menu';
+                    recolher.setAttribute('aria-expanded', recolhido ? 'false' : 'true');
+                    recolher.setAttribute('aria-label', txt); recolher.title = txt;
+                    recolher.querySelector('.menu-lateral-txt').textContent = txt;
+                    var ic = recolher.querySelector('i');
+                    ic.classList.toggle('fa-angle-double-left', !recolhido);
+                    ic.classList.toggle('fa-angle-double-right', recolhido);
+                }
+            }
+            function guardar() {
+                try {
+                    localStorage.setItem('menuLateral', raiz.classList.contains('menu-lateral') ? '1' : '0');
+                    localStorage.setItem('menuLateralRecolhido', raiz.classList.contains('menu-lateral-recolhido') ? '1' : '0');
+                } catch (e) {}
+            }
+            if (alternar) alternar.addEventListener('click', function(e) {
+                e.preventDefault();
+                raiz.classList.toggle('menu-lateral');
+                guardar(); sincronizar();
+            });
+            if (recolher) recolher.addEventListener('click', function() {
+                raiz.classList.toggle('menu-lateral-recolhido');
+                guardar(); sincronizar();
+            });
+            // recolhido: abrir um grupo expande o menu (os itens precisam do nome)
+            sn.querySelectorAll('summary').forEach(function(s) {
+                s.addEventListener('click', function() {
+                    if (lateralFixo() && raiz.classList.contains('menu-lateral-recolhido')) {
+                        raiz.classList.remove('menu-lateral-recolhido'); guardar(); sincronizar();
+                    }
+                });
+            });
+            if (telaGrande.addEventListener) telaGrande.addEventListener('change', sincronizar);
+            sincronizar();
+        })();
 
         // Dropdowns
         M.Dropdown.init(document.querySelectorAll('.dropdown-trigger'), {

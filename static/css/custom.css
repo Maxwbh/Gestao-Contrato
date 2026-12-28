@@ -2971,3 +2971,65 @@ nav.app-navbar .nav-busca-btn kbd {
     .app-dropdown-colunas > li:has(> .dropdown-header-item) { break-after: avoid; }
     .app-dropdown-colunas > li.menu-coluna-nova { break-before: column; }
 }
+
+/* ══ P3: PROTÓTIPO DO MENU LATERAL (opcional, por navegador) ═══════════════
+   Ativado em "Minha conta → Menu lateral (protótipo)". O padrão continua sendo
+   o menu superior. No computador, o menu do celular fica fixo à esquerda:
+   240px (expandido) ou 64px (só ícones), cabeçalho de 60px. No celular e no
+   tablet nada muda. */
+#mobile-sidenav .menu-lateral-controle { display: none; }
+@media (min-width: 993px) {
+    html.menu-lateral { --menu-lateral-w: 240px; --menu-topo-h: 60px; }
+    html.menu-lateral.menu-lateral-recolhido { --menu-lateral-w: 64px; }
+
+    /* cabeçalho: marca, busca, conta e sair; as seções vão para a lateral */
+    html.menu-lateral nav.app-navbar { height: var(--menu-topo-h); min-height: var(--menu-topo-h); line-height: var(--menu-topo-h); position: fixed; top: 0; left: 0; right: 0; z-index: 997; }
+    html.menu-lateral nav.app-navbar .nav-wrapper { height: var(--menu-topo-h); }
+    html.menu-lateral nav.app-navbar ul a, html.menu-lateral nav.app-navbar ul button { height: var(--menu-topo-h); line-height: var(--menu-topo-h); }
+    html.menu-lateral nav.app-navbar ul.right > li:has(> a.dropdown-trigger:not([data-target="dd-user"])),
+    html.menu-lateral nav.app-navbar ul.right > li:has(> a.nav-inicio) { display: none; }
+    html.menu-lateral nav.app-navbar .brand-logo span { display: inline !important; }
+    html.menu-lateral nav.app-navbar .nav-busca-texto, html.menu-lateral nav.app-navbar .nav-busca kbd { display: inline-block !important; }
+    html.menu-lateral nav.app-navbar .nav-busca-curto { display: none !important; }
+    html.menu-lateral nav.app-navbar .nav-busca-btn { min-width: 330px; }
+    html.menu-lateral nav.app-navbar .nav-busca-btn { height: 38px !important; line-height: 38px !important; }
+
+    /* menu fixo à esquerda */
+    html.menu-lateral #mobile-sidenav {
+        transform: none !important; position: fixed; left: 0; top: var(--menu-topo-h);
+        width: var(--menu-lateral-w); height: calc(100dvh - var(--menu-topo-h));
+        overflow-y: auto; overflow-x: hidden; z-index: 996; box-shadow: 1px 0 0 #DDE5F2;
+        transition: width .18s ease;
+    }
+    html.menu-lateral #mobile-sidenav .user-view.menu-conta-topo { display: none; }
+    html.menu-lateral #mobile-sidenav > li:has(> .user-view) { display: none; }
+    html.menu-lateral #mobile-sidenav .menu-busca { display: none; } /* a busca está no cabeçalho */
+    html.menu-lateral #mobile-sidenav .menu-sair-rodape { display: none; } /* Sair está no cabeçalho */
+    html.menu-lateral #mobile-sidenav > li:has(> details > summary .fa-user-circle) { display: none; } /* Minha conta está no cabeçalho */
+    html.menu-lateral .sidenav-overlay, html.menu-lateral .drag-target { display: none !important; }
+
+    html.menu-lateral #mobile-sidenav .menu-lateral-controle { display: block; border-bottom: 1px solid #DDE5F2; }
+    html.menu-lateral #mobile-sidenav .js-recolher-menu {
+        display: flex; align-items: center; gap: 16px; width: 100%; min-height: 44px; padding: 0 22px;
+        background: none; border: 0; cursor: pointer; color: #5F6C88; font: inherit; font-size: .85rem;
+    }
+    html.menu-lateral #mobile-sidenav .js-recolher-menu i { width: 20px; text-align: center; }
+    html.menu-lateral #mobile-sidenav .js-recolher-menu:focus-visible { outline: 2px solid currentColor; outline-offset: -3px; }
+
+    /* conteúdo e rodapé abrem espaço para o menu e o cabeçalho */
+    html.menu-lateral body { padding-top: var(--menu-topo-h); }
+    html.menu-lateral #appLayout, html.menu-lateral footer.app-footer { margin-left: var(--menu-lateral-w); transition: margin-left .18s ease; }
+
+    /* recolhido: só os ícones, com o nome na dica */
+    html.menu-lateral-recolhido #mobile-sidenav summary,
+    html.menu-lateral-recolhido #mobile-sidenav .menu-inicio,
+    html.menu-lateral-recolhido #mobile-sidenav .js-recolher-menu { font-size: 0; gap: 0; justify-content: center; padding: 0; }
+    html.menu-lateral-recolhido #mobile-sidenav summary i,
+    html.menu-lateral-recolhido #mobile-sidenav .menu-inicio i,
+    html.menu-lateral-recolhido #mobile-sidenav .js-recolher-menu i { font-size: 1.05rem; }
+    html.menu-lateral-recolhido #mobile-sidenav summary::after { display: none; }
+    html.menu-lateral-recolhido #mobile-sidenav details > ul { display: none; }
+    html.menu-lateral-recolhido #mobile-sidenav .menu-lateral-txt { display: none; }
+
+    body.dark-mode #mobile-sidenav .js-recolher-menu { color: #cbd5e1; }
+}
