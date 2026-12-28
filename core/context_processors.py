@@ -5,6 +5,8 @@ Injeta em todos os templates:
   - system_version: versão completa (ex: "1.0.294")
   - page_id: código de 4 dígitos da página atual (ex: "1001")
 """
+from django.conf import settings
+
 from .version import get_version, get_version_info
 
 # Mapa de view_name → page_id de 4 dígitos
@@ -151,6 +153,9 @@ def _contexto_navegacao(request) -> dict:
         from core.views_navegacao import favoritos_do_usuario
         rm = getattr(request, 'resolver_match', None)
         perfil = getattr(user, 'perfil', None)
+        # P4: sem escolha do usuário, vale o padrão do sistema (menu lateral)
+        escolha = getattr(perfil, 'menu_lateral', None)
+        lateral = bool(getattr(settings, 'MENU_LATERAL_PADRAO', True) if escolha is None else escolha)
         return {
             'pode_gerenciar_usuarios': pode_gerenciar_usuarios(user),
             'nav_atalhos': atalhos_do_usuario(user),
@@ -159,8 +164,8 @@ def _contexto_navegacao(request) -> dict:
                                        getattr(request, 'GET', None)),
             'nav_perfil_rotulo': rotulo_do_perfil(user),
             # UX23: preferência do menu por usuário; favoritos no servidor
-            'nav_menu_lateral': bool(perfil and perfil.menu_lateral),
-            'nav_menu_recolhido': bool(perfil and perfil.menu_lateral and perfil.menu_lateral_recolhido),
+            'nav_menu_lateral': lateral,
+            'nav_menu_recolhido': bool(lateral and perfil and perfil.menu_lateral_recolhido),
             'nav_favoritos': favoritos_do_usuario(user),
         }
     except Exception:

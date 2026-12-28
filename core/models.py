@@ -1794,8 +1794,10 @@ class PerfilUsuario(TimeStampedModel):
         default=False, verbose_name='Deve trocar senha no próximo acesso')
     # UX23: preferências do menu por usuário (antes ficavam no navegador e
     # valiam para todos que usavam o mesmo computador)
+    # P4 (4ª revisão): vazio = o usuário ainda não escolheu → vale o padrão do
+    # sistema (settings.MENU_LATERAL_PADRAO, menu lateral).
     menu_lateral = models.BooleanField(
-        default=False, verbose_name='Usar menu lateral')
+        null=True, blank=True, default=None, verbose_name='Usar menu lateral')
     menu_lateral_recolhido = models.BooleanField(
         default=False, verbose_name='Menu lateral recolhido')
 
