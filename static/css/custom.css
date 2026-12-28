@@ -3001,9 +3001,10 @@ nav.app-navbar .nav-busca-btn kbd {
 }
 @media (max-width: 992px) { #dd-admin > li.menu-coluna-titulo { display: none; } }
 
-/* ══ P3: PROTÓTIPO DO MENU LATERAL (opcional, por navegador) ═══════════════
-   Ativado em "Minha conta → Menu lateral (protótipo)". O padrão continua sendo
-   o menu superior. No computador, o menu do celular fica fixo à esquerda:
+/* ══ MENU LATERAL ════════════════════════════════════════════════════════
+   Padrão no computador desde a P4 da 4ª revisão (MENU_LATERAL_PADRAO); cada
+   usuário pode trocar em "Minha conta → Aparência → Menu lateral" (escolha
+   salva no perfil). No computador, o menu do celular fica fixo à esquerda:
    240px (expandido) ou 64px (só ícones), cabeçalho de 60px. No celular e no
    tablet nada muda. */
 #mobile-sidenav .menu-lateral-controle { display: none; }
@@ -3120,3 +3121,9 @@ li.menu-item-favorito > .menu-fav { color: #D97706; }
 /* Grupo Favoritos no menu do celular e no lateral */
 #mobile-sidenav .menu-favoritos summary i { color: #D97706; }
 #mobile-sidenav .menu-favoritos details li > a i { color: #D97706; }
+
+/* Opção "Menu lateral" (Minha conta → Aparência): marca quando ligada */
+#menu-lateral-toggle[aria-checked="true"]::after {
+    content: '\f00c'; font-family: 'Font Awesome 6 Free', 'Font Awesome 5 Free'; font-weight: 900;
+    float: right; color: var(--secondary-color, #0EA5E9); font-size: .8rem; margin-left: 12px;
+}

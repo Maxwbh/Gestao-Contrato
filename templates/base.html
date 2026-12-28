@@ -365,7 +365,7 @@
         <li><a href="{% url 'accounts:alterar_senha' %}"><i class="fas fa-key" aria-hidden="true"></i> Alterar senha</a></li>
         <li><span class="dropdown-header-item">Aparência</span></li>
         <li><a href="#!" id="dark-mode-toggle" title="Alternar modo escuro"><i class="dm-icon fas fa-moon" id="dm-icon" aria-hidden="true"></i> Modo escuro</a></li>
-        <li><a href="#!" id="menu-lateral-toggle" role="menuitemcheckbox" aria-checked="{% if nav_menu_lateral %}true{% else %}false{% endif %}"><i class="fas fa-columns" aria-hidden="true"></i> <span class="menu-lateral-rotulo">Menu lateral (protótipo)</span></a></li>
+        <li><a href="#!" id="menu-lateral-toggle" role="menuitemcheckbox" aria-checked="{% if nav_menu_lateral %}true{% else %}false{% endif %}"><i class="fas fa-columns" aria-hidden="true"></i> <span class="menu-lateral-rotulo">Menu lateral</span></a></li>
         <li class="divider" tabindex="-1"></li>
         <li><form method="post" action="{% url 'accounts:logout' %}" class="form-sair">{% csrf_token %}<button type="submit" class="menu-sair"><i class="fas fa-sign-out-alt" aria-hidden="true"></i> Sair</button></form></li>
     </ul>
@@ -696,8 +696,9 @@
         // Sidenav
         // Menu lateral fechado fica fora da navegação por teclado (inert): o Tab
         // não vai para links invisíveis; ao abrir, o foco entra no menu.
-        // P3 (protótipo): no modo "menu lateral", em telas de computador, o mesmo
-        // menu do celular fica fixo à esquerda (240px, ou 64px recolhido).
+        // Menu lateral (padrão no computador desde a P4 da 4ª revisão; o superior
+        // continua como opção): o mesmo menu do celular fica fixo à esquerda
+        // (240px, ou 64px recolhido).
         var raiz = document.documentElement;
         var telaGrande = window.matchMedia('(min-width: 993px)');
         function lateralFixo() { return raiz.classList.contains('menu-lateral') && telaGrande.matches; }
@@ -721,7 +722,6 @@
                 if (!(inst && inst.isOpen)) sn.inert = !lateralFixo();
                 if (alternar) {
                     alternar.setAttribute('aria-checked', ativo ? 'true' : 'false');
-                    alternar.querySelector('.menu-lateral-rotulo').textContent = ativo ? 'Voltar ao menu superior' : 'Menu lateral (protótipo)';
                 }
                 if (recolher) {
                     var txt = recolhido ? 'Expandir menu' : 'Recolher menu';

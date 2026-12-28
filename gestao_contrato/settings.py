@@ -436,6 +436,11 @@ BRCOBRANCA_INTER_BOLETO_DELAY_MS = config('BRCOBRANCA_INTER_BOLETO_DELAY_MS', de
 # Boletos por chamada no lote POST /api/boleto/multi — o gateway cobranca-api
 # aceita até 200 por requisição (geração em massa da tela Boletos do Mês)
 BOLETO_MULTI_TAMANHO_LOTE = config('BOLETO_MULTI_TAMANHO_LOTE', default=200, cast=int)
+
+# Menus (4ª revisão de UX, P4): modelo padrão no computador para quem ainda
+# não escolheu em "Minha conta → Aparência". True = menu lateral; False = menu
+# superior. A escolha de cada usuário (perfil) sempre prevalece.
+MENU_LATERAL_PADRAO = config('MENU_LATERAL_PADRAO', default=True, cast=bool)
 # Cooldown (s) entre o último burst de geração de boletos e o POST de remessa (0 desativa)
 BRCOBRANCA_REMESSA_COOLDOWN_S = config('BRCOBRANCA_REMESSA_COOLDOWN_S', default=5, cast=int)
 # Tempo médio (s) de resposta da API por boleto — usado só na estimativa visual de progresso

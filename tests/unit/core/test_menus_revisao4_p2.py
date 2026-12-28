@@ -145,6 +145,7 @@ class TestPreferenciaPorUsuario:
 
     def test_cada_usuario_tem_a_sua(self, client, ana, bia):
         PerfilUsuario.objects.filter(usuario=ana).update(menu_lateral=True)
+        PerfilUsuario.objects.filter(usuario=bia).update(menu_lateral=False)
         client.force_login(bia)
         html = client.get(reverse('core:dashboard')).content.decode()
         assert '<html lang="pt-BR">' in html
