@@ -3134,9 +3134,16 @@ li.menu-item-favorito > .menu-fav { color: #D97706; }
    Sem JS (.ajuda-js ausente) o texto aparece em linha.
    ============================================================ */
 .ajuda { position: relative; display: inline-flex; align-items: center; vertical-align: middle; margin-left: .3rem; }
-.rotulo-com-ajuda { display: flex; align-items: center; gap: .15rem; margin-bottom: .5rem; }
-.rotulo-com-ajuda > label.tem-ajuda { margin-bottom: 0; width: auto; }
-.rotulo-com-ajuda > .ajuda { margin-left: .15rem; }
+/* a linha tem a altura do próprio label (margem dele incluída): campos vizinhos sem ⓘ ficam alinhados */
+.rotulo-com-ajuda { display: flex; align-items: flex-start; gap: .15rem; margin: 0; line-height: normal; }
+.rotulo-com-ajuda > label.tem-ajuda, .rotulo-com-ajuda > .form-label { width: auto; }
+.rotulo-com-ajuda > .ajuda, .rotulo-com-ajuda > span > .ajuda { margin-left: .15rem; height: 1rem; line-height: 1; }
+.rotulo-com-ajuda > legend { margin-bottom: 0; }
+.rotulo-com-ajuda > label { flex: 0 1 auto; min-width: 0; }
+.rotulo-com-ajuda > .ajuda, .rotulo-com-ajuda > span { flex-shrink: 0; }
+/* UX36 — com a ajuda fora de baixo dos campos, as colunas de uma linha de
+   formulário se alinham pela base: label de 2 linhas não desce o input. */
+form .row:has(.rotulo-com-ajuda), .modal .row:has(.rotulo-com-ajuda) { align-items: flex-end; }
 .ajuda-btn {
     display: inline-flex; align-items: center; justify-content: center;
     width: 24px; height: 24px; padding: 0; margin: -4px 0; border: 0; border-radius: 50%;

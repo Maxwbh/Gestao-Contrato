@@ -15,6 +15,7 @@
     'use strict';
 
     var aberto = null;            // {raiz, btn, pop, modo: 'clique'|'foco'|'hover'}
+    var devolvendoFoco = false;   // foco devolvido pelo Esc não reabre o balão
     var temHover = window.matchMedia && window.matchMedia('(hover: hover)').matches;
     var seq = 0;
 
@@ -47,7 +48,10 @@
         a.pop.classList.remove('ajuda-pop-aberta');
         a.raiz.appendChild(a.pop);   // volta para junto do campo
         a.btn.setAttribute('aria-expanded', 'false');
-        if (devolverFoco) a.btn.focus();
+        if (devolverFoco) {
+            devolvendoFoco = true;
+            try { a.btn.focus(); } finally { devolvendoFoco = false; }
+        }
     }
 
     function abrir(raiz, modo) {
@@ -85,6 +89,7 @@
         });
         btn.addEventListener('focus', function () {
             // foco por teclado; um clique logo em seguida promove a 'clique'
+            if (devolvendoFoco) return;
             if (!aberto || aberto.raiz !== raiz) abrir(raiz, 'foco');
         });
         raiz.addEventListener('focusout', function (e) {
@@ -152,10 +157,32 @@
         ligar(raiz);
     }
 
+    // Include manual logo após o <label>: põe os dois numa linha flex, para o
+    // ⓘ ficar ao lado do rótulo mesmo quando o label é display:block.
+    function juntarAoRotulo(aj) {
+        if (aj.dataset.ajudaJunta) return;
+        aj.dataset.ajudaJunta = '1';
+        var alvo = aj;
+        var pai = aj.parentElement;
+        if (pai && pai.tagName === 'SPAN' && pai.children.length === 1) alvo = pai;  // invólucro (ex.: d-none dinâmico)
+        var rot = alvo.previousElementSibling;
+        if (!rot || !(rot.tagName === 'LABEL' || rot.classList.contains('form-label'))) return;
+        if (rot.parentElement && rot.parentElement.classList.contains('rotulo-com-ajuda')) return;
+        var linha = document.createElement('div');
+        linha.className = 'rotulo-com-ajuda';
+        rot.parentNode.insertBefore(linha, rot);
+        linha.appendChild(rot);
+        linha.appendChild(alvo);
+        rot.classList.add('tem-ajuda');
+    }
+
     function iniciar(raiz) {
         raiz = raiz || document;
         raiz.querySelectorAll('.form-text[data-ajuda]').forEach(converter);
-        raiz.querySelectorAll('.ajuda[data-ajuda-componente]').forEach(ligar);
+        raiz.querySelectorAll('.ajuda[data-ajuda-componente]').forEach(function (aj) {
+            juntarAoRotulo(aj);
+            ligar(aj);
+        });
     }
 
     document.addEventListener('keydown', function (e) {

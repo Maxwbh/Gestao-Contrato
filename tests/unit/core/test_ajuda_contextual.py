@@ -52,3 +52,19 @@ def test_base_carrega_script_e_estilos():
     js = (RAIZ / 'static/js/ajuda-contextual.js').read_text(encoding='utf-8')
     for trecho in ("'Escape'", 'focusout', 'mouseenter', 'aria-expanded', 'data-ajuda-fixa'):
         assert trecho in js
+
+
+def test_esc_devolve_foco_sem_reabrir():
+    # Safari/iOS não focam o botão no clique: o foco devolvido pelo Esc
+    # não pode disparar a abertura por foco de novo.
+    js = (RAIZ / 'static/js/ajuda-contextual.js').read_text(encoding='utf-8')
+    assert 'devolvendoFoco = true;' in js
+    assert 'if (devolvendoFoco) return;' in js
+
+
+def test_linha_do_rotulo_nao_desalinha_campos():
+    css = (RAIZ / 'static/css/custom.css').read_text(encoding='utf-8')
+    # a linha rótulo+ⓘ tem a altura do próprio label (sem margem/line-height extra)
+    assert '.rotulo-com-ajuda { display: flex; align-items: flex-start; gap: .15rem; margin: 0; line-height: normal; }' in css
+    # UX36: colunas da linha alinhadas pela base (label de 2 linhas não desce o input)
+    assert 'form .row:has(.rotulo-com-ajuda), .modal .row:has(.rotulo-com-ajuda) { align-items: flex-end; }' in css
