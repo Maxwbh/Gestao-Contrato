@@ -908,6 +908,29 @@ class ContaBancaria(TimeStampedModel):
         blank=True,
         verbose_name='Token Boleto-API criado em',
     )
+    # Ambiente das chamadas ao banco feitas com o token desta conta: quem chama
+    # decide (Cobrança_API ≥ 3.1). Sem informar, o serviço cadastra em
+    # homologação — por isso o padrão aqui é homologação e a produção é uma
+    # escolha explícita no cadastro da conta.
+    boleto_api_ambiente = models.CharField(
+        max_length=12,
+        choices=[('homologacao', 'Homologação (sandbox do banco)'), ('producao', 'Produção')],
+        default='homologacao',
+        verbose_name='Ambiente da cobrança registrada',
+    )
+    # Inscrição dos eventos (liquidação, baixa) no Cobrança_API: um tenant por
+    # conta, um segredo HMAC por tenant — guardado cifrado, nunca devolvido.
+    evento_secret_cifrado = models.TextField(
+        blank=True,
+        default='',
+        verbose_name='Segredo dos eventos (cifrado)',
+        help_text='Segredo HMAC da inscrição de eventos. Use a property `evento_secret`.',
+    )
+    eventos_inscritos_em = models.DateTimeField(
+        null=True,
+        blank=True,
+        verbose_name='Eventos inscritos em',
+    )
 
     ativo = models.BooleanField(default=True, verbose_name='Ativo')
 
@@ -965,6 +988,19 @@ class ContaBancaria(TimeStampedModel):
         from django.utils import timezone
         self.bapi_token_cifrado = encrypt_str(token or '')
         self.bapi_token_criado_em = timezone.now() if token else None
+
+    @property
+    def evento_secret(self) -> str:
+        """Segredo HMAC dos eventos (decifrado). '' se não houver."""
+        from core.crypto import decrypt_str
+        return decrypt_str(self.evento_secret_cifrado)
+
+    def set_evento_secret(self, secret):
+        """Grava o segredo HMAC dos eventos cifrado e o momento da inscrição."""
+        from core.crypto import encrypt_str
+        from django.utils import timezone
+        self.evento_secret_cifrado = encrypt_str(secret or '')
+        self.eventos_inscritos_em = timezone.now() if secret else None
 
     def get_config(self, chave, default=None):
         """Lê um parâmetro (sem segredo) de account_config."""

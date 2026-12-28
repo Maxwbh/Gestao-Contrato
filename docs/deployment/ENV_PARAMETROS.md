@@ -29,7 +29,7 @@ Apenas o que não pode estar no banco de dados (precede a conexão com o DB).
 | `BOLETO_API_TIMEOUT` | `30` | `int` | Não | Timeout das chamadas ao gateway (s) |
 | `BOLETO_API_MAX_TENTATIVAS` | `3` | `int` | Não | Máximo de tentativas por chamada |
 | `BOLETO_API_DELAY_INICIAL` | `2` | `int` | Não | Delay inicial de retry (s, dobra a cada tentativa) |
-| `EVENT_WEBHOOK_SECRET` | `""` | `str` | **Sim (produção)** | Segredo HMAC do webhook do Boleto-API (`X-Signature`). **Fail-closed:** vazio com `DEBUG=False` ⇒ webhook responde 503 |
+| `EVENT_WEBHOOK_SECRET` | `""` | `str` | Não (reserva) | Segredo HMAC **global de reserva** do webhook do Cobrança_API (`X-Signature`). O normal é por conta: em Imobiliária → Conta bancária → "Inscrever eventos e testar", o sistema inscreve a URL `…/financeiro/webhooks/boleto-api/?tenant=<tenant_id>` e guarda o segredo cifrado na conta. **Fail-closed:** sem segredo de conta nem global, com `DEBUG=False` ⇒ 503 |
 | `PIX_WEBHOOK_TOKEN` | `""` | `str` | **Sim (produção)** | Token Bearer do webhook PIX do PSP. **Fail-closed:** vazio com `DEBUG=False` ⇒ webhook responde 503 |
 | `BI_API_TOKEN` | `""` | `str` | Não | Token Bearer da API de BI (`/financeiro/api/relatorios/posicao/`). Fail-closed: vazio em produção ⇒ 503 |
 | `RELATORIO_INADIMPLENCIA_EMAILS` | `""` | CSV | Não | Destinatários do relatório agendado de inadimplência |

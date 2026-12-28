@@ -21,13 +21,49 @@ def onboard_conta(conta, client=None) -> dict:
     if not credenciais:
         return {'sucesso': False, 'erro': 'Conta sem credenciais do banco cadastradas.'}
     client = client or BoletoApiClient()
-    resultado = client.criar_credenciais(conta.tenant_id, conta.provider, credenciais)
+    ambiente = getattr(conta, 'boleto_api_ambiente', '') or 'homologacao'
+    resultado = client.criar_credenciais(conta.tenant_id, conta.provider, credenciais,
+                                         ambiente=ambiente)
     if not resultado.get('sucesso'):
         return resultado
     conta.set_bapi_token(resultado['bapi_token'])
     conta.save(update_fields=['bapi_token_cifrado', 'bapi_token_criado_em'])
-    logger.info('[BoletoAPI] onboarding OK conta=%s tenant=%s', conta.pk, conta.tenant_id)
-    return {'sucesso': True}
+    logger.info('[BoletoAPI] onboarding OK conta=%s tenant=%s ambiente=%s',
+                conta.pk, conta.tenant_id, resultado.get('ambiente', ambiente))
+    return {'sucesso': True, 'ambiente': resultado.get('ambiente', ambiente)}
+
+
+def inscrever_eventos_conta(conta, url, client=None) -> dict:
+    """
+    Inscreve `url` para receber os eventos do tenant da conta, guarda o
+    segredo HMAC (cifrado) e manda o `ping` de teste.
+
+    O segredo só vem inteiro na criação da inscrição; se ela já existia, ele é
+    rotacionado — o anterior deixa de valer na hora, e o novo já fica gravado.
+    Retorna {'sucesso': bool, 'teste': {...}, 'erro'?}. O segredo nunca sai daqui.
+    """
+    client = client or BoletoApiClient()
+    tok = garantir_bapi_token(conta, client=client)
+    if not tok.get('sucesso'):
+        return tok
+    token = tok['bapi_token']
+    insc = client.inscrever_eventos(conta.tenant_id, url, token)
+    if not insc.get('sucesso'):
+        return insc
+    secret = insc.get('secret') or ''
+    if not secret:
+        rot = client.rotacionar_segredo_eventos(conta.tenant_id, token)
+        if not rot.get('sucesso'):
+            return rot
+        secret = rot.get('secret') or ''
+    if not secret:
+        return {'sucesso': False, 'erro': 'O serviço não devolveu o segredo dos eventos.'}
+    conta.set_evento_secret(secret)
+    conta.save(update_fields=['evento_secret_cifrado', 'eventos_inscritos_em'])
+    teste = client.testar_eventos(conta.tenant_id, token)
+    logger.info('[BoletoAPI] eventos inscritos conta=%s tenant=%s teste=%s',
+                conta.pk, conta.tenant_id, teste.get('sucesso'))
+    return {'sucesso': True, 'teste': teste}
 
 
 def garantir_bapi_token(conta, client=None) -> dict:
