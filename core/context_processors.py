@@ -152,7 +152,8 @@ def _contexto_navegacao(request) -> dict:
             'pode_gerenciar_usuarios': pode_gerenciar_usuarios(user),
             'nav_atalhos': atalhos_do_usuario(user),
             # Seção do menu da tela atual: destaque no computador, grupo aberto no celular
-            'nav_secao': secao_do_menu(getattr(rm, 'app_name', ''), getattr(rm, 'url_name', '')),
+            'nav_secao': secao_do_menu(getattr(rm, 'app_name', ''), getattr(rm, 'url_name', ''),
+                                       getattr(request, 'GET', None)),
             'nav_perfil_rotulo': rotulo_do_perfil(user),
         }
     except Exception:
