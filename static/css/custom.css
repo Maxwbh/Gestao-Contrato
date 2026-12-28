@@ -3127,3 +3127,42 @@ li.menu-item-favorito > .menu-fav { color: #D97706; }
     content: '\f00c'; font-family: 'Font Awesome 6 Free', 'Font Awesome 5 Free'; font-weight: 900;
     float: right; color: var(--secondary-color, #0EA5E9); font-size: .8rem; margin-left: 12px;
 }
+
+/* ============================================================
+   UX35 — Ajuda contextual (ⓘ) — static/js/ajuda-contextual.js
+   Ícone 16px ao lado do label; balão até 300px, texto 13px.
+   Sem JS (.ajuda-js ausente) o texto aparece em linha.
+   ============================================================ */
+.ajuda { position: relative; display: inline-flex; align-items: center; vertical-align: middle; margin-left: .3rem; }
+.rotulo-com-ajuda { display: flex; align-items: center; gap: .15rem; margin-bottom: .5rem; }
+.rotulo-com-ajuda > label.tem-ajuda { margin-bottom: 0; width: auto; }
+.rotulo-com-ajuda > .ajuda { margin-left: .15rem; }
+.ajuda-btn {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 24px; height: 24px; padding: 0; margin: -4px 0; border: 0; border-radius: 50%;
+    background: transparent !important; box-shadow: none !important; color: var(--ms-azul, #1D4ED8); opacity: .75;
+    font-size: 15px; line-height: 1; cursor: pointer; -webkit-tap-highlight-color: transparent;
+}
+.ajuda-btn:hover, .ajuda.aberta .ajuda-btn { opacity: 1; }
+.ajuda-btn:focus-visible { outline: 2px solid var(--ms-azul, #1D4ED8); outline-offset: 1px; opacity: 1; }
+/* área de toque de 44px sem empurrar o layout */
+.ajuda-btn::after { content: ''; position: absolute; inset: -10px; }
+.ajuda-pop {
+    font-size: 13px; line-height: 1.4; color: var(--ms-texto, #35425E);
+}
+.ajuda-js .ajuda-pop {
+    display: none; position: fixed; top: 0; left: 0; z-index: 1080;
+    width: max-content; max-width: 300px;
+    padding: .5rem .65rem; border-radius: .45rem; background: #fff; color: var(--ms-texto, #35425E);
+    border: 1px solid #dfe3e8; box-shadow: 0 6px 18px rgba(13, 27, 75, .14);
+    font-weight: 400; text-align: left; white-space: normal; text-transform: none; letter-spacing: normal;
+}
+.ajuda-js .ajuda-pop.ajuda-pop-aberta { display: block; }
+/* sem JS: o texto fica em linha, como um comentário curto */
+html:not(.ajuda-js) .ajuda-btn { display: none; }
+html:not(.ajuda-js) .ajuda-pop { display: inline; margin-left: .25rem; color: #6c757d; }
+.ajuda-js body.dark-mode .ajuda-pop {
+    background: var(--ms-esc-cartao, #0D1B4B); color: #E6ECF8; border-color: var(--ms-esc-linha, #24377F);
+}
+body.dark-mode .ajuda-btn { color: var(--ms-ciano, #22D3EE); }
+@media print { .ajuda { display: none; } }
