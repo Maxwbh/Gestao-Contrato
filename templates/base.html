@@ -71,8 +71,7 @@
                 <li><span class="dropdown-header-item">Parcelas</span></li>
                 <li><a href="{% url 'financeiro:listar_parcelas' %}"><i class="fas fa-list" aria-hidden="true"></i> Todas as parcelas</a></li>
                 <li><a href="{% url 'financeiro:parcelas_mes' %}"><i class="fas fa-calendar-alt" aria-hidden="true"></i> Parcelas do mês</a></li>
-                <li><span class="dropdown-header-item">Relatórios e conciliação</span></li>
-                <li><a href="{% url 'financeiro:relatorio_prestacoes_a_pagar' %}"><i class="fas fa-file-invoice" aria-hidden="true"></i> Prestações a pagar</a></li>
+                <li><span class="dropdown-header-item">Conciliação</span></li>
                 <li><a href="{% url 'financeiro:dashboard_conciliacao' %}"><i class="fas fa-balance-scale" aria-hidden="true"></i> Conciliação bancária</a></li>
             </ul>
         </details></li>
@@ -105,6 +104,19 @@
                 <li><a href="{% url 'notificacoes:painel_mensagens' %}"><i class="fas fa-comments" aria-hidden="true"></i> Notificações</a></li>
                 <li><a href="{% url 'notificacoes:listar' %}"><i class="fas fa-history" aria-hidden="true"></i> Histórico de mensagens</a></li>
                 <li><a href="{% url 'notificacoes:listar_templates' %}"><i class="fas fa-file-alt" aria-hidden="true"></i> Modelos de mensagens</a></li>
+            </ul>
+        </details></li>
+        <li><details name="mobile-menu"{% if nav_secao == 'relatorios' %} open class="menu-grupo-atual"{% endif %}>
+            <summary><i class="fas fa-chart-pie" aria-hidden="true"></i>Relatórios</summary>
+            <ul>
+                <li><span class="dropdown-header-item">Recebimentos</span></li>
+                <li><a href="{% url 'financeiro:relatorio_prestacoes_a_pagar' %}"><i class="fas fa-file-invoice" aria-hidden="true"></i> Prestações a pagar</a></li>
+                <li><a href="{% url 'financeiro:relatorio_prestacoes_pagas' %}"><i class="fas fa-file-invoice-dollar" aria-hidden="true"></i> Prestações pagas</a></li>
+                <li><span class="dropdown-header-item">Contratos</span></li>
+                <li><a href="{% url 'financeiro:relatorio_posicao_contratos' %}"><i class="fas fa-clipboard-check" aria-hidden="true"></i> Posição dos contratos</a></li>
+                <li><a href="{% url 'financeiro:relatorio_previsao_reajustes' %}"><i class="fas fa-chart-line" aria-hidden="true"></i> Previsão de reajustes</a></li>
+                <li><span class="dropdown-header-item">Exportação</span></li>
+                <li><a href="{% url 'financeiro:exportar_relatorio_consolidado' %}?formato=xlsx" download><i class="fas fa-file-excel" aria-hidden="true"></i> Planilha consolidada (Excel)</a></li>
             </ul>
         </details></li>
         {% if pode_gerenciar_usuarios or user.is_superuser or user.is_staff %}{# UX13: só quem tem algo para administrar #}
@@ -216,6 +228,12 @@
                         <i class="material-icons right">arrow_drop_down</i>
                     </a>
                 </li>
+                <li{% if nav_secao == 'relatorios' %} class="nav-active"{% endif %}>
+                    <a class="dropdown-trigger" href="#!" data-target="dd-relatorios">
+                        <i class="fas fa-chart-pie" aria-hidden="true"></i> <span class="nav-rotulo">Relatórios</span>
+                        <i class="material-icons right">arrow_drop_down</i>
+                    </a>
+                </li>
                 {% if pode_gerenciar_usuarios or user.is_superuser or user.is_staff %}{# UX13 #}
                 <li{% if nav_secao == 'administracao' %} class="nav-active"{% endif %}>
                     <a class="dropdown-trigger" href="#!" data-target="dd-admin">
@@ -226,7 +244,7 @@
                 </li>
                 {% endif %}
                 <li{% if nav_secao == 'conta' %} class="nav-active"{% endif %}>
-                    <a class="dropdown-trigger" href="#!" data-target="dd-user" aria-label="Minha conta">
+                    <a class="dropdown-trigger" href="#!" data-target="dd-user" aria-label="Minha conta" title="Minha conta: {{ user.get_full_name|default:user.username }}">
                         <i class="fas fa-user-circle" aria-hidden="true"></i> <span class="account-name">{{ user.first_name|default:user.username }}</span>
                         <i class="material-icons right">arrow_drop_down</i>
                     </a>
@@ -264,8 +282,7 @@
         <li><span class="dropdown-header-item">Parcelas</span></li>
         <li><a href="{% url 'financeiro:listar_parcelas' %}"><i class="fas fa-list" aria-hidden="true"></i> Todas as parcelas</a></li>
         <li><a href="{% url 'financeiro:parcelas_mes' %}"><i class="fas fa-calendar-alt" aria-hidden="true"></i> Parcelas do mês</a></li>
-        <li><span class="dropdown-header-item">Relatórios e conciliação</span></li>
-        <li><a href="{% url 'financeiro:relatorio_prestacoes_a_pagar' %}"><i class="fas fa-file-invoice" aria-hidden="true"></i> Prestações a pagar</a></li>
+        <li><span class="dropdown-header-item">Conciliação</span></li>
         <li><a href="{% url 'financeiro:dashboard_conciliacao' %}"><i class="fas fa-balance-scale" aria-hidden="true"></i> Conciliação bancária</a></li>
     </ul>
 
@@ -292,6 +309,16 @@
         <li><a href="{% url 'notificacoes:painel_mensagens' %}"><i class="fas fa-comments" aria-hidden="true"></i> Notificações</a></li>
         <li><a href="{% url 'notificacoes:listar' %}"><i class="fas fa-history" aria-hidden="true"></i> Histórico de mensagens</a></li>
         <li><a href="{% url 'notificacoes:listar_templates' %}"><i class="fas fa-file-alt" aria-hidden="true"></i> Modelos de mensagens</a></li>
+    </ul>
+    <ul id="dd-relatorios" class="dropdown-content app-dropdown">
+        <li><span class="dropdown-header-item">Recebimentos</span></li>
+        <li><a href="{% url 'financeiro:relatorio_prestacoes_a_pagar' %}"><i class="fas fa-file-invoice" aria-hidden="true"></i> Prestações a pagar</a></li>
+        <li><a href="{% url 'financeiro:relatorio_prestacoes_pagas' %}"><i class="fas fa-file-invoice-dollar" aria-hidden="true"></i> Prestações pagas</a></li>
+        <li><span class="dropdown-header-item">Contratos</span></li>
+        <li><a href="{% url 'financeiro:relatorio_posicao_contratos' %}"><i class="fas fa-clipboard-check" aria-hidden="true"></i> Posição dos contratos</a></li>
+        <li><a href="{% url 'financeiro:relatorio_previsao_reajustes' %}"><i class="fas fa-chart-line" aria-hidden="true"></i> Previsão de reajustes</a></li>
+        <li><span class="dropdown-header-item">Exportação</span></li>
+        <li><a href="{% url 'financeiro:exportar_relatorio_consolidado' %}?formato=xlsx" download><i class="fas fa-file-excel" aria-hidden="true"></i> Planilha consolidada (Excel)</a></li>
     </ul>
 
     {% if pode_gerenciar_usuarios or user.is_superuser or user.is_staff %}
@@ -1071,8 +1098,9 @@
         });
         document.getElementById('busca-fechar').addEventListener('click', close);
 
-        // Itens do menu (computador e celular) também entram nos recentes.
-        document.querySelectorAll('#mobile-sidenav a[href^="/"], .app-dropdown a[href^="/"]').forEach(function(a) {
+        // Itens do menu (computador e celular) também entram nos recentes
+        // (downloads, como a planilha consolidada, não).
+        document.querySelectorAll('#mobile-sidenav a[href^="/"]:not([download]), .app-dropdown a[href^="/"]:not([download])').forEach(function(a) {
             a.addEventListener('click', function() {
                 registrarRecente({url: a.getAttribute('href'), titulo: a.textContent.trim(), tipo: 'tela'});
             });
