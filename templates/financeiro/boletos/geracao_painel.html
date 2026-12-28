@@ -621,18 +621,33 @@
             // Resumo visual dentro do modal
             const alertBox = document.getElementById('alertResultado');
             const titulo = document.getElementById('resultadoTitulo');
-            alertBox.className = 'alert ' + (data.rate_limit_abort ? 'alert-warning' : 'alert-success');
-            titulo.textContent = data.rate_limit_abort
-                ? 'Geração interrompida (limite da operadora)' : 'Geração concluída!';
+            // Cor e título conforme o resultado: sem nenhum gerado e com erro → falha.
+            const semNenhum = !data.total_gerados && data.total_erros;
+            const parcial = data.total_gerados && data.total_erros;
+            alertBox.className = 'alert ' + (data.rate_limit_abort || parcial ? 'alert-warning'
+                : (semNenhum ? 'alert-danger' : 'alert-success'));
+            titulo.textContent = data.rate_limit_abort ? 'Geração interrompida (limite da operadora)'
+                : (semNenhum ? 'Nenhum boleto foi gerado'
+                : (parcial ? 'Geração concluída com erros' : 'Geração concluída!'));
 
+            const esc = s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
             const itens = [
                 `<li><strong>${data.total_gerados}</strong> boleto(s) gerado(s)</li>`,
                 data.rate_limit_abort ? `<li class="text-warning fw-semibold">A operadora atingiu o limite de requisições — a geração parou para não falhar. Aguarde alguns instantes e gere o restante novamente.</li>` : '',
                 data.total_bloqueados ? `<li>${data.total_bloqueados} bloqueado(s) por reajuste — <a href="{% url 'financeiro:reajustes_pendentes' %}">ver pendentes</a></li>` : '',
                 data.total_erros ? `<li class="text-danger">${data.total_erros} erro(s)</li>` : '',
             ];
-            (data.erros || []).forEach(e => itens.push(
-                `<li class="text-danger small">Contrato ${e.contrato}: ${e.erro}</li>`
+            // O mesmo motivo aparece uma vez só, com os contratos afetados.
+            const porMotivo = new Map();
+            (data.erros || []).forEach(e => {
+                const k = e.erro || 'Erro desconhecido';
+                if (!porMotivo.has(k)) porMotivo.set(k, []);
+                if (!porMotivo.get(k).includes(e.contrato)) porMotivo.get(k).push(e.contrato);
+            });
+            porMotivo.forEach((contratos, motivo) => itens.push(
+                `<li class="text-danger small"><span class="fw-semibold">${esc(motivo)}</span><br>`
+                + `${contratos.length > 1 ? 'Contratos' : 'Contrato'}: ${contratos.map(esc).join(', ')}</li>`
             ));
             (data.carnes || []).forEach(c => itens.push(`<li>Carnê ${c.contrato}: <a href="${c.carne_url}">baixar PDF</a></li>`));
             document.getElementById('listaResultado').innerHTML = itens.filter(Boolean).join('');
