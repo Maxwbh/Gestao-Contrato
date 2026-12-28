@@ -141,13 +141,16 @@ def _contexto_navegacao(request) -> dict:
     (`pode_gerenciar_usuarios`), e os atalhos da busca seguem o perfil.
     """
     user = getattr(request, 'user', None)
-    vazio = {'pode_gerenciar_usuarios': False, 'nav_atalhos': [], 'nav_secao': '', 'nav_perfil_rotulo': ''}
+    vazio = {'pode_gerenciar_usuarios': False, 'nav_atalhos': [], 'nav_secao': '', 'nav_perfil_rotulo': '',
+             'nav_menu_lateral': False, 'nav_menu_recolhido': False, 'nav_favoritos': []}
     if not getattr(user, 'is_authenticated', False):
         return vazio
     try:
         from core.models import pode_gerenciar_usuarios
         from core.navegacao import atalhos_do_usuario, rotulo_do_perfil, secao_do_menu
+        from core.views_navegacao import favoritos_do_usuario
         rm = getattr(request, 'resolver_match', None)
+        perfil = getattr(user, 'perfil', None)
         return {
             'pode_gerenciar_usuarios': pode_gerenciar_usuarios(user),
             'nav_atalhos': atalhos_do_usuario(user),
@@ -155,6 +158,10 @@ def _contexto_navegacao(request) -> dict:
             'nav_secao': secao_do_menu(getattr(rm, 'app_name', ''), getattr(rm, 'url_name', ''),
                                        getattr(request, 'GET', None)),
             'nav_perfil_rotulo': rotulo_do_perfil(user),
+            # UX23: preferência do menu por usuário; favoritos no servidor
+            'nav_menu_lateral': bool(perfil and perfil.menu_lateral),
+            'nav_menu_recolhido': bool(perfil and perfil.menu_lateral and perfil.menu_lateral_recolhido),
+            'nav_favoritos': favoritos_do_usuario(user),
         }
     except Exception:
         return vazio

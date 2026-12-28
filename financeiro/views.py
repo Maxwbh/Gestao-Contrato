@@ -3526,7 +3526,8 @@ def boletos_painel_gerar(request):
                 por_imob[imob_nome]['erros'] += 1
                 erros.append({
                     'parcela_id': parcela.pk, 'contrato': contrato.numero_contrato,
-                    'erro': _erros_lote[0] if _erros_lote else 'Falha no lote /api/boleto/multi',
+                    'erro': (resultado_lote.get('erros_por_parcela') or {}).get(parcela.pk)
+                    or (_erros_lote[0] if _erros_lote else 'Falha ao gerar o lote de boletos'),
                 })
 
     # Notificação consolidada por contrato (RN-14) + carnê (RN-13)

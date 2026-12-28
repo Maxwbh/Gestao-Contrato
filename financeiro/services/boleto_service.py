@@ -41,6 +41,30 @@ class BRCobrancaError(Exception):
     pass
 
 
+def motivo_falha_servico_boletos(status_code, mensagem_api=''):
+    """
+    Motivo, para o usuário, de um lote recusado pelo serviço de boletos
+    (BRCOBRANCA_URL). O detalhe técnico (HTTP e resposta) fica no log.
+    """
+    if status_code == 404:
+        return ('Serviço de boletos não encontrado no endereço configurado. '
+                'Verifique a URL do serviço de boletos (BRCOBRANCA_URL) nas '
+                'configurações do ambiente.')
+    if status_code in (401, 403):
+        return (f'O serviço de boletos recusou o acesso (HTTP {status_code}). '
+                'Verifique a configuração do serviço.')
+    if status_code in (502, 503, 504):
+        return ('O serviço de boletos está indisponível no momento '
+                f'(HTTP {status_code}). Aguarde alguns instantes e tente novamente.')
+    if status_code >= 500:
+        return (f'Erro interno no serviço de boletos (HTTP {status_code}). '
+                'Tente novamente em instantes.')
+    detalhe = (mensagem_api or '').strip()
+    if detalhe and len(detalhe) <= 300:
+        return f'O serviço de boletos recusou os dados (HTTP {status_code}): {detalhe}'
+    return f'O serviço de boletos recusou os dados (HTTP {status_code}).'
+
+
 class BoletoService:
     """
     Servico para geracao de boletos bancarios via boleto_cnab_api.
@@ -1233,14 +1257,15 @@ class BoletoService:
                     continue
 
                 if response.status_code != 200:
+                    msg_api = self._extrair_mensagem_erro(response)
                     msg = (
                         f'gerar_boletos_lote [{banco_nome}]: '
-                        f'HTTP {response.status_code}: {self._extrair_mensagem_erro(response)}'
+                        f'HTTP {response.status_code}: {msg_api}'
                     )
-                    logger.error(msg)
+                    logger.error('%s (url=%s/api/boleto/multi)', msg, self.brcobranca_url)
                     erros.append(msg)
                     _falha([p for p, _, _ in lote_dados],
-                           f'Serviço de emissão recusou o lote (HTTP {response.status_code})')
+                           motivo_falha_servico_boletos(response.status_code, msg_api))
                     continue
 
                 # Parsear resposta — dois formatos possíveis:

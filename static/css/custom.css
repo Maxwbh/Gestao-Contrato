@@ -3076,3 +3076,36 @@ html.menu-lateral-recolhido #mobile-sidenav details:has(.badge-notify, .badge-at
     html.menu-lateral-recolhido #mobile-sidenav details:has(.badge-notify, .badge-atendimentos) > summary::before { left: 36px; top: 10px; }
 }
 body.dark-mode #mobile-sidenav details:has(.badge-notify, .badge-atendimentos) > summary::before { box-shadow: 0 0 0 2px #1e293b; }
+
+/* ── UX22: item da página atual nos submenus ─────────────────────────────── */
+ul.app-dropdown li.menu-item-atual > a,
+#mobile-sidenav details li.menu-item-atual > a {
+    font-weight: 700 !important; background: rgba(0,155,190,.12) !important;
+    box-shadow: inset 3px 0 0 var(--secondary-color, #0EA5E9);
+}
+body.dark-mode ul.app-dropdown li.menu-item-atual > a,
+body.dark-mode #mobile-sidenav details li.menu-item-atual > a { background: rgba(56,189,248,.16) !important; }
+
+/* ── UX25: estrela para favoritar direto pelo submenu ──────────────────────
+   Aparece ao passar o mouse ou com o foco no item; fica sempre visível
+   (preenchida) quando o item já é favorito. */
+ul.app-dropdown li.menu-item-com-fav, #mobile-sidenav details li.menu-item-com-fav { position: relative; }
+ul.app-dropdown li.menu-item-com-fav > a, #mobile-sidenav details li.menu-item-com-fav > a { padding-right: 44px !important; }
+.menu-fav {
+    position: absolute; right: 6px; top: 50%; transform: translateY(-50%);
+    width: 32px; height: 32px; border: 0; border-radius: 6px; background: transparent; cursor: pointer;
+    color: #94A3B8; display: inline-flex; align-items: center; justify-content: center; padding: 0;
+    opacity: 0; transition: opacity .12s ease;
+}
+.menu-fav i { font-size: .85rem; line-height: 1; height: auto !important; margin: 0 !important; }
+li.menu-item-com-fav:hover > .menu-fav, li.menu-item-com-fav:focus-within > .menu-fav,
+li.menu-item-favorito > .menu-fav { opacity: 1; }
+li.menu-item-favorito > .menu-fav { color: #D97706; }
+.menu-fav:focus { background: transparent; } /* sem o fundo de foco do Materialize */
+.menu-fav:hover { background: rgba(15,27,61,.06); color: #D97706; }
+.menu-fav:focus-visible { opacity: 1; outline: 2px solid currentColor; outline-offset: -2px; }
+@media (hover: none) { .menu-fav { opacity: 1; } } /* toque: sem hover, sempre visível */
+
+/* Grupo Favoritos no menu do celular e no lateral */
+#mobile-sidenav .menu-favoritos summary i { color: #D97706; }
+#mobile-sidenav .menu-favoritos details li > a i { color: #D97706; }

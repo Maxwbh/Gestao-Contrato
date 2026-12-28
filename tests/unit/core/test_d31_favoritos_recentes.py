@@ -1,6 +1,8 @@
 """
-D31 (HU-27) — favoritos e recentes da busca ficam só no navegador, em chaves
-separadas por usuário (persistência no banco é melhoria futura).
+D31 (HU-27) — recentes da busca ficam só no navegador, em chaves separadas por
+usuário. Os favoritos passaram para o servidor, por usuário (4ª revisão de UX,
+P2 — ver test_menus_revisao4_p2.py); a chave antiga do navegador só é lida
+para levar os favoritos ao servidor uma vez.
 """
 import re
 
@@ -17,7 +19,7 @@ def _uid_da_pagina(client, user):
     html = client.get(reverse('core:dashboard')).content.decode()
     m = re.search(r"var UID = '([^']*)';", html)
     assert m, 'identificador do usuário não encontrado no script da busca'
-    assert "var K_FAV = 'gc_nav_fav_' + UID, K_REC = 'gc_nav_rec_' + UID;" in html
+    assert "var K_FAV_ANTIGO = 'gc_nav_fav_' + UID, K_REC = 'gc_nav_rec_' + UID;" in html
     return m.group(1), html
 
 

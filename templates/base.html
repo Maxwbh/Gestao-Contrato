@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="pt-BR">
+<html lang="pt-BR"{% if nav_menu_lateral %} class="menu-lateral{% if nav_menu_recolhido %} menu-lateral-recolhido{% endif %}"{% endif %}>
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -23,10 +23,6 @@
     <link rel="apple-touch-icon" href="{% static 'img/icon-180.png' %}">
 
     {% block extra_css %}{% endblock %}
-    {% if user.is_authenticated %}
-    <script>/* P3: protótipo do menu lateral — preferência guardada neste navegador */
-    (function(){try{var d=document.documentElement;if(localStorage.getItem('menuLateral')==='1'){d.classList.add('menu-lateral');if(localStorage.getItem('menuLateralRecolhido')==='1')d.classList.add('menu-lateral-recolhido');}}catch(e){}})();</script>
-    {% endif %}
 </head>
 <body class="grey lighten-4">
 
@@ -48,6 +44,13 @@
         <!-- HU-27: busca (telas, contratos, compradores, parcelas), favoritos e recentes no celular -->
         <li><a href="#!" class="js-abrir-busca sidenav-close menu-busca" aria-haspopup="dialog"><i class="fas fa-search left" aria-hidden="true"></i> Buscar, favoritos e recentes</a></li>
         <li{% if nav_secao == 'inicio' %} class="menu-inicio-atual"{% endif %}><a href="{% url 'core:dashboard' %}" class="menu-inicio"><i class="fas fa-home" aria-hidden="true"></i> Início</a></li>
+        <li class="menu-favoritos"{% if not nav_favoritos %} hidden{% endif %}><details name="mobile-menu" class="menu-favoritos-det">
+            <summary><i class="fas fa-star" aria-hidden="true"></i>Favoritos</summary>
+            <ul class="js-lista-favoritos">
+                {% for f in nav_favoritos %}<li><a href="{{ f.url }}" data-fav-tipo="{{ f.tipo }}"><i class="fas fa-star" aria-hidden="true"></i> {{ f.titulo }}</a></li>
+                {% endfor %}
+            </ul>
+        </details></li>
         <li><details name="mobile-menu"{% if nav_secao == 'cobranca' %} open class="menu-grupo-atual"{% endif %}>
             <summary><i class="fas fa-barcode" aria-hidden="true"></i>Cobrança</summary>
             <ul>
@@ -358,8 +361,9 @@
         <li><span class="dropdown-header-item menu-conta-cab"><strong>{{ user.get_full_name|default:user.username }}</strong><small>{{ nav_perfil_rotulo }}</small></span></li>
         <li><a href="{% url 'accounts:perfil' %}"><i class="fas fa-user" aria-hidden="true"></i> Meu perfil</a></li>
         <li><a href="{% url 'accounts:alterar_senha' %}"><i class="fas fa-key" aria-hidden="true"></i> Alterar senha</a></li>
+        <li><span class="dropdown-header-item">Aparência</span></li>
         <li><a href="#!" id="dark-mode-toggle" title="Alternar modo escuro"><i class="dm-icon fas fa-moon" id="dm-icon" aria-hidden="true"></i> Modo escuro</a></li>
-        <li><a href="#!" id="menu-lateral-toggle" role="menuitemcheckbox" aria-checked="false"><i class="fas fa-columns" aria-hidden="true"></i> <span class="menu-lateral-rotulo">Menu lateral (protótipo)</span></a></li>
+        <li><a href="#!" id="menu-lateral-toggle" role="menuitemcheckbox" aria-checked="{% if nav_menu_lateral %}true{% else %}false{% endif %}"><i class="fas fa-columns" aria-hidden="true"></i> <span class="menu-lateral-rotulo">Menu lateral (protótipo)</span></a></li>
         <li class="divider" tabindex="-1"></li>
         <li><form method="post" action="{% url 'accounts:logout' %}" class="form-sair">{% csrf_token %}<button type="submit" class="menu-sair"><i class="fas fa-sign-out-alt" aria-hidden="true"></i> Sair</button></form></li>
     </ul>
@@ -728,12 +732,15 @@
                     ic.classList.toggle('fa-angle-double-right', recolhido);
                 }
             }
+            // UX23: a preferência fica no perfil do usuário (não no navegador)
             function guardar() {
-                try {
-                    localStorage.setItem('menuLateral', raiz.classList.contains('menu-lateral') ? '1' : '0');
-                    localStorage.setItem('menuLateralRecolhido', raiz.classList.contains('menu-lateral-recolhido') ? '1' : '0');
-                } catch (e) {}
+                window.gcPostNavegacao('{% url "core:api_preferencias_menu" %}', {
+                    menu_lateral: raiz.classList.contains('menu-lateral') ? '1' : '0',
+                    menu_lateral_recolhido: raiz.classList.contains('menu-lateral-recolhido') ? '1' : '0'
+                });
             }
+            // a preferência antiga, do navegador, não vale mais
+            try { localStorage.removeItem('menuLateral'); localStorage.removeItem('menuLateralRecolhido'); } catch (e) {}
             if (alternar) alternar.addEventListener('click', function(e) {
                 e.preventDefault();
                 raiz.classList.toggle('menu-lateral');
@@ -1057,7 +1064,8 @@
             </div>
         </div>
     </div>
-    {% if user.is_authenticated %}{{ nav_atalhos|json_script:"busca-atalhos" }}{% endif %}
+    {% if user.is_authenticated %}{{ nav_atalhos|json_script:"busca-atalhos" }}{{ nav_favoritos|json_script:"nav-favoritos" }}{% endif %}
+    <script src="{% static 'js/menu-navegacao.js' %}"></script>
     <script src="{% static 'js/busca-atalhos.js' %}"></script>
     {% include 'includes/sair_limpa_navegacao.html' %}
     <script>
@@ -1074,21 +1082,44 @@
         var ICONS  = {tela:'fa-compass', contrato:'fa-file-contract', comprador:'fa-user', imovel:'fa-home', parcela:'fa-receipt'};
         var COLORS = {tela:'#1E40AF', contrato:'#1D4ED8', comprador:'#047857', imovel:'#6a1b9a', parcela:'#93370D'};
         var ROTULOS = {tela:'Telas', contrato:'Contratos', comprador:'Compradores', imovel:'Imóveis', parcela:'Parcelas'};
-        // Favoritos e recentes ficam só neste navegador, por usuário (sem dado novo no servidor).
+        // Favoritos: por usuário, no servidor (continuam ao sair).
+        // Recentes: só neste navegador, por usuário (apagados ao sair — D31).
         var UID = '{{ user.pk|default:"anon" }}';
-        var K_FAV = 'gc_nav_fav_' + UID, K_REC = 'gc_nav_rec_' + UID;
+        var K_FAV_ANTIGO = 'gc_nav_fav_' + UID, K_REC = 'gc_nav_rec_' + UID;
         var GUARDAVEIS = {tela:1, contrato:1, parcela:1};
 
         function ler(k) { try { return JSON.parse(localStorage.getItem(k) || '[]') || []; } catch (e) { return []; } }
         function gravar(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
         function limpo(item) { return {url: item.url, titulo: item.titulo, tipo: item.tipo || 'tela'}; }
-        function ehFavorito(url) { return ler(K_FAV).some(function(f){ return f.url === url; }); }
-        function alternarFavorito(item) {
-            var favs = ler(K_FAV);
-            var i = favs.findIndex(function(f){ return f.url === item.url; });
-            if (i >= 0) favs.splice(i, 1); else favs.unshift(limpo(item));
-            gravar(K_FAV, favs.slice(0, 12));
+        var favoritos = (function() {
+            var el = document.getElementById('nav-favoritos');
+            try { return el ? JSON.parse(el.textContent) : []; } catch (e) { return []; }
+        })();
+        function ehFavorito(url) { return favoritos.some(function(f){ return f.url === url; }); }
+        function aoMudarFavoritos(lista) {
+            favoritos = lista || [];
+            document.dispatchEvent(new CustomEvent('gc:favoritos', {detail: favoritos}));
         }
+        // Alterna na hora (a tela responde sem esperar) e confirma com o servidor.
+        function alternarFavorito(item) {
+            var i = favoritos.findIndex(function(f){ return f.url === item.url; });
+            var nova = favoritos.slice();
+            if (i >= 0) nova.splice(i, 1); else nova.unshift(limpo(item));
+            aoMudarFavoritos(nova.slice(0, 12));
+            return window.gcPostNavegacao('{% url "core:api_favoritos_alternar" %}', limpo(item))
+                .then(function(d) { if (d && d.favoritos) aoMudarFavoritos(d.favoritos); return ehFavorito(item.url); });
+        }
+        window.gcNavAlternarFavorito = alternarFavorito;
+        window.gcNavEhFavorito = ehFavorito;
+        // Favoritos que estavam só neste navegador vão para o servidor (uma vez).
+        (function importarAntigos() {
+            var antigos = ler(K_FAV_ANTIGO);
+            if (!antigos.length) return;
+            window.gcPostNavegacao('{% url "core:api_favoritos_importar" %}', {itens: JSON.stringify(antigos.slice(0, 12))})
+                .then(function(d) {
+                    if (d && d.favoritos) { aoMudarFavoritos(d.favoritos); try { localStorage.removeItem(K_FAV_ANTIGO); } catch (e) {} }
+                });
+        })();
         function registrarRecente(item) {
             if (!item || !item.url || !GUARDAVEIS[item.tipo || 'tela']) return;
             var rec = ler(K_REC).filter(function(r){ return r.url !== item.url; });
@@ -1126,11 +1157,11 @@
         // (downloads, como a planilha consolidada, não).
         document.querySelectorAll('#mobile-sidenav a[href^="/"]:not([download]), .app-dropdown a[href^="/"]:not([download])').forEach(function(a) {
             a.addEventListener('click', function() {
-                registrarRecente({url: a.getAttribute('href'), titulo: a.textContent.trim(), tipo: 'tela'});
+                registrarRecente({url: a.getAttribute('href'), titulo: window.gcRotuloDoLink(a), tipo: 'tela'});
             });
         });
-        // D31: sair (link ou formulário) limpa favoritos e recentes deste
-        // navegador — regra em static/js/sair-limpa-navegacao.js.
+        // D31 (revista): sair limpa os recentes deste navegador; os favoritos
+        // ficam no servidor, por usuário — regra em static/js/sair-limpa-navegacao.js.
 
         document.addEventListener('keydown', function(e) {
             // D29: Ctrl+K / Cmd+K e '/' abrem (ou focam) a busca, nunca com o
@@ -1219,13 +1250,18 @@
                 a.addEventListener('click', function() { registrarRecente(lista[+a.dataset.idx]); });
             });
             results.querySelectorAll('.busca-fav').forEach(function(b) {
-                b.addEventListener('click', function() {
-                    alternarFavorito(lista[+b.dataset.idx]);
-                    var fav = ehFavorito(lista[+b.dataset.idx].url);
+                function pintar(fav) {
                     b.setAttribute('aria-pressed', fav);
                     b.setAttribute('aria-label', (fav ? 'Remover dos favoritos: ' : 'Adicionar aos favoritos: ') + lista[+b.dataset.idx].titulo);
                     b.innerHTML = '<i class="' + (fav ? 'fas' : 'far') + ' fa-star" aria-hidden="true"></i>';
+                }
+                b.addEventListener('click', function() {
+                    var item = lista[+b.dataset.idx];
+                    var p = alternarFavorito(item);
+                    var fav = ehFavorito(item.url);
+                    pintar(fav);
                     statusEl.textContent = fav ? 'Adicionado aos favoritos.' : 'Removido dos favoritos.';
+                    p.then(pintar, function() { pintar(ehFavorito(item.url)); statusEl.textContent = 'Não foi possível salvar o favorito.'; });
                 });
             });
             return lista.length;
@@ -1233,7 +1269,7 @@
 
         function mostrarInicio() {
             var n = montar([
-                {titulo: 'Favoritos', itens: ler(K_FAV)},
+                {titulo: 'Favoritos', itens: favoritos},
                 {titulo: 'Recentes', itens: ler(K_REC)},
                 {titulo: 'Atalhos do seu perfil', itens: atalhos()},
             ], '');

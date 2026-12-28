@@ -5,6 +5,7 @@ Desenvolvedor: Maxwell da Silva Oliveira
 """
 from django.urls import path
 from . import views
+from . import views_navegacao
 from . import tasks
 
 app_name = 'core'
@@ -104,6 +105,11 @@ urlpatterns = [
 
     # U-06: Busca Global
     path('api/search/', views.api_busca_global, name='api_busca_global'),
+    # Navegação por usuário (4ª revisão de UX): preferência do menu e favoritos
+    path('api/navegacao/preferencias/', views_navegacao.api_preferencias_menu, name='api_preferencias_menu'),
+    path('api/navegacao/favoritos/', views_navegacao.api_favoritos, name='api_favoritos'),
+    path('api/navegacao/favoritos/alternar/', views_navegacao.api_favoritos_alternar, name='api_favoritos_alternar'),
+    path('api/navegacao/favoritos/importar/', views_navegacao.api_favoritos_importar, name='api_favoritos_importar'),
 
     # API BrasilAPI (CEP e CNPJ)
     path('api/cep/<str:cep>/', views.api_buscar_cep, name='api_buscar_cep'),
