@@ -48,43 +48,43 @@ class Tela:
 
 TELAS = (
     # Cobrança (rotina mensal)
-    Tela('cobranca_hub', 'Cobrança do Mês', 'financeiro:cobranca_hub', 'Cobrança',
+    Tela('cobranca_hub', 'Cobrança do mês', 'financeiro:cobranca_hub', 'Cobrança',
          'cobranca mes rotina mensal ciclo hub', icone='fa-route'),
-    Tela('boletos_painel', 'Gerar Boletos do Mês', 'financeiro:boletos_painel', 'Cobrança',
+    Tela('boletos_painel', 'Gerar boletos do mês', 'financeiro:boletos_painel', 'Cobrança',
          'gerar boletos lote mes geracao', icone='fa-file-invoice-dollar'),
-    Tela('remessa_painel', 'Enviar Remessa ao Banco', 'financeiro:remessa_painel', 'Cobrança',
+    Tela('remessa_painel', 'Enviar remessa ao banco', 'financeiro:remessa_painel', 'Cobrança',
          'remessa arquivo banco enviar', icone='fa-file-export'),
-    Tela('retorno_painel', 'Receber resposta do banco', 'financeiro:retorno_painel', 'Cobrança',
-         'retorno resposta arquivo banco importar', icone='fa-file-import'),
-    Tela('conciliacao_saude', 'Conciliação & Saúde', 'financeiro:painel_conciliacao_saude', 'Cobrança',
-         'conciliacao saude carteira competencia', icone='fa-heart-pulse'),
-    Tela('regua', 'Régua de Cobrança', 'notificacoes:listar_regras', 'Cobrança',
+    Tela('retorno_painel', 'Processar retorno bancário', 'financeiro:retorno_painel', 'Cobrança',
+         'retorno resposta arquivo banco importar receber resposta', icone='fa-file-import'),
+    Tela('conciliacao_saude', 'Monitoramento da cobrança', 'financeiro:painel_conciliacao_saude', 'Cobrança',
+         'conciliacao saude carteira competencia conciliacao saude monitoramento', icone='fa-heart-pulse'),
+    Tela('regua', 'Régua de cobrança', 'notificacoes:listar_regras', 'Cobrança',
          'regua cobranca avisos lembretes', icone='fa-sliders-h'),
     # Financeiro (análise e gestão)
-    Tela('dashboard_financeiro', 'Dashboard Financeiro', 'financeiro:dashboard', 'Financeiro',
-         'painel financeiro indicadores vencido atraso arrecadacao', icone='fa-chart-line'),
-    Tela('parcelas', 'Todas as Parcelas', 'financeiro:listar_parcelas', 'Financeiro',
+    Tela('dashboard_financeiro', 'Painel financeiro', 'financeiro:dashboard', 'Financeiro',
+         'painel financeiro indicadores vencido atraso arrecadacao dashboard', icone='fa-chart-line'),
+    Tela('parcelas', 'Todas as parcelas', 'financeiro:listar_parcelas', 'Financeiro',
          'parcelas prestacoes lista', icone='fa-list'),
-    Tela('parcelas_mes', 'Parcelas do Mês', 'financeiro:parcelas_mes', 'Financeiro',
+    Tela('parcelas_mes', 'Parcelas do mês', 'financeiro:parcelas_mes', 'Financeiro',
          'parcelas mes vencimento', icone='fa-calendar-alt'),
-    Tela('boletos_pendentes', 'Boletos Pendentes', 'financeiro:listar_parcelas', 'Cobrança',
-         'boletos pendentes nao gerados', query='status_boleto=NAO_GERADO', icone='fa-exclamation-circle'),
-    Tela('boletos_gerados', 'Boletos Gerados', 'financeiro:listar_parcelas', 'Cobrança',
-         'boletos gerados', query='status_boleto=GERADO', icone='fa-check-circle'),
-    Tela('reajustes_pendentes', 'Reajustes Pendentes', 'financeiro:reajustes_pendentes', 'Contratos',
+    Tela('boletos_pendentes', 'Parcelas sem boleto', 'financeiro:listar_parcelas', 'Cobrança',
+         'boletos pendentes nao gerados boletos pendentes sem boleto', query='status_boleto=NAO_GERADO', icone='fa-exclamation-circle'),
+    Tela('boletos_gerados', 'Parcelas com boleto', 'financeiro:listar_parcelas', 'Cobrança',
+         'boletos gerados boletos gerados com boleto', query='status_boleto=GERADO', icone='fa-check-circle'),
+    Tela('reajustes_pendentes', 'Reajustes pendentes', 'financeiro:reajustes_pendentes', 'Contratos',
          'reajustes pendentes indice correcao', icone='fa-exclamation-triangle'),
-    Tela('reajustes_historico', 'Histórico de Reajustes', 'financeiro:listar_reajustes', 'Contratos',
+    Tela('reajustes_historico', 'Histórico de reajustes', 'financeiro:listar_reajustes', 'Contratos',
          'reajustes historico aplicados', icone='fa-history'),
-    Tela('relatorios', 'Relatórios Financeiros', 'financeiro:relatorio_prestacoes_a_pagar', 'Financeiro',
-         'relatorios prestacoes a pagar pagas posicao exportar', icone='fa-file-invoice'),
-    Tela('conciliacao_bancaria', 'Conciliação Bancária', 'financeiro:dashboard_conciliacao', 'Financeiro',
+    Tela('relatorios', 'Prestações a pagar', 'financeiro:relatorio_prestacoes_a_pagar', 'Financeiro',
+         'relatorios prestacoes a pagar pagas posicao exportar relatorios financeiros', icone='fa-file-invoice'),
+    Tela('conciliacao_bancaria', 'Conciliação bancária', 'financeiro:dashboard_conciliacao', 'Financeiro',
          'conciliacao bancaria extrato ofx', icone='fa-balance-scale'),
     # Contratos
-    Tela('contratos', 'Todos os Contratos', 'contratos:listar', 'Contratos',
+    Tela('contratos', 'Todos os contratos', 'contratos:listar', 'Contratos',
          'contratos lista', icone='fa-list'),
-    Tela('novo_contrato', 'Novo Contrato', 'contratos:criar', 'Contratos',
+    Tela('novo_contrato', 'Novo contrato', 'contratos:criar', 'Contratos',
          'novo contrato cadastrar criar', icone='fa-plus-circle'),
-    Tela('indices', 'Índices de Reajuste', 'contratos:indices_listar', 'Contratos',
+    Tela('indices', 'Índices de reajuste', 'contratos:indices_listar', 'Contratos',
          'indices reajuste ipca igpm incc', icone='fa-chart-bar'),
     # Cadastros
     Tela('contabilidades', 'Contabilidades', 'core:listar_contabilidades', 'Cadastros',
@@ -97,11 +97,12 @@ TELAS = (
          'compradores clientes', icone='fa-user-tie'),
     Tela('usuarios', 'Usuários', 'core:listar_usuarios', 'Administração',
          'usuarios equipe convite', visibilidade=GESTOR_USUARIOS, icone='fa-user-shield'),
-    Tela('acessos', 'Acessos de Usuários', 'core:listar_acessos', 'Administração',
+    Tela('acessos', 'Acessos de usuários', 'core:listar_acessos', 'Administração',
          'acessos usuarios vinculos imobiliaria revogar', visibilidade=GESTOR_USUARIOS, icone='fa-key'),
-    # Comunicação (D35): só a operação do dia — Atendimentos WhatsApp, Notificações e
-    # Histórico de mensagens. Régua de cobrança fica em Cobrança; templates, servidores
-    # de e-mail e WhatsApp ficam em Administração › Configurações gerais.
+    # Comunicação (D35): a rotina com os compradores — Atendimentos WhatsApp,
+    # Notificações, Histórico e Modelos de mensagens. Régua de cobrança fica em
+    # Cobrança; servidores de e-mail e WhatsApp (configuração global) ficam em
+    # Administração, só para o superusuário.
     Tela('atendimentos_whatsapp', 'Atendimentos WhatsApp', 'notificacoes:atendimentos', 'Comunicação',
          'atendimentos whatsapp atendente conversa fila', visibilidade=ATENDENTE_WHATSAPP,
          icone='fa-headset'),
@@ -109,31 +110,31 @@ TELAS = (
          'painel de mensagens notificacoes envio entrega whatsapp email sms', icone='fa-comments'),
     Tela('historico_envios', 'Histórico de mensagens', 'notificacoes:listar', 'Comunicação',
          'historico envios notificacoes enviadas', icone='fa-history'),
-    Tela('templates_mensagens', 'Templates de Mensagens', 'notificacoes:listar_templates', 'Administração',
+    Tela('templates_mensagens', 'Modelos de mensagens', 'notificacoes:listar_templates', 'Comunicação',
          'templates modelos mensagens', icone='fa-file-alt'),
-    Tela('servidores_email', 'Servidores de E-mail', 'notificacoes:listar_config_email', 'Administração',
-         'email smtp servidor', icone='fa-envelope'),
-    Tela('whatsapp', 'WhatsApp', 'notificacoes:listar_config_whatsapp', 'Administração',
-         'whatsapp configuracao', icone='fa-comment-dots'),
-    # Administração: usuários (perfil da HU-28), configurações gerais (todos) e o resto
+    Tela('servidores_email', 'Servidores de e-mail', 'notificacoes:listar_config_email', 'Administração',
+         'email smtp servidor', visibilidade=PERMISSAO_TOTAL, icone='fa-envelope'),
+    Tela('whatsapp', 'Configuração do WhatsApp', 'notificacoes:listar_config_whatsapp', 'Administração',
+         'whatsapp configuracao', visibilidade=PERMISSAO_TOTAL, icone='fa-comment-dots'),
+    # Administração: usuários (perfil da HU-28); configurações gerais, integrações e o resto
     # só do superusuário (D30)
-    Tela('configuracoes', 'Configurações do Sistema', 'core:configuracoes_sistema', 'Administração',
+    Tela('configuracoes', 'Configurações do sistema', 'core:configuracoes_sistema', 'Administração',
          'configuracoes sistema', visibilidade=PERMISSAO_TOTAL, icone='fa-sliders-h'),
     Tela('ia_custos', 'Custos de IA', 'core:ia_custos', 'Administração',
          'ia custos inteligencia artificial', visibilidade=PERMISSAO_TOTAL, icone='fa-robot'),
     Tela('ia_limites', 'Limites de IA', 'core:ia_limites', 'Administração',
          'ia limites', visibilidade=PERMISSAO_TOTAL, icone='fa-shield-alt'),
-    Tela('ia_tokens', 'Configuração de Tokens', 'core:ia_tokens_config', 'Administração',
-         'ia tokens', visibilidade=PERMISSAO_TOTAL, icone='fa-sliders-h'),
-    Tela('ia_workflow', 'Workflow IA', 'core:ia_workflow_list', 'Administração',
-         'ia workflow', visibilidade=PERMISSAO_TOTAL, icone='fa-project-diagram'),
-    Tela('auditoria', 'Log de Auditoria', 'core:auditoria_log', 'Administração',
-         'auditoria log historico acoes', visibilidade=PERMISSAO_TOTAL, icone='fa-clipboard-list'),
-    Tela('dados_teste', 'Dados de Teste', 'core:pagina_dados_teste', 'Administração',
+    Tela('ia_tokens', 'Tokens de acesso', 'core:ia_tokens_config', 'Administração',
+         'ia tokens tokens configuracao', visibilidade=PERMISSAO_TOTAL, icone='fa-sliders-h'),
+    Tela('ia_workflow', 'Fluxos de IA', 'core:ia_workflow_list', 'Administração',
+         'ia workflow workflow fluxos', visibilidade=PERMISSAO_TOTAL, icone='fa-project-diagram'),
+    Tela('auditoria', 'Registro de auditoria', 'core:auditoria_log', 'Administração',
+         'auditoria log historico acoes log registro', visibilidade=PERMISSAO_TOTAL, icone='fa-clipboard-list'),
+    Tela('dados_teste', 'Dados de teste', 'core:pagina_dados_teste', 'Administração',
          'dados teste', visibilidade=PERMISSAO_TOTAL, icone='fa-database'),
     # Usuário
-    Tela('perfil', 'Meu Perfil', 'accounts:perfil', 'Usuário', 'perfil conta', icone='fa-user'),
-    Tela('alterar_senha', 'Alterar Senha', 'accounts:alterar_senha', 'Usuário', 'senha', icone='fa-key'),
+    Tela('perfil', 'Meu perfil', 'accounts:perfil', 'Usuário', 'perfil conta', icone='fa-user'),
+    Tela('alterar_senha', 'Alterar senha', 'accounts:alterar_senha', 'Usuário', 'senha', icone='fa-key'),
 )
 
 # Atalhos do início da busca, por perfil. Só os perfis que já existem (HU-28):
@@ -218,7 +219,7 @@ COBRANCA_URLS = frozenset({
     'cobranca_hub', 'boletos_painel', 'remessa_painel', 'retorno_painel', 'painel_conciliacao_saude',
 })
 ADMIN_CORE = ('usuario', 'acesso', 'configuracoes', 'dados_teste', 'auditoria')
-ADMIN_NOTIFICACOES = ('config', 'template', 'webhook')
+ADMIN_NOTIFICACOES = ('config', 'webhook')  # modelos de mensagens ficam em Comunicação
 
 
 def secao_do_menu(app: str | None, url_name: str | None) -> str:

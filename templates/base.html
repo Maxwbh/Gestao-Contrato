@@ -45,40 +45,40 @@
         <li><details name="mobile-menu"{% if nav_secao == 'cobranca' %} open class="menu-grupo-atual"{% endif %}>
             <summary><i class="fas fa-coins" aria-hidden="true"></i>Cobrança</summary>
             <ul>
-                <li><a href="{% url 'financeiro:cobranca_hub' %}"><i class="fas fa-route" aria-hidden="true"></i> <strong>Cobrança do Mês</strong></a></li>
+                <li><a href="{% url 'financeiro:cobranca_hub' %}"><i class="fas fa-route" aria-hidden="true"></i> <strong>Cobrança do mês</strong></a></li>
                 <li><span class="dropdown-header-item">Boletos</span></li>
-                <li><a href="{% url 'financeiro:boletos_painel' %}"><i class="fas fa-file-invoice-dollar" aria-hidden="true"></i> Gerar Boletos do Mês</a></li>
-                <li><a href="{% url 'financeiro:listar_parcelas' %}?status_boleto=NAO_GERADO"><i class="fas fa-exclamation-circle" aria-hidden="true"></i> Boletos Pendentes</a></li>
-                <li><a href="{% url 'financeiro:listar_parcelas' %}?status_boleto=GERADO"><i class="fas fa-check-circle" aria-hidden="true"></i> Boletos Gerados</a></li>
+                <li><a href="{% url 'financeiro:boletos_painel' %}"><i class="fas fa-file-invoice-dollar" aria-hidden="true"></i> Gerar boletos do mês</a></li>
+                <li><a href="{% url 'financeiro:listar_parcelas' %}?status_boleto=NAO_GERADO"><i class="fas fa-exclamation-circle" aria-hidden="true"></i> Parcelas sem boleto</a></li>
+                <li><a href="{% url 'financeiro:listar_parcelas' %}?status_boleto=GERADO"><i class="fas fa-check-circle" aria-hidden="true"></i> Parcelas com boleto</a></li>
                 <li><span class="dropdown-header-item">Banco</span></li>
-                <li><a href="{% url 'financeiro:remessa_painel' %}"><i class="fas fa-file-export" aria-hidden="true"></i> Enviar Remessa ao Banco</a></li>
-                <li><a href="{% url 'financeiro:retorno_painel' %}"><i class="fas fa-file-import" aria-hidden="true"></i> Receber resposta do banco</a></li>
+                <li><a href="{% url 'financeiro:remessa_painel' %}"><i class="fas fa-file-export" aria-hidden="true"></i> Enviar remessa ao banco</a></li>
+                <li><a href="{% url 'financeiro:retorno_painel' %}"><i class="fas fa-file-import" aria-hidden="true"></i> Processar retorno bancário</a></li>
                 <li><span class="dropdown-header-item">Acompanhamento</span></li>
-                <li><a href="{% url 'financeiro:painel_conciliacao_saude' %}"><i class="fas fa-heart-pulse" aria-hidden="true"></i> Conciliação &amp; Saúde</a></li>
-                <li><a href="{% url 'notificacoes:listar_regras' %}"><i class="fas fa-sliders-h" aria-hidden="true"></i> Régua de Cobrança</a></li>
+                <li><a href="{% url 'financeiro:painel_conciliacao_saude' %}"><i class="fas fa-heart-pulse" aria-hidden="true"></i> Monitoramento da cobrança</a></li>
+                <li><a href="{% url 'notificacoes:listar_regras' %}"><i class="fas fa-sliders-h" aria-hidden="true"></i> Régua de cobrança</a></li>
             </ul>
         </details></li>
         <li><details name="mobile-menu"{% if nav_secao == 'financeiro' %} open class="menu-grupo-atual"{% endif %}>
             <summary><i class="fas fa-dollar-sign" aria-hidden="true"></i>Financeiro</summary>
             <ul>
-                <li><a href="{% url 'financeiro:dashboard' %}"><i class="fas fa-chart-line" aria-hidden="true"></i> Dashboard Financeiro</a></li>
+                <li><a href="{% url 'financeiro:dashboard' %}"><i class="fas fa-chart-line" aria-hidden="true"></i> Painel financeiro</a></li>
                 <li><span class="dropdown-header-item">Parcelas</span></li>
-                <li><a href="{% url 'financeiro:listar_parcelas' %}"><i class="fas fa-list" aria-hidden="true"></i> Todas as Parcelas</a></li>
-                <li><a href="{% url 'financeiro:parcelas_mes' %}"><i class="fas fa-calendar-alt" aria-hidden="true"></i> Parcelas do Mês</a></li>
+                <li><a href="{% url 'financeiro:listar_parcelas' %}"><i class="fas fa-list" aria-hidden="true"></i> Todas as parcelas</a></li>
+                <li><a href="{% url 'financeiro:parcelas_mes' %}"><i class="fas fa-calendar-alt" aria-hidden="true"></i> Parcelas do mês</a></li>
                 <li><span class="dropdown-header-item">Relatórios e conciliação</span></li>
-                <li><a href="{% url 'financeiro:relatorio_prestacoes_a_pagar' %}"><i class="fas fa-file-invoice" aria-hidden="true"></i> Relatórios Financeiros</a></li>
-                <li><a href="{% url 'financeiro:dashboard_conciliacao' %}"><i class="fas fa-balance-scale" aria-hidden="true"></i> Conciliação Bancária</a></li>
+                <li><a href="{% url 'financeiro:relatorio_prestacoes_a_pagar' %}"><i class="fas fa-file-invoice" aria-hidden="true"></i> Prestações a pagar</a></li>
+                <li><a href="{% url 'financeiro:dashboard_conciliacao' %}"><i class="fas fa-balance-scale" aria-hidden="true"></i> Conciliação bancária</a></li>
             </ul>
         </details></li>
         <li><details name="mobile-menu"{% if nav_secao == 'contratos' %} open class="menu-grupo-atual"{% endif %}>
             <summary><i class="fas fa-file-contract" aria-hidden="true"></i>Contratos</summary>
             <ul>
-                <li><a href="{% url 'contratos:listar' %}"><i class="fas fa-list" aria-hidden="true"></i> Todos os Contratos</a></li>
-                <li><a href="{% url 'contratos:criar' %}"><i class="fas fa-plus-circle" aria-hidden="true"></i> Novo Contrato</a></li>
+                <li><a href="{% url 'contratos:listar' %}"><i class="fas fa-list" aria-hidden="true"></i> Todos os contratos</a></li>
+                <li><a href="{% url 'contratos:criar' %}"><i class="fas fa-plus-circle" aria-hidden="true"></i> Novo contrato</a></li>
                 <li><span class="dropdown-header-item">Reajustes</span></li>
-                <li><a href="{% url 'financeiro:reajustes_pendentes' %}"><i class="fas fa-exclamation-triangle" aria-hidden="true"></i> Reajustes Pendentes</a></li>
-                <li><a href="{% url 'financeiro:listar_reajustes' %}"><i class="fas fa-history" aria-hidden="true"></i> Histórico de Reajustes</a></li>
-                <li><a href="{% url 'contratos:indices_listar' %}"><i class="fas fa-chart-bar" aria-hidden="true"></i> Índices de Reajuste</a></li>
+                <li><a href="{% url 'financeiro:reajustes_pendentes' %}"><i class="fas fa-exclamation-triangle" aria-hidden="true"></i> Reajustes pendentes</a></li>
+                <li><a href="{% url 'financeiro:listar_reajustes' %}"><i class="fas fa-history" aria-hidden="true"></i> Histórico de reajustes</a></li>
+                <li><a href="{% url 'contratos:indices_listar' %}"><i class="fas fa-chart-bar" aria-hidden="true"></i> Índices de reajuste</a></li>
             </ul>
         </details></li>
         <li><details name="mobile-menu"{% if nav_secao == 'cadastros' %} open class="menu-grupo-atual"{% endif %}>
@@ -100,8 +100,10 @@
                 {% endif %}
                 <li><a href="{% url 'notificacoes:painel_mensagens' %}"><i class="fas fa-comments" aria-hidden="true"></i> Notificações</a></li>
                 <li><a href="{% url 'notificacoes:listar' %}"><i class="fas fa-history" aria-hidden="true"></i> Histórico de mensagens</a></li>
+                <li><a href="{% url 'notificacoes:listar_templates' %}"><i class="fas fa-file-alt" aria-hidden="true"></i> Modelos de mensagens</a></li>
             </ul>
         </details></li>
+        {% if pode_gerenciar_usuarios or user.is_superuser or user.is_staff %}{# UX13: só quem tem algo para administrar #}
         <li><details name="mobile-menu"{% if nav_secao == 'administracao' %} open class="menu-grupo-atual"{% endif %}>
             <summary><i class="fas fa-cogs" aria-hidden="true"></i>Administração</summary>
             <ul>
@@ -109,43 +111,41 @@
                 <li><span class="dropdown-header-item">Usuários e segurança</span></li>
                 {% if pode_gerenciar_usuarios %}
                 <li><a href="{% url 'core:listar_usuarios' %}"><i class="fas fa-user-shield" aria-hidden="true"></i> Usuários</a></li>
-                <li><a href="{% url 'core:listar_acessos' %}"><i class="fas fa-key" aria-hidden="true"></i> Acessos de Usuários</a></li>
+                <li><a href="{% url 'core:listar_acessos' %}"><i class="fas fa-key" aria-hidden="true"></i> Acessos de usuários</a></li>
                 {% endif %}
                 {% if user.is_superuser %}{# D30: administração global só do superusuário #}
-                <li><a href="{% url 'core:auditoria_log' %}"><i class="fas fa-clipboard-list" aria-hidden="true"></i> Log de Auditoria</a></li>
+                <li><a href="{% url 'core:auditoria_log' %}"><i class="fas fa-clipboard-list" aria-hidden="true"></i> Registro de auditoria</a></li>
                 {% endif %}
                 {% endif %}
+                {% if user.is_superuser %}{# configuração global (vale para todas as imobiliárias): só superusuário #}
                 <li><span class="dropdown-header-item">Configurações gerais</span></li>
-                {% if user.is_superuser %}
-                <li><a href="{% url 'core:configuracoes_sistema' %}"><i class="fas fa-sliders-h" aria-hidden="true"></i> Configurações do Sistema</a></li>
-                {% endif %}
-                <li><a href="{% url 'notificacoes:listar_templates' %}"><i class="fas fa-file-alt" aria-hidden="true"></i> Templates de Mensagens</a></li>
-                <li><a href="{% url 'notificacoes:listar_config_email' %}"><i class="fas fa-envelope" aria-hidden="true"></i> Servidores de E-mail</a></li>
-                <li><a href="{% url 'notificacoes:listar_config_whatsapp' %}"><i class="fab fa-whatsapp" aria-hidden="true"></i> WhatsApp</a></li>
-                {% if user.is_superuser %}
+                <li><a href="{% url 'core:configuracoes_sistema' %}"><i class="fas fa-sliders-h" aria-hidden="true"></i> Configurações do sistema</a></li>
+                <li><a href="{% url 'notificacoes:listar_config_email' %}"><i class="fas fa-envelope" aria-hidden="true"></i> Servidores de e-mail</a></li>
+                <li><a href="{% url 'notificacoes:listar_config_whatsapp' %}"><i class="fab fa-whatsapp" aria-hidden="true"></i> Configuração do WhatsApp</a></li>
                 <li><span class="dropdown-header-item">Inteligência artificial</span></li>
-                <li><a href="{% url 'core:ia_tokens_config' %}"><i class="fas fa-sliders-h" aria-hidden="true"></i> Configuração de Tokens</a></li>
+                <li><a href="{% url 'core:ia_tokens_config' %}"><i class="fas fa-sliders-h" aria-hidden="true"></i> Tokens de acesso</a></li>
                 <li><a href="{% url 'core:ia_limites' %}"><i class="fas fa-shield-alt" aria-hidden="true"></i> Limites de IA</a></li>
                 <li><a href="{% url 'core:ia_custos' %}"><i class="fas fa-robot" aria-hidden="true"></i> Custos de IA</a></li>
-                <li><a href="{% url 'core:ia_workflow_list' %}"><i class="fas fa-project-diagram" aria-hidden="true"></i> Workflow IA</a></li>
+                <li><a href="{% url 'core:ia_workflow_list' %}"><i class="fas fa-project-diagram" aria-hidden="true"></i> Fluxos de IA</a></li>
                 {% endif %}
                 {% if user.is_staff or user.is_superuser %}
                 <li><span class="dropdown-header-item menu-manutencao">Manutenção</span></li>
                 {% if user.is_staff %}{# staff: Django admin conforme as permissões concedidas #}
-                <li><a href="/admin/" class="menu-manutencao"><i class="fas fa-tools" aria-hidden="true"></i> Django Admin</a></li>
+                <li><a href="/admin/" class="menu-manutencao"><i class="fas fa-tools" aria-hidden="true"></i> Administração Django</a></li>
                 {% endif %}
                 {% if user.is_superuser %}
-                <li><a href="{% url 'core:pagina_dados_teste' %}" class="menu-manutencao"><i class="fas fa-database" aria-hidden="true"></i> Dados de Teste</a></li>
+                <li><a href="{% url 'core:pagina_dados_teste' %}" class="menu-manutencao"><i class="fas fa-database" aria-hidden="true"></i> Dados de teste</a></li>
                 {% endif %}
                 {% endif %}
             </ul>
         </details></li>
+        {% endif %}
         <li><details name="mobile-menu"{% if nav_secao == 'conta' %} open class="menu-grupo-atual"{% endif %}>
             <summary><i class="fas fa-user-circle" aria-hidden="true"></i>Minha conta</summary>
             <ul>
-                <li><a href="{% url 'accounts:perfil' %}"><i class="fas fa-user" aria-hidden="true"></i> Meu Perfil</a></li>
-                <li><a href="{% url 'accounts:alterar_senha' %}"><i class="fas fa-key" aria-hidden="true"></i> Alterar Senha</a></li>
-                <li><a href="#!" id="dark-mode-toggle-mobile"><i class="fas fa-moon" id="dm-icon-mobile" aria-hidden="true"></i> Modo Escuro</a></li>
+                <li><a href="{% url 'accounts:perfil' %}"><i class="fas fa-user" aria-hidden="true"></i> Meu perfil</a></li>
+                <li><a href="{% url 'accounts:alterar_senha' %}"><i class="fas fa-key" aria-hidden="true"></i> Alterar senha</a></li>
+                <li><a href="#!" id="dark-mode-toggle-mobile"><i class="fas fa-moon" id="dm-icon-mobile" aria-hidden="true"></i> Modo escuro</a></li>
             </ul>
         </details></li>
         <li class="menu-sair-rodape"><form method="post" action="{% url 'accounts:logout' %}" class="form-sair">{% csrf_token %}<button type="submit" class="menu-sair"><i class="fas fa-sign-out-alt" aria-hidden="true"></i> Sair</button></form></li>
@@ -181,6 +181,8 @@
             <!-- Desktop nav links -->
             <ul class="right hide-on-med-and-down">
                 {% if user.is_authenticated %}{# visitante só vê "Entrar" #}
+                <!-- Busca visível no computador (abre a mesma busca do Ctrl+K e da tecla /) -->
+                <li class="nav-busca"><button type="button" class="js-abrir-busca nav-busca-btn" aria-haspopup="dialog" aria-label="Buscar contrato, comprador ou parcela (Ctrl+K)" title="Buscar contrato, comprador ou parcela (Ctrl+K)"><i class="fas fa-search" aria-hidden="true"></i><span class="nav-busca-texto">Buscar contrato, comprador ou parcela…</span><span class="nav-busca-curto">Buscar</span><kbd aria-hidden="true">Ctrl K</kbd></button></li>
                 <li{% if nav_secao == 'cobranca' %} class="nav-active"{% endif %}>
                     <a class="dropdown-trigger" href="#!" data-target="dd-cobranca" id="cobrancaDropdown">
                         <i class="fas fa-coins" aria-hidden="true"></i> <span class="nav-rotulo">Cobrança</span>
@@ -211,6 +213,7 @@
                         <i class="material-icons right">arrow_drop_down</i>
                     </a>
                 </li>
+                {% if pode_gerenciar_usuarios or user.is_superuser or user.is_staff %}{# UX13 #}
                 <li{% if nav_secao == 'administracao' %} class="nav-active"{% endif %}>
                     <a class="dropdown-trigger" href="#!" data-target="dd-admin">
                         <i class="fas fa-cogs" aria-hidden="true"></i> <span class="nav-rotulo">Administração</span>
@@ -218,6 +221,7 @@
                         <i class="material-icons right">arrow_drop_down</i>
                     </a>
                 </li>
+                {% endif %}
                 <li{% if nav_secao == 'conta' %} class="nav-active"{% endif %}>
                     <a class="dropdown-trigger" href="#!" data-target="dd-user" aria-label="Minha conta">
                         <i class="fas fa-user-circle" aria-hidden="true"></i> <span class="account-name">{{ user.first_name|default:user.username }}</span>
@@ -239,36 +243,36 @@
     <!-- Dropdown Structures -->
     {% if user.is_authenticated %}
     <ul id="dd-cobranca" class="dropdown-content app-dropdown">
-        <li><a href="{% url 'financeiro:cobranca_hub' %}"><i class="fas fa-route" aria-hidden="true"></i> <strong>Cobrança do Mês</strong></a></li>
+        <li><a href="{% url 'financeiro:cobranca_hub' %}"><i class="fas fa-route" aria-hidden="true"></i> <strong>Cobrança do mês</strong></a></li>
         <li><span class="dropdown-header-item">Boletos</span></li>
-        <li><a href="{% url 'financeiro:boletos_painel' %}"><i class="fas fa-file-invoice-dollar" aria-hidden="true"></i> Gerar Boletos do Mês</a></li>
-        <li><a href="{% url 'financeiro:listar_parcelas' %}?status_boleto=NAO_GERADO"><i class="fas fa-exclamation-circle" aria-hidden="true"></i> Boletos Pendentes</a></li>
-        <li><a href="{% url 'financeiro:listar_parcelas' %}?status_boleto=GERADO"><i class="fas fa-check-circle" aria-hidden="true"></i> Boletos Gerados</a></li>
+        <li><a href="{% url 'financeiro:boletos_painel' %}"><i class="fas fa-file-invoice-dollar" aria-hidden="true"></i> Gerar boletos do mês</a></li>
+        <li><a href="{% url 'financeiro:listar_parcelas' %}?status_boleto=NAO_GERADO"><i class="fas fa-exclamation-circle" aria-hidden="true"></i> Parcelas sem boleto</a></li>
+        <li><a href="{% url 'financeiro:listar_parcelas' %}?status_boleto=GERADO"><i class="fas fa-check-circle" aria-hidden="true"></i> Parcelas com boleto</a></li>
         <li><span class="dropdown-header-item">Banco</span></li>
-        <li><a href="{% url 'financeiro:remessa_painel' %}"><i class="fas fa-file-export" aria-hidden="true"></i> Enviar Remessa ao Banco</a></li>
-        <li><a href="{% url 'financeiro:retorno_painel' %}"><i class="fas fa-file-import" aria-hidden="true"></i> Receber resposta do banco</a></li>
+        <li><a href="{% url 'financeiro:remessa_painel' %}"><i class="fas fa-file-export" aria-hidden="true"></i> Enviar remessa ao banco</a></li>
+        <li><a href="{% url 'financeiro:retorno_painel' %}"><i class="fas fa-file-import" aria-hidden="true"></i> Processar retorno bancário</a></li>
         <li><span class="dropdown-header-item">Acompanhamento</span></li>
-        <li><a href="{% url 'financeiro:painel_conciliacao_saude' %}"><i class="fas fa-heart-pulse" aria-hidden="true"></i> Conciliação &amp; Saúde</a></li>
-        <li><a href="{% url 'notificacoes:listar_regras' %}"><i class="fas fa-sliders-h" aria-hidden="true"></i> Régua de Cobrança</a></li>
+        <li><a href="{% url 'financeiro:painel_conciliacao_saude' %}"><i class="fas fa-heart-pulse" aria-hidden="true"></i> Monitoramento da cobrança</a></li>
+        <li><a href="{% url 'notificacoes:listar_regras' %}"><i class="fas fa-sliders-h" aria-hidden="true"></i> Régua de cobrança</a></li>
     </ul>
 
     <ul id="dd-financeiro" class="dropdown-content app-dropdown">
-        <li><a href="{% url 'financeiro:dashboard' %}"><i class="fas fa-chart-line" aria-hidden="true"></i> Dashboard Financeiro</a></li>
+        <li><a href="{% url 'financeiro:dashboard' %}"><i class="fas fa-chart-line" aria-hidden="true"></i> Painel financeiro</a></li>
         <li><span class="dropdown-header-item">Parcelas</span></li>
-        <li><a href="{% url 'financeiro:listar_parcelas' %}"><i class="fas fa-list" aria-hidden="true"></i> Todas as Parcelas</a></li>
-        <li><a href="{% url 'financeiro:parcelas_mes' %}"><i class="fas fa-calendar-alt" aria-hidden="true"></i> Parcelas do Mês</a></li>
+        <li><a href="{% url 'financeiro:listar_parcelas' %}"><i class="fas fa-list" aria-hidden="true"></i> Todas as parcelas</a></li>
+        <li><a href="{% url 'financeiro:parcelas_mes' %}"><i class="fas fa-calendar-alt" aria-hidden="true"></i> Parcelas do mês</a></li>
         <li><span class="dropdown-header-item">Relatórios e conciliação</span></li>
-        <li><a href="{% url 'financeiro:relatorio_prestacoes_a_pagar' %}"><i class="fas fa-file-invoice" aria-hidden="true"></i> Relatórios Financeiros</a></li>
-        <li><a href="{% url 'financeiro:dashboard_conciliacao' %}"><i class="fas fa-balance-scale" aria-hidden="true"></i> Conciliação Bancária</a></li>
+        <li><a href="{% url 'financeiro:relatorio_prestacoes_a_pagar' %}"><i class="fas fa-file-invoice" aria-hidden="true"></i> Prestações a pagar</a></li>
+        <li><a href="{% url 'financeiro:dashboard_conciliacao' %}"><i class="fas fa-balance-scale" aria-hidden="true"></i> Conciliação bancária</a></li>
     </ul>
 
     <ul id="dd-contratos" class="dropdown-content app-dropdown">
-        <li><a href="{% url 'contratos:listar' %}"><i class="fas fa-list" aria-hidden="true"></i> Todos os Contratos</a></li>
-        <li><a href="{% url 'contratos:criar' %}"><i class="fas fa-plus-circle" aria-hidden="true"></i> Novo Contrato</a></li>
+        <li><a href="{% url 'contratos:listar' %}"><i class="fas fa-list" aria-hidden="true"></i> Todos os contratos</a></li>
+        <li><a href="{% url 'contratos:criar' %}"><i class="fas fa-plus-circle" aria-hidden="true"></i> Novo contrato</a></li>
         <li><span class="dropdown-header-item">Reajustes</span></li>
-        <li><a href="{% url 'financeiro:reajustes_pendentes' %}"><i class="fas fa-exclamation-triangle" aria-hidden="true"></i> Reajustes Pendentes</a></li>
-        <li><a href="{% url 'financeiro:listar_reajustes' %}"><i class="fas fa-history" aria-hidden="true"></i> Histórico de Reajustes</a></li>
-        <li><a href="{% url 'contratos:indices_listar' %}"><i class="fas fa-chart-bar" aria-hidden="true"></i> Índices de Reajuste</a></li>
+        <li><a href="{% url 'financeiro:reajustes_pendentes' %}"><i class="fas fa-exclamation-triangle" aria-hidden="true"></i> Reajustes pendentes</a></li>
+        <li><a href="{% url 'financeiro:listar_reajustes' %}"><i class="fas fa-history" aria-hidden="true"></i> Histórico de reajustes</a></li>
+        <li><a href="{% url 'contratos:indices_listar' %}"><i class="fas fa-chart-bar" aria-hidden="true"></i> Índices de reajuste</a></li>
     </ul>
 
     <ul id="dd-cadastros" class="dropdown-content app-dropdown">
@@ -286,49 +290,49 @@
         {% endif %}
         <li><a href="{% url 'notificacoes:painel_mensagens' %}"><i class="fas fa-comments" aria-hidden="true"></i> Notificações</a></li>
         <li><a href="{% url 'notificacoes:listar' %}"><i class="fas fa-history" aria-hidden="true"></i> Histórico de mensagens</a></li>
+        <li><a href="{% url 'notificacoes:listar_templates' %}"><i class="fas fa-file-alt" aria-hidden="true"></i> Modelos de mensagens</a></li>
     </ul>
 
+    {% if pode_gerenciar_usuarios or user.is_superuser or user.is_staff %}
     <ul id="dd-admin" class="dropdown-content app-dropdown">
         {% if pode_gerenciar_usuarios or user.is_superuser %}
         <li><span class="dropdown-header-item">Usuários e segurança</span></li>
         {% if pode_gerenciar_usuarios %}
         <li><a href="{% url 'core:listar_usuarios' %}"><i class="fas fa-user-shield" aria-hidden="true"></i> Usuários</a></li>
-        <li><a href="{% url 'core:listar_acessos' %}"><i class="fas fa-key" aria-hidden="true"></i> Acessos de Usuários</a></li>
+        <li><a href="{% url 'core:listar_acessos' %}"><i class="fas fa-key" aria-hidden="true"></i> Acessos de usuários</a></li>
         {% endif %}
         {% if user.is_superuser %}{# D30: administração global só do superusuário #}
-        <li><a href="{% url 'core:auditoria_log' %}"><i class="fas fa-clipboard-list" aria-hidden="true"></i> Log de Auditoria</a></li>
+        <li><a href="{% url 'core:auditoria_log' %}"><i class="fas fa-clipboard-list" aria-hidden="true"></i> Registro de auditoria</a></li>
         {% endif %}
         {% endif %}
+        {% if user.is_superuser %}{# configuração global (vale para todas as imobiliárias): só superusuário #}
         <li><span class="dropdown-header-item">Configurações gerais</span></li>
-        {% if user.is_superuser %}
-        <li><a href="{% url 'core:configuracoes_sistema' %}"><i class="fas fa-sliders-h" aria-hidden="true"></i> Configurações do Sistema</a></li>
-        {% endif %}
-        <li><a href="{% url 'notificacoes:listar_templates' %}"><i class="fas fa-file-alt" aria-hidden="true"></i> Templates de Mensagens</a></li>
-        <li><a href="{% url 'notificacoes:listar_config_email' %}"><i class="fas fa-envelope" aria-hidden="true"></i> Servidores de E-mail</a></li>
-        <li><a href="{% url 'notificacoes:listar_config_whatsapp' %}"><i class="fab fa-whatsapp" aria-hidden="true"></i> WhatsApp</a></li>
-        {% if user.is_superuser %}
+        <li><a href="{% url 'core:configuracoes_sistema' %}"><i class="fas fa-sliders-h" aria-hidden="true"></i> Configurações do sistema</a></li>
+        <li><a href="{% url 'notificacoes:listar_config_email' %}"><i class="fas fa-envelope" aria-hidden="true"></i> Servidores de e-mail</a></li>
+        <li><a href="{% url 'notificacoes:listar_config_whatsapp' %}"><i class="fab fa-whatsapp" aria-hidden="true"></i> Configuração do WhatsApp</a></li>
         <li><span class="dropdown-header-item">Inteligência artificial</span></li>
-        <li><a href="{% url 'core:ia_tokens_config' %}"><i class="fas fa-sliders-h" aria-hidden="true"></i> Configuração de Tokens</a></li>
+        <li><a href="{% url 'core:ia_tokens_config' %}"><i class="fas fa-sliders-h" aria-hidden="true"></i> Tokens de acesso</a></li>
         <li><a href="{% url 'core:ia_limites' %}"><i class="fas fa-shield-alt" aria-hidden="true"></i> Limites de IA</a></li>
         <li><a href="{% url 'core:ia_custos' %}"><i class="fas fa-robot" aria-hidden="true"></i> Custos de IA</a></li>
-        <li><a href="{% url 'core:ia_workflow_list' %}"><i class="fas fa-project-diagram" aria-hidden="true"></i> Workflow IA</a></li>
+        <li><a href="{% url 'core:ia_workflow_list' %}"><i class="fas fa-project-diagram" aria-hidden="true"></i> Fluxos de IA</a></li>
         {% endif %}
         {% if user.is_staff or user.is_superuser %}
         <li><span class="dropdown-header-item menu-manutencao">Manutenção</span></li>
         {% if user.is_staff %}{# staff: Django admin conforme as permissões concedidas #}
-        <li><a href="/admin/" class="menu-manutencao"><i class="fas fa-tools" aria-hidden="true"></i> Django Admin</a></li>
+        <li><a href="/admin/" class="menu-manutencao"><i class="fas fa-tools" aria-hidden="true"></i> Administração Django</a></li>
         {% endif %}
         {% if user.is_superuser %}
-        <li><a href="{% url 'core:pagina_dados_teste' %}" class="menu-manutencao"><i class="fas fa-database" aria-hidden="true"></i> Dados de Teste</a></li>
+        <li><a href="{% url 'core:pagina_dados_teste' %}" class="menu-manutencao"><i class="fas fa-database" aria-hidden="true"></i> Dados de teste</a></li>
         {% endif %}
         {% endif %}
     </ul>
+    {% endif %}
 
     <ul id="dd-user" class="dropdown-content app-dropdown">
         <li><span class="dropdown-header-item menu-conta-cab"><strong>{{ user.get_full_name|default:user.username }}</strong><small>{{ nav_perfil_rotulo }}</small></span></li>
-        <li><a href="{% url 'accounts:perfil' %}"><i class="fas fa-user" aria-hidden="true"></i> Meu Perfil</a></li>
-        <li><a href="{% url 'accounts:alterar_senha' %}"><i class="fas fa-key" aria-hidden="true"></i> Alterar Senha</a></li>
-        <li><a href="#!" id="dark-mode-toggle" title="Alternar modo escuro"><i class="dm-icon fas fa-moon" id="dm-icon" aria-hidden="true"></i> Modo Escuro</a></li>
+        <li><a href="{% url 'accounts:perfil' %}"><i class="fas fa-user" aria-hidden="true"></i> Meu perfil</a></li>
+        <li><a href="{% url 'accounts:alterar_senha' %}"><i class="fas fa-key" aria-hidden="true"></i> Alterar senha</a></li>
+        <li><a href="#!" id="dark-mode-toggle" title="Alternar modo escuro"><i class="dm-icon fas fa-moon" id="dm-icon" aria-hidden="true"></i> Modo escuro</a></li>
         <li class="divider" tabindex="-1"></li>
         <li><form method="post" action="{% url 'accounts:logout' %}" class="form-sair">{% csrf_token %}<button type="submit" class="menu-sair"><i class="fas fa-sign-out-alt" aria-hidden="true"></i> Sair</button></form></li>
     </ul>
@@ -1200,7 +1204,7 @@
                 icon2M.classList.toggle('fa-moon', !dark);
                 icon2M.classList.toggle('fa-sun', dark);
                 var li = btnM && btnM.parentElement;
-                if (li) li.querySelector('a').childNodes[1].textContent = dark ? ' Modo Claro' : ' Modo Escuro';
+                if (li) li.querySelector('a').childNodes[1].textContent = dark ? ' Modo claro' : ' Modo escuro';
             }
 
             function toggle(e) {

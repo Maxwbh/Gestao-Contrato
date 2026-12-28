@@ -74,19 +74,26 @@ class TestOrganizacao:
         assert reverse('financeiro:reajustes_pendentes') in con
         assert reverse('financeiro:reajustes_pendentes') not in fin
 
-    def test_configuracoes_de_comunicacao_em_administracao(self, client, comum):
+    def test_modelos_em_comunicacao_e_administracao_some_para_usuario_comum(self, client, comum):
+        """UX13: Modelos de mensagens em Comunicação; sem nada para administrar, não há Administração."""
         sidenav, topo, dd = _menus(client, comum)
-        com, adm = _bloco(dd, 'dd-notificacoes'), _bloco(dd, 'dd-admin')
-        for nome in ('listar_templates', 'listar_config_email', 'listar_config_whatsapp'):
-            url = reverse(f'notificacoes:{nome}')
-            assert url not in com and url in adm
-            assert url in _grupo_celular(sidenav, 'Administração')
-        # usuário comum continua vendo Administração (só com Configurações gerais)
-        assert 'data-target="dd-admin"' in topo
-        assert 'Configurações gerais' in adm
-        assert 'Usuários e segurança' not in adm
-        assert 'Inteligência artificial' not in adm
-        assert 'Manutenção' not in adm
+        com = _bloco(dd, 'dd-notificacoes')
+        modelos = reverse('notificacoes:listar_templates')
+        assert modelos in com and 'Modelos de mensagens' in com
+        assert modelos in _grupo_celular(sidenav, 'Comunicação')
+        assert 'data-target="dd-admin"' not in topo
+        assert 'id="dd-admin"' not in dd
+        assert '</i>Administração</summary>' not in sidenav
+        for nome in ('listar_config_email', 'listar_config_whatsapp'):
+            assert reverse(f'notificacoes:{nome}') not in topo + dd + sidenav
+
+    def test_integracoes_so_para_superusuario(self, client, superusuario):
+        sidenav, _, dd = _menus(client, superusuario)
+        adm = _bloco(dd, 'dd-admin')
+        for nome in ('listar_config_email', 'listar_config_whatsapp'):
+            assert reverse(f'notificacoes:{nome}') in adm
+            assert reverse(f'notificacoes:{nome}') in _grupo_celular(sidenav, 'Administração')
+        assert reverse('notificacoes:listar_templates') not in adm
 
     def test_superusuario_ve_os_quatro_grupos_com_manutencao_por_ultimo(self, client, superusuario):
         _, _, dd = _menus(client, superusuario)
@@ -114,7 +121,7 @@ class TestConta:
         _, _, dd = _menus(client, comum)
         conta = _bloco(dd, 'dd-user')
         assert 'equipe' in conta and 'Equipe' in conta
-        for item in ('Meu Perfil', 'Alterar Senha', 'Modo Escuro', 'Sair'):
+        for item in ('Meu perfil', 'Alterar senha', 'Modo escuro', 'Sair'):
             assert item in conta
         client.logout()
         _, _, dd = _menus(client, superusuario)
@@ -139,7 +146,7 @@ class TestSecaoAtual:
         ('core', 'ia_custos', 'administracao'),
         ('core', 'dashboard', ''),
         ('notificacoes', 'listar_regras', 'cobranca'),
-        ('notificacoes', 'listar_templates', 'administracao'),
+        ('notificacoes', 'listar_templates', 'comunicacao'),
         ('notificacoes', 'listar_config_email', 'administracao'),
         ('notificacoes', 'painel_mensagens', 'comunicacao'),
         ('accounts', 'perfil', 'conta'),
@@ -151,7 +158,7 @@ class TestSecaoAtual:
     @pytest.mark.parametrize('rota,grupo,item_topo', [
         ('financeiro:listar_parcelas', 'Financeiro', 'dd-financeiro'),
         ('notificacoes:listar_regras', 'Cobrança', 'dd-cobranca'),
-        ('notificacoes:listar_templates', 'Administração', 'dd-admin'),
+        ('notificacoes:listar_templates', 'Comunicação', 'dd-notificacoes'),
     ])
     def test_destaque_e_grupo_aberto_concordam(self, client, comum, rota, grupo, item_topo):
         sidenav, topo, _ = _menus(client, comum, reverse(rota))
@@ -195,3 +202,41 @@ def test_menu_lateral_fechado_fora_da_navegacao_por_teclado(client, comum):
     assert '<ul class="sidenav" id="mobile-sidenav" inert>' in html
     assert 'onOpenStart: function() { sn.inert = false; }' in html
     assert 'onCloseEnd: function() { sn.inert = true; }' in html
+
+
+@pytest.mark.django_db
+class TestIntegracoesSoSuperusuario:
+    """E-mail e WhatsApp são configuração global: só o superusuário abre (403 para os demais)."""
+    ROTAS = ['notificacoes:listar_config_email', 'notificacoes:criar_config_email',
+             'notificacoes:listar_config_whatsapp', 'notificacoes:criar_config_whatsapp',
+             'notificacoes:configuracoes']
+
+    @pytest.mark.parametrize('rota', ROTAS)
+    def test_usuario_comum_recebe_403(self, client, comum, rota):
+        client.force_login(comum)
+        assert client.get(reverse(rota)).status_code == 403
+
+    @pytest.mark.parametrize('rota', ROTAS)
+    def test_admin_local_recebe_403(self, client, rota):
+        from core.models import PerfilUsuario
+        admin = User.objects.create_user('admin_local', password='x')
+        PerfilUsuario.objects.update_or_create(usuario=admin, defaults={'papel': PerfilUsuario.PAPEL_ADMIN})
+        client.force_login(admin)
+        assert client.get(reverse(rota)).status_code == 403
+
+    @pytest.mark.parametrize('rota', ROTAS)
+    def test_superusuario_abre(self, client, superusuario, rota):
+        client.force_login(superusuario)
+        assert client.get(reverse(rota)).status_code == 200
+
+    def test_modelos_de_mensagens_seguem_abertos(self, client, comum):
+        client.force_login(comum)
+        assert client.get(reverse('notificacoes:listar_templates')).status_code == 200
+
+
+@pytest.mark.django_db
+def test_busca_visivel_no_computador(client, comum):
+    _, topo, _ = _menus(client, comum)
+    assert 'class="js-abrir-busca nav-busca-btn"' in topo
+    assert 'Buscar contrato, comprador ou parcela…' in topo
+    assert '<kbd aria-hidden="true">Ctrl K</kbd>' in topo
