@@ -2847,8 +2847,10 @@ nav.app-navbar .nav-busca-texto, nav.app-navbar .nav-busca-curto, nav.app-navbar
    8 itens, os contadores e a busca:
    - a marca mostra só o símbolo até 2.239px (a busca vale mais que o nome);
    - até 1.279px os itens ficam sem ícone e mais juntos;
-   - a busca é só a lupa até 1.365px, "Buscar Ctrl K" até 1.799px e o texto
-     completo a partir de 1.800px. As setas continuam em todas as larguras. */
+   - a busca é só a lupa até 1.439px, "Buscar Ctrl K" até 1.919px e o texto
+     completo a partir de 1.920px;
+   - Início é só a casinha até 1.799px (o nome fica no aria-label e na dica).
+   As setas continuam em todas as larguras. */
 @media (min-width: 993px) and (max-width: 2239px) {
     nav.app-navbar .brand-logo span { display: none; }
 }
@@ -2860,12 +2862,21 @@ nav.app-navbar .nav-busca-texto, nav.app-navbar .nav-busca-curto, nav.app-navbar
     nav.app-navbar ul a > i.fas { display: none; }
 }
 @media (min-width: 993px) and (max-width: 1099px) {
-    nav.app-navbar ul a { padding: 0 5px; }
+    nav.app-navbar ul a { padding: 0 4px; }
 }
-@media (min-width: 1366px) and (max-width: 1799px) {
+@media (min-width: 1280px) and (max-width: 1439px) {
+    nav.app-navbar ul a { padding: 0 8px; }
+}
+@media (min-width: 1600px) and (max-width: 1699px) {
+    nav.app-navbar ul a { padding: 0 12px; }
+}
+@media (min-width: 1440px) and (max-width: 1919px) {
     nav.app-navbar .nav-busca-curto, nav.app-navbar .nav-busca-btn kbd { display: inline; }
 }
-@media (min-width: 1800px) {
+@media (max-width: 1799px) {
+    nav.app-navbar .nav-inicio .nav-rotulo { display: none; }
+}
+@media (min-width: 1920px) {
     nav.app-navbar .nav-busca-texto, nav.app-navbar .nav-busca-btn kbd { display: inline; }
     nav.app-navbar .nav-busca-btn { min-width: 330px; }
     nav.app-navbar .nav-busca-btn kbd { margin-left: auto; }
@@ -2938,4 +2949,25 @@ nav.app-navbar .nav-busca-btn i { height: auto; line-height: 1; font-size: .95re
 nav.app-navbar .nav-busca-btn kbd {
     font: 600 .68rem/1 inherit; padding: 3px 5px; border-radius: 4px;
     background: rgba(255,255,255,.14); color: rgba(255,255,255,.85); border: 0;
+}
+
+/* ── Início: item direto (sem submenu), no computador e no celular ──────── */
+#mobile-sidenav .menu-inicio { display: flex; align-items: center; gap: 16px; min-height: 48px; height: auto;
+    padding: 0 24px; font-weight: 600; line-height: 1.3; }
+#mobile-sidenav .menu-inicio i { width: 20px; margin: 0; height: auto; line-height: 1; text-align: center;
+    color: var(--secondary-color, #0EA5E9); }
+#mobile-sidenav li.menu-inicio-atual > .menu-inicio { box-shadow: inset 4px 0 0 var(--secondary-color, #0EA5E9);
+    background: rgba(0,155,190,.10); }
+
+/* ── Administração em duas colunas no computador (superusuário: 6 grupos).
+   Em uma coluna o submenu passava da altura de um notebook de 1.366 × 768. */
+@media (min-width: 993px) {
+    ul.dropdown-content.app-dropdown.app-dropdown-colunas {
+        column-count: 2; column-gap: 0; min-width: 560px !important; max-width: 620px;
+        max-height: none !important; overflow-y: visible;
+    }
+    /* sem float (o Materialize põe float:left nos itens, e o float anula a quebra de coluna) */
+    .dropdown-content.app-dropdown-colunas > li { float: none; display: block; break-inside: avoid; }
+    .app-dropdown-colunas > li:has(> .dropdown-header-item) { break-after: avoid; }
+    .app-dropdown-colunas > li.menu-coluna-nova { break-before: column; }
 }

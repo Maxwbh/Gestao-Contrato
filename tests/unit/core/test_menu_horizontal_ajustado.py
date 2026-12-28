@@ -95,15 +95,56 @@ class TestOrganizacao:
             assert reverse(f'notificacoes:{nome}') in _grupo_celular(sidenav, 'Administração')
         assert reverse('notificacoes:listar_templates') not in adm
 
-    def test_superusuario_ve_os_quatro_grupos_com_manutencao_por_ultimo(self, client, superusuario):
-        _, _, dd = _menus(client, superusuario)
+    def test_superusuario_ve_os_seis_grupos_com_manutencao_por_ultimo(self, client, superusuario):
+        sidenav, _, dd = _menus(client, superusuario)
         adm = _bloco(dd, 'dd-admin')
-        posicoes = [adm.index(g) for g in ('Usuários e segurança', 'Configurações gerais',
-                                           'Inteligência artificial', 'Manutenção')]
+        grupos = ('>Usuários e acessos<', '>Configurações<', '>Integrações<',
+                  '>Inteligência artificial<', '>Auditoria<', '>Manutenção<')
+        posicoes = [adm.index(g) for g in grupos]
         assert posicoes == sorted(posicoes)
+        integ = adm[adm.index('>Integrações<'):adm.index('>Inteligência artificial<')]
+        assert reverse('notificacoes:listar_config_email') in integ
+        assert reverse('notificacoes:listar_config_whatsapp') in integ
+        audit = adm[adm.index('>Auditoria<'):adm.index('>Manutenção<')]
+        assert reverse('core:auditoria_log') in audit
         assert 'menu-manutencao' in adm
-        assert adm.index(reverse('core:pagina_dados_teste')) > adm.index('Manutenção')
-        assert adm.index('/admin/') > adm.index('Manutenção')
+        assert adm.index(reverse('core:pagina_dados_teste')) > adm.index('>Manutenção<')
+        assert adm.index('/admin/') > adm.index('>Manutenção<')
+        # computador: duas colunas, a segunda começa em Inteligência artificial
+        assert 'app-dropdown-colunas' in dd[dd.index('id="dd-admin"') - 10:dd.index('id="dd-admin"') + 120]
+        assert '<li class="menu-coluna-nova"><span class="dropdown-header-item">Inteligência artificial' in adm
+        # celular: mesmos grupos, na mesma ordem
+        cel = _grupo_celular(sidenav, 'Administração')
+        assert [cel.index(g) for g in grupos] == sorted(cel.index(g) for g in grupos)
+
+    def test_admin_local_ve_so_usuarios_e_acessos(self, client):
+        from core.models import PerfilUsuario
+        admin = User.objects.create_user('admin_local_menu', password='x')
+        PerfilUsuario.objects.update_or_create(usuario=admin, defaults={'papel': PerfilUsuario.PAPEL_ADMIN})
+        _, topo, dd = _menus(client, admin)
+        adm = _bloco(dd, 'dd-admin')
+        assert '>Usuários e acessos<' in adm
+        for g in ('>Configurações<', '>Integrações<', '>Inteligência artificial<', '>Auditoria<', '>Manutenção<'):
+            assert g not in adm
+        assert 'app-dropdown-colunas' not in dd
+
+    def test_cadastros_sem_subtitulos(self, client, comum):
+        _, _, dd = _menus(client, comum)
+        cad = _bloco(dd, 'dd-cadastros')
+        assert 'dropdown-header-item' not in cad
+        assert 'Compradores' in cad and 'Imóveis' in cad
+
+    def test_inicio_na_barra_e_no_celular(self, client, comum):
+        sidenav, topo, _ = _menus(client, comum)
+        painel = reverse('core:dashboard')
+        assert f'<a href="{painel}" class="nav-inicio" aria-label="Início"' in topo
+        assert f'<a href="{painel}" class="menu-inicio">' in sidenav
+        # no painel, o Início fica destacado nos dois menus
+        sidenav, topo, _ = _menus(client, comum, painel)
+        k = topo.index('class="nav-active"')
+        assert 'class="nav-inicio"' in topo[k:k + 200] and 'aria-current="page"' in topo[k:k + 300]
+        assert 'class="menu-inicio-atual"' in sidenav
+        assert 'open class="menu-grupo-atual"' not in sidenav
 
 
 @pytest.mark.django_db
@@ -144,7 +185,8 @@ class TestSecaoAtual:
         ('core', 'listar_compradores', 'cadastros'),
         ('core', 'listar_usuarios', 'administracao'),
         ('core', 'ia_custos', 'administracao'),
-        ('core', 'dashboard', ''),
+        ('core', 'dashboard', 'inicio'),
+        ('core', 'index', 'inicio'),
         ('notificacoes', 'listar_regras', 'cobranca'),
         ('notificacoes', 'listar_templates', 'comunicacao'),
         ('notificacoes', 'listar_config_email', 'administracao'),

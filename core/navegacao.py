@@ -47,6 +47,9 @@ class Tela:
 
 
 TELAS = (
+    # Início (item direto da barra, sem submenu)
+    Tela('inicio', 'Início', 'core:dashboard', 'Início',
+         'inicio painel principal dashboard indicadores home', icone='fa-home'),
     # Cobrança (rotina mensal)
     Tela('cobranca_hub', 'Cobrança do mês', 'financeiro:cobranca_hub', 'Cobrança',
          'cobranca mes rotina mensal ciclo hub', icone='fa-route'),
@@ -224,8 +227,8 @@ ADMIN_NOTIFICACOES = ('config', 'webhook')  # modelos de mensagens ficam em Comu
 
 def secao_do_menu(app: str | None, url_name: str | None) -> str:
     """
-    Seção do menu a que a tela pertence: 'cobranca', 'financeiro', 'contratos',
-    'cadastros', 'comunicacao', 'administracao', 'conta' ou '' (início/sem seção).
+    Seção do menu a que a tela pertence: 'inicio', 'cobranca', 'financeiro',
+    'contratos', 'cadastros', 'comunicacao', 'administracao', 'conta' ou '' (sem seção).
 
     A mesma regra serve ao destaque do menu do computador e ao grupo que abre
     sozinho no celular, para os dois nunca discordarem.
@@ -241,7 +244,7 @@ def secao_do_menu(app: str | None, url_name: str | None) -> str:
         return 'contratos'
     if app == 'core':
         if nome in ('dashboard', 'index', ''):
-            return ''
+            return 'inicio'
         if nome.startswith('ia_') or any(p in nome for p in ADMIN_CORE):
             return 'administracao'
         return 'cadastros'

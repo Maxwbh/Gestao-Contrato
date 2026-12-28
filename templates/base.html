@@ -42,6 +42,7 @@
         {% if user.is_authenticated %}
         <!-- HU-27: busca (telas, contratos, compradores, parcelas), favoritos e recentes no celular -->
         <li><a href="#!" class="js-abrir-busca sidenav-close menu-busca" aria-haspopup="dialog"><i class="fas fa-search left" aria-hidden="true"></i> Buscar, favoritos e recentes</a></li>
+        <li{% if nav_secao == 'inicio' %} class="menu-inicio-atual"{% endif %}><a href="{% url 'core:dashboard' %}" class="menu-inicio"><i class="fas fa-home" aria-hidden="true"></i> Início</a></li>
         <li><details name="mobile-menu"{% if nav_secao == 'cobranca' %} open class="menu-grupo-atual"{% endif %}>
             <summary><i class="fas fa-coins" aria-hidden="true"></i>Cobrança</summary>
             <ul>
@@ -84,11 +85,9 @@
         <li><details name="mobile-menu"{% if nav_secao == 'cadastros' %} open class="menu-grupo-atual"{% endif %}>
             <summary><i class="fas fa-database" aria-hidden="true"></i>Cadastros</summary>
             <ul>
-                <li><span class="dropdown-header-item">Estrutura</span></li>
                 <li><a href="{% url 'core:listar_contabilidades' %}"><i class="fas fa-calculator" aria-hidden="true"></i> Contabilidades</a></li>
                 <li><a href="{% url 'core:listar_imobiliarias' %}"><i class="fas fa-building" aria-hidden="true"></i> Imobiliárias</a></li>
                 <li><a href="{% url 'core:listar_imoveis' %}"><i class="fas fa-home" aria-hidden="true"></i> Imóveis</a></li>
-                <li><span class="dropdown-header-item">Pessoas</span></li>
                 <li><a href="{% url 'core:listar_compradores' %}"><i class="fas fa-user-tie" aria-hidden="true"></i> Compradores</a></li>
             </ul>
         </details></li>
@@ -107,19 +106,15 @@
         <li><details name="mobile-menu"{% if nav_secao == 'administracao' %} open class="menu-grupo-atual"{% endif %}>
             <summary><i class="fas fa-cogs" aria-hidden="true"></i>Administração</summary>
             <ul>
-                {% if pode_gerenciar_usuarios or user.is_superuser %}
-                <li><span class="dropdown-header-item">Usuários e segurança</span></li>
                 {% if pode_gerenciar_usuarios %}
+                <li><span class="dropdown-header-item">Usuários e acessos</span></li>
                 <li><a href="{% url 'core:listar_usuarios' %}"><i class="fas fa-user-shield" aria-hidden="true"></i> Usuários</a></li>
                 <li><a href="{% url 'core:listar_acessos' %}"><i class="fas fa-key" aria-hidden="true"></i> Acessos de usuários</a></li>
                 {% endif %}
-                {% if user.is_superuser %}{# D30: administração global só do superusuário #}
-                <li><a href="{% url 'core:auditoria_log' %}"><i class="fas fa-clipboard-list" aria-hidden="true"></i> Registro de auditoria</a></li>
-                {% endif %}
-                {% endif %}
-                {% if user.is_superuser %}{# configuração global (vale para todas as imobiliárias): só superusuário #}
-                <li><span class="dropdown-header-item">Configurações gerais</span></li>
+                {% if user.is_superuser %}{# D30: configuração global, integrações, IA e auditoria só do superusuário #}
+                <li><span class="dropdown-header-item">Configurações</span></li>
                 <li><a href="{% url 'core:configuracoes_sistema' %}"><i class="fas fa-sliders-h" aria-hidden="true"></i> Configurações do sistema</a></li>
+                <li><span class="dropdown-header-item">Integrações</span></li>
                 <li><a href="{% url 'notificacoes:listar_config_email' %}"><i class="fas fa-envelope" aria-hidden="true"></i> Servidores de e-mail</a></li>
                 <li><a href="{% url 'notificacoes:listar_config_whatsapp' %}"><i class="fab fa-whatsapp" aria-hidden="true"></i> Configuração do WhatsApp</a></li>
                 <li><span class="dropdown-header-item">Inteligência artificial</span></li>
@@ -127,6 +122,8 @@
                 <li><a href="{% url 'core:ia_limites' %}"><i class="fas fa-shield-alt" aria-hidden="true"></i> Limites de IA</a></li>
                 <li><a href="{% url 'core:ia_custos' %}"><i class="fas fa-robot" aria-hidden="true"></i> Custos de IA</a></li>
                 <li><a href="{% url 'core:ia_workflow_list' %}"><i class="fas fa-project-diagram" aria-hidden="true"></i> Fluxos de IA</a></li>
+                <li><span class="dropdown-header-item">Auditoria</span></li>
+                <li><a href="{% url 'core:auditoria_log' %}"><i class="fas fa-clipboard-list" aria-hidden="true"></i> Registro de auditoria</a></li>
                 {% endif %}
                 {% if user.is_staff or user.is_superuser %}
                 <li><span class="dropdown-header-item menu-manutencao">Manutenção</span></li>
@@ -183,6 +180,7 @@
                 {% if user.is_authenticated %}{# visitante só vê "Entrar" #}
                 <!-- Busca visível no computador (abre a mesma busca do Ctrl+K e da tecla /) -->
                 <li class="nav-busca"><button type="button" class="js-abrir-busca nav-busca-btn" aria-haspopup="dialog" aria-label="Buscar contrato, comprador ou parcela (Ctrl+K)" title="Buscar contrato, comprador ou parcela (Ctrl+K)"><i class="fas fa-search" aria-hidden="true"></i><span class="nav-busca-texto">Buscar contrato, comprador ou parcela…</span><span class="nav-busca-curto">Buscar</span><kbd aria-hidden="true">Ctrl K</kbd></button></li>
+                <li{% if nav_secao == 'inicio' %} class="nav-active"{% endif %}><a href="{% url 'core:dashboard' %}" class="nav-inicio" aria-label="Início" title="Início"{% if nav_secao == 'inicio' %} aria-current="page"{% endif %}><i class="fas fa-home" aria-hidden="true"></i> <span class="nav-rotulo">Início</span></a></li>
                 <li{% if nav_secao == 'cobranca' %} class="nav-active"{% endif %}>
                     <a class="dropdown-trigger" href="#!" data-target="dd-cobranca" id="cobrancaDropdown">
                         <i class="fas fa-coins" aria-hidden="true"></i> <span class="nav-rotulo">Cobrança</span>
@@ -276,11 +274,9 @@
     </ul>
 
     <ul id="dd-cadastros" class="dropdown-content app-dropdown">
-        <li><span class="dropdown-header-item">Estrutura</span></li>
         <li><a href="{% url 'core:listar_contabilidades' %}"><i class="fas fa-calculator" aria-hidden="true"></i> Contabilidades</a></li>
         <li><a href="{% url 'core:listar_imobiliarias' %}"><i class="fas fa-building" aria-hidden="true"></i> Imobiliárias</a></li>
         <li><a href="{% url 'core:listar_imoveis' %}"><i class="fas fa-home" aria-hidden="true"></i> Imóveis</a></li>
-        <li><span class="dropdown-header-item">Pessoas</span></li>
         <li><a href="{% url 'core:listar_compradores' %}"><i class="fas fa-user-tie" aria-hidden="true"></i> Compradores</a></li>
     </ul>
 
@@ -294,27 +290,25 @@
     </ul>
 
     {% if pode_gerenciar_usuarios or user.is_superuser or user.is_staff %}
-    <ul id="dd-admin" class="dropdown-content app-dropdown">
-        {% if pode_gerenciar_usuarios or user.is_superuser %}
-        <li><span class="dropdown-header-item">Usuários e segurança</span></li>
+    <ul id="dd-admin" class="dropdown-content app-dropdown{% if user.is_superuser %} app-dropdown-colunas{% endif %}">
         {% if pode_gerenciar_usuarios %}
+        <li><span class="dropdown-header-item">Usuários e acessos</span></li>
         <li><a href="{% url 'core:listar_usuarios' %}"><i class="fas fa-user-shield" aria-hidden="true"></i> Usuários</a></li>
         <li><a href="{% url 'core:listar_acessos' %}"><i class="fas fa-key" aria-hidden="true"></i> Acessos de usuários</a></li>
         {% endif %}
-        {% if user.is_superuser %}{# D30: administração global só do superusuário #}
-        <li><a href="{% url 'core:auditoria_log' %}"><i class="fas fa-clipboard-list" aria-hidden="true"></i> Registro de auditoria</a></li>
-        {% endif %}
-        {% endif %}
-        {% if user.is_superuser %}{# configuração global (vale para todas as imobiliárias): só superusuário #}
-        <li><span class="dropdown-header-item">Configurações gerais</span></li>
+        {% if user.is_superuser %}{# D30: configuração global, integrações, IA e auditoria só do superusuário #}
+        <li><span class="dropdown-header-item">Configurações</span></li>
         <li><a href="{% url 'core:configuracoes_sistema' %}"><i class="fas fa-sliders-h" aria-hidden="true"></i> Configurações do sistema</a></li>
+        <li><span class="dropdown-header-item">Integrações</span></li>
         <li><a href="{% url 'notificacoes:listar_config_email' %}"><i class="fas fa-envelope" aria-hidden="true"></i> Servidores de e-mail</a></li>
         <li><a href="{% url 'notificacoes:listar_config_whatsapp' %}"><i class="fab fa-whatsapp" aria-hidden="true"></i> Configuração do WhatsApp</a></li>
-        <li><span class="dropdown-header-item">Inteligência artificial</span></li>
+        <li class="menu-coluna-nova"><span class="dropdown-header-item">Inteligência artificial</span></li>
         <li><a href="{% url 'core:ia_tokens_config' %}"><i class="fas fa-sliders-h" aria-hidden="true"></i> Tokens de acesso</a></li>
         <li><a href="{% url 'core:ia_limites' %}"><i class="fas fa-shield-alt" aria-hidden="true"></i> Limites de IA</a></li>
         <li><a href="{% url 'core:ia_custos' %}"><i class="fas fa-robot" aria-hidden="true"></i> Custos de IA</a></li>
         <li><a href="{% url 'core:ia_workflow_list' %}"><i class="fas fa-project-diagram" aria-hidden="true"></i> Fluxos de IA</a></li>
+        <li><span class="dropdown-header-item">Auditoria</span></li>
+        <li><a href="{% url 'core:auditoria_log' %}"><i class="fas fa-clipboard-list" aria-hidden="true"></i> Registro de auditoria</a></li>
         {% endif %}
         {% if user.is_staff or user.is_superuser %}
         <li><span class="dropdown-header-item menu-manutencao">Manutenção</span></li>
