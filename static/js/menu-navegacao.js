@@ -126,9 +126,40 @@
         });
     });
 
+    /* ── Menu lateral: a rolagem continua a mesma ao trocar de página ───────
+       Guarda a posição ao sair da página (só nesta aba) e a restaura; se o
+       item da página atual ficar fora da área visível, ele é trazido à vista. */
+    var CHAVE_ROLAGEM = 'gc_menu_lateral_rolagem';
+    function menuLateralFixo() {
+        return document.documentElement.classList.contains('menu-lateral')
+            && raiz.matchMedia('(min-width: 993px)').matches;
+    }
+    function guardarRolagem() {
+        var sn = document.getElementById('mobile-sidenav');
+        if (!sn || !menuLateralFixo()) return;
+        try { sessionStorage.setItem(CHAVE_ROLAGEM, String(Math.round(sn.scrollTop))); } catch (e) {}
+    }
+    function restaurarRolagem() {
+        var sn = document.getElementById('mobile-sidenav');
+        if (!sn || !menuLateralFixo()) return;
+        var v = null;
+        try { v = sessionStorage.getItem(CHAVE_ROLAGEM); } catch (e) {}
+        if (v !== null) sn.scrollTop = parseInt(v, 10) || 0;
+        var atual = sn.querySelector('a[aria-current="page"]');
+        if (atual) {
+            var r = atual.getBoundingClientRect(), s = sn.getBoundingClientRect();
+            if (r.top < s.top || r.bottom > s.bottom) atual.scrollIntoView({block: 'center'});
+        }
+    }
+    raiz.addEventListener('pagehide', guardarRolagem);
+    document.addEventListener('click', function (e) {
+        if (e.target && e.target.closest && e.target.closest('#mobile-sidenav a[href]')) guardarRolagem();
+    }, true);
+
+    function iniciar() { marcarAtual(); estrelas(); restaurarRolagem(); }
     if (document.readyState === 'loading') {
-        document.addEventListener('DOMContentLoaded', function () { marcarAtual(); estrelas(); });
+        document.addEventListener('DOMContentLoaded', iniciar);
     } else {
-        marcarAtual(); estrelas();
+        iniciar();
     }
 })(window);

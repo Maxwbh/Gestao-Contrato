@@ -98,21 +98,27 @@ class TestOrganizacao:
     def test_superusuario_ve_os_seis_grupos_com_manutencao_por_ultimo(self, client, superusuario):
         sidenav, _, dd = _menus(client, superusuario)
         adm = _bloco(dd, 'dd-admin')
-        grupos = ('>Usuários e acessos<', '>Configurações<', '>Integrações<',
-                  '>Inteligência artificial<', '>Auditoria<', '>Manutenção<')
+        # UX26 (4ª revisão): Gestão e segurança | Configuração técnica
+        grupos = ('>Usuários e acessos<', '>Auditoria<', '>Configurações<', '>Integrações<',
+                  '>Inteligência artificial<', '>Manutenção<')
         posicoes = [adm.index(g) for g in grupos]
         assert posicoes == sorted(posicoes)
         integ = adm[adm.index('>Integrações<'):adm.index('>Inteligência artificial<')]
         assert reverse('notificacoes:listar_config_email') in integ
         assert reverse('notificacoes:listar_config_whatsapp') in integ
-        audit = adm[adm.index('>Auditoria<'):adm.index('>Manutenção<')]
+        audit = adm[adm.index('>Auditoria<'):adm.index('>Configurações<')]
         assert reverse('core:auditoria_log') in audit
         assert 'menu-manutencao' in adm
         assert adm.index(reverse('core:pagina_dados_teste')) > adm.index('>Manutenção<')
         assert adm.index('/admin/') > adm.index('>Manutenção<')
-        # computador: duas colunas, a segunda começa em Inteligência artificial
+        # computador: duas colunas com título; a segunda começa em Integrações
         assert 'app-dropdown-colunas' in dd[dd.index('id="dd-admin"') - 10:dd.index('id="dd-admin"') + 120]
-        assert '<li class="menu-coluna-nova"><span class="dropdown-header-item">Inteligência artificial' in adm
+        assert adm.index('<li class="menu-coluna-titulo">Gestão e segurança</li>') < adm.index('>Usuários e acessos<')
+        nova = '<li class="menu-coluna-nova menu-coluna-titulo">Configuração técnica</li>'
+        assert adm.index('>Configurações<') < adm.index(nova) < adm.index('>Integrações<')
+        assert adm.count('menu-coluna-nova') == 1
+        # celular: sem títulos de coluna
+        assert 'menu-coluna-titulo' not in _grupo_celular(sidenav, 'Administração')
         # celular: mesmos grupos, na mesma ordem
         cel = _grupo_celular(sidenav, 'Administração')
         assert [cel.index(g) for g in grupos] == sorted(cel.index(g) for g in grupos)
@@ -126,6 +132,7 @@ class TestOrganizacao:
         assert '>Usuários e acessos<' in adm
         for g in ('>Configurações<', '>Integrações<', '>Inteligência artificial<', '>Auditoria<', '>Manutenção<'):
             assert g not in adm
+        assert 'menu-coluna-titulo' not in adm
         assert 'app-dropdown-colunas' not in dd
 
     def test_cadastros_sem_subtitulos(self, client, comum):

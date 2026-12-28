@@ -132,6 +132,8 @@
                 <li><a href="{% url 'core:listar_acessos' %}"><i class="fas fa-key" aria-hidden="true"></i> Acessos de usuários</a></li>
                 {% endif %}
                 {% if user.is_superuser %}{# D30: configuração global, integrações, IA e auditoria só do superusuário #}
+                <li><span class="dropdown-header-item">Auditoria</span></li>
+                <li><a href="{% url 'core:auditoria_log' %}"><i class="fas fa-clipboard-list" aria-hidden="true"></i> Registro de auditoria</a></li>
                 <li><span class="dropdown-header-item">Configurações</span></li>
                 <li><a href="{% url 'core:configuracoes_sistema' %}"><i class="fas fa-sliders-h" aria-hidden="true"></i> Configurações do sistema</a></li>
                 <li><span class="dropdown-header-item">Integrações</span></li>
@@ -142,8 +144,6 @@
                 <li><a href="{% url 'core:ia_limites' %}"><i class="fas fa-shield-alt" aria-hidden="true"></i> Limites de IA</a></li>
                 <li><a href="{% url 'core:ia_custos' %}"><i class="fas fa-robot" aria-hidden="true"></i> Custos de IA</a></li>
                 <li><a href="{% url 'core:ia_workflow_list' %}"><i class="fas fa-project-diagram" aria-hidden="true"></i> Fluxos de IA</a></li>
-                <li><span class="dropdown-header-item">Auditoria</span></li>
-                <li><a href="{% url 'core:auditoria_log' %}"><i class="fas fa-clipboard-list" aria-hidden="true"></i> Registro de auditoria</a></li>
                 {% endif %}
                 {% if user.is_staff or user.is_superuser %}
                 <li><span class="dropdown-header-item menu-manutencao">Manutenção</span></li>
@@ -326,24 +326,26 @@
 
     {% if pode_gerenciar_usuarios or user.is_superuser or user.is_staff %}
     <ul id="dd-admin" class="dropdown-content app-dropdown{% if user.is_superuser %} app-dropdown-colunas{% endif %}">
+        {% if user.is_superuser %}<li class="menu-coluna-titulo">Gestão e segurança</li>{% endif %}
         {% if pode_gerenciar_usuarios %}
         <li><span class="dropdown-header-item">Usuários e acessos</span></li>
         <li><a href="{% url 'core:listar_usuarios' %}"><i class="fas fa-user-shield" aria-hidden="true"></i> Usuários</a></li>
         <li><a href="{% url 'core:listar_acessos' %}"><i class="fas fa-key" aria-hidden="true"></i> Acessos de usuários</a></li>
         {% endif %}
         {% if user.is_superuser %}{# D30: configuração global, integrações, IA e auditoria só do superusuário #}
+        <li><span class="dropdown-header-item">Auditoria</span></li>
+        <li><a href="{% url 'core:auditoria_log' %}"><i class="fas fa-clipboard-list" aria-hidden="true"></i> Registro de auditoria</a></li>
         <li><span class="dropdown-header-item">Configurações</span></li>
         <li><a href="{% url 'core:configuracoes_sistema' %}"><i class="fas fa-sliders-h" aria-hidden="true"></i> Configurações do sistema</a></li>
+        <li class="menu-coluna-nova menu-coluna-titulo">Configuração técnica</li>
         <li><span class="dropdown-header-item">Integrações</span></li>
         <li><a href="{% url 'notificacoes:listar_config_email' %}"><i class="fas fa-envelope" aria-hidden="true"></i> Servidores de e-mail</a></li>
         <li><a href="{% url 'notificacoes:listar_config_whatsapp' %}"><i class="fab fa-whatsapp" aria-hidden="true"></i> Configuração do WhatsApp</a></li>
-        <li class="menu-coluna-nova"><span class="dropdown-header-item">Inteligência artificial</span></li>
+        <li><span class="dropdown-header-item">Inteligência artificial</span></li>
         <li><a href="{% url 'core:ia_tokens_config' %}"><i class="fas fa-sliders-h" aria-hidden="true"></i> Tokens de acesso</a></li>
         <li><a href="{% url 'core:ia_limites' %}"><i class="fas fa-shield-alt" aria-hidden="true"></i> Limites de IA</a></li>
         <li><a href="{% url 'core:ia_custos' %}"><i class="fas fa-robot" aria-hidden="true"></i> Custos de IA</a></li>
         <li><a href="{% url 'core:ia_workflow_list' %}"><i class="fas fa-project-diagram" aria-hidden="true"></i> Fluxos de IA</a></li>
-        <li><span class="dropdown-header-item">Auditoria</span></li>
-        <li><a href="{% url 'core:auditoria_log' %}"><i class="fas fa-clipboard-list" aria-hidden="true"></i> Registro de auditoria</a></li>
         {% endif %}
         {% if user.is_staff or user.is_superuser %}
         <li><span class="dropdown-header-item menu-manutencao">Manutenção</span></li>
