@@ -770,7 +770,11 @@ class TestRemessaPayloadPorBanco(TestCase):
 
     @patch('requests.post')
     def test_sicoob_sequencial_remessa_7_digitos(self, mock_post):
-        """Sicoob (756): sequencial_remessa deve ser string de 7 dígitos."""
+        """Sicoob (756): sequencial_remessa vai como número (Cobrança_API).
+
+        Em texto de 7 dígitos ('0000001') o header do CNAB 240 sai com 241
+        posições e o serviço recusa a remessa inteira.
+        """
         mock_post.return_value = self._ok_response()
         conta = self._criar_conta(
             banco='756', convenio='123456789', carteira='1',
@@ -782,8 +786,8 @@ class TestRemessaPayloadPorBanco(TestCase):
         payload, params = self._payload_e_params(mock_post)
         self.assertEqual(params['bank'], 'sicoob')
         seq = payload.get('sequencial_remessa')
-        self.assertIsInstance(seq, str)
-        self.assertEqual(len(seq), 7)
+        self.assertIsInstance(seq, int)
+        self.assertGreaterEqual(seq, 1)
 
     @patch('requests.post')
     def test_sicoob_cnab240_nao_envia_agencia_dv(self, mock_post):

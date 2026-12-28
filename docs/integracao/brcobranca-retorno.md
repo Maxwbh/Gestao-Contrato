@@ -1,5 +1,24 @@
 # BRCobrança — leitura do arquivo de retorno (resposta do banco)
 
+> **Atualização (12/2026): Cobrança_API 3.x.** O motor de cobrança passou a ser
+> o Cobrança_API (<https://github.com/Maxwbh/cobranca-api>, engine PyCobrança),
+> e o contrato do retorno mudou. Conferido contra o serviço real com o arquivo de
+> exemplo público do próprio projeto (`postman/fixtures/retorno_cnab400_bb.ret`):
+>
+> - a resposta de `POST /api/retorno` é a **lista** de registros (antes,
+>   `{"retornos": [...]}`); o sistema aceita os dois formatos;
+> - as datas vêm **como o banco escreveu**: `DDMMAA` no CNAB 400 e `DDMMAAAA`
+>   no CNAB 240 (antes, `AAAA-MM-DD`); o sistema converte os três;
+> - **`motivo_ocorrencia` agora é o rótulo da ocorrência** ("Liquidação
+>   normal"), não a lista de códigos. Os códigos do motivo vêm em **`motivos`**
+>   (lista), que o sistema passa a ler. Sem `motivos`, `motivo_ocorrencia` só é
+>   lido como motivo quando contém apenas códigos (compatibilidade com o
+>   BRCobrança);
+> - valores (`valor_titulo`, `valor_pago`) já vêm em reais, como o sistema lê.
+>
+> As seções abaixo registram a conferência feita no BRCobrança e continuam
+> valendo para entender os códigos por banco.
+
 Conferência feita em 12/2026 para as decisões 5 e 8 da entrega 2 da Revisão de
 UX: banco do cabeçalho e motivo da ocorrência. Este documento registra o que foi
 confirmado no código-fonte do BRCobrança, onde foi confirmado e o que ficou sem
