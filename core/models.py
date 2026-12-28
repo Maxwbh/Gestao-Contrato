@@ -168,6 +168,20 @@ def default_metodos_cobranca():
     return [MetodoCobranca.BOLETO]
 
 
+class ModoCobranca(models.TextChoices):
+    """O que a conta usa para cobrar. O banco é outro campo (`banco`)."""
+    OFFLINE = 'offline', 'Off-line (motor offline — boleto/CNAB)'
+    ONLINE = 'online', 'On-line (cobrança registrada no banco)'
+
+
+def provider_online_do_banco(banco) -> str:
+    """Provedor on-line do banco ('c6', 'sicoob', 'inter') ou '' se não houver."""
+    for p in PROVIDERS_POR_BANCO.get(str(banco or ''), ()):
+        if p != ProviderBoleto.PYCOBRANCA:
+            return str(p)
+    return ''
+
+
 # Bancos → provedores de cobrança compatíveis (para validação banco↔provider).
 # Bancos fora do mapa aceitam apenas BRCobrança (CNAB local).
 PROVIDERS_POR_BANCO = {
@@ -767,15 +781,24 @@ class ContaBancaria(TimeStampedModel):
         verbose_name='Cobrança Registrada'
     )
 
-    # Boleto-API: provedor de cobrança registrada (flag de feature por conta)
-    # 'pycobranca' (padrão) mantém o fluxo CNAB atual; 'c6'/'sicoob' ativam
-    # o fluxo de cobrança registrada via gateway Boleto-API.
+    # Provedor = Off-line / On-line; o banco é o campo `banco`. É o que o
+    # cadastro mostra (e só para banco com cobrança on-line).
+    modo_cobranca = models.CharField(
+        max_length=10,
+        choices=ModoCobranca.choices,
+        default=ModoCobranca.OFFLINE,
+        verbose_name='Provedor de Cobrança',
+        help_text='Off-line = boleto/CNAB pelo motor offline; On-line = cobrança registrada no banco.',
+    )
+    # Interno, DERIVADO de banco + modo no save(): 'pycobranca' (off-line) ou o
+    # provedor on-line do banco ('c6', 'sicoob', 'inter'). Mantido porque a
+    # emissão, a conciliação e o histórico das parcelas usam este valor.
     provider = models.CharField(
         max_length=20,
         choices=ProviderBoleto.choices,
         default=ProviderBoleto.PYCOBRANCA,
-        verbose_name='Provedor de Cobrança',
-        help_text='BRCobrança = fluxo CNAB atual; C6/Sicoob/Inter = cobrança registrada via Boleto-API.',
+        verbose_name='Provedor interno (derivado)',
+        help_text='Calculado de banco + modo de cobrança. Não editar.',
     )
     metodos_habilitados = models.JSONField(
         default=list,
@@ -950,6 +973,11 @@ class ContaBancaria(TimeStampedModel):
                 imobiliaria=self.imobiliaria,
                 principal=True
             ).exclude(pk=self.pk).update(principal=False)
+        self.sincronizar_provider()
+        _uf = kwargs.get('update_fields')
+        if _uf is not None and {'provider', 'banco', 'modo_cobranca'} & set(_uf):
+            # banco/modo/provider andam juntos: grava os três (e o tenant gerado).
+            kwargs['update_fields'] = list(set(_uf) | {'provider', 'banco', 'modo_cobranca', 'tenant_id'})
         # Métodos habilitados: filtra ao provider (Boleto↔Carnê juntos). Vazio →
         # default do provider (boleto do provider).
         if self.metodos_habilitados:
@@ -958,6 +986,57 @@ class ContaBancaria(TimeStampedModel):
         if not self.metodos_habilitados:
             self.metodos_habilitados = metodos_default_provider(self.provider)
         super().save(*args, **kwargs)
+        self._prov_modo_inicial = (self.__dict__.get('provider'), self.__dict__.get('modo_cobranca'))
+
+    def definir_modo(self, modo):
+        """Aplica o modo escolhido no cadastro ('offline'/'online') e recalcula o
+        provider interno a partir do banco."""
+        self.modo_cobranca = (ModoCobranca.ONLINE if modo == ModoCobranca.ONLINE
+                              else ModoCobranca.OFFLINE)
+        self.provider = (provider_online_do_banco(self.banco)
+                         if self.modo_cobranca == ModoCobranca.ONLINE else '') \
+            or ProviderBoleto.PYCOBRANCA
+        self.sincronizar_provider()
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        # Estado carregado: diz se, no save(), quem mudou foi o provider ou o modo.
+        self._prov_modo_inicial = (self.__dict__.get('provider'), self.__dict__.get('modo_cobranca'))
+
+    def refresh_from_db(self, *args, **kwargs):
+        super().refresh_from_db(*args, **kwargs)
+        self._prov_modo_inicial = (self.__dict__.get('provider'), self.__dict__.get('modo_cobranca'))
+
+    def sincronizar_provider(self):
+        """
+        Mantém `provider` (interno) coerente com banco + modo de cobrança.
+          • mudou só o `provider` (código antigo, imports): ele decide o modo;
+          • senão, o modo decide: on-line → provedor on-line do banco;
+          • modo on-line em banco sem cobrança on-line volta a off-line.
+        """
+        prov = normalizar_provider(self.provider)
+        prov_ini, modo_ini = getattr(self, '_prov_modo_inicial', (prov, self.modo_cobranca))
+        prov_mudou = prov_ini is not None and prov != normalizar_provider(prov_ini)
+        modo_mudou = modo_ini is not None and self.modo_cobranca != modo_ini
+        if modo_mudou:
+            o_modo_decide = True
+        elif prov_mudou:
+            o_modo_decide = False
+        else:  # conta nova ou nada mudou: provider on-line gravado manda
+            o_modo_decide = prov == ProviderBoleto.PYCOBRANCA
+        if not o_modo_decide:
+            self.modo_cobranca = (ModoCobranca.OFFLINE if prov == ProviderBoleto.PYCOBRANCA
+                                  else ModoCobranca.ONLINE)
+            self.provider = prov
+        else:
+            online = provider_online_do_banco(self.banco)
+            if self.modo_cobranca == ModoCobranca.ONLINE and online:
+                self.provider = online
+            else:
+                self.modo_cobranca = ModoCobranca.OFFLINE
+                self.provider = ProviderBoleto.PYCOBRANCA
+        if self.provider != ProviderBoleto.PYCOBRANCA and not self.tenant_id and self.imobiliaria_id:
+            self.tenant_id = f'imob{self.imobiliaria_id}-{self.provider}'
 
     @property
     def banco_nome(self):

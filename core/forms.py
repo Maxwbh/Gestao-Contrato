@@ -1461,6 +1461,9 @@ class ContaBancariaForm(forms.ModelForm):
             erro_banco = _bancos.validar_banco_offline(banco, _prov)
             if erro_banco:
                 self.add_error('banco', erro_banco)
+            erro_prov = _bancos.validar_provider_banco(banco, _prov)
+            if erro_prov:
+                self.add_error('provider', erro_prov)
 
         # Provider: vazio = BRCobrança (fluxo CNAB padrão, sem dependência do gateway).
         # A integração C6/Sicoob via Boleto-API ainda está em validação — não é o default.

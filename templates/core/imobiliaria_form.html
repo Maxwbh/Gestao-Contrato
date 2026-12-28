@@ -82,7 +82,7 @@
 
     /* Cards de meios de pagamento (modal da conta) */
     .meio-card { border: 1px solid #e3e7ec; border-radius: 0.6rem; margin-bottom: 0.6rem; overflow: hidden; }
-    .meio-card.is-on { border-color: #0891B2; box-shadow: 0 0 0 1px #0891B2 inset; }
+    .meio-card.is-on { border-color: var(--ms-azul, #1D4ED8); box-shadow: 0 0 0 1px var(--ms-azul, #1D4ED8) inset; }
     .meio-card.is-locked { opacity: .55; }
     .meio-head { display: flex; align-items: center; justify-content: space-between; padding: 0.6rem 0.85rem; background: #fafbfc; }
     .meio-title { font-weight: 600; }
@@ -90,19 +90,30 @@
     .meio-card.is-locked .meio-lock { display: inline; }
     .meio-body { padding: 0.75rem 0.85rem; border-top: 1px dashed #e3e7ec; }
     .meio-body[hidden] { display: none; }
-    /* switch */
-    .switch { position: relative; display: inline-block; width: 42px; height: 24px; margin: 0; }
-    .switch input { opacity: 0; width: 0; height: 0; }
-    .switch .slider { position: absolute; cursor: pointer; inset: 0; background: #cfd4da; border-radius: 24px; transition: .2s; }
-    .switch .slider:before { content: ""; position: absolute; height: 18px; width: 18px; left: 3px; bottom: 3px; background: #fff; border-radius: 50%; transition: .2s; }
-    .switch input:checked + .slider { background: #0891B2; }
-    .switch input:checked + .slider:before { transform: translateX(18px); }
-    .switch input:disabled + .slider { cursor: not-allowed; opacity: .5; }
+    /* switch — o trilho é um <i>, não <span>: o Materialize estiliza todo
+       `[type=checkbox] + span` (marca de "checado" no ::before) e `.lever`
+       (trilho/ripple próprios) e `.slider` (carrossel, 400px de altura), o que deformava o botão. */
+    .switch { position: relative; display: inline-block; width: 44px; height: 24px; margin: 0; flex-shrink: 0; cursor: pointer; }
+    .switch input { position: absolute; opacity: 0; width: 0; height: 0; margin: 0; }
+    .switch .switch-trilho { display: block; }
+    .switch .switch-trilho { position: absolute; cursor: pointer; inset: 0; background: #cfd4da; border-radius: 24px; transition: background .2s; }
+    .switch .switch-trilho::before { content: ""; position: absolute; height: 18px; width: 18px; left: 3px; top: 3px; background: #fff;
+        border: 0; border-radius: 50%; transform: none; box-shadow: 0 1px 2px rgba(13, 27, 75, .25); transition: transform .2s; }
+    .switch input:checked + .switch-trilho { background: var(--ms-azul, #1D4ED8); }
+    .switch input:checked + .switch-trilho::before { transform: translateX(20px); }
+    .switch input:disabled, .switch input:disabled + .switch-trilho { cursor: not-allowed; }
+    .switch input:disabled + .switch-trilho { background: #e3e7ec; }
+    .switch input:focus-visible + .switch-trilho { outline: 2px solid var(--ms-azul, #1D4ED8); outline-offset: 2px; }
     /* modelo do boleto */
     .modelo-opts { display: flex; gap: 0.6rem; }
-    .modelo-opt { flex: 1; border: 2px solid #dfe3e8; border-radius: 0.5rem; padding: 0.5rem 0.75rem; cursor: pointer; text-align: center; margin: 0; }
-    .modelo-opt input { margin-right: 0.35rem; accent-color: #0891B2; }
-    .modelo-opt:has(input:checked) { border-color: #0891B2; background: #E8EEFC; color: #0D1B4B; }
+    .modelo-opt { flex: 1; display: flex; align-items: center; justify-content: center; gap: .5rem; border: 2px solid #dfe3e8;
+        border-radius: 0.5rem; padding: 0.5rem 0.75rem; cursor: pointer; margin: 0; min-height: 44px; color: var(--ms-texto, #35425E); }
+    .modelo-opt:hover { border-color: #b9c3d6; }
+    .modelo-opt:has(input:checked) { border-color: var(--ms-azul, #1D4ED8); background: #E8EEFC; color: #0D1B4B; }
+    .modelo-opt:has(input:focus-visible) { outline: 2px solid var(--ms-azul, #1D4ED8); outline-offset: 2px; }
+    /* rádio do Materialize: o ponto e o aro na cor primária */
+    .modelo-opt [type="radio"]:checked + span::after { background-color: var(--ms-azul, #1D4ED8); border-color: var(--ms-azul, #1D4ED8); }
+    .modelo-opt [type="radio"] + span { color: inherit; }
     .badge-principal { background: #047857; }
     .btn-add-conta { border-style: dashed; }
 
@@ -609,18 +620,22 @@
                     <h6 class="text-muted mb-3"><i class="fas fa-barcode me-2"></i>Configurações de Boleto (opcional)</h6>
 
                     <div class="row">
-                        <div class="col-md-6 mb-3">
-                            <label class="form-label">Provedor de Cobrança</label>
-                            <select id="provider" name="provider" class="form-select">
-                                <option value="pycobranca" selected>pyCobrança — motor offline (CNAB padrão)</option>
-                                <option value="c6">C6 Bank (cobrança registrada)</option>
-                                <option value="sicoob">Sicoob (cobrança registrada)</option>
-                                <option value="inter">Banco Inter (cobrança registrada)</option>
+                        <!-- Só bancos com cobrança on-line mostram a escolha do provedor. -->
+                        <div class="col-md-6 mb-3" id="provider_wrap">
+                            <label class="form-label" for="modo_cobranca">Provedor de Cobrança</label>
+                            <select id="modo_cobranca" name="modo_cobranca" class="form-select">
+                                <option value="offline" selected>Off-line</option>
+                                <option value="online">On-line</option>
                             </select>
                             <small class="text-muted">
-                                Vazio = pyCobrança, motor offline (fluxo CNAB). C6/Sicoob/Inter usam o Boleto-API
-                                (integração ainda em validação).
+                                Off-line emite boleto e remessa CNAB pelo motor offline. On-line registra a
+                                cobrança direto no banco escolhido acima.
                             </small>
+                        </div>
+                        <div class="col-md-6 mb-3" id="provider_offline_info" style="display:none;">
+                            <label class="form-label">Provedor de Cobrança</label>
+                            <div class="form-control-plaintext py-1">Off-line</div>
+                            <small class="text-muted" id="provider_offline_texto"></small>
                         </div>
                         <!-- tenant_id é identificador interno do gateway (não é
                              credencial do provedor): gerado automaticamente. -->
@@ -635,7 +650,7 @@
                         <div class="meio-card" data-meio="boleto" id="meio_card_boleto">
                             <div class="meio-head">
                                 <span class="meio-title"><i class="fas fa-barcode me-2"></i>Boleto <i class="fas fa-lock meio-lock" title="Requer provedor compatível"></i></span>
-                                <label class="switch"><input type="checkbox" id="meio_boleto"><span class="slider"></span></label>
+                                <label class="switch"><input type="checkbox" id="meio_boleto"><i class="switch-trilho" aria-hidden="true"></i></label>
                             </div>
                             <div class="meio-body" id="meio_boleto_body">
                                 <label class="form-label mb-1">Modelo do boleto</label>
@@ -651,7 +666,7 @@
                         <div class="meio-card" data-meio="pix" id="meio_card_pix">
                             <div class="meio-head">
                                 <span class="meio-title"><i class="fas fa-qrcode me-2"></i>Pix <i class="fas fa-lock meio-lock" title="Requer provedor on-line"></i></span>
-                                <label class="switch"><input type="checkbox" id="meio_pix"><span class="slider"></span></label>
+                                <label class="switch"><input type="checkbox" id="meio_pix"><i class="switch-trilho" aria-hidden="true"></i></label>
                             </div>
                             <div class="meio-body" id="meio_pix_body">
                                 <div class="form-check">
@@ -669,7 +684,7 @@
                         <div class="meio-card" data-meio="cartao" id="meio_card_cartao">
                             <div class="meio-head">
                                 <span class="meio-title"><i class="fas fa-credit-card me-2"></i>Cartão — Link de pagamento <i class="fas fa-lock meio-lock" title="Requer provedor on-line"></i></span>
-                                <label class="switch"><input type="checkbox" id="meio_cartao"><span class="slider"></span></label>
+                                <label class="switch"><input type="checkbox" id="meio_cartao"><i class="switch-trilho" aria-hidden="true"></i></label>
                             </div>
                             <div class="meio-body" id="meio_cartao_body">
                                 <div class="row">
@@ -905,7 +920,7 @@ document.addEventListener('DOMContentLoaded', function() {
 
 // Configuração de campos obrigatórios por banco (espelha CAMPOS_BANCO do forms.py)
 const CAMPOS_BANCO = {
-    '001': { nome: 'Banco do Brasil', convenio: 'obrigatorio', convenio_hint: '4 a 8 dígitos', agencia_max: 4, conta_max: 8, campos_extras: [] },
+    '001': { nome: 'Banco do Brasil', convenio: 'obrigatorio', convenio_hint: '4, 6 ou 7 dígitos', agencia_max: 4, conta_max: 8, campos_extras: [] },
     '033': { nome: 'Santander',       convenio: 'obrigatorio', convenio_hint: '7 dígitos exatos', agencia_max: 4, conta_max: 9, campos_extras: [] },
     '104': { nome: 'Caixa Econômica', convenio: 'obrigatorio', convenio_hint: '6 dígitos exatos (código cedente)', agencia_max: 4, campos_extras: ['caixa'] },
     '237': { nome: 'Bradesco',        convenio: 'opcional',    agencia_max: 4, conta_max: 7, campos_extras: [] },
@@ -914,7 +929,42 @@ const CAMPOS_BANCO = {
     '756': { nome: 'Sicoob',          convenio: 'obrigatorio', convenio_hint: 'máx 7 dígitos', agencia_max: 4, conta_max: 8, campos_extras: [] },
 };
 
+// Provedor = Off-line/On-line; o banco é o campo Banco. Provedor on-line de
+// cada banco (igual a core.models.PROVIDERS_POR_BANCO).
+const PROVIDER_ONLINE_BANCO = {'336': 'c6', '756': 'sicoob', '077': 'inter'};
+
+// Provider interno da conta em edição: 'pycobranca' (off-line) ou o on-line do banco.
+function providerAtual() {
+    const modo = (document.getElementById('modo_cobranca') || {}).value || 'offline';
+    const banco = (document.getElementById('banco') || {}).value || '';
+    return (modo === 'online' && PROVIDER_ONLINE_BANCO[banco]) || 'pycobranca';
+}
+
+// Banco sem cobrança on-line não mostra a escolha do provedor nem Pix/Cartão.
+function filtrarProvidersPorBanco(bancoCodigo) {
+    const sel = document.getElementById('modo_cobranca');
+    const wrap = document.getElementById('provider_wrap');
+    const info = document.getElementById('provider_offline_info');
+    if (!sel || !wrap || !info) return;
+    const temOnline = !!PROVIDER_ONLINE_BANCO[bancoCodigo];
+    if (!temOnline) sel.value = 'offline';
+    // O provedor on-line muda com o banco: recalcula seções e meios.
+    atualizarVisibilidadeProvider();
+    regatearMeios(providerAtual());
+    wrap.style.display = temOnline ? '' : 'none';
+    info.style.display = temOnline ? 'none' : '';
+    const nomeBanco = (CAMPOS_BANCO[bancoCodigo] || {}).nome || bancosLista[bancoCodigo] || '';
+    document.getElementById('provider_offline_texto').textContent = bancoCodigo
+        ? `${nomeBanco || 'Este banco'} não tem cobrança on-line no sistema: boleto e remessa CNAB pelo motor offline.`
+        : 'Escolha o banco para ver as opções de cobrança.';
+    ['pix', 'cartao'].forEach(function (m) {
+        const card = document.getElementById('meio_card_' + m);
+        if (card) card.style.display = temOnline ? '' : 'none';
+    });
+}
+
 function atualizarCamposBanco(bancoCodigo) {
+    filtrarProvidersPorBanco(bancoCodigo);
     const config = CAMPOS_BANCO[bancoCodigo] || null;
     const alertEl = document.getElementById('banco-info-alert');
     const alertText = document.getElementById('banco-info-text');
@@ -1152,7 +1202,7 @@ function abrirModalConta() {
     document.getElementById('imobiliaria_id').value = IMOBILIARIA_ID || '';
     document.getElementById('modalContaTitle').innerHTML = '<i class="fas fa-university me-2"></i>Nova Conta Bancária';
     document.getElementById('cobranca_registrada').checked = true;
-    document.getElementById('provider').value = 'pycobranca';
+    document.getElementById('modo_cobranca').value = 'offline';
     document.getElementById('tenant_id').value = '';
     const cs = document.getElementById('cred_status');
     if (cs) cs.style.display = 'none';
@@ -1169,7 +1219,7 @@ function abrirModalConta() {
 // Alterna as seções conforme o provedor: C6/Sicoob mostram a cobrança
 // registrada (Boleto-API) e escondem o CNAB; BRCobrança faz o inverso.
 function atualizarVisibilidadeProvider() {
-    const prov = document.getElementById('provider').value || 'pycobranca';
+    const prov = providerAtual();
     const isApi = (prov === 'c6' || prov === 'sicoob' || prov === 'inter');
     const boletoApi = document.getElementById('boletoapi_section');
     const cnab = document.getElementById('cnab_section');
@@ -1226,7 +1276,7 @@ function _coletarCredenciais() {
 }
 
 document.addEventListener('DOMContentLoaded', function () {
-    const provSel = document.getElementById('provider');
+    const provSel = document.getElementById('modo_cobranca');
     if (provSel) provSel.addEventListener('change', atualizarVisibilidadeProvider);
 });
 
@@ -1237,7 +1287,7 @@ function editarContaLocal(index) {
     document.getElementById('conta_id').value = '';
     document.getElementById('banco').value = conta.banco;
     document.getElementById('descricao').value = conta.descricao;
-    document.getElementById('provider').value = conta.provider || 'pycobranca';
+    document.getElementById('modo_cobranca').value = conta.modo_cobranca || ((conta.provider && conta.provider !== 'pycobranca') ? 'online' : 'offline');
     document.getElementById('tenant_id').value = conta.tenant_id || '';
     atualizarVisibilidadeProvider();
     configurarMeios(conta.provider || 'pycobranca', conta, false);
@@ -1265,11 +1315,12 @@ function excluirContaLocal(index) {
 
 function salvarContaLocal() {
     const banco = document.getElementById('banco').value;
-    const _prov = document.getElementById('provider').value || 'pycobranca';
+    const _prov = providerAtual();
     const contaData = {
         banco: banco,
         descricao: document.getElementById('descricao').value,
         provider: _prov,
+        modo_cobranca: document.getElementById('modo_cobranca').value || 'offline',
         tenant_id: document.getElementById('tenant_id').value,
         agencia: document.getElementById('agencia').value,
         conta: document.getElementById('conta').value,
@@ -1397,7 +1448,7 @@ async function editarConta(contaId) {
             document.getElementById('conta_id').value = conta.id;
             document.getElementById('banco').value = conta.banco;
             document.getElementById('descricao').value = conta.descricao;
-            document.getElementById('provider').value = conta.provider || 'pycobranca';
+            document.getElementById('modo_cobranca').value = conta.modo_cobranca || ((conta.provider && conta.provider !== 'pycobranca') ? 'online' : 'offline');
             document.getElementById('tenant_id').value = conta.tenant_id || '';
             atualizarVisibilidadeProvider();
             configurarMeios(conta.provider || 'pycobranca', conta, false);
@@ -1455,7 +1506,7 @@ async function salvarConta() {
         imobiliaria_id: IMOBILIARIA_ID,
         banco: document.getElementById('banco').value,
         descricao: document.getElementById('descricao').value,
-        provider: document.getElementById('provider').value || 'pycobranca',
+        modo_cobranca: document.getElementById('modo_cobranca').value || 'offline',
         tenant_id: document.getElementById('tenant_id').value,
         agencia: document.getElementById('agencia').value,
         conta: document.getElementById('conta').value,
@@ -1478,7 +1529,8 @@ async function salvarConta() {
     };
 
     // Cobrança registrada (C6/Sicoob/Inter): account_config + credenciais cifradas.
-    const prov = formData.provider;
+    const prov = providerAtual();
+    formData.provider = prov;  // clientes antigos; o servidor recalcula pelo banco
     if (prov === 'c6' || prov === 'sicoob' || prov === 'inter') {
         formData.account_config = _coletarAccountConfig(prov);
         formData.credenciais = _coletarCredenciais();
@@ -1675,7 +1727,7 @@ function regatearMeios(provider) {
 
 // Coleta a config dos meios para o payload de salvamento.
 function getMeiosPayload() {
-    const prov = document.getElementById('provider').value || 'pycobranca';
+    const prov = providerAtual();
     const online = _isOnline(prov);
     const on = function (m) { const el = document.getElementById('meio_' + m); return !!(el && el.checked && !el.disabled); };
     const metodos = [];
@@ -1720,8 +1772,8 @@ document.addEventListener('DOMContentLoaded', function () {
             if (body) body.hidden = !sw.checked;
         });
     });
-    const provSel = document.getElementById('provider');
-    if (provSel) provSel.addEventListener('change', function () { regatearMeios(provSel.value || 'pycobranca'); });
+    const provSel = document.getElementById('modo_cobranca');
+    if (provSel) provSel.addEventListener('change', function () { regatearMeios(providerAtual()); });
     atualizarPoliticaCartao();
 });
 </script>

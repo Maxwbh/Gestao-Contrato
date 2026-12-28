@@ -1766,7 +1766,12 @@ class ImobiliariaCreateView(LoginRequiredMixin, CreateView):
                     conta_dv = conta_data.get('conta_dv', '')
                     conta_completa = f"{conta}-{conta_dv}" if conta and conta_dv else conta
 
-                    _prov = normalizar_provider(conta_data.get('provider'))
+                    _prov, _erro_modo = _provider_do_pedido(conta_data, conta_data.get('banco', ''))
+                    from core.models import provider_online_do_banco as _online_do_banco
+                    if _erro_modo or (_prov != ProviderBoleto.PYCOBRANCA
+                                      and _prov != _online_do_banco(conta_data.get('banco', ''))):
+                        # Banco sem cobrança on-line (ou de outro provedor): Off-line.
+                        _prov = ProviderBoleto.PYCOBRANCA
                     _tenant = (conta_data.get('tenant_id') or '').strip()
                     if _prov != ProviderBoleto.PYCOBRANCA and not _tenant:
                         _tenant = f'imob{self.object.id}-{_prov}'
@@ -1780,6 +1785,7 @@ class ImobiliariaCreateView(LoginRequiredMixin, CreateView):
                         banco=conta_data.get('banco', ''),
                         descricao=conta_data.get('descricao', ''),
                         provider=_prov,
+                        modo_cobranca='offline' if _prov == ProviderBoleto.PYCOBRANCA else 'online',
                         tenant_id=_tenant if _prov != ProviderBoleto.PYCOBRANCA else '',
                         account_config=conta_data.get('account_config'),
                         metodos_habilitados=_metodos,
@@ -1893,7 +1899,7 @@ def api_listar_contas_bancarias(request, imobiliaria_id):
                 'banco': conta.banco,
                 'banco_nome': conta.get_banco_display(),
                 'provider': conta.provider,
-                'modo': 'offline' if conta.provider == ProviderBoleto.PYCOBRANCA else 'online',
+                'modo': conta.modo_cobranca,
                 'metodos': conta.metodos_habilitados or [],
                 'meios': _meios_da_conta(conta),
                 'descricao': conta.descricao,
@@ -1928,6 +1934,7 @@ def api_obter_conta_bancaria(request, conta_id):
             'banco_nome': conta.get_banco_display(),
             'descricao': conta.descricao,
             'provider': conta.provider,
+            'modo_cobranca': conta.modo_cobranca,
             'tenant_id': conta.tenant_id,
             'account_config': conta.account_config,
             'metodos': conta.metodos_habilitados or [],
@@ -1997,6 +2004,26 @@ def _derivar_account_config(provider, account_config, conta):
     return account_config
 
 
+def _provider_do_pedido(data, banco):
+    """
+    Provider interno a partir do pedido. O cadastro manda `modo_cobranca`
+    ('offline'/'online') e o banco decide qual provedor on-line; `provider`
+    ('c6', 'sicoob', …) continua aceito de clientes antigos.
+    Retorna (provider, erro).
+    """
+    from .models import ModoCobranca, provider_online_do_banco
+    if 'modo_cobranca' in data:
+        if data.get('modo_cobranca') != ModoCobranca.ONLINE:
+            return ProviderBoleto.PYCOBRANCA, None
+        online = provider_online_do_banco(banco)
+        if not online:
+            from financeiro.services import bancos as _b
+            return None, f'{_b.nome(banco) or "Este banco"} não tem cobrança on-line: use Off-line.'
+        return online, None
+    # Provider vazio (ou legado 'brcobranca') = pyCobrança, motor offline/CNAB
+    return normalizar_provider(data.get('provider')), None
+
+
 @login_required
 @require_http_methods(["POST"])
 def api_criar_conta_bancaria(request):
@@ -2006,8 +2033,11 @@ def api_criar_conta_bancaria(request):
 
         imobiliaria = get_object_or_404(Imobiliaria, pk=data.get('imobiliaria_id'), ativo=True)
 
-        # Provider vazio (ou legado 'brcobranca') = pyCobrança, motor offline/CNAB
-        provider = normalizar_provider(data.get('provider'))
+        # Provedor = Off-line/On-line (modo_cobranca); o provider interno sai do banco.
+        provider, _erro_modo = _provider_do_pedido(data, data.get('banco', ''))
+        if _erro_modo:
+            return JsonResponse({'status': 'error', 'message': _erro_modo,
+                                 'erros': {'modo_cobranca': _erro_modo}}, status=400)
         # tenant_id é identificador interno (não é credencial do provedor):
         # gerado automaticamente para C6/Sicoob quando não informado.
         tenant_id = (data.get('tenant_id') or '').strip()
@@ -2033,6 +2063,7 @@ def api_criar_conta_bancaria(request):
             banco=banco,
             descricao=data.get('descricao', ''),
             provider=provider,
+            modo_cobranca='offline' if provider == ProviderBoleto.PYCOBRANCA else 'online',
             tenant_id=tenant_id,
             boleto_api_ambiente=(data.get('boleto_api_ambiente')
                                  if data.get('boleto_api_ambiente') in AMBIENTES_BOLETO_API
@@ -2092,8 +2123,13 @@ def api_atualizar_conta_bancaria(request, conta_id):
 
         conta.banco = data.get('banco', conta.banco)
         conta.descricao = data.get('descricao', conta.descricao)
-        # Provider vazio (ou legado 'brcobranca') = pyCobrança, motor offline/CNAB
-        conta.provider = normalizar_provider(data.get('provider'))
+        # Provedor = Off-line/On-line (modo_cobranca); o provider interno sai do banco.
+        conta.provider, _erro_modo = _provider_do_pedido(data, conta.banco)
+        if _erro_modo:
+            return JsonResponse({'status': 'error', 'message': _erro_modo,
+                                 'erros': {'modo_cobranca': _erro_modo}}, status=400)
+        conta.modo_cobranca = ('offline' if conta.provider == ProviderBoleto.PYCOBRANCA
+                               else 'online')
         # tenant_id interno: gera para C6/Sicoob quando ausente (não é credencial).
         _tenant = (data.get('tenant_id', conta.tenant_id) or '').strip()
         if conta.provider != ProviderBoleto.PYCOBRANCA and not _tenant:
@@ -2158,7 +2194,8 @@ def api_atualizar_conta_bancaria(request, conta_id):
             agencia=conta.agencia, conta=conta.conta, carteira=conta.carteira)
         # Só valida o que veio no pedido: editar outro campo de uma conta antiga
         # não trava; trocar banco/layout/provedor exige combinação aceita pelo motor.
-        _gatilho = {'banco': ('banco', 'provider'), 'layout_cnab': ('banco', 'layout_cnab', 'provider')}
+        _gatilho = {'banco': ('banco', 'provider'), 'provider': ('banco', 'provider'),
+                    'layout_cnab': ('banco', 'layout_cnab', 'provider')}
         erros = {k: v for k, v in erros.items()
                  if any(c in data for c in _gatilho.get(k, (k,)))}
         if erros:

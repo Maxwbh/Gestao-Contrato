@@ -263,6 +263,20 @@ def validar_layout_cnab(codigo: str, layout: str) -> str | None:
     return None
 
 
+def validar_provider_banco(codigo: str, provider: str) -> str | None:
+    """Cobrança on-line só em banco que a tem (core.models.PROVIDERS_POR_BANCO)."""
+    from core.models import provider_online_do_banco
+    provider = provider or 'pycobranca'
+    if not codigo or provider in ('pycobranca', 'brcobranca'):
+        return None
+    online = provider_online_do_banco(codigo)
+    if provider == online:
+        return None
+    if not online:
+        return f"{nome(codigo) or codigo} não tem cobrança on-line no sistema: use Off-line."
+    return f"A cobrança on-line de {nome(codigo) or codigo} é {online}, não {provider}."
+
+
 def validar_banco_offline(codigo: str, provider: str) -> str | None:
     """
     Conta no motor offline (provider pyCobrança) exige banco atendido pelo motor.
@@ -285,6 +299,9 @@ def validar_conta(codigo: str, *, provider: str = '', layout_cnab: str = '', age
     erro = validar_banco_offline(codigo, provider)
     if erro:
         erros['banco'] = erro
+    erro = validar_provider_banco(codigo, provider)
+    if erro:
+        erros['provider'] = erro
     if (provider or 'pycobranca') in ('pycobranca', 'brcobranca'):
         erro = validar_layout_cnab(codigo, layout_cnab)
         if erro:
