@@ -2849,25 +2849,43 @@ nav.app-navbar .nav-busca-texto, nav.app-navbar .nav-busca-curto, nav.app-navbar
    - até 1.279px os itens ficam sem ícone e mais juntos;
    - a busca é só a lupa até 1.439px, "Buscar Ctrl K" até 1.919px e o texto
      completo a partir de 1.920px;
-   - Início é só a casinha até 1.799px (o nome fica no aria-label e na dica).
+   - Início é só a casinha até 1.799px (o nome fica no aria-label e na dica);
+   - a conta é só o ícone até 2.239px (o nome fica na dica e no submenu).
    As setas continuam em todas as larguras. */
 @media (min-width: 993px) and (max-width: 2239px) {
     nav.app-navbar .brand-logo span { display: none; }
+    nav.app-navbar .account-name { display: none; }
 }
 @media (min-width: 993px) and (max-width: 1599px) {
     nav.app-navbar ul a .material-icons.right { margin-left: 0; }
 }
 @media (min-width: 993px) and (max-width: 1279px) {
-    nav.app-navbar ul a { padding: 0 7px; }
-    nav.app-navbar ul a > i.fas { display: none; }
+    nav.app-navbar ul a { padding: 0 6px; }
+    /* Início e conta ficam só com o ícone (o nome está na dica) */
+    nav.app-navbar ul a:not(.nav-inicio):not([data-target="dd-user"]) > i.fas { display: none; }
 }
 @media (min-width: 993px) and (max-width: 1099px) {
+    nav.app-navbar ul a { padding: 0 3px; font-size: .76rem; }
+}
+@media (min-width: 1100px) and (max-width: 1199px) {
+    nav.app-navbar ul a { padding: 0 5px; }
+}
+@media (min-width: 1280px) and (max-width: 1365px) {
     nav.app-navbar ul a { padding: 0 4px; }
 }
-@media (min-width: 1280px) and (max-width: 1439px) {
+@media (min-width: 1366px) and (max-width: 1439px) {
     nav.app-navbar ul a { padding: 0 8px; }
 }
+@media (min-width: 1440px) and (max-width: 1499px) {
+    nav.app-navbar ul a { padding: 0 6px; }
+}
 @media (min-width: 1600px) and (max-width: 1699px) {
+    nav.app-navbar ul a { padding: 0 8px; }
+}
+@media (min-width: 1700px) and (max-width: 1799px) {
+    nav.app-navbar ul a { padding: 0 13px; }
+}
+@media (min-width: 1920px) and (max-width: 2099px) {
     nav.app-navbar ul a { padding: 0 12px; }
 }
 @media (min-width: 1440px) and (max-width: 1919px) {

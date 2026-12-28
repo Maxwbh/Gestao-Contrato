@@ -78,10 +78,17 @@ TELAS = (
          'reajustes pendentes indice correcao', icone='fa-exclamation-triangle'),
     Tela('reajustes_historico', 'Histórico de reajustes', 'financeiro:listar_reajustes', 'Contratos',
          'reajustes historico aplicados', icone='fa-history'),
-    Tela('relatorios', 'Prestações a pagar', 'financeiro:relatorio_prestacoes_a_pagar', 'Financeiro',
-         'relatorios prestacoes a pagar pagas posicao exportar relatorios financeiros', icone='fa-file-invoice'),
     Tela('conciliacao_bancaria', 'Conciliação bancária', 'financeiro:dashboard_conciliacao', 'Financeiro',
          'conciliacao bancaria extrato ofx', icone='fa-balance-scale'),
+    # Relatórios
+    Tela('relatorios', 'Prestações a pagar', 'financeiro:relatorio_prestacoes_a_pagar', 'Relatórios',
+         'relatorios prestacoes a pagar a receber vencer relatorios financeiros', icone='fa-file-invoice'),
+    Tela('relatorio_pagas', 'Prestações pagas', 'financeiro:relatorio_prestacoes_pagas', 'Relatórios',
+         'relatorios prestacoes pagas recebidas recebimentos', icone='fa-file-invoice-dollar'),
+    Tela('relatorio_posicao', 'Posição dos contratos', 'financeiro:relatorio_posicao_contratos', 'Relatórios',
+         'relatorios posicao contratos saldo devedor inadimplencia', icone='fa-clipboard-check'),
+    Tela('relatorio_reajustes', 'Previsão de reajustes', 'financeiro:relatorio_previsao_reajustes', 'Relatórios',
+         'relatorios previsao reajustes proximos', icone='fa-chart-line'),
     # Contratos
     Tela('contratos', 'Todos os contratos', 'contratos:listar', 'Contratos',
          'contratos lista', icone='fa-list'),
@@ -228,13 +235,16 @@ ADMIN_NOTIFICACOES = ('config', 'webhook')  # modelos de mensagens ficam em Comu
 def secao_do_menu(app: str | None, url_name: str | None) -> str:
     """
     Seção do menu a que a tela pertence: 'inicio', 'cobranca', 'financeiro',
-    'contratos', 'cadastros', 'comunicacao', 'administracao', 'conta' ou '' (sem seção).
+    'contratos', 'cadastros', 'comunicacao', 'relatorios', 'administracao',
+    'conta' ou '' (sem seção).
 
     A mesma regra serve ao destaque do menu do computador e ao grupo que abre
     sozinho no celular, para os dois nunca discordarem.
     """
     app, nome = app or '', url_name or ''
     if app == 'financeiro':
+        if nome.startswith(('relatorio_', 'exportar_relatorio')):
+            return 'relatorios'
         if nome in COBRANCA_URLS:
             return 'cobranca'
         if 'reajuste' in nome:
