@@ -40,7 +40,8 @@ def _menus(client, user):
     html = client.get(reverse('core:dashboard')).content.decode()
     i = html.index('id="mobile-sidenav"')
     sidenav = html[i:html.index('<!-- Navbar -->', i)]
-    j = html.index('<!-- Dropdown Structures -->')
+    # computador: barra superior (Início é item direto) + submenus
+    j = html.index('<!-- Navbar -->')
     dropdowns = html[j:html.index('<!-- Modal de Erro Global -->', j)]
     return sidenav, dropdowns
 
