@@ -65,6 +65,64 @@ def motivo_falha_servico_boletos(status_code, mensagem_api=''):
     return f'O serviço de boletos recusou os dados (HTTP {status_code}).'
 
 
+# Campos que o Cobrança_API (3.x) aceita em `data` — schema BoletoData do
+# Swagger offline. Desde a 3.0.0 um campo fora desta lista responde 400
+# ("campo desconhecido em `data`"). Multa, juros e desconto NÃO vão no boleto:
+# o PDF não os imprime (vão na remessa CNAB e no texto das instruções).
+CAMPOS_BOLETO_API = frozenset({
+    'aceite', 'agencia', 'byte_idt', 'carteira', 'cedente', 'cedente_cidade',
+    'cedente_endereco', 'chave_pix', 'codigo_barras', 'conta_corrente',
+    'convenio', 'cor_marca', 'data_documento', 'data_vencimento', 'demonstrativo',
+    'desconto_abatimento', 'digito_agencia', 'digito_conta', 'digito_convenio',
+    'documento_cedente', 'emv', 'especie_documento', 'especie_moeda',
+    'external_id', 'fonte_ttf', 'incremento',
+    'instrucao1', 'instrucao2', 'instrucao3', 'instrucao4', 'instrucao5',
+    'instrucao6', 'instrucoes', 'linha_digitavel', 'local_pagamento',
+    'logo_empresa', 'marca_dagua', 'mora_multa', 'nosso_numero',
+    'numero_contrato', 'numero_documento', 'outras_deducoes', 'outros_acrescimos',
+    'parcela_atual', 'pix_copia_cola', 'pix_label', 'pix_observacao', 'portfolio',
+    'posto', 'quantidade', 'rodape_contato', 'sacado', 'sacado_documento',
+    'sacado_endereco', 'sacador_avalista', 'seu_numero', 'tipo_chave_pix',
+    'total_parcelas', 'txid', 'valor', 'valor_cobrado', 'variacao',
+    # só no lote (/api/boleto/multi): banco de cada item
+    'bank',
+})
+
+# Modelos visuais aceitos pelo serviço; valor fora da lista responde 400.
+TEMPLATES_BOLETO_API = ('moderno', 'classico', 'carne')
+
+
+def campos_aceitos_boleto(dados):
+    """Só os campos que o serviço de boletos aceita (o resto responde 400)."""
+    dados = dict(dados)
+    # O BRCobrança só lia o alias `documento_numero` (CAMPOS_NAO_SUPORTADOS
+    # tira `numero_documento` de quase todos os bancos); o Cobrança_API só
+    # aceita `numero_documento` — é o "Nº do documento" impresso na ficha.
+    if not dados.get('numero_documento') and dados.get('documento_numero'):
+        dados['numero_documento'] = dados['documento_numero']
+    descartados = sorted(k for k in dados if k not in CAMPOS_BOLETO_API)
+    if descartados:
+        logger.debug('Campos fora do BoletoData não enviados: %s', descartados)
+    return {k: v for k, v in dados.items() if k in CAMPOS_BOLETO_API and v is not None}
+
+
+def template_boleto(valor=None, permitir_carne=True):
+    """
+    Modelo visual a enviar ao serviço, ou '' para o padrão dele (moderno).
+    Valor desconhecido (ex.: o antigo 'prawn' do BRCobrança) é omitido — o
+    serviço responderia 400 e nenhum boleto sairia.
+    """
+    if valor is None:
+        valor = getattr(settings, 'BRCOBRANCA_TEMPLATE', '')
+    valor = (valor or '').strip().lower()
+    aceitos = TEMPLATES_BOLETO_API if permitir_carne else ('moderno', 'classico')
+    if valor and valor not in aceitos:
+        logger.warning('BRCOBRANCA_TEMPLATE=%r não é aceito pelo serviço (%s); '
+                       'usando o padrão.', valor, ', '.join(aceitos))
+        return ''
+    return valor
+
+
 class BoletoService:
     """
     Servico para geracao de boletos bancarios via boleto_cnab_api.
@@ -335,7 +393,7 @@ class BoletoService:
         '001': {  # Banco do Brasil
             'agencia': 4,
             'conta_corrente': 8,
-            'convenio': 8,  # 4-8 digitos
+            # convenio: 4, 6 ou 7 dígitos, sem completar (ver _montar_dados_boleto)
             'carteira': 2,
         },
         '004': {  # Banco Nordeste
@@ -686,9 +744,14 @@ class BoletoService:
             # Convenio obrigatorio (4-8 digitos)
             if not dados.get('convenio'):
                 dados['convenio'] = conta_bancaria.convenio or conta_bancaria.conta
-            # Formatar convenio com zeros a esquerda se necessario
+            # O convênio do BB tem 4, 6 ou 7 dígitos e o tamanho define o
+            # layout do nosso número: completar com zeros muda o convênio (e o
+            # serviço recusa 8 dígitos). Só tira o zero à esquerda que sobra.
             if dados.get('convenio'):
-                dados['convenio'] = str(dados['convenio']).zfill(7)
+                conv = ''.join(filter(str.isdigit, str(dados['convenio'])))
+                if len(conv) > 7:
+                    conv = conv.lstrip('0').zfill(7)
+                dados['convenio'] = conv
             # Campos nao suportados sao removidos pelo _filtrar_campos_banco
 
         # Santander (033)
@@ -845,11 +908,10 @@ class BoletoService:
         # =====================================================
         # CAMPOS VISUAIS brcobranca ≥12.10.0 (templates Prawn)
         # =====================================================
+        # logo_empresa é o TEXTO da faixa de marca (o serviço não lê arquivo
+        # deste servidor): com logo cadastrado, vai o nome da imobiliária.
         if getattr(imobiliaria, 'logo', None) and imobiliaria.logo:
-            try:
-                dados['logo_empresa'] = imobiliaria.logo.path
-            except (ValueError, AttributeError):
-                pass
+            dados['logo_empresa'] = (imobiliaria.nome or imobiliaria.razao_social or '')[:60]
         if getattr(imobiliaria, 'cor_marca', ''):
             dados['cor_marca'] = imobiliaria.cor_marca
         if getattr(imobiliaria, 'rodape_contato', ''):
@@ -862,6 +924,10 @@ class BoletoService:
             dados['total_parcelas'] = str(parcela.contrato.numero_parcelas)
         except Exception:
             pass
+        # Identifica o item no lote (/api/boleto/multi): dois itens com o mesmo
+        # identificador respondem 422. Não é impresso no boleto.
+        if parcela.pk:
+            dados['external_id'] = f'P{parcela.pk}'
 
         # =====================================================
         # FILTRAGEM E VALIDACAO FINAL POR BANCO
@@ -1107,9 +1173,8 @@ class BoletoService:
                 )
                 if parcela.valor_boleto:
                     dados['valor'] = float(parcela.valor_boleto)
-                dados.pop('codigo_banco', None)
                 dados['bank'] = banco_nome   # bank por boleto conforme spec OpenAPI
-                boletos_data.append(dados)
+                boletos_data.append(campos_aceitos_boleto(dados))
             except Exception as e:
                 logger.warning('gerar_carne: erro ao montar dados parcela pk=%s: %s', parcela.pk, e)
 
@@ -1117,16 +1182,17 @@ class BoletoService:
             return {'sucesso': False, 'erro': 'Nenhum boleto pôde ser preparado'}
 
         url = f"{self.brcobranca_url}/api/boleto/multi"
-        _tmpl_carne = getattr(settings, 'BRCOBRANCA_TEMPLATE', '')
-        _form_carne = {'type': 'pdf'}
+        _tmpl_carne = template_boleto()
+        _query_carne = {'type': 'pdf'}
         if _tmpl_carne:
-            _form_carne['template'] = _tmpl_carne
+            _query_carne['template'] = _tmpl_carne
         try:
-            # Spec OpenAPI: form-data — type + data (JSON file); bank embutido em cada boleto
+            # type/template vão na query; o corpo multipart leva só o arquivo
+            # `data` (bank embutido em cada boleto).
             response = requests.post(
                 url,
                 files={'data': ('boletos.json', json.dumps(boletos_data).encode(), 'application/json')},
-                data=_form_carne,
+                params=_query_carne,
                 headers={'Accept': 'application/vnd.BoletoApi-v1+json'},
                 timeout=max(self.timeout, 60),
             )
@@ -1213,7 +1279,6 @@ class BoletoService:
                 for parcela in lote:
                     try:
                         dados, nosso_numero = self._montar_dados_boleto(parcela, conta)
-                        dados.pop('codigo_banco', None)
                         lote_dados.append((parcela, dados, nosso_numero))
                     except Exception as exc:
                         msg = f'Parcela pk={parcela.pk}: {exc}'
@@ -1230,22 +1295,21 @@ class BoletoService:
                 for _, d, _ in lote_dados:
                     b = dict(d)
                     b['bank'] = banco_nome
-                    lote_boletos.append(b)
+                    lote_boletos.append(campos_aceitos_boleto(b))
 
                 # 5s/boleto com teto de 300s (lotes de até 200 boletos)
                 timeout_lote = min(max(self.timeout, len(lote_dados) * 5), 300)
-                # template: 'prawn' = Ruby nativo (sem GhostScript, menos RAM); '' = padrão API
-                _tmpl = template if template is not None else getattr(
-                    settings, 'BRCOBRANCA_TEMPLATE', ''
-                )
-                _form = {'type': 'pdf', 'include_data': 'true'}
+                _tmpl = template_boleto(template)
+                # type/include_data/template vão na QUERY: no formulário o
+                # serviço os ignora e a resposta vem binária, sem os dados.
+                _query = {'type': 'pdf', 'include_data': 'true'}
                 if _tmpl:
-                    _form['template'] = _tmpl
+                    _query['template'] = _tmpl
                 try:
                     response = requests.post(
                         f"{self.brcobranca_url}/api/boleto/multi",
                         files={'data': ('boletos.json', json.dumps(lote_boletos).encode(), 'application/json')},
-                        data=_form,
+                        params=_query,
                         headers={'Accept': 'application/vnd.BoletoApi-v1+json'},
                         timeout=timeout_lote,
                     )
@@ -1273,6 +1337,21 @@ class BoletoService:
                 # 2. PDF binário com header X-Boletos-Info (fallback para API sem include_data)
                 boletos_info_por_nn: dict[str, dict] = {}
                 boletos_info_por_idx: list[dict] = []
+                # Lote resiliente (Cobrança_API ≥ 2.x): o item que falha não
+                # cancela o lote; cada resultado traz `indice` (posição no
+                # pedido). Sem isso, o mapeamento por posição atribuiria o
+                # boleto de um item ao vizinho quando algum falha.
+                por_indice: dict[int, dict] = {}
+                erros_por_indice: dict[int, str] = {}
+
+                def _registrar_falhas(itens):
+                    for e in itens or []:
+                        if not isinstance(e, dict) or e.get('indice') is None:
+                            continue
+                        detalhe = e.get('errors') or e.get('erros') or e.get('error') or ''
+                        if isinstance(detalhe, (list, tuple)):
+                            detalhe = '; '.join(str(x) for x in detalhe)
+                        erros_por_indice[int(e['indice'])] = str(detalhe) or 'item recusado'
 
                 try:
                     resp_json = response.json()
@@ -1283,6 +1362,7 @@ class BoletoService:
                         nn = b.get('nosso_numero', '')
                         if nn:
                             boletos_info_por_nn[nn] = b
+                    _registrar_falhas(resp_json.get('erros'))
                     logger.info(
                         'gerar_boletos_lote: resposta JSON (include_data) — %d boletos, %d bytes PDF',
                         len(boletos_info_por_idx), len(pdf_combinado),
@@ -1304,6 +1384,15 @@ class BoletoService:
                             )
                         except (ValueError, KeyError):
                             logger.debug('gerar_boletos_lote: X-Boletos-Info malformado, sem DV por boleto')
+                    try:
+                        _registrar_falhas(json.loads(response.headers.get('X-Boletos-Errors', '') or '[]'))
+                    except (ValueError, TypeError):
+                        pass
+
+                for b in boletos_info_por_idx:
+                    if isinstance(b, dict) and b.get('indice') is not None:
+                        por_indice[int(b['indice'])] = b
+                usa_indice = bool(por_indice or erros_por_indice)
 
                 if not pdf_combinado:
                     erros.append(f'gerar_boletos_lote [{banco_nome}]: PDF vazio')
@@ -1334,13 +1423,18 @@ class BoletoService:
                     else:
                         nn_fmt = nn_banco
 
-                    # Metadados via include_data — match por nosso_numero, fallback posição
-                    info = boletos_info_por_nn.get(nn_banco) or (
-                        boletos_info_por_idx[idx] if idx < len(boletos_info_por_idx) else {}
-                    )
+                    # Metadados: pelo `indice` devolvido; sem ele (API antiga),
+                    # por nosso_numero e, por último, pela posição.
+                    if usa_indice:
+                        info = por_indice.get(idx, {})
+                    else:
+                        info = boletos_info_por_nn.get(nn_banco) or (
+                            boletos_info_por_idx[idx] if idx < len(boletos_info_por_idx) else {}
+                        )
 
-                    if tem_confirmacao:
-                        info_erro = info.get('erro') or info.get('error') or ''
+                    if tem_confirmacao or usa_indice:
+                        info_erro = (erros_por_indice.get(idx) or info.get('erro')
+                                     or info.get('error') or '')
                         if not info or info_erro:
                             motivo = info_erro or 'boleto ausente na resposta do lote'
                             erros.append(
@@ -1512,11 +1606,11 @@ class BoletoService:
                     boleto_data.pop('convenio', None)
 
                 # Preparar parametros da requisicao conforme API customizada
-                _tmpl_single = getattr(settings, 'BRCOBRANCA_TEMPLATE', '')
+                _tmpl_single = template_boleto(permitir_carne=False)
                 params = {
                     'bank': banco_nome,
                     'type': 'pdf',
-                    'data': json.dumps(boleto_data)
+                    'data': json.dumps(campos_aceitos_boleto(boleto_data))
                 }
                 if _tmpl_single:
                     params['template'] = _tmpl_single
@@ -1770,7 +1864,7 @@ class BoletoService:
         try:
             params = {
                 'bank': banco_nome,
-                'data': json.dumps(dados_boleto)
+                'data': json.dumps(campos_aceitos_boleto(dados_boleto))
             }
 
             # Usar endpoint customizado /api/boleto/data
@@ -1889,7 +1983,12 @@ class BoletoService:
         try:
             error_data = response.json()
             if isinstance(error_data, dict):
-                return error_data.get('error', error_data.get('message', response.text))
+                msg = error_data.get('error', error_data.get('message', response.text))
+                # Cobrança_API: o motivo de cada campo vem em validation_errors
+                detalhes = error_data.get('validation_errors') or []
+                if isinstance(detalhes, list) and detalhes:
+                    msg = f"{msg}: {'; '.join(str(d) for d in detalhes[:3])}"[:290]
+                return msg
         except Exception:
             pass
 

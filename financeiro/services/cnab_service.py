@@ -416,7 +416,13 @@ class CNABService:
             return (f'Este banco não possui layout {nome} no motor de cobrança. '
                     'Gere a remessa no outro layout (CNAB 240/400).')
         if detalhes:
-            return 'Remessa recusada pelo motor de cobrança: ' + ' | '.join(detalhes)[:300]
+            msg = 'Remessa recusada pelo motor de cobrança: ' + ' | '.join(detalhes)[:300]
+            # "registro N com X posições": um dado da conta não cabe no layout
+            # (ou falta, como o DV da agência na Caixa).
+            if any(re.search(r'registro \d+ com \d+ posi', d) for d in detalhes):
+                msg += (' — confira, na conta bancária, agência, conta e dígitos '
+                        'verificadores, e o número do documento.')
+            return msg
         return (f'O motor de cobrança retornou HTTP {response.status_code}. '
                 'Verifique os logs do servidor e se a API está operacional.')
 
@@ -526,7 +532,7 @@ class CNABService:
 
         return boleto_data
 
-    def _montar_dados_pagamento_remessa(self, parcela, conta_bancaria) -> dict:
+    def _montar_dados_pagamento_remessa(self, parcela, conta_bancaria, layout='CNAB_240') -> dict:
         """
         Monta dados de pagamento para a API /api/remessa (Brcobranca::Remessa::Pagamento).
 
@@ -555,9 +561,13 @@ class CNABService:
             else _tz.now()
         )
 
+        # Número do documento: o CNAB 400 tem 10 posições e o Cobrança_API não
+        # corta — texto maior estoura o registro e a remessa inteira é recusada.
+        # Mantém os 10 primeiros, como o motor antigo gravava.
+        limite_documento = 10 if layout == 'CNAB_400' else 25
         return {
             'nosso_numero': parcela.get_nosso_numero_sequencial(conta_bancaria) or '1',
-            'numero': (parcela.numero_documento or '')[:25],
+            'numero': (parcela.numero_documento or '')[:limite_documento],
             'valor': self._formatar_valor(parcela.valor_boleto or parcela.valor_atual),
             'data_vencimento': self._formatar_data(parcela.data_vencimento),
             'data_emissao': self._formatar_data(data_emissao),
@@ -714,15 +724,18 @@ class CNABService:
         banco = self._get_banco_brcobranca(conta_bancaria.banco)
         imobiliaria = conta_bancaria.imobiliaria
 
-        # Agencia: CNAB240 usa até 5 dígitos (num+DV para BB); Sicoob/Sicredi usam 4
+        # Agência e DV vão SEPARADOS (agencia + digito_agencia). Juntos
+        # ("30731"), o motor lê uma agência de 5 dígitos: o BB grava a agência
+        # errada no header e a Caixa recusa o arquivo. Sicoob/Sicredi: sem DV.
         agencia_num, agencia_dv = self._parsear_numero_dv(conta_bancaria.agencia)
         conta_num, conta_dv = self._parsear_numero_dv(conta_bancaria.conta)
-        # Bancos que usam agência de 4 dígitos sem DV em qualquer layout CNAB
         _bancos_agencia_sem_dv = {'756', '748'}
-        if layout == 'CNAB_240' and agencia_dv and conta_bancaria.banco not in _bancos_agencia_sem_dv:
-            agencia_remessa = f"{agencia_num}{agencia_dv}"[:5]
-        else:
-            agencia_remessa = agencia_num
+        agencia_remessa = agencia_num
+        digito_agencia = (
+            agencia_dv
+            if layout == 'CNAB_240' and agencia_dv and conta_bancaria.banco not in _bancos_agencia_sem_dv
+            else ''
+        )
 
         dados_empresa = {
             'empresa_mae': imobiliaria.razao_social or imobiliaria.nome,
@@ -734,6 +747,8 @@ class CNABService:
             'carteira': conta_bancaria.carteira or '',
             'sequencial_remessa': numero_remessa,
         }
+        if digito_agencia:
+            dados_empresa['digito_agencia'] = digito_agencia
 
         # Campos extras por banco
         codigo_banco = conta_bancaria.banco
@@ -756,8 +771,10 @@ class CNABService:
             if not carteira_str:
                 dados_empresa['carteira'] = '10'
         elif codigo_banco == '756':
-            # Sicoob: sequencial_remessa = string de 7 dígitos
-            dados_empresa['sequencial_remessa'] = str(numero_remessa).zfill(7)[-7:]
+            # Sicoob: sequencial_remessa vai como NÚMERO (o motor completa as
+            # 7 posições). Em texto ('0000001') o header sai com 241 posições
+            # e o Cobrança_API recusa a remessa.
+            dados_empresa['sequencial_remessa'] = int(str(numero_remessa)[-7:] or 0)
             # brcobranca ≥12.9.0 normaliza automaticamente carteira (rjust 2) e convenio (rjust 9)
             # na remessa. Formatamos aqui como defesa extra para versões anteriores.
             dados_empresa['carteira'] = re.sub(r'\D', '', carteira_str).zfill(2)[:2] or '01'
@@ -773,7 +790,7 @@ class CNABService:
         pagamentos = []
         valor_total = Decimal('0.00')
         for parcela in parcelas_validas:
-            pagamentos.append(self._montar_dados_pagamento_remessa(parcela, conta_bancaria))
+            pagamentos.append(self._montar_dados_pagamento_remessa(parcela, conta_bancaria, layout))
             valor_total += parcela.valor_boleto or parcela.valor_atual
 
         try:
@@ -1150,7 +1167,12 @@ class CNABService:
                 arquivo_retorno.save()
                 return {'sucesso': False, 'erro': arquivo_retorno.erro_mensagem}
 
-            retornos = dados.get('retornos') or []
+            # Cobrança_API: a resposta é a LISTA de registros; o BRCobrança
+            # devolvia {"retornos": [...]}. Aceita os dois.
+            if isinstance(dados, list):
+                retornos = dados
+            else:
+                retornos = (dados or {}).get('retornos') or []
             arquivo_retorno.layout = layout_detectado
 
             total_registros = 0
@@ -1178,12 +1200,21 @@ class CNABService:
                         valor_pago = _to_dec(reg.get('valor_pago'))
 
                         def _parse_date(s):
+                            # ISO (AAAA-MM-DD, BRCobrança) ou como o banco
+                            # escreveu (Cobrança_API): DDMMAA no CNAB 400 e
+                            # DDMMAAAA no CNAB 240. Zerada = sem data.
                             if not s:
                                 return None
+                            texto = str(s).strip()
                             try:
-                                parts = str(s).split('-')
+                                parts = texto.split('-')
                                 if len(parts) == 3:
                                     return datetime(int(parts[0]), int(parts[1]), int(parts[2])).date()
+                                if texto.isdigit() and set(texto) != {'0'}:
+                                    if len(texto) == 6:
+                                        return datetime.strptime(texto, '%d%m%y').date()
+                                    if len(texto) == 8:
+                                        return datetime.strptime(texto, '%d%m%Y').date()
                             except Exception:
                                 pass
                             return None
@@ -1197,7 +1228,18 @@ class CNABService:
                             tipo_ocorrencia, descricao = OCORRENCIAS_CNAB[codigo_ocorrencia]
                         # Decisão 8: o BRCobrança entrega o motivo só em `motivo_ocorrencia`
                         # (lista de códigos; ver docs/integracao/brcobranca-retorno.md).
-                        motivo_ocorrencia = normalizar_motivos(reg.get('motivo_ocorrencia'))
+                        # Cobrança_API: os códigos vêm em `motivos` (lista) e
+                        # `motivo_ocorrencia` é o RÓTULO da ocorrência ("Liquidação
+                        # normal") — não pode virar código de motivo.
+                        if 'motivos' in reg:
+                            motivo_ocorrencia = normalizar_motivos(reg.get('motivos'))
+                        else:
+                            bruto = reg.get('motivo_ocorrencia')
+                            texto = ' '.join(map(str, bruto)) if isinstance(bruto, (list, tuple)) else str(bruto or '')
+                            motivo_ocorrencia = (
+                                normalizar_motivos(bruto)
+                                if re.fullmatch(r'[\d\s,;/|]*', texto) else ''
+                            )
 
                         parcela, candidatas = self._identificar_parcela(
                             nosso_numero, conta, indice=indice_nn, registro=reg,

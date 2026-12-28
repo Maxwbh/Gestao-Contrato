@@ -910,6 +910,10 @@ class Parcela(TimeStampedModel):
             elif (banco == '756' and len(digitos) == 8 and self.nosso_numero_dv
                     and digitos.endswith(self.nosso_numero_dv)):
                 digitos = digitos[:-1]                     # Sicoob: sequencial(7) + DV
+        if banco == '104' and len(digitos) == 17:
+            # Caixa (SIGCB): modalidade + emissão ("14") + sequencial(15). O
+            # motor recoloca o prefixo; reenviado, estoura o campo da remessa.
+            digitos = digitos[2:]
         return digitos.lstrip('0') or '0'
 
     def calcular_valores_hoje(self, data_referencia=None):

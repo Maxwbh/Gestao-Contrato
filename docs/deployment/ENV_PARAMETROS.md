@@ -41,7 +41,7 @@ Apenas o que não pode estar no banco de dados (precede a conexão com o DB).
 | `BRCOBRANCA_INTER_BOLETO_DELAY_MS` | `100` | `int` | Não | Pausa entre boletos em geração em lote (ms) |
 | `BRCOBRANCA_REMESSA_COOLDOWN_S` | `5` | `int` | Não | Intervalo mínimo entre gerações de remessa (s) |
 | `BRCOBRANCA_TEMPO_API_BOLETO_S` | `1.8` | `float` | Não | Estimativa por boleto para a barra de progresso (s) |
-| `BRCOBRANCA_TEMPLATE` | `prawn` | `str` | Não | Template de PDF do BRCobrança |
+| `BRCOBRANCA_TEMPLATE` | `""` | `str` | Não | Modelo do boleto no Cobrança_API: `moderno`, `classico` ou `carne` (só no lote). Vazio = padrão do serviço. Valor fora da lista (ex.: o antigo `prawn`) é ignorado, porque o serviço responderia 400 |
 | `ANTHROPIC_API_KEY` | `""` | `str` | Não | Chave de API Anthropic para Claude. Obrigatória para importação PDF via IA, chatbot inteligente e workflows. **Env-only: não é sincronizada para o banco** (ver seção IA). Gere em [console.anthropic.com](https://console.anthropic.com) |
 | `GEMINI_API_KEY` | `""` | `str` | Não | Chave de API Google Gemini (tier gratuito). Opcional — quando ausente o sistema usa diretamente a cadeia Claude. **Env-only.** Gere em [aistudio.google.com](https://aistudio.google.com) |
 

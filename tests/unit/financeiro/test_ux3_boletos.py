@@ -340,7 +340,7 @@ class TestHU07Carne:
 
 def _resposta_lote(falhar_posicoes):
     """requests.post falso do /api/boleto/multi: ecoa os boletos com erro nas posições dadas."""
-    def _post(url, files=None, data=None, headers=None, timeout=None):
+    def _post(url, files=None, data=None, params=None, headers=None, timeout=None):
         boletos = json.loads(files['data'][1])
         info = []
         for i, b in enumerate(boletos):

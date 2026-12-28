@@ -447,9 +447,10 @@ BRCOBRANCA_REMESSA_COOLDOWN_S = config('BRCOBRANCA_REMESSA_COOLDOWN_S', default=
 BRCOBRANCA_TEMPO_API_BOLETO_S = config('BRCOBRANCA_TEMPO_API_BOLETO_S', default=1.8, cast=float)
 # Tempo máximo de espera (segundos) para o serviço acordar no cold start (Free Tier Render ~90s)
 BRCOBRANCA_COLD_START_WAIT = 120
-# Template de renderização: 'prawn' (Ruby nativo, sem GhostScript — recomendado Render Free 512MB)
-# ou '' para usar o padrão da API (GhostScript, melhor qualidade mas +50-100MB RAM por PDF).
-BRCOBRANCA_TEMPLATE = config('BRCOBRANCA_TEMPLATE', default='prawn')
+# Modelo visual do boleto no Cobrança_API: 'moderno' (padrão do serviço), 'classico'
+# ou 'carne' (só no lote). Vazio = padrão do serviço. Valor fora da lista (ex.: o
+# antigo 'prawn' do BRCobrança) é ignorado — o serviço responderia 400.
+BRCOBRANCA_TEMPLATE = config('BRCOBRANCA_TEMPLATE', default='')
 
 # PIX Webhook — token compartilhado enviado pelo PSP no header Authorization: Bearer <token>
 # Deixe vazio para desabilitar a validação (não recomendado em produção)
