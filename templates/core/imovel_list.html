@@ -13,6 +13,8 @@
 <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css" />
 <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.css" />
 <style>
+    /* mapa escuro: OSM com filtro (a CARTO dark passou a exigir API key) */
+    .tiles-escuros { filter: invert(100%) hue-rotate(180deg) brightness(95%) contrast(90%); }
     #mapa-imoveis {
         height: 560px;
         border-radius: 8px;
@@ -319,20 +321,18 @@ let poligonosData = {{ poligonos_json|safe }};
 const overlaysData = {{ overlays_json|safe }};
 let overlayAtivo = null;
 
-// ─── Tile layers (100% gratuitos, sem API key) ───────────────────────────────
+// ─── Tile layers (gratuitos, sem API key) ────────────────────────────────────
+// A CARTO passou a exigir API key; o OSM exige Referer, e o Django envia
+// Referrer-Policy: same-origin — nos tiles vai só a origem do site.
+const OSM_URL = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
+const OSM_ATTR = '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>';
 const TILES = {
-    voyager: L.tileLayer(
-        'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png',
-        { attribution: '&copy; <a href="https://carto.com/">CARTO</a> | &copy; <a href="https://www.openstreetmap.org/">OSM</a>', maxZoom: 19 }
-    ),
+    voyager: L.tileLayer(OSM_URL, { attribution: OSM_ATTR, maxZoom: 19, referrerPolicy: 'strict-origin-when-cross-origin' }),
     satellite: L.tileLayer(
         'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
         { attribution: '&copy; Esri &mdash; Source: Esri, Maxar, Earthstar Geographics', maxZoom: 19 }
     ),
-    dark: L.tileLayer(
-        'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png',
-        { attribution: '&copy; <a href="https://carto.com/">CARTO</a> | &copy; <a href="https://www.openstreetmap.org/">OSM</a>', maxZoom: 19 }
-    )
+    dark: L.tileLayer(OSM_URL, { attribution: OSM_ATTR, maxZoom: 19, className: 'tiles-escuros', referrerPolicy: 'strict-origin-when-cross-origin' })
 };
 
 let map, clusterGroup, tileAtivo = 'voyager';
