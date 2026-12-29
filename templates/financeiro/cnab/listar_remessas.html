@@ -12,7 +12,6 @@
     .ag-theme-material .ag-row-even { background-color: #fff; }
     .ag-theme-material .ag-row-odd  { background-color: #F4F7FC; }
     .ag-theme-material .ag-row:hover { background-color: #E8EEFC !important; }
-    .ag-grid-actions .btn { padding: 1px 6px; font-size: 0.75rem; margin: 1px; }
 </style>
 {% endblock %}
 
@@ -120,7 +119,7 @@ document.addEventListener('DOMContentLoaded', function() {
                   cellRenderer: p => p.data.data_geracao_fmt, sort: 'desc' },
                 { headerName: 'Status', field: 'status', filter: 'agTextColumnFilter', minWidth: 110,
                   cellRenderer: statusRemessaRenderer },
-                { headerName: 'Ações', field: 'pk', sortable: false, filter: false, minWidth: 100,
+                { headerName: 'Ações', pinned: 'right', resizable: false, suppressMovable: true, cellClass: 'ag-cell-acoes', suppressSizeToFit: true, field: 'pk', sortable: false, filter: false, minWidth: 132, width: 132,
                   cellRenderer: acoesRemessaRenderer },
             ],
             rowData: remessasRowData,

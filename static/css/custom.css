@@ -3175,3 +3175,45 @@ html:not(.ajuda-js) .ajuda-pop { display: inline; margin-left: .25rem; color: #6
 }
 body.dark-mode .ajuda-btn { color: var(--ms-ciano, #22D3EE); }
 @media print { .ajuda { display: none; } }
+
+/* ========================================================================
+   UX37 — Ícones de ação das listagens (editar, excluir, ver...)
+   Sempre lado a lado, botões compactos sem moldura: o ícone leva a cor da
+   ação e o fundo só aparece no hover/foco.
+   ======================================================================== */
+.ag-grid-actions, .acoes-lista {
+    display: inline-flex; flex-wrap: nowrap; align-items: center; gap: 2px;
+    white-space: nowrap; vertical-align: middle;
+}
+.ag-grid-actions .btn, .acoes-lista .btn {
+    width: 30px; height: 30px; min-width: 30px; padding: 0 !important; margin: 0 !important;
+    display: inline-flex; align-items: center; justify-content: center;
+    font-size: 14px; line-height: 1; text-transform: none;
+    background: transparent !important; border: 0 !important; box-shadow: none !important;
+    border-radius: 8px !important; color: var(--ms-texto, #35425E);
+    transition: background-color .15s, color .15s;
+    -webkit-tap-highlight-color: transparent;
+}
+.ag-grid-actions .btn i, .acoes-lista .btn i { margin: 0 !important; font-size: 14px; }
+.ag-grid-actions .btn-outline-primary, .acoes-lista .btn-outline-primary { color: var(--ms-azul, #1D4ED8); }
+.ag-grid-actions .btn-outline-danger,  .acoes-lista .btn-outline-danger  { color: var(--danger-color, #B42318); }
+.ag-grid-actions .btn-outline-info,    .acoes-lista .btn-outline-info    { color: #0E7490; }
+.ag-grid-actions .btn-outline-success, .acoes-lista .btn-outline-success { color: #15803D; }
+.ag-grid-actions .btn-outline-warning, .acoes-lista .btn-outline-warning { color: #B45309; }
+.ag-grid-actions .btn-outline-secondary, .acoes-lista .btn-outline-secondary { color: #475569; }
+.ag-grid-actions .btn:hover, .acoes-lista .btn:hover,
+.ag-grid-actions .btn:focus-visible, .acoes-lista .btn:focus-visible { background: rgba(29, 78, 216, .10) !important; }
+.ag-grid-actions .btn-outline-danger:hover, .acoes-lista .btn-outline-danger:hover,
+.ag-grid-actions .btn-outline-danger:focus-visible, .acoes-lista .btn-outline-danger:focus-visible { background: rgba(180, 35, 24, .10) !important; }
+.ag-grid-actions .btn:focus-visible, .acoes-lista .btn:focus-visible { outline: 2px solid var(--ms-azul, #1D4ED8); outline-offset: 1px; }
+.ag-grid-actions .btn:disabled, .acoes-lista .btn:disabled { opacity: .35; }
+/* toque: alvo maior, sem mudar o visual */
+@media (pointer: coarse) {
+    .ag-grid-actions .btn, .acoes-lista .btn { width: 40px; height: 40px; min-width: 40px; }
+}
+body.dark-mode .ag-grid-actions .btn-outline-primary, body.dark-mode .acoes-lista .btn-outline-primary { color: #7FA4FF; }
+body.dark-mode .ag-grid-actions .btn-outline-danger,  body.dark-mode .acoes-lista .btn-outline-danger  { color: #FF8A80; }
+body.dark-mode .ag-grid-actions .btn-outline-info,    body.dark-mode .acoes-lista .btn-outline-info    { color: #22D3EE; }
+body.dark-mode .ag-grid-actions .btn, body.dark-mode .acoes-lista .btn { color: #C8D3EA; }
+/* coluna de ações fixada à direita nas grades: centraliza e não corta o foco */
+.ag-cell.ag-cell-acoes { display: flex; align-items: center; overflow: visible; }
