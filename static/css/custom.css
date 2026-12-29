@@ -2082,10 +2082,10 @@ label.form-label,
 .campo-obrigatorio .form-select { border-left: 3px solid var(--danger-color); }
 
 .card-obrigatorio { border-left: 4px solid var(--danger-color) !important; }
-.card-obrigatorio > .card-header::after { content: " (Obrigatorio)"; font-size: 0.7rem; opacity: 0.85; font-weight: normal; }
+.card-obrigatorio > .card-header::after { content: " (obrigatório)"; font-size: 0.7rem; opacity: 0.85; font-weight: normal; }
 .card-opcional { border-left: 4px solid #5F6C88 !important; }
 .card-opcional > .card-header { background: linear-gradient(135deg, #0B1533, #35425E) !important; }
-.card-opcional > .card-header::after { content: " (Opcional)"; font-size: 0.7rem; opacity: 0.85; font-weight: normal; }
+.card-opcional > .card-header::after { content: " (opcional)"; font-size: 0.7rem; opacity: 0.85; font-weight: normal; }
 
 /* ========================================================================
    BOOTSTRAP BREADCRUMB BRIDGE
@@ -3145,7 +3145,8 @@ li.menu-item-favorito > .menu-fav { color: #D97706; }
 .rotulo-com-ajuda > .ajuda, .rotulo-com-ajuda > span { flex-shrink: 0; }
 /* UX36 — com a ajuda fora de baixo dos campos, as colunas de uma linha de
    formulário se alinham pela base: label de 2 linhas não desce o input. */
-form .row:has(.rotulo-com-ajuda), .modal .row:has(.rotulo-com-ajuda) { align-items: flex-end; }
+/* só linhas de campos: uma linha de cartões lado a lado (Contato + Notificações) mantém a mesma altura */
+form .row:has(.rotulo-com-ajuda):not(:has(.card)), .modal .row:has(.rotulo-com-ajuda):not(:has(.card)) { align-items: flex-end; }
 .ajuda-btn {
     display: inline-flex; align-items: center; justify-content: center;
     width: 24px; height: 24px; padding: 0; margin: -4px 0; border: 0; border-radius: 50%;
@@ -3224,3 +3225,20 @@ body.dark-mode .ag-grid-actions .btn, body.dark-mode .acoes-lista .btn { color: 
     width: auto; padding: 0 10px !important; font-size: 13px; gap: 6px;
     border: 1px solid currentColor !important;
 }
+
+/* Campo cujo título do cartão já o nomeia (ex.: Observações): rótulo só para leitor de tela */
+.sem-rotulo { position: relative; }
+.sem-rotulo > label, .sem-rotulo > .rotulo-com-ajuda {
+    position: absolute !important; width: 1px; height: 1px; margin: -1px; padding: 0; border: 0;
+    overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap;
+}
+/* ⓘ no título de cartão escuro */
+.card-header .ajuda-btn { color: #9DB8FF; opacity: 1; }
+
+/* CEP/CNPJ em consulta (ViaCEP/BrasilAPI): o valor continua visível */
+input.buscando {
+    background-image: linear-gradient(90deg, transparent 0, rgba(29,78,216,.12) 50%, transparent 100%);
+    background-size: 200% 100%; animation: campo-buscando 1s linear infinite;
+}
+@keyframes campo-buscando { from { background-position: 200% 0; } to { background-position: -200% 0; } }
+@media (prefers-reduced-motion: reduce) { input.buscando { animation: none; } }

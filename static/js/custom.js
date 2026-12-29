@@ -133,7 +133,7 @@
         }
 
         try {
-            const response = await fetch(`https://viacep.com.br/ws/${cepLimpo}/json/`);
+            const response = await fetch(`https://viacep.com.br/ws/${cepLimpo}/json/`, { signal: AbortSignal.timeout(8000) });
             const data = await response.json();
 
             if (data.erro) {
@@ -151,7 +151,7 @@
             };
         } catch (error) {
             console.error('Erro ao buscar CEP:', error);
-            return { erro: true, mensagem: 'Erro ao buscar CEP. Tente novamente.' };
+            return { erro: true, mensagem: 'Não foi possível consultar o CEP agora. Preencha o endereço ou tente de novo.', rede: true };
         }
     }
 
@@ -199,16 +199,16 @@
         const cnpjLimpo = cnpj.replace(/\D/g, '');
 
         if (cnpjLimpo.length !== 14) {
-            return { erro: true, mensagem: 'CNPJ deve ter 14 digitos' };
+            return { erro: true, mensagem: 'CNPJ deve ter 14 dígitos' };
         }
 
         try {
             // Usar o endpoint local que faz proxy para BrasilAPI
-            const response = await fetch(`/api/cnpj/${cnpjLimpo}/`);
+            const response = await fetch(`/api/cnpj/${cnpjLimpo}/`, { signal: AbortSignal.timeout(8000) });
             const data = await response.json();
 
             if (!data.sucesso) {
-                return { erro: true, mensagem: data.erro || 'CNPJ nao encontrado' };
+                return { erro: true, mensagem: data.erro || 'CNPJ não encontrado' };
             }
 
             return {
@@ -229,7 +229,7 @@
             };
         } catch (error) {
             console.error('Erro ao buscar CNPJ:', error);
-            return { erro: true, mensagem: 'Erro ao buscar CNPJ. Tente novamente.' };
+            return { erro: true, mensagem: 'Não foi possível consultar o CNPJ agora. Preencha os dados ou tente de novo.', rede: true };
         }
     }
 
@@ -427,25 +427,35 @@
             return checkedRadio ? checkedRadio.value : 'PF';
         }
 
+        const CAMPOS_PJ = ['cnpj', 'nome_fantasia', 'inscricao_estadual',
+                           'inscricao_municipal', 'responsavel_legal', 'responsavel_cpf'];
+        const CAMPOS_PF = ['cpf', 'rg', 'data_nascimento', 'estado_civil', 'profissao',
+                           'conjuge_nome', 'conjuge_cpf', 'conjuge_rg'];
+        const CAMPOS_CONJUGE = ['conjuge_nome', 'conjuge_cpf', 'conjuge_rg'];
+        const estadoCivil = document.querySelector('select[name="estado_civil"]');
+
+        function valor(nome) {
+            const campo = document.querySelector(`[name="${nome}"]`);
+            return campo ? (campo.value || '').trim() : '';
+        }
+
+        // UX30: cônjuge só para casado(a) / união estável — ou se já tiver dados
+        function conjugeVisivel(isPF) {
+            if (!isPF) return false;
+            const ec = estadoCivil ? estadoCivil.value : '';
+            if (!estadoCivil) return true;
+            return ec === 'CASADO' || ec === 'UNIAO_ESTAVEL' || CAMPOS_CONJUGE.some(n => valor(n));
+        }
+
         function toggleCampos() {
-            const tipo = getTipoPessoa();
-            const isPF = tipo === 'PF';
-            const isPJ = tipo === 'PJ';
+            const isPF = getTipoPessoa() === 'PF';
+            const isPJ = !isPF;
 
-            console.log('Toggle tipo pessoa:', tipo);
+            // Esconde sem apagar: trocar PF/PJ por engano não perde o que foi digitado
+            if (camposPF) camposPF.style.display = isPF ? 'block' : 'none';
+            if (camposPJ) camposPJ.style.display = isPJ ? 'block' : 'none';
+            if (cardConjuge) cardConjuge.style.display = conjugeVisivel(isPF) ? 'block' : 'none';
 
-            // Toggle seções PF/PJ
-            if (camposPF) {
-                camposPF.style.display = isPF ? 'block' : 'none';
-            }
-            if (camposPJ) {
-                camposPJ.style.display = isPJ ? 'block' : 'none';
-            }
-            if (cardConjuge) {
-                cardConjuge.style.display = isPF ? 'block' : 'none';
-            }
-
-            // Atualizar labels
             if (labelNome) {
                 // Com .campo-obrigatorio o CSS já põe o "*" vermelho: não repetir.
                 const asterisco = labelNome.closest('.campo-obrigatorio, .required-field')
@@ -453,38 +463,32 @@
                 labelNome.innerHTML = (isPF ? 'Nome completo' : 'Razão social') + asterisco;
             }
             if (tituloIdentificacao) {
-                tituloIdentificacao.innerHTML = isPF
-                    ? '<i class="fas fa-user me-2"></i>Dados Pessoais'
-                    : '<i class="fas fa-building me-2"></i>Dados da Empresa';
+                tituloIdentificacao.textContent = isPF ? 'Dados pessoais' : 'Dados da empresa';
             }
-
-            // Atualizar placeholder do campo nome
             const campoNome = document.querySelector('input[name="nome"]');
             if (campoNome) {
-                campoNome.placeholder = isPF ? 'Nome completo do comprador' : 'Razão social da empresa';
+                campoNome.placeholder = isPF ? 'Ex.: Maria da Silva' : 'Ex.: Construtora Exemplo Ltda';
             }
+        }
 
-            // Limpar campos não utilizados ao trocar tipo
-            if (isPF) {
-                // Limpar campos PJ
-                const camposClear = ['cnpj', 'nome_fantasia', 'inscricao_estadual',
-                                     'inscricao_municipal', 'responsavel_legal', 'responsavel_cpf'];
-                camposClear.forEach(nome => {
-                    const campo = document.querySelector(`[name="${nome}"]`);
+        if (estadoCivil) estadoCivil.addEventListener('change', toggleCampos);
+
+        // Ao salvar, os campos do outro tipo vão vazios (não ficam dados de PJ num PF)
+        const formComprador = (camposPF || camposPJ) ? (camposPF || camposPJ).closest('form') : null;
+        if (formComprador) {
+            formComprador.addEventListener('submit', function () {
+                const isPF = getTipoPessoa() === 'PF';
+                (isPF ? CAMPOS_PJ : CAMPOS_PF).forEach(nome => {
+                    const campo = formComprador.querySelector(`[name="${nome}"]`);
                     if (campo) campo.value = '';
                 });
-            } else if (isPJ) {
-                // Limpar campos PF
-                const camposClear = ['cpf', 'rg', 'data_nascimento', 'profissao',
-                                     'conjuge_nome', 'conjuge_cpf', 'conjuge_rg'];
-                camposClear.forEach(nome => {
-                    const campo = document.querySelector(`[name="${nome}"]`);
-                    if (campo) campo.value = '';
-                });
-                // Resetar estado civil
-                const estadoCivil = document.querySelector('select[name="estado_civil"]');
-                if (estadoCivil) estadoCivil.value = '';
-            }
+                if (isPF && !conjugeVisivel(true)) {
+                    CAMPOS_CONJUGE.forEach(nome => {
+                        const campo = formComprador.querySelector(`[name="${nome}"]`);
+                        if (campo) campo.value = '';
+                    });
+                }
+            });
         }
 
         // Adicionar event listeners
@@ -593,6 +597,13 @@
             });
         });
 
+        // Consulta em andamento: mantém o valor visível e o campo no envio do formulário
+        function marcarBuscando(campo, ativo) {
+            campo.readOnly = ativo;
+            campo.classList.toggle('buscando', ativo);
+            if (ativo) campo.setAttribute('aria-busy', 'true'); else campo.removeAttribute('aria-busy');
+        }
+
         // ====================================================================
         // CEP inputs with ViaCEP integration
         // ====================================================================
@@ -606,24 +617,22 @@
                 const cep = e.target.value.replace(/\D/g, '');
 
                 if (cep.length === 8) {
-                    const originalValue = e.target.value;
-                    e.target.value = 'Buscando...';
-                    e.target.disabled = true;
+                    marcarBuscando(e.target, true);
 
                     const resultado = await buscarCEP(cep);
 
-                    e.target.value = originalValue;
-                    e.target.disabled = false;
+                    marcarBuscando(e.target, false);
 
                     if (resultado.erro) {
                         showToast(resultado.mensagem, 'warning');
-                        e.target.classList.add('is-invalid');
+                        // falha de rede não torna o número inválido
+                        e.target.classList.toggle('is-invalid', !resultado.rede);
                         e.target.classList.remove('is-valid');
                     } else {
                         e.target.classList.remove('is-invalid');
                         e.target.classList.add('is-valid');
                         preencherEndereco(resultado);
-                        showToast('Endereco encontrado!', 'success');
+                        showToast('Endereço encontrado.', 'success');
                     }
                 }
             });
@@ -644,24 +653,22 @@
                 if (cnpj.length === 14) {
                     // Validar CNPJ primeiro
                     if (!validarCNPJ(e.target.value)) {
-                        showToast('CNPJ invalido', 'warning');
+                        showToast('CNPJ inválido.', 'warning');
                         e.target.classList.add('is-invalid');
                         e.target.classList.remove('is-valid');
                         return;
                     }
 
-                    const originalValue = e.target.value;
-                    e.target.value = 'Buscando...';
-                    e.target.disabled = true;
+                    marcarBuscando(e.target, true);
 
                     const resultado = await buscarCNPJ(cnpj);
 
-                    e.target.value = originalValue;
-                    e.target.disabled = false;
+                    marcarBuscando(e.target, false);
 
                     if (resultado.erro) {
                         showToast(resultado.mensagem, 'warning');
-                        e.target.classList.add('is-invalid');
+                        // falha de rede não torna o número inválido
+                        e.target.classList.toggle('is-invalid', !resultado.rede);
                         e.target.classList.remove('is-valid');
                     } else {
                         e.target.classList.remove('is-invalid');

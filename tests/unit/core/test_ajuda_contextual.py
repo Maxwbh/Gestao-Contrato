@@ -67,4 +67,6 @@ def test_linha_do_rotulo_nao_desalinha_campos():
     # a linha rótulo+ⓘ tem a altura do próprio label (sem margem/line-height extra)
     assert '.rotulo-com-ajuda { display: flex; align-items: flex-start; gap: .15rem; margin: 0; line-height: normal; }' in css
     # UX36: colunas da linha alinhadas pela base (label de 2 linhas não desce o input)
-    assert 'form .row:has(.rotulo-com-ajuda), .modal .row:has(.rotulo-com-ajuda) { align-items: flex-end; }' in css
+    # UX30: só linhas de campos — linha de cartões lado a lado mantém a mesma altura
+    assert ('form .row:has(.rotulo-com-ajuda):not(:has(.card)), '
+            '.modal .row:has(.rotulo-com-ajuda):not(:has(.card)) { align-items: flex-end; }') in css
