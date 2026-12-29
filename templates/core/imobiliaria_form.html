@@ -7,6 +7,8 @@
 
 {% block extra_css %}
 <style>
+    /* Agrupa os campos (desabilitados em somente leitura) sem mudar o layout */
+    .imobiliaria-campos { border: 0; padding: 0; margin: 0; min-width: 0; }
     /* Cards com bom contraste */
     .imobiliaria-form .card {
         border: 1px solid #DDE5F2;
@@ -143,9 +145,17 @@
                 </a>
             </div>
 
+            {% if somente_leitura %}
+            <div class="alert alert-info" role="status">
+                <i class="fas fa-lock me-1" aria-hidden="true"></i>
+                Você tem acesso somente de leitura a esta imobiliária.
+            </div>
+            {% endif %}
+
             <!-- Formulário Principal -->
             <form method="post" enctype="multipart/form-data" novalidate class="imobiliaria-form">
                 {% csrf_token %}
+                <fieldset class="imobiliaria-campos" {% if somente_leitura %}disabled{% endif %}>
 
                 <!-- Erros Gerais do Formulário -->
                 {% if form.non_field_errors %}
@@ -491,10 +501,13 @@
                     <a href="{% url 'core:listar_imobiliarias' %}" class="btn btn-outline-secondary">
                         <i class="fas fa-arrow-left me-2"></i>Voltar
                     </a>
+                    {% if not somente_leitura %}
                     <button type="submit" class="btn btn-primary btn-lg px-5">
                         <i class="fas fa-save me-2"></i>Salvar Imobiliária
                     </button>
+                    {% endif %}
                 </div>
+                </fieldset>
             </form>
         </div>
     </div>

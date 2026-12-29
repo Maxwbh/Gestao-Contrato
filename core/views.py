@@ -1680,7 +1680,10 @@ class ImobiliariaListView(LoginRequiredMixin, PaginacaoMixin, ListView):
     paginate_by = 20
 
     def get_queryset(self):
-        queryset = Imobiliaria.objects.filter(ativo=True).select_related('contabilidade').prefetch_related('contas_bancarias').order_by('-criado_em')
+        # Só as imobiliárias do usuário (AcessoUsuario); superusuário vê todas (D30).
+        queryset = (Imobiliaria.objects.filter(pk__in=get_imobiliarias_usuario(self.request.user).values('pk'))
+                    .select_related('contabilidade').prefetch_related('contas_bancarias')
+                    .order_by('-criado_em'))
 
         # Filtro de busca
         search = self.request.GET.get('search')
@@ -1695,16 +1698,31 @@ class ImobiliariaListView(LoginRequiredMixin, PaginacaoMixin, ListView):
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
-        context['total_imobiliarias'] = Imobiliaria.objects.filter(ativo=True).count()
+        context['total_imobiliarias'] = get_imobiliarias_usuario(self.request.user).count()
         context['search'] = self.request.GET.get('search', '')
 
         # Adicionar conta principal — usa o cache do prefetch_related (sem N+1)
         imobiliarias = context.get('imobiliarias', [])
+        # Botões conforme o acesso (o servidor também verifica): uma consulta só.
+        user = self.request.user
+        total = usuario_tem_permissao_total(user)
+        perms = {}
+        if not total:  # mais de um acesso à mesma imobiliária: vale o que permitir
+            for a in AcessoUsuario.objects.filter(
+                    usuario=user, ativo=True,
+                    imobiliaria_id__in=[i.pk for i in imobiliarias]).values(
+                    'imobiliaria_id', 'pode_editar', 'pode_excluir'):
+                p = perms.setdefault(a['imobiliaria_id'], {'pode_editar': False, 'pode_excluir': False})
+                p['pode_editar'] |= a['pode_editar']
+                p['pode_excluir'] |= a['pode_excluir']
         for imobiliaria in imobiliarias:
             imobiliaria.conta_principal = next(
                 (c for c in imobiliaria.contas_bancarias.all() if c.principal and c.ativo),
                 None
             )
+            p = perms.get(imobiliaria.pk, {})
+            imobiliaria.pode_editar = total or bool(p.get('pode_editar'))
+            imobiliaria.pode_excluir = total or bool(p.get('pode_excluir'))
 
         from core.breadcrumbs import bc, bc_dashboard
         context['breadcrumb'] = [
@@ -1715,8 +1733,45 @@ class ImobiliariaListView(LoginRequiredMixin, PaginacaoMixin, ListView):
         return context
 
 
-class ImobiliariaCreateView(LoginRequiredMixin, CreateView):
-    """Cria uma nova imobiliária"""
+class ImobiliariaAcessoMixin:
+    """
+    Acesso às telas de imobiliária pelo AcessoUsuario (superusuário: total — D30).
+      • `acesso_leitura`: regra para abrir (GET); `acesso_escrita`: para enviar (POST).
+      • O campo Contabilidade só lista as contabilidades do usuário.
+    """
+    acesso_leitura = 'ver'
+    acesso_escrita = 'editar'
+
+    def _pode(self, acao, imob):
+        from .models import usuario_pode_editar, usuario_pode_excluir
+        regra = {'ver': usuario_tem_acesso_imobiliaria, 'editar': usuario_pode_editar,
+                 'excluir': usuario_pode_excluir}[acao]
+        return regra(self.request.user, imob)
+
+    def get_object(self, queryset=None):
+        obj = super().get_object(queryset)
+        acao = self.acesso_escrita if self.request.method == 'POST' else self.acesso_leitura
+        if not self._pode(acao, obj):
+            logger.warning('Acesso negado à imobiliária id=%s: usuario id=%s, acao=%s',
+                           obj.pk, self.request.user.pk, acao)
+            from django.core.exceptions import PermissionDenied
+            raise PermissionDenied
+        return obj
+
+    def get_form(self, form_class=None):
+        form = super().get_form(form_class)
+        campo = form.fields.get('contabilidade')
+        if campo is not None:
+            qs = get_contabilidades_usuario(self.request.user)
+            atual = getattr(getattr(self, 'object', None), 'contabilidade_id', None)
+            if atual:  # a contabilidade atual da imobiliária continua na lista
+                qs = Contabilidade.objects.filter(Q(pk__in=qs.values('pk')) | Q(pk=atual))
+            campo.queryset = qs.order_by('nome')
+        return form
+
+
+class ImobiliariaCreateView(LoginRequiredMixin, ImobiliariaAcessoMixin, CreateView):
+    """Cria uma nova imobiliária (numa contabilidade do usuário)."""
     model = Imobiliaria
     form_class = ImobiliariaForm
     template_name = 'core/imobiliaria_form.html'
@@ -1851,8 +1906,8 @@ class ImobiliariaCreateView(LoginRequiredMixin, CreateView):
         return super().form_invalid(form)
 
 
-class ImobiliariaUpdateView(LoginRequiredMixin, UpdateView):
-    """Atualiza uma imobiliária existente"""
+class ImobiliariaUpdateView(LoginRequiredMixin, ImobiliariaAcessoMixin, UpdateView):
+    """Atualiza uma imobiliária: abrir exige acesso; salvar exige pode_editar."""
     model = Imobiliaria
     form_class = ImobiliariaForm
     template_name = 'core/imobiliaria_form.html'
@@ -1864,6 +1919,7 @@ class ImobiliariaUpdateView(LoginRequiredMixin, UpdateView):
     def get_context_data(self, **kwargs):
         from core.breadcrumbs import bc, bc_dashboard
         context = super().get_context_data(**kwargs)
+        context['somente_leitura'] = not self._pode('editar', self.object)
         context['breadcrumb'] = [
             bc_dashboard(),
             bc('Imobiliárias', 'core:listar_imobiliarias'),
@@ -1890,10 +1946,15 @@ class ImobiliariaUpdateView(LoginRequiredMixin, UpdateView):
         return super().form_invalid(form)
 
 
-class ImobiliariaDeleteView(LoginRequiredMixin, DeleteView):
-    """Desativa uma imobiliária (soft delete)"""
+class ImobiliariaDeleteView(LoginRequiredMixin, ImobiliariaAcessoMixin, DeleteView):
+    """Desativa uma imobiliária (soft delete) — exige pode_excluir."""
     model = Imobiliaria
     success_url = reverse_lazy('core:listar_imobiliarias')
+    acesso_leitura = 'excluir'
+    acesso_escrita = 'excluir'
+
+    def get_queryset(self):
+        return Imobiliaria.objects.filter(ativo=True)
 
     def form_valid(self, form):
         self.object = self.get_object()
@@ -1911,8 +1972,11 @@ class ImobiliariaDeleteView(LoginRequiredMixin, DeleteView):
 @require_http_methods(["GET"])
 def api_listar_contas_bancarias(request, imobiliaria_id):
     """Lista todas as contas bancárias de uma imobiliária"""
+    imobiliaria = get_object_or_404(Imobiliaria, pk=imobiliaria_id, ativo=True)
+    erro = _erro_acesso_contas(request, imobiliaria, 'ver')
+    if erro:
+        return erro
     try:
-        imobiliaria = get_object_or_404(Imobiliaria, pk=imobiliaria_id, ativo=True)
         contas = imobiliaria.contas_bancarias.filter(ativo=True).order_by('-principal', 'banco')
 
         data = []
@@ -1948,9 +2012,10 @@ def api_listar_contas_bancarias(request, imobiliaria_id):
 @require_http_methods(["GET"])
 def api_obter_conta_bancaria(request, conta_id):
     """Obtém os dados de uma conta bancária específica"""
+    conta, erro = _conta_do_usuario(request, conta_id, 'ver')
+    if erro:
+        return erro
     try:
-        conta = get_object_or_404(ContaBancaria, pk=conta_id, ativo=True)
-
         data = {
             'id': conta.id,
             'imobiliaria_id': conta.imobiliaria_id,
@@ -2034,13 +2099,43 @@ def _derivar_account_config(provider, account_config, conta):
 
 
 def _pode_conferir_conta(user):
-    """D03: a conferência de conta em revisão é administrativa."""
-    if not getattr(user, 'is_authenticated', False):
-        return False
-    if user.is_superuser or user.is_staff:
-        return True
-    perfil = getattr(user, 'perfil', None)
-    return bool(perfil and getattr(perfil, 'is_admin', False))
+    """
+    D03: a conferência de conta em revisão é administrativa — superusuário ou
+    perfil ADMIN (D30: staff sozinho não basta). O acesso à imobiliária da
+    conta é verificado antes, por _conta_do_usuario.
+    """
+    from .models import pode_gerenciar_usuarios
+    return pode_gerenciar_usuarios(user)
+
+
+_MSG_SEM_ACESSO_CONTA = {
+    'ver': 'Sem acesso às contas bancárias desta imobiliária.',
+    'editar': 'Sem permissão para editar as contas bancárias desta imobiliária.',
+    'excluir': 'Sem permissão para excluir contas bancárias desta imobiliária.',
+}
+
+
+def _erro_acesso_contas(request, imobiliaria, acao='ver'):
+    """
+    Contas bancárias seguem o acesso do usuário à imobiliária (AcessoUsuario):
+    ver = acesso ativo; editar/excluir = pode_editar/pode_excluir. Superusuário
+    sempre pode (D30). Devolve um JsonResponse 403, ou None se pode.
+    """
+    from .models import usuario_pode_editar, usuario_pode_excluir, usuario_tem_acesso_imobiliaria
+    regra = {'ver': usuario_tem_acesso_imobiliaria, 'editar': usuario_pode_editar,
+             'excluir': usuario_pode_excluir}[acao]
+    if regra(request.user, imobiliaria):
+        return None
+    logger.warning('Acesso negado a contas bancárias: usuario id=%s, imobiliaria id=%s, acao=%s',
+                   request.user.pk, imobiliaria.pk, acao)
+    return JsonResponse({'status': 'error', 'message': _MSG_SEM_ACESSO_CONTA[acao]}, status=403)
+
+
+def _conta_do_usuario(request, conta_id, acao='ver'):
+    """Conta ativa (404 se não existir) e o erro de acesso (403) ou None."""
+    conta = get_object_or_404(ContaBancaria.objects.select_related('imobiliaria'),
+                              pk=conta_id, ativo=True)
+    return conta, _erro_acesso_contas(request, conta.imobiliaria, acao)
 
 
 def _dados_anteriores_legiveis(conta):
@@ -2110,8 +2205,19 @@ def api_criar_conta_bancaria(request):
     """Cria uma nova conta bancária"""
     try:
         data = json.loads(request.body)
-
-        imobiliaria = get_object_or_404(Imobiliaria, pk=data.get('imobiliaria_id'), ativo=True)
+    except (ValueError, TypeError):
+        return JsonResponse({'status': 'error', 'message': 'Pedido inválido.'}, status=400)
+    _imob_id = str((data or {}).get('imobiliaria_id') or '') if isinstance(data, dict) else ''
+    if not _imob_id.isdigit():
+        return JsonResponse({'status': 'error', 'message': 'Informe a imobiliária da conta.'},
+                            status=400)
+    imobiliaria = Imobiliaria.objects.filter(pk=int(_imob_id), ativo=True).first()
+    if not imobiliaria:
+        return JsonResponse({'status': 'error', 'message': 'Imobiliária não encontrada.'}, status=404)
+    erro = _erro_acesso_contas(request, imobiliaria, 'editar')
+    if erro:
+        return erro
+    try:
 
         # Provedor = Off-line/On-line (modo_cobranca); o provider interno sai do banco.
         provider, _erro_modo = _provider_do_pedido(data, data.get('banco', ''))
@@ -2204,8 +2310,10 @@ def api_criar_conta_bancaria(request):
 @require_http_methods(["PUT", "POST"])
 def api_atualizar_conta_bancaria(request, conta_id):
     """Atualiza uma conta bancária existente"""
+    conta, erro = _conta_do_usuario(request, conta_id, 'editar')
+    if erro:
+        return erro
     try:
-        conta = get_object_or_404(ContaBancaria, pk=conta_id, ativo=True)
         data = json.loads(request.body)
 
         conta.banco = data.get('banco', conta.banco)
@@ -2323,14 +2431,10 @@ AMBIENTES_BOLETO_API = ('homologacao', 'producao')
 
 def _conta_registrada_do_usuario(request, conta_id):
     """Conta de cobrança registrada que o usuário pode administrar, ou um erro."""
-    from django.core.exceptions import PermissionDenied
-    from .mixins import verificar_acesso_tenant
-    conta = get_object_or_404(ContaBancaria, pk=conta_id, ativo=True)
-    try:
-        verificar_acesso_tenant(request, conta.imobiliaria)
-    except PermissionDenied:
-        return None, JsonResponse({'status': 'error', 'message': 'Sem acesso a esta conta.'},
-                                  status=403)
+    # Recadastrar o token e inscrever eventos alteram a conta: exige pode_editar.
+    conta, erro = _conta_do_usuario(request, conta_id, 'editar')
+    if erro:
+        return None, erro
     if conta.provider == ProviderBoleto.PYCOBRANCA or not conta.tenant_id:
         return None, JsonResponse(
             {'status': 'error',
@@ -2397,8 +2501,10 @@ def api_conta_boleto_api_inscrever_eventos(request, conta_id):
 @require_http_methods(["DELETE", "POST"])
 def api_excluir_conta_bancaria(request, conta_id):
     """Exclui (soft delete) uma conta bancária"""
+    conta, erro = _conta_do_usuario(request, conta_id, 'excluir')
+    if erro:
+        return erro
     try:
-        conta = get_object_or_404(ContaBancaria, pk=conta_id, ativo=True)
         conta.ativo = False
         conta.save()
 
@@ -4519,13 +4625,36 @@ def _serializar_imobiliaria(imob, request=None):
     }
 
 
+_MSG_SEM_ACESSO_IMOBILIARIA = {
+    'ver': 'Sem acesso a esta imobiliária.',
+    'criar': 'Sem acesso a esta contabilidade.',
+    'editar': 'Sem permissão para editar esta imobiliária.',
+    'excluir': 'Sem permissão para desativar esta imobiliária.',
+}
+
+
+def _sem_acesso_imobiliaria(request, imob, acao):
+    """403 em JSON para as APIs de imobiliária, com registro no log (só ids)."""
+    logger.warning('Acesso negado à imobiliária id=%s: usuario id=%s, acao=%s',
+                   getattr(imob, 'pk', None), request.user.pk, acao)
+    return JsonResponse({'status': 'error', 'message': _MSG_SEM_ACESSO_IMOBILIARIA[acao]},
+                        status=403)
+
+
 @login_required
 @require_http_methods(['GET', 'POST'])
 def api_imobiliarias(request):
-    """Lista ou cria imobiliárias. GET aceita ?q= para busca por nome/CNPJ."""
+    """
+    Lista ou cria imobiliárias. GET aceita ?q= para busca por nome/CNPJ.
+    GET: só as imobiliárias com AcessoUsuario ativo do usuário (superusuário: todas).
+    POST: só numa contabilidade do usuário.
+    """
     if request.method == 'GET':
         try:
             qs = Imobiliaria.objects.all().order_by('nome')
+            if not usuario_tem_permissao_total(request.user):
+                qs = qs.filter(acessos_usuarios__usuario=request.user,
+                               acessos_usuarios__ativo=True).distinct()
             q = request.GET.get('q', '').strip()
             if q:
                 from django.db.models import Q as _Q
@@ -4561,6 +4690,8 @@ def api_imobiliarias(request):
         if not contabilidade_id:
             return JsonResponse({'status': 'error', 'message': 'contabilidade_id é obrigatório.'}, status=400)
         contabilidade = get_object_or_404(Contabilidade, pk=contabilidade_id)
+        if not get_contabilidades_usuario(request.user).filter(pk=contabilidade.pk).exists():
+            return _sem_acesso_imobiliaria(request, None, 'criar')
         imob = Imobiliaria.objects.create(
             contabilidade=contabilidade,
             tipo_pessoa=data.get('tipo_pessoa', 'PJ'),
@@ -4582,6 +4713,11 @@ def api_imobiliarias(request):
             rodape_contato=data.get('rodape_contato', ''),
             marca_dagua=data.get('marca_dagua', ''),
         )
+        # Igual à tela: quem cria (sem ser superusuário) ganha acesso de edição.
+        if not usuario_tem_permissao_total(request.user):
+            AcessoUsuario.objects.get_or_create(
+                usuario=request.user, contabilidade=contabilidade, imobiliaria=imob,
+                defaults={'pode_editar': True, 'pode_excluir': False})
         return JsonResponse({'status': 'success', 'imobiliaria': _serializar_imobiliaria(imob, request)}, status=201)
     except Exception as e:
         logger.exception('api_imobiliarias POST: %s', e)
@@ -4591,8 +4727,10 @@ def api_imobiliarias(request):
 @login_required
 @require_http_methods(['GET'])
 def api_imobiliaria_detalhe(request, pk):
-    """Retorna os dados completos de uma imobiliária."""
+    """Retorna os dados completos de uma imobiliária (exige acesso a ela)."""
     imob = get_object_or_404(Imobiliaria, pk=pk)
+    if not usuario_tem_acesso_imobiliaria(request.user, imob):
+        return _sem_acesso_imobiliaria(request, imob, 'ver')
     try:
         return JsonResponse({'status': 'success', 'imobiliaria': _serializar_imobiliaria(imob, request)})
     except Exception as e:
@@ -4603,10 +4741,21 @@ def api_imobiliaria_detalhe(request, pk):
 @login_required
 @require_http_methods(['PUT', 'PATCH'])
 def api_imobiliaria_atualizar(request, pk):
-    """Atualiza os dados de uma imobiliária (PUT ou PATCH)."""
+    """
+    Atualiza os dados de uma imobiliária (PUT ou PATCH). Exige pode_editar;
+    mudar `ativo` (desativar/reativar) exige também pode_excluir.
+    """
+    from .models import usuario_pode_editar, usuario_pode_excluir
     imob = get_object_or_404(Imobiliaria, pk=pk)
+    if not usuario_pode_editar(request.user, imob):
+        return _sem_acesso_imobiliaria(request, imob, 'editar')
     try:
         data = json.loads(request.body)
+        if not isinstance(data, dict):
+            raise ValueError('Pedido inválido.')
+        if 'ativo' in data and bool(data['ativo']) != imob.ativo \
+                and not usuario_pode_excluir(request.user, imob):
+            return _sem_acesso_imobiliaria(request, imob, 'excluir')
         campos = [
             'tipo_pessoa', 'nome', 'razao_social',
             'cep', 'logradouro', 'numero', 'complemento', 'bairro', 'cidade', 'estado',
@@ -4631,8 +4780,11 @@ def api_imobiliaria_atualizar(request, pk):
 @login_required
 @require_http_methods(['DELETE'])
 def api_imobiliaria_excluir(request, pk):
-    """Desativa (soft delete) uma imobiliária."""
+    """Desativa (soft delete) uma imobiliária — exige pode_excluir."""
+    from .models import usuario_pode_excluir
     imob = get_object_or_404(Imobiliaria, pk=pk)
+    if not usuario_pode_excluir(request.user, imob):
+        return _sem_acesso_imobiliaria(request, imob, 'excluir')
     try:
         imob.ativo = False
         imob.save(update_fields=['ativo'])
@@ -4650,6 +4802,9 @@ def api_imobiliaria_excluir(request, pk):
 @require_http_methods(['POST'])
 def api_simular_remessa_teste(request):
     """Gera arquivos de remessa CNAB simulados para todas as imobiliárias/meses."""
+    bloqueio = _bloqueia_dados_teste(request)
+    if bloqueio:
+        return bloqueio
     try:
         from io import StringIO
         from django.core.management import call_command
@@ -4668,6 +4823,9 @@ def api_simular_remessa_teste(request):
 @require_http_methods(['POST'])
 def api_simular_retorno_teste(request):
     """Gera arquivos de retorno CNAB simulados (70% pago)."""
+    bloqueio = _bloqueia_dados_teste(request)
+    if bloqueio:
+        return bloqueio
     try:
         from io import StringIO
         from django.core.management import call_command
@@ -4686,6 +4844,9 @@ def api_simular_retorno_teste(request):
 @require_http_methods(['POST'])
 def api_gerar_logos_teste(request):
     """Gera logotipos PNG para as imobiliárias de teste usando Pillow."""
+    bloqueio = _bloqueia_dados_teste(request)
+    if bloqueio:
+        return bloqueio
     try:
         from io import StringIO
         from django.core.management import call_command
