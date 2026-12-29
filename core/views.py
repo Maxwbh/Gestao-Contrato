@@ -1722,6 +1722,16 @@ class ImobiliariaCreateView(LoginRequiredMixin, CreateView):
     template_name = 'core/imobiliaria_form.html'
     success_url = reverse_lazy('core:listar_imobiliarias')
 
+    def get_initial(self):
+        # UX34: "Nova imobiliária" a partir de uma contabilidade já vem com ela
+        # escolhida. A lista do campo continua limitada ao escopo do usuário:
+        # um id fora dela simplesmente não fica selecionado.
+        initial = super().get_initial()
+        cid = (self.request.GET.get('contabilidade') or '').strip()
+        if cid.isdigit():
+            initial['contabilidade'] = int(cid)
+        return initial
+
     def get_context_data(self, **kwargs):
         from core.breadcrumbs import bc, bc_dashboard
         context = super().get_context_data(**kwargs)

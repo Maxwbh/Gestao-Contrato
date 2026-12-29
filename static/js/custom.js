@@ -409,6 +409,9 @@
         // Buscar tanto select quanto radio buttons
         const tipoPessoaSelect = document.querySelector('select[name="tipo_pessoa"]');
         const tipoPessoaRadios = document.querySelectorAll('input[name="tipo_pessoa"]');
+        // Só em telas com PF/PJ: sem isto, qualquer formulário com id_nome
+        // (contabilidade, imobiliária...) tinha o rótulo trocado por "Nome completo".
+        if (!tipoPessoaSelect && !tipoPessoaRadios.length) return;
 
         // Elementos do formulário
         const camposPF = document.getElementById('campos-pf');

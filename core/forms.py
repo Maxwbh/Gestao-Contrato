@@ -24,7 +24,10 @@ logger = logging.getLogger(__name__)
 
 
 class ContabilidadeForm(forms.ModelForm):
-    """Formulário para cadastro de Contabilidade"""
+    """Formulário para cadastro de Contabilidade.
+
+    As telas (cadastro e configurações) montam o layout no template; aqui ficam
+    rótulos, exemplos e ajudas (UX34)."""
 
     class Meta:
         model = Contabilidade
@@ -33,10 +36,22 @@ class ContabilidadeForm(forms.ModelForm):
             'endereco', 'telefone', 'email', 'responsavel'
         ]
         widgets = {
-            'cnpj': forms.TextInput(attrs={'placeholder': '00.000.000/0000-00 (opcional)', 'maxlength': '20'}),
-            'endereco': forms.Textarea(attrs={'rows': 2}),
-            'telefone': forms.TextInput(attrs={'placeholder': '(00) 0000-0000'}),
-            'email': forms.EmailInput(attrs={'placeholder': 'contato@contabilidade.com'}),
+            'nome': forms.TextInput(attrs={'placeholder': 'Ex.: Contabilidade Centro'}),
+            'razao_social': forms.TextInput(attrs={'placeholder': 'Ex.: Contabilidade Centro Ltda'}),
+            'cnpj': forms.TextInput(attrs={'placeholder': 'AA.BBB.000/0001-00', 'maxlength': '18',
+                                           'class': 'form-control mask-cnpj'}),
+            'endereco': forms.Textarea(attrs={'rows': 2,
+                                              'placeholder': 'Ex.: Rua das Flores, 100 — Centro — Cidade/UF'}),
+            'telefone': forms.TextInput(attrs={'placeholder': '(00) 0000-0000',
+                                               'class': 'form-control mask-phone'}),
+            'email': forms.EmailInput(attrs={'placeholder': 'Ex.: contato@contabilidade.com.br'}),
+            'responsavel': forms.TextInput(attrs={'placeholder': 'Ex.: Maria Souza'}),
+        }
+        labels = {
+            'nome': 'Nome',
+            'razao_social': 'Razão social',
+            'endereco': 'Endereço',
+            'responsavel': 'Responsável',
         }
 
     def __init__(self, *args, **kwargs):
@@ -44,6 +59,10 @@ class ContabilidadeForm(forms.ModelForm):
 
         # CNPJ é opcional
         self.fields['cnpj'].required = False
+        # UX34: regras curtas, mostradas no ⓘ
+        self.fields['nome'].help_text = 'Nome usado nas listas e menus do sistema.'
+        self.fields['cnpj'].help_text = 'Aceita também o CNPJ alfanumérico.'
+        self.fields['responsavel'].help_text = 'Pessoa de contato na contabilidade.'
 
         for field_name, field in self.fields.items():
             if 'class' not in field.widget.attrs:
@@ -51,62 +70,6 @@ class ContabilidadeForm(forms.ModelForm):
                     field.widget.attrs['class'] = 'form-select'
                 else:
                     field.widget.attrs['class'] = 'form-control'
-
-        self.helper = FormHelper()
-        self.helper.form_method = 'post'
-        self.helper.layout = Layout(
-            # Legenda
-            HTML('''
-                <div class="legenda-campos">
-                    <i class="fas fa-info-circle me-1"></i>
-                    <span class="obrigatorio">* Campos obrigatorios</span>
-                    <span class="ms-3 opcional">Demais campos sao opcionais</span>
-                </div>
-            '''),
-
-            # Card: Informacoes da Contabilidade (Obrigatorio)
-            HTML('''
-                <div class="card mb-3 card-obrigatorio">
-                    <div class="card-header py-2">
-                        <i class="fas fa-calculator me-2"></i><strong>Informacoes da Contabilidade</strong>
-                    </div>
-                    <div class="card-body py-3">
-            '''),
-            Row(
-                Column(Field('nome', wrapper_class='mb-2 campo-obrigatorio'), css_class='col-md-6'),
-                Column(Field('cnpj', wrapper_class='mb-2'), css_class='col-md-6'),
-            ),
-            Field('razao_social', wrapper_class='mb-2'),
-            HTML('</div></div>'),
-
-            # Card: Contato (Opcional)
-            HTML('''
-                <div class="card mb-3 card-opcional">
-                    <div class="card-header py-2">
-                        <i class="fas fa-phone me-2"></i><strong>Contato</strong>
-                    </div>
-                    <div class="card-body py-3">
-            '''),
-            Field('endereco', wrapper_class='mb-2'),
-            Row(
-                Column(Field('telefone', wrapper_class='mb-2'), css_class='col-md-4'),
-                Column(Field('email', wrapper_class='mb-2'), css_class='col-md-4'),
-                Column(Field('responsavel', wrapper_class='mb-2'), css_class='col-md-4'),
-            ),
-            HTML('</div></div>'),
-
-            # Botoes
-            HTML('''
-                <div class="d-flex justify-content-between align-items-center mt-4 pt-3 border-top">
-                    <a href="{% url 'core:listar_contabilidades' %}" class="btn btn-outline-secondary">
-                        <i class="fas fa-arrow-left me-2"></i>Voltar
-                    </a>
-                    <button type="submit" class="btn btn-primary btn-lg px-5">
-                        <i class="fas fa-save me-2"></i>Salvar Contabilidade
-                    </button>
-                </div>
-            ''')
-        )
 
 
 class CompradorForm(forms.ModelForm):
