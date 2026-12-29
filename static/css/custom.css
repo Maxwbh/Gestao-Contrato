@@ -2075,6 +2075,8 @@ label.form-label,
 
 .campo-obrigatorio label::after,
 .campo-obrigatorio .form-label::after { content: " *"; color: var(--danger-color); font-weight: bold; }
+/* o Crispy já põe um "*" (asteriskField): com o asterisco vermelho acima, some o dele */
+.campo-obrigatorio .asteriskField, .required-field .asteriskField { display: none; }
 
 .campo-obrigatorio .form-control,
 .campo-obrigatorio .form-select { border-left: 3px solid var(--danger-color); }
@@ -3126,4 +3128,99 @@ li.menu-item-favorito > .menu-fav { color: #D97706; }
 #menu-lateral-toggle[aria-checked="true"]::after {
     content: '\f00c'; font-family: 'Font Awesome 6 Free', 'Font Awesome 5 Free'; font-weight: 900;
     float: right; color: var(--secondary-color, #0EA5E9); font-size: .8rem; margin-left: 12px;
+}
+
+/* ============================================================
+   UX35 — Ajuda contextual (ⓘ) — static/js/ajuda-contextual.js
+   Ícone 16px ao lado do label; balão até 300px, texto 13px.
+   Sem JS (.ajuda-js ausente) o texto aparece em linha.
+   ============================================================ */
+.ajuda { position: relative; display: inline-flex; align-items: center; vertical-align: middle; margin-left: .3rem; }
+/* a linha tem a altura do próprio label (margem dele incluída): campos vizinhos sem ⓘ ficam alinhados */
+.rotulo-com-ajuda { display: flex; align-items: flex-start; gap: .15rem; margin: 0; line-height: normal; }
+.rotulo-com-ajuda > label.tem-ajuda, .rotulo-com-ajuda > .form-label { width: auto; }
+.rotulo-com-ajuda > .ajuda, .rotulo-com-ajuda > span > .ajuda { margin-left: .15rem; height: 1rem; line-height: 1; }
+.rotulo-com-ajuda > legend { margin-bottom: 0; }
+.rotulo-com-ajuda > label { flex: 0 1 auto; min-width: 0; }
+.rotulo-com-ajuda > .ajuda, .rotulo-com-ajuda > span { flex-shrink: 0; }
+/* UX36 — com a ajuda fora de baixo dos campos, as colunas de uma linha de
+   formulário se alinham pela base: label de 2 linhas não desce o input. */
+form .row:has(.rotulo-com-ajuda), .modal .row:has(.rotulo-com-ajuda) { align-items: flex-end; }
+.ajuda-btn {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 24px; height: 24px; padding: 0; margin: -4px 0; border: 0; border-radius: 50%;
+    background: transparent !important; box-shadow: none !important; color: var(--ms-azul, #1D4ED8); opacity: .75;
+    font-size: 15px; line-height: 1; cursor: pointer; -webkit-tap-highlight-color: transparent;
+}
+.ajuda-btn:hover, .ajuda.aberta .ajuda-btn { opacity: 1; }
+.ajuda-btn:focus-visible { outline: 2px solid var(--ms-azul, #1D4ED8); outline-offset: 1px; opacity: 1; }
+/* área de toque de 44px sem empurrar o layout */
+.ajuda-btn::after { content: ''; position: absolute; inset: -10px; }
+.ajuda-pop {
+    font-size: 13px; line-height: 1.4; color: var(--ms-texto, #35425E);
+}
+.ajuda-js .ajuda-pop {
+    display: none; position: fixed; top: 0; left: 0; z-index: 1080;
+    width: max-content; max-width: 300px;
+    padding: .5rem .65rem; border-radius: .45rem; background: #fff; color: var(--ms-texto, #35425E);
+    border: 1px solid #dfe3e8; box-shadow: 0 6px 18px rgba(13, 27, 75, .14);
+    font-weight: 400; text-align: left; white-space: normal; text-transform: none; letter-spacing: normal;
+}
+.ajuda-js .ajuda-pop.ajuda-pop-aberta { display: block; }
+/* sem JS: o texto fica em linha, como um comentário curto */
+html:not(.ajuda-js) .ajuda-btn { display: none; }
+html:not(.ajuda-js) .ajuda-pop { display: inline; margin-left: .25rem; color: #6c757d; }
+.ajuda-js body.dark-mode .ajuda-pop {
+    background: var(--ms-esc-cartao, #0D1B4B); color: #E6ECF8; border-color: var(--ms-esc-linha, #24377F);
+}
+body.dark-mode .ajuda-btn { color: var(--ms-ciano, #22D3EE); }
+@media print { .ajuda { display: none; } }
+
+/* ========================================================================
+   UX37 — Ícones de ação das listagens (editar, excluir, ver...)
+   Sempre lado a lado, botões compactos sem moldura: o ícone leva a cor da
+   ação e o fundo só aparece no hover/foco.
+   ======================================================================== */
+.ag-grid-actions, .acoes-lista {
+    display: inline-flex; flex-wrap: nowrap; align-items: center; gap: 2px;
+    white-space: nowrap; vertical-align: middle;
+}
+.ag-grid-actions .btn, .acoes-lista .btn {
+    width: 30px; height: 30px; min-width: 30px; padding: 0 !important; margin: 0 !important;
+    display: inline-flex; align-items: center; justify-content: center;
+    font-size: 14px; line-height: 1; text-transform: none;
+    background: transparent !important; border: 0 !important; box-shadow: none !important;
+    border-radius: 8px !important; color: var(--ms-texto, #35425E);
+    transition: background-color .15s, color .15s;
+    -webkit-tap-highlight-color: transparent;
+}
+.ag-grid-actions .btn i, .acoes-lista .btn i { margin: 0 !important; font-size: 14px; }
+.ag-grid-actions .btn-outline-primary, .acoes-lista .btn-outline-primary { color: var(--ms-azul, #1D4ED8); }
+.ag-grid-actions .btn-outline-danger,  .acoes-lista .btn-outline-danger  { color: var(--danger-color, #B42318); }
+.ag-grid-actions .btn-outline-info,    .acoes-lista .btn-outline-info    { color: #0E7490; }
+.ag-grid-actions .btn-outline-success, .acoes-lista .btn-outline-success { color: #15803D; }
+.ag-grid-actions .btn-outline-warning, .acoes-lista .btn-outline-warning { color: #B45309; }
+.ag-grid-actions .btn-outline-secondary, .acoes-lista .btn-outline-secondary { color: #475569; }
+.ag-grid-actions .btn:hover, .acoes-lista .btn:hover,
+.ag-grid-actions .btn:focus-visible, .acoes-lista .btn:focus-visible { background: rgba(29, 78, 216, .10) !important; }
+.ag-grid-actions .btn-outline-danger:hover, .acoes-lista .btn-outline-danger:hover,
+.ag-grid-actions .btn-outline-danger:focus-visible, .acoes-lista .btn-outline-danger:focus-visible { background: rgba(180, 35, 24, .10) !important; }
+.ag-grid-actions .btn:focus-visible, .acoes-lista .btn:focus-visible { outline: 2px solid var(--ms-azul, #1D4ED8); outline-offset: 1px; }
+.ag-grid-actions .btn:disabled, .acoes-lista .btn:disabled { opacity: .35; }
+/* toque: alvo maior, sem mudar o visual */
+@media (pointer: coarse) {
+    .ag-grid-actions .btn, .acoes-lista .btn { width: 40px; height: 40px; min-width: 40px; }
+}
+body.dark-mode .ag-grid-actions .btn-outline-primary, body.dark-mode .acoes-lista .btn-outline-primary { color: #7FA4FF; }
+body.dark-mode .ag-grid-actions .btn-outline-danger,  body.dark-mode .acoes-lista .btn-outline-danger  { color: #FF8A80; }
+body.dark-mode .ag-grid-actions .btn-outline-info,    body.dark-mode .acoes-lista .btn-outline-info    { color: #22D3EE; }
+body.dark-mode .ag-grid-actions .btn, body.dark-mode .acoes-lista .btn { color: #C8D3EA; }
+/* coluna de ações fixada à direita nas grades: centraliza e não corta o foco */
+.ag-cell.ag-cell-acoes { display: flex; align-items: center; overflow: visible; }
+.acoes-lista form { display: contents; }
+.acoes-lista { justify-content: flex-end; }
+/* botão com texto dentro do grupo de ações: largura livre, com moldura leve */
+.ag-grid-actions .btn.btn-com-texto, .acoes-lista .btn.btn-com-texto {
+    width: auto; padding: 0 10px !important; font-size: 13px; gap: 6px;
+    border: 1px solid currentColor !important;
 }

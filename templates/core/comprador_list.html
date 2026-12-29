@@ -12,7 +12,6 @@
     .ag-theme-material .ag-row-even { background-color: #fff; }
     .ag-theme-material .ag-row-odd  { background-color: #F4F7FC; }
     .ag-theme-material .ag-row:hover { background-color: #E8EEFC !important; }
-    .ag-grid-actions .btn { padding: 1px 6px; font-size: 0.75rem; margin: 1px; }
 </style>
 {% endblock %}
 
@@ -252,11 +251,11 @@ const compradoresColumnDefs = [
         cellRenderer: params => `<small class="text-muted">${params.value}</small>`,
     },
     {
-        headerName: 'Ações',
+        headerName: 'Ações', pinned: 'right', resizable: false, suppressMovable: true, cellClass: 'ag-cell-acoes', suppressSizeToFit: true,
         field: 'pk',
         sortable: false,
         filter: false,
-        minWidth: 110,
+        minWidth: larguraAcoes(2), width: larguraAcoes(2),
         cellRenderer: acoesRenderer,
     },
 ];

@@ -299,9 +299,9 @@ function statusEntregaRenderer(params) {
 
 function acoesRenderer(params) {
     const d = params.data;
-    return `<button class="btn btn-xs btn-outline-secondary py-0 px-1" onclick="abrirModal(${d.pk})" title="Ver detalhes">
-                <i class="fas fa-eye"></i>
-            </button>`;
+    return `<div class="ag-grid-actions"><button class="btn btn-sm btn-outline-secondary" onclick="abrirModal(${d.pk})" title="Ver detalhes" aria-label="Ver detalhes">
+                <i class="fas fa-eye" aria-hidden="true"></i>
+            </button></div>`;
 }
 
 // Mapa de dados para o modal

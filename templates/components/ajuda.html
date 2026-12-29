@@ -1,0 +1,16 @@
+{% comment %}
+UX35 — Ajuda contextual (ⓘ) para templates manuais. Coloque logo depois do
+<label> do campo:
+
+    <label class="form-label" for="id_convenio">Convênio</label>
+    {% include "components/ajuda.html" with rotulo="Convênio" texto="Código do convênio no banco." %}
+
+Parâmetros:
+  rotulo  nome do campo, lido por leitores de tela ("Ajuda: Convênio");
+  texto   o conteúdo (até ~3 linhas; para mais, use uma ajuda expansível);
+  id      opcional; id do texto, para aria-describedby do campo.
+
+O comportamento (clique/toque, foco, hover, Esc, clique fora) vem de
+static/js/ajuda-contextual.js. Sem JavaScript o texto aparece em linha.
+{% endcomment %}
+<span class="ajuda" data-ajuda-componente><button type="button" class="ajuda-btn" aria-label="Ajuda: {{ rotulo }}" aria-expanded="false"><i class="fas fa-circle-info" aria-hidden="true"></i></button><span class="ajuda-pop" role="tooltip"{% if id %} id="{{ id }}"{% endif %}>{{ texto }}</span></span>

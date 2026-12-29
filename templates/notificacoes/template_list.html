@@ -12,7 +12,6 @@
     .ag-theme-material .ag-row-even { background-color: #fff; }
     .ag-theme-material .ag-row-odd  { background-color: #F4F7FC; }
     .ag-theme-material .ag-row:hover { background-color: #E8EEFC !important; }
-    .ag-grid-actions .btn { padding: 1px 6px; font-size: 0.75rem; margin: 1px; }
     .canal-badge { font-size: .7rem; padding: 2px 6px; border-radius: 10px; white-space: nowrap; }
 </style>
 {% endblock %}
@@ -172,7 +171,7 @@ document.addEventListener('DOMContentLoaded', function() {
                   cellRenderer: p => `<small class="text-muted">${p.value || '—'}</small>` },
                 { headerName: 'Status', field: 'ativo', filter: false, minWidth: 90,
                   cellRenderer: ativoTplRenderer },
-                { headerName: 'Ações', field: 'pk', sortable: false, filter: false, minWidth: 160,
+                { headerName: 'Ações', pinned: 'right', resizable: false, suppressMovable: true, cellClass: 'ag-cell-acoes', suppressSizeToFit: true, field: 'pk', sortable: false, filter: false, minWidth: larguraAcoes(4), width: larguraAcoes(4),
                   cellRenderer: acoesTplRenderer },
             ],
             rowData: tplRowData,

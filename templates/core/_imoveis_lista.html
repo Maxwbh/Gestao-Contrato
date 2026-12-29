@@ -76,7 +76,7 @@
                                                         <i class="fas fa-calendar" aria-hidden="true"></i>
                                                         {{ imovel.criado_em|date:"d/m/Y" }}
                                                     </small>
-                                                    <div class="btn-group btn-group-sm imovel-acoes" role="group" aria-label="Ações do imóvel {{ imovel.identificacao }}">
+                                                    <div class="acoes-lista imovel-acoes" role="group" aria-label="Ações do imóvel {{ imovel.identificacao }}">
                                                         {% if imovel.tem_coordenadas %}
                                                         <button type="button" class="btn btn-outline-success" title="Ver no mapa"
                                                                 aria-label="Ver {{ imovel.identificacao }} no mapa"

@@ -447,9 +447,10 @@
 
             // Atualizar labels
             if (labelNome) {
-                labelNome.innerHTML = isPF
-                    ? 'Nome Completo <span class="text-danger">*</span>'
-                    : 'Razão Social <span class="text-danger">*</span>';
+                // Com .campo-obrigatorio o CSS já põe o "*" vermelho: não repetir.
+                const asterisco = labelNome.closest('.campo-obrigatorio, .required-field')
+                    ? '' : ' <span class="text-danger">*</span>';
+                labelNome.innerHTML = (isPF ? 'Nome completo' : 'Razão social') + asterisco;
             }
             if (tituloIdentificacao) {
                 tituloIdentificacao.innerHTML = isPF
@@ -881,3 +882,10 @@
     };
 
 })();
+
+/* UX37: largura da coluna Ações das grades conforme o nº de botões
+   (30px no mouse, 40px no toque — igual ao CSS de .ag-grid-actions). */
+window.larguraAcoes = function (botoes) {
+    const toque = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
+    return 36 + botoes * ((toque ? 40 : 30) + 2);
+};

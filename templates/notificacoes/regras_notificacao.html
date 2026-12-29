@@ -176,9 +176,9 @@
                                 <span class="badge {% if regra.ativo %}bg-success{% else %}bg-secondary{% endif %}">{% if regra.ativo %}Sim{% else %}Não{% endif %}</span>
                                 {% endif %}
                             </td>
-                            <td class="text-end">
+                            <td class="text-end"><div class="acoes-lista">
                                 {% if pode_editar_regra %}
-                                <button type="button" class="btn btn-sm btn-outline-primary"
+                                <button type="button" class="btn btn-sm btn-outline-primary" title="Editar"
                                         onclick="abrirEditar({{ regra.pk }}, '{{ regra.nome|escapejs }}', '{{ regra.tipo_gatilho }}', {{ regra.dias_offset }}, '{{ regra.tipo_notificacao }}', {{ regra.template.pk|default:'null' }}, {{ regra.ativo|yesno:'true,false' }})"
                                         aria-label="Editar regra {{ regra.nome }}">
                                     <i class="fas fa-edit" aria-hidden="true"></i>
@@ -188,12 +188,12 @@
                                 <form method="post" action="{% url 'notificacoes:excluir_regra' regra.pk %}" class="d-inline"
                                       onsubmit="return confirm('Excluir regra \'{{ regra.nome|escapejs }}\'?')">
                                     {% csrf_token %}
-                                    <button type="submit" class="btn btn-sm btn-outline-danger" aria-label="Excluir regra {{ regra.nome }}">
+                                    <button type="submit" class="btn btn-sm btn-outline-danger" title="Excluir" aria-label="Excluir regra {{ regra.nome }}">
                                         <i class="fas fa-trash" aria-hidden="true"></i>
                                     </button>
                                 </form>
                                 {% endif %}
-                            </td>
+                            </div></td>
                         </tr>
                         {% endfor %}
                     </tbody>

@@ -469,11 +469,11 @@
             cellRenderer: params => `<small class="text-muted">${params.value}</small>`,
         },
         {
-            headerName: 'Ações',
+            headerName: 'Ações', pinned: 'right', resizable: false, suppressMovable: true, cellClass: 'ag-cell-acoes', suppressSizeToFit: true,
             field: 'pk',
             sortable: false,
             filter: false,
-            minWidth: 100,
+            minWidth: larguraAcoes(3), width: larguraAcoes(3),
             cellRenderer: params => {
                 const d = params.data;
                 let html = '';
@@ -492,7 +492,7 @@
                         <i class="fas fa-trash"></i></button>`;
                     }
                 }
-                return html ? `<div class="d-flex gap-1 align-items-center">${html}</div>` : '';
+                return html ? `<div class="ag-grid-actions">${html}</div>` : '';
             },
         },
     ];

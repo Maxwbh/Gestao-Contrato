@@ -1,0 +1,14 @@
+{% comment %}
+UX35 — help_text vira ajuda contextual (ⓘ ao lado do label), via
+static/js/ajuda-contextual.js. Sem JavaScript o texto continua visível, como
+antes. O id é mantido: o campo segue com aria-describedby apontando para ele.
+Aviso que deve ficar visível (consequência importante): no form, use
+widget attrs={"data-ajuda-fixa": ""}; em template manual, data-ajuda="fixa".
+{% endcomment %}
+{% if field.help_text %}
+    {% if help_text_inline %}
+        <span id="{{ field.auto_id }}_helptext" class="form-text" data-ajuda>{{ field.help_text|safe }}</span>
+    {% else %}
+        <div {% if field.auto_id %}id="{{ field.auto_id }}_helptext" {% endif %}class="form-text" data-ajuda>{{ field.help_text|safe }}</div>
+    {% endif %}
+{% endif %}
