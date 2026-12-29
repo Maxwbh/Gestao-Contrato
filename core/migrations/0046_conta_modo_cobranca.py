@@ -9,22 +9,21 @@ BANCO_DO_PROVIDER = {'c6': '336', 'sicoob': '756', 'inter': '077'}
 def preencher_modo(apps, schema_editor):
     """
     Provedor passa a ser Off-line/On-line; o banco é o campo `banco`.
-      • provider c6/sicoob/inter → modo on-line;
-      • provider pycobranca (ou legado brcobranca/vazio) → off-line.
-    Conta on-line com banco de outro provedor (ex.: banco 001 + provider c6)
-    era incoerente: as credenciais e o token são do provedor, então o banco é
-    corrigido para o do provedor.
+      • provider on-line com o banco dele (c6/336, sicoob/756, inter/077) → on-line;
+      • provider pycobranca ou legado brcobranca → off-line.
+    O código do banco NUNCA é alterado (D03). Conta incoerente (provedor on-line
+    em outro banco, provedor vazio ou desconhecido) fica como está: a migração
+    0050 a passa a Off-line, guarda os valores anteriores e a sinaliza para
+    revisão.
     """
     Conta = apps.get_model('core', 'ContaBancaria')
     for c in Conta.objects.all().only('pk', 'banco', 'provider'):
         prov = (c.provider or '').strip().lower()
-        if prov in BANCO_DO_PROVIDER:
-            campos = {'modo_cobranca': 'online'}
-            if c.banco != BANCO_DO_PROVIDER[prov]:
-                campos['banco'] = BANCO_DO_PROVIDER[prov]
-        else:
-            campos = {'modo_cobranca': 'offline', 'provider': 'pycobranca'}
-        Conta.objects.filter(pk=c.pk).update(**campos)
+        if prov in BANCO_DO_PROVIDER and c.banco == BANCO_DO_PROVIDER[prov]:
+            Conta.objects.filter(pk=c.pk).update(modo_cobranca='online')
+        elif prov in ('pycobranca', 'brcobranca'):
+            Conta.objects.filter(pk=c.pk).update(modo_cobranca='offline',
+                                                 provider='pycobranca')
 
 
 def voltar(apps, schema_editor):

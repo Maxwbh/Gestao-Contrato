@@ -515,6 +515,25 @@
                     <input type="hidden" id="conta_id" name="conta_id">
                     <input type="hidden" id="imobiliaria_id" name="imobiliaria_id" value="{{ object.pk|default:'' }}">
 
+                    <!-- D03: conta com banco/provedor incoerente — emissão bloqueada até a conferência -->
+                    <div class="alert alert-warning d-none" id="revisao-conta" role="alert">
+                        <div class="fw-semibold mb-1">
+                            <i class="fas fa-exclamation-triangle me-1" aria-hidden="true"></i>Conta com revisão pendente
+                        </div>
+                        <p class="mb-1" id="revisao-motivo"></p>
+                        <p class="mb-1 small" id="revisao-anterior"></p>
+                        <p class="mb-2 small">A emissão de boletos desta conta está bloqueada até a conferência.</p>
+                        <div class="form-check" id="revisao-conferir-bloco">
+                            <input class="form-check-input" type="checkbox" id="revisao_conferida">
+                            <label class="form-check-label" for="revisao_conferida">
+                                Conferi banco, agência, conta, convênio e provedor desta conta
+                            </label>
+                        </div>
+                        <p class="mb-0 small d-none" id="revisao-so-admin">
+                            Só um administrador pode concluir a conferência.
+                        </p>
+                    </div>
+
                     <div class="row">
                         <div class="col-md-8 mb-3">
                             <label class="form-label" for="banco">Banco <span class="text-danger">*</span></label>
@@ -564,7 +583,7 @@
                     </div>
 
                     <!-- Campos específicos por banco -->
-                    <div class="row d-none" id="campos-banco-especificos">
+                    <div class="row align-items-start d-none" id="campos-banco-especificos">
                         <!-- Sicredi: posto + byte_idt -->
                         <div class="col-md-4 mb-3 campo-sicredi d-none">
                             <label class="form-label" for="posto">Posto <span class="text-danger">*</span></label>
@@ -575,28 +594,31 @@
                         </div>
                         <div class="col-md-4 mb-3 campo-sicredi d-none">
                             <label class="form-label" for="byte_idt">Byte IDT <span class="text-danger">*</span></label>
-                            {% include "components/ajuda.html" with rotulo="Byte IDT" texto="Quem gera o nosso número no Sicredi. Na emissão pelo próprio sistema, use 2 (beneficiário)." %}
+                            {% include "components/ajuda.html" with rotulo="Byte IDT" texto="Identifica a sequência de geração do Nosso Número. Altere somente conforme orientação do Sicredi para evitar duplicidades." %}
                             <select class="form-select" id="byte_idt" name="byte_idt">
                                 <option value="">Selecione</option>
-                                <option value="1">1 — Cooperativa</option>
-                                <option value="2">2 — Beneficiário (padrão)</option>
-                                <option value="3">3 — Beneficiário</option>
-                                <option value="4">4 — Beneficiário</option>
-                                <option value="5">5 — Beneficiário</option>
-                                <option value="6">6 — Beneficiário</option>
-                                <option value="7">7 — Beneficiário</option>
-                                <option value="8">8 — Beneficiário</option>
-                                <option value="9">9 — Beneficiário</option>
+                                <option value="0">0 — Beneficiário, série 0</option>
+                                <option value="1" disabled>1 — Cooperativa (uso exclusivo)</option>
+                                <option value="2">2 — Beneficiário, padrão</option>
+                                <option value="3">3 — Beneficiário, série 3</option>
+                                <option value="4">4 — Beneficiário, série 4</option>
+                                <option value="5">5 — Beneficiário, série 5</option>
+                                <option value="6">6 — Beneficiário, série 6</option>
+                                <option value="7">7 — Beneficiário, série 7</option>
+                                <option value="8">8 — Beneficiário, série 8</option>
+                                <option value="9">9 — Beneficiário, série 9</option>
                             </select>
                         </div>
-                        <!-- Caixa: emissao + codigo_beneficiario -->
+                        <!-- Caixa: emissao (4 = beneficiário, somente leitura) + codigo_beneficiario -->
                         <div class="col-md-4 mb-3 campo-caixa d-none">
-                            <label class="form-label" for="emissao">Tipo de emissão <span class="text-danger">*</span></label>
-                            {% include "components/ajuda.html" with rotulo="Tipo de emissão" texto="Quem emite o boleto na Caixa. Na emissão pelo próprio sistema, use 4 (beneficiário)." %}
-                            <select class="form-select" id="emissao" name="emissao">
-                                <option value="">Selecione</option>
-                                <option value="4">4 — Beneficiário</option>
-                            </select>
+                            <label class="form-label" for="emissao_exibicao">Tipo de emissão</label>
+                            {% include "components/ajuda.html" with rotulo="Tipo de emissão" texto="Na Caixa, a emissão pelo próprio sistema usa o código 4 (beneficiário). O valor é preenchido automaticamente." %}
+                            <input type="hidden" id="emissao" name="emissao" value="">
+                            <input type="text" class="form-control" id="emissao_exibicao" value="4 — Beneficiário"
+                                   readonly tabindex="-1" aria-describedby="emissao-aviso">
+                            <div class="form-text text-warning d-none" id="emissao-aviso">
+                                Valor anterior diferente de 4, mantido para revisão.
+                            </div>
                         </div>
                         <div class="col-md-8 mb-3 campo-caixa d-none">
                             <label class="form-label" for="codigo_beneficiario" id="label-codigo-beneficiario">Código do beneficiário</label>
@@ -981,6 +1003,20 @@ function _avisoProducao() {
     if (sel && av) av.classList.toggle('d-none', sel.value !== 'producao');
 }
 
+// D02: tipo de emissão da Caixa — 4 (beneficiário), somente leitura. Valor
+// legado diferente é preservado e sinalizado para revisão.
+function _valorEmissao(valor) {
+    const campo = document.getElementById('emissao');
+    const exib = document.getElementById('emissao_exibicao');
+    const aviso = document.getElementById('emissao-aviso');
+    if (!campo) return;
+    valor = (valor || '').trim();
+    campo.value = valor;
+    const legado = valor && valor !== '4';
+    if (exib) exib.value = legado ? `${valor} — valor anterior` : '4 — Beneficiário';
+    if (aviso) aviso.classList.toggle('d-none', !legado);
+}
+
 // <select> com valor gravado que não está na lista (cadastro antigo): a opção
 // é criada para o valor não se perder ao salvar.
 function _valorSelect(id, valor) {
@@ -1096,7 +1132,7 @@ function atualizarCamposBanco(bancoCodigo) {
         if (config.campos_extras.includes('caixa')) {
             document.querySelectorAll('.campo-caixa').forEach(el => el.classList.remove('d-none'));
             const em = document.getElementById('emissao');
-            if (em && !em.value) em.value = '4';
+            _valorEmissao((em && em.value) || '4');
         }
     }
 
@@ -1245,6 +1281,8 @@ function abrirModalConta() {
     document.getElementById('conta_id').value = '';
     document.getElementById('imobiliaria_id').value = IMOBILIARIA_ID || '';
     document.getElementById('modalContaTitle').innerHTML = '<i class="fas fa-university me-2"></i>Nova Conta Bancária';
+    _valorEmissao('');
+    _mostrarRevisao(null);
     document.getElementById('cobranca_registrada').checked = true;
     document.getElementById('modo_cobranca').value = 'offline';
     document.getElementById('tenant_id').value = '';
@@ -1343,7 +1381,7 @@ function editarContaLocal(index) {
     document.getElementById('principal').checked = conta.principal;
     document.getElementById('posto').value = conta.posto || '';
     _valorSelect('byte_idt', conta.byte_idt);
-    _valorSelect('emissao', conta.emissao);
+    _valorEmissao(conta.emissao);
     document.getElementById('codigo_beneficiario').value = conta.codigo_beneficiario || '';
     atualizarCamposBanco(conta.banco);
 
@@ -1512,7 +1550,8 @@ async function editarConta(contaId) {
             document.getElementById('numero_remessa_cnab_atual').value = conta.numero_remessa_cnab_atual || 0;
             document.getElementById('posto').value = conta.posto || '';
             _valorSelect('byte_idt', conta.byte_idt);
-            _valorSelect('emissao', conta.emissao);
+            _valorEmissao(conta.emissao);
+            _mostrarRevisao(conta);
             document.getElementById('codigo_beneficiario').value = conta.codigo_beneficiario || '';
             atualizarCamposBanco(conta.banco);
 
@@ -1573,6 +1612,8 @@ async function salvarConta() {
         codigo_beneficiario: document.getElementById('codigo_beneficiario').value,
         ...getMeiosPayload(),
     };
+    const _conferida = document.getElementById('revisao_conferida');
+    if (_conferida && _conferida.checked) formData.revisao_conferida = true;
 
     // Cobrança registrada (C6/Sicoob/Inter): account_config + credenciais cifradas.
     const prov = providerAtual();
@@ -1706,9 +1747,34 @@ function _meioBadges(c) {
 }
 function _modoBadge(c) {
     const online = (c.modo === 'online') || _isOnline(c.provider);
-    return online
+    const revisao = c.revisao_pendente
+        ? ' <span class="badge bg-warning text-dark ms-1" title="Emissão bloqueada até a conferência">Revisar</span>'
+        : '';
+    return (online
         ? '<span class="badge-metodo badge-cartao">On-line</span>'
-        : '<span class="badge-metodo badge-boleto">Off-line</span>';
+        : '<span class="badge-metodo badge-boleto">Off-line</span>') + revisao;
+}
+
+// D03: aviso de revisão no modal (texto vem do servidor; montado com textContent).
+function _mostrarRevisao(conta) {
+    const box = document.getElementById('revisao-conta');
+    if (!box) return;
+    const chk = document.getElementById('revisao_conferida');
+    if (chk) chk.checked = false;
+    const pendente = !!(conta && conta.revisao_pendente);
+    box.classList.toggle('d-none', !pendente);
+    if (!pendente) return;
+    document.getElementById('revisao-motivo').textContent = conta.revisao_motivo || '';
+    const ant = conta.revisao_dados_anteriores || {};
+    const partes = [];
+    if (ant.banco_nome) partes.push(`banco ${ant.banco_nome}`);
+    if (ant.provider_nome) partes.push(`provedor ${ant.provider_nome}`);
+    if (ant.modo_cobranca) partes.push(ant.modo_cobranca === 'online' ? 'modo On-line' : 'modo Off-line');
+    document.getElementById('revisao-anterior').textContent =
+        partes.length ? `Antes da correção: ${partes.join(', ')}.` : '';
+    const pode = !!conta.pode_conferir;
+    document.getElementById('revisao-conferir-bloco').classList.toggle('d-none', !pode);
+    document.getElementById('revisao-so-admin').classList.toggle('d-none', pode);
 }
 
 function _setMeio(meio, on) {
