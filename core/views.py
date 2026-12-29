@@ -1911,8 +1911,11 @@ class ImobiliariaDeleteView(LoginRequiredMixin, DeleteView):
 @require_http_methods(["GET"])
 def api_listar_contas_bancarias(request, imobiliaria_id):
     """Lista todas as contas bancárias de uma imobiliária"""
+    imobiliaria = get_object_or_404(Imobiliaria, pk=imobiliaria_id, ativo=True)
+    erro = _erro_acesso_contas(request, imobiliaria, 'ver')
+    if erro:
+        return erro
     try:
-        imobiliaria = get_object_or_404(Imobiliaria, pk=imobiliaria_id, ativo=True)
         contas = imobiliaria.contas_bancarias.filter(ativo=True).order_by('-principal', 'banco')
 
         data = []
@@ -1948,9 +1951,10 @@ def api_listar_contas_bancarias(request, imobiliaria_id):
 @require_http_methods(["GET"])
 def api_obter_conta_bancaria(request, conta_id):
     """Obtém os dados de uma conta bancária específica"""
+    conta, erro = _conta_do_usuario(request, conta_id, 'ver')
+    if erro:
+        return erro
     try:
-        conta = get_object_or_404(ContaBancaria, pk=conta_id, ativo=True)
-
         data = {
             'id': conta.id,
             'imobiliaria_id': conta.imobiliaria_id,
@@ -2034,13 +2038,43 @@ def _derivar_account_config(provider, account_config, conta):
 
 
 def _pode_conferir_conta(user):
-    """D03: a conferência de conta em revisão é administrativa."""
-    if not getattr(user, 'is_authenticated', False):
-        return False
-    if user.is_superuser or user.is_staff:
-        return True
-    perfil = getattr(user, 'perfil', None)
-    return bool(perfil and getattr(perfil, 'is_admin', False))
+    """
+    D03: a conferência de conta em revisão é administrativa — superusuário ou
+    perfil ADMIN (D30: staff sozinho não basta). O acesso à imobiliária da
+    conta é verificado antes, por _conta_do_usuario.
+    """
+    from .models import pode_gerenciar_usuarios
+    return pode_gerenciar_usuarios(user)
+
+
+_MSG_SEM_ACESSO_CONTA = {
+    'ver': 'Sem acesso às contas bancárias desta imobiliária.',
+    'editar': 'Sem permissão para editar as contas bancárias desta imobiliária.',
+    'excluir': 'Sem permissão para excluir contas bancárias desta imobiliária.',
+}
+
+
+def _erro_acesso_contas(request, imobiliaria, acao='ver'):
+    """
+    Contas bancárias seguem o acesso do usuário à imobiliária (AcessoUsuario):
+    ver = acesso ativo; editar/excluir = pode_editar/pode_excluir. Superusuário
+    sempre pode (D30). Devolve um JsonResponse 403, ou None se pode.
+    """
+    from .models import usuario_pode_editar, usuario_pode_excluir, usuario_tem_acesso_imobiliaria
+    regra = {'ver': usuario_tem_acesso_imobiliaria, 'editar': usuario_pode_editar,
+             'excluir': usuario_pode_excluir}[acao]
+    if regra(request.user, imobiliaria):
+        return None
+    logger.warning('Acesso negado a contas bancárias: usuario id=%s, imobiliaria id=%s, acao=%s',
+                   request.user.pk, imobiliaria.pk, acao)
+    return JsonResponse({'status': 'error', 'message': _MSG_SEM_ACESSO_CONTA[acao]}, status=403)
+
+
+def _conta_do_usuario(request, conta_id, acao='ver'):
+    """Conta ativa (404 se não existir) e o erro de acesso (403) ou None."""
+    conta = get_object_or_404(ContaBancaria.objects.select_related('imobiliaria'),
+                              pk=conta_id, ativo=True)
+    return conta, _erro_acesso_contas(request, conta.imobiliaria, acao)
 
 
 def _dados_anteriores_legiveis(conta):
@@ -2110,8 +2144,19 @@ def api_criar_conta_bancaria(request):
     """Cria uma nova conta bancária"""
     try:
         data = json.loads(request.body)
-
-        imobiliaria = get_object_or_404(Imobiliaria, pk=data.get('imobiliaria_id'), ativo=True)
+    except (ValueError, TypeError):
+        return JsonResponse({'status': 'error', 'message': 'Pedido inválido.'}, status=400)
+    _imob_id = str((data or {}).get('imobiliaria_id') or '') if isinstance(data, dict) else ''
+    if not _imob_id.isdigit():
+        return JsonResponse({'status': 'error', 'message': 'Informe a imobiliária da conta.'},
+                            status=400)
+    imobiliaria = Imobiliaria.objects.filter(pk=int(_imob_id), ativo=True).first()
+    if not imobiliaria:
+        return JsonResponse({'status': 'error', 'message': 'Imobiliária não encontrada.'}, status=404)
+    erro = _erro_acesso_contas(request, imobiliaria, 'editar')
+    if erro:
+        return erro
+    try:
 
         # Provedor = Off-line/On-line (modo_cobranca); o provider interno sai do banco.
         provider, _erro_modo = _provider_do_pedido(data, data.get('banco', ''))
@@ -2204,8 +2249,10 @@ def api_criar_conta_bancaria(request):
 @require_http_methods(["PUT", "POST"])
 def api_atualizar_conta_bancaria(request, conta_id):
     """Atualiza uma conta bancária existente"""
+    conta, erro = _conta_do_usuario(request, conta_id, 'editar')
+    if erro:
+        return erro
     try:
-        conta = get_object_or_404(ContaBancaria, pk=conta_id, ativo=True)
         data = json.loads(request.body)
 
         conta.banco = data.get('banco', conta.banco)
@@ -2323,14 +2370,10 @@ AMBIENTES_BOLETO_API = ('homologacao', 'producao')
 
 def _conta_registrada_do_usuario(request, conta_id):
     """Conta de cobrança registrada que o usuário pode administrar, ou um erro."""
-    from django.core.exceptions import PermissionDenied
-    from .mixins import verificar_acesso_tenant
-    conta = get_object_or_404(ContaBancaria, pk=conta_id, ativo=True)
-    try:
-        verificar_acesso_tenant(request, conta.imobiliaria)
-    except PermissionDenied:
-        return None, JsonResponse({'status': 'error', 'message': 'Sem acesso a esta conta.'},
-                                  status=403)
+    # Recadastrar o token e inscrever eventos alteram a conta: exige pode_editar.
+    conta, erro = _conta_do_usuario(request, conta_id, 'editar')
+    if erro:
+        return None, erro
     if conta.provider == ProviderBoleto.PYCOBRANCA or not conta.tenant_id:
         return None, JsonResponse(
             {'status': 'error',
@@ -2397,8 +2440,10 @@ def api_conta_boleto_api_inscrever_eventos(request, conta_id):
 @require_http_methods(["DELETE", "POST"])
 def api_excluir_conta_bancaria(request, conta_id):
     """Exclui (soft delete) uma conta bancária"""
+    conta, erro = _conta_do_usuario(request, conta_id, 'excluir')
+    if erro:
+        return erro
     try:
-        conta = get_object_or_404(ContaBancaria, pk=conta_id, ativo=True)
         conta.ativo = False
         conta.save()
 
