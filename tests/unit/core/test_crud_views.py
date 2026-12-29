@@ -99,10 +99,21 @@ class TestImobiliariaDeleteView:
     def test_post_authenticated_redirects(self):
         user = UserFactory.create()
         imob = ImobiliariaFactory.create()
-        AcessoUsuarioFactory(usuario=user, contabilidade=imob.contabilidade, imobiliaria=imob)
+        AcessoUsuarioFactory(usuario=user, contabilidade=imob.contabilidade, imobiliaria=imob,
+                             pode_excluir=True)
         client = make_client(user)
         response = client.post(reverse('core:excluir_imobiliaria', args=[imob.pk]))
         assert response.status_code == 302
+
+    def test_post_sem_pode_excluir_403(self):
+        user = UserFactory.create()
+        imob = ImobiliariaFactory.create()
+        AcessoUsuarioFactory(usuario=user, contabilidade=imob.contabilidade, imobiliaria=imob,
+                             pode_excluir=False)
+        response = make_client(user).post(reverse('core:excluir_imobiliaria', args=[imob.pk]))
+        assert response.status_code == 403
+        imob.refresh_from_db()
+        assert imob.ativo is True
 
 
 # =============================================================================

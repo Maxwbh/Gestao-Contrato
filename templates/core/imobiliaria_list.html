@@ -136,15 +136,20 @@
                                             <div class="acoes-lista" role="group">
                                                 <a href="{% url 'core:editar_imobiliaria' imobiliaria.pk %}"
                                                    class="btn btn-outline-primary"
-                                                   title="Editar">
-                                                    <i class="fas fa-edit"></i>
+                                                   title="{% if imobiliaria.pode_editar %}Editar{% else %}Ver{% endif %}"
+                                                   aria-label="{% if imobiliaria.pode_editar %}Editar{% else %}Ver{% endif %} {{ imobiliaria.nome }}">
+                                                    <i class="fas {% if imobiliaria.pode_editar %}fa-edit{% else %}fa-eye{% endif %}" aria-hidden="true"></i>
                                                 </a>
+                                                {% if imobiliaria.pode_excluir %}
                                                 <button type="button"
-                                                        class="btn btn-outline-danger"
+                                                        class="btn btn-outline-danger btn-excluir-imobiliaria"
                                                         title="Excluir"
-                                                        onclick="confirmarExclusao('{{ imobiliaria.nome }}', '{% url 'core:excluir_imobiliaria' imobiliaria.pk %}')">
-                                                    <i class="fas fa-trash"></i>
+                                                        aria-label="Excluir {{ imobiliaria.nome }}"
+                                                        data-nome="{{ imobiliaria.nome }}"
+                                                        data-url="{% url 'core:excluir_imobiliaria' imobiliaria.pk %}">
+                                                    <i class="fas fa-trash" aria-hidden="true"></i>
                                                 </button>
+                                                {% endif %}
                                             </div>
                                         </div>
                                     </div>
@@ -214,5 +219,11 @@
         document.getElementById('formExclusao').action = url;
         new bootstrap.Modal(document.getElementById('modalExclusao')).show();
     }
+    // Nome e URL vêm de data-* (nunca dentro de onclick: um apóstrofo no nome
+    // quebrava a string e permitia executar código).
+    document.addEventListener('click', function (ev) {
+        const btn = ev.target.closest('.btn-excluir-imobiliaria');
+        if (btn) confirmarExclusao(btn.dataset.nome, btn.dataset.url);
+    });
 </script>
 {% endblock %}
