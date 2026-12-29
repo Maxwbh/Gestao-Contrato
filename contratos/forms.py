@@ -880,25 +880,25 @@ class IntermediariaPadraoForm(forms.Form):
     """Criação de intermediárias por padrão (valor + intervalo + count)"""
     valor = forms.DecimalField(
         max_digits=12, decimal_places=2, min_value=Decimal('0.01'),
-        widget=forms.TextInput(attrs={'class': 'form-control', 'data-mask': 'moeda', 'placeholder': 'R$ 0,00', 'title': 'Valor em reais de cada prestação intermediária'}),
-        label='Valor (R$)'
+        widget=forms.TextInput(attrs={'class': 'form-control', 'data-mask': 'moeda', 'placeholder': 'Ex.: R$ 10.000,00'}),
+        label='Valor de cada reforço'
     )
     intervalo_meses = forms.IntegerField(
         min_value=1, max_value=360,
         initial=6,
-        widget=forms.TextInput(attrs={'class': 'form-control', 'data-mask': 'inteiro', 'placeholder': '6', 'title': 'Número de meses entre cada ocorrência (ex: 6 = semestral, 12 = anual)'}),
-        label='Intervalo (meses)'
+        widget=forms.TextInput(attrs={'class': 'form-control', 'data-mask': 'inteiro', 'placeholder': 'Ex.: 3'}),
+        label='A cada (meses)'
     )
     numero_ocorrencias = forms.IntegerField(
         min_value=1, max_value=60,
-        widget=forms.TextInput(attrs={'class': 'form-control', 'data-mask': 'inteiro', 'placeholder': '1', 'title': 'Quantas vezes essa prestação intermediária ocorrerá'}),
-        label='Número de Ocorrências'
+        widget=forms.TextInput(attrs={'class': 'form-control', 'data-mask': 'inteiro', 'placeholder': 'Ex.: 5'}),
+        label='Quantidade de reforços'
     )
     mes_inicio = forms.IntegerField(
         min_value=1, max_value=360,
         initial=6,
-        widget=forms.TextInput(attrs={'class': 'form-control', 'data-mask': 'inteiro', 'placeholder': '6', 'title': 'Número do mês do contrato em que ocorre a primeira intermediária (ex: 6 = no 6º mês)'}),
-        label='Mês do Primeiro Vencimento'
+        widget=forms.TextInput(attrs={'class': 'form-control', 'data-mask': 'inteiro', 'placeholder': 'Ex.: 12'}),
+        label='Mês do 1º reforço'
     )
 
     def gerar_intermediarias(self):

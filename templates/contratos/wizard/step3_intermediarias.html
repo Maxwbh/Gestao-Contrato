@@ -34,11 +34,8 @@
 
         <!-- HU-01: pergunta antes de mostrar os campos -->
         <fieldset class="mb-4 opcao-reforco">
-          <legend class="fs-6 fw-semibold">Este contrato tem parcelas adicionais (reforços)?</legend>
-          <p class="small text-muted mb-2">
-            Reforços são pagamentos extras, além das prestações mensais: por exemplo, um valor maior
-            uma vez por ano ou um pagamento único quando o comprador receber um bônus.
-          </p>
+          <legend class="fs-6 fw-semibold">Este contrato tem parcelas adicionais (reforços)?
+            {% include "components/ajuda.html" with rotulo="Parcelas adicionais" texto="Pagamentos extras, além das prestações mensais. Ex.: um valor maior uma vez por ano, ou um pagamento único quando o comprador receber um bônus." %}</legend>
           <div class="form-check">
             <input class="form-check-input" type="radio" name="tem_reforcos" id="tem-reforcos-nao" value="nao"
                    {% if modo == 'nenhuma' %}checked{% endif %}>
@@ -71,47 +68,18 @@
         <!-- Com reforços -->
         <div id="bloco-com-reforcos" {% if modo == 'nenhuma' %}hidden{% endif %}>
 
-          <fieldset class="mb-3 opcao-reforco">
-            <legend class="fs-6 fw-semibold">Como serão os reforços?</legend>
-            <div class="row g-2">
-              <div class="col-md-6">
-                <div class="form-check">
-                  <input class="form-check-input" type="radio" name="tipo_reforco_ui" id="tipo-anual" value="anual"
-                         {% if tipo_reforco == 'anual' %}checked{% endif %}>
-                  <label class="form-check-label" for="tipo-anual">
-                    <strong>Anual</strong> <span class="small text-muted d-block">Ex.: R$ 10.000 nos meses 12, 24, 36…</span>
-                  </label>
-                </div>
-              </div>
-              <div class="col-md-6">
-                <div class="form-check">
-                  <input class="form-check-input" type="radio" name="tipo_reforco_ui" id="tipo-semestral" value="semestral"
-                         {% if tipo_reforco == 'semestral' %}checked{% endif %}>
-                  <label class="form-check-label" for="tipo-semestral">
-                    <strong>Semestral</strong> <span class="small text-muted d-block">Ex.: R$ 5.000 a cada 6 meses</span>
-                  </label>
-                </div>
-              </div>
-              <div class="col-md-6">
-                <div class="form-check">
-                  <input class="form-check-input" type="radio" name="tipo_reforco_ui" id="tipo-unico" value="unico"
-                         {% if tipo_reforco == 'unico' %}checked{% endif %}>
-                  <label class="form-check-label" for="tipo-unico">
-                    <strong>Único</strong> <span class="small text-muted d-block">Um só pagamento, ex.: R$ 20.000 no mês 18</span>
-                  </label>
-                </div>
-              </div>
-              <div class="col-md-6">
-                <div class="form-check">
-                  <input class="form-check-input" type="radio" name="tipo_reforco_ui" id="tipo-personalizado" value="personalizado"
-                         {% if tipo_reforco == 'personalizado' %}checked{% endif %}>
-                  <label class="form-check-label" for="tipo-personalizado">
-                    <strong>Personalizado</strong> <span class="small text-muted d-block">Você informa o mês e o valor de cada reforço</span>
-                  </label>
-                </div>
-              </div>
+          <div class="row g-3 mb-3">
+            <div class="col-sm-8 col-md-5">
+              <label class="form-label" for="tipo_reforco_ui">Periodicidade</label>{% include "components/ajuda.html" with rotulo="Periodicidade" texto="Anual: ex.: R$ 10.000 nos meses 12, 24, 36. Semestral: a cada 6 meses. Único: um só pagamento, ex.: no mês 18. Outro intervalo: você define quantos meses entre os reforços. Personalizado: mês e valor de cada reforço." id="ajuda-periodicidade" %}
+              <select class="form-select" id="tipo_reforco_ui" name="tipo_reforco_ui">
+                <option value="anual"{% if tipo_reforco == 'anual' %} selected{% endif %}>Anual (a cada 12 meses)</option>
+                <option value="semestral"{% if tipo_reforco == 'semestral' %} selected{% endif %}>Semestral (a cada 6 meses)</option>
+                <option value="outro"{% if tipo_reforco == 'outro' %} selected{% endif %}>Outro intervalo</option>
+                <option value="unico"{% if tipo_reforco == 'unico' %} selected{% endif %}>Único (um só pagamento)</option>
+                <option value="personalizado"{% if tipo_reforco == 'personalizado' %} selected{% endif %}>Personalizado (mês e valor de cada um)</option>
+              </select>
             </div>
-          </fieldset>
+          </div>
 
           <!-- Opções dos reforços (enviadas junto com o formulário escolhido) -->
           <div class="card mb-3 border-primary">
@@ -122,11 +90,7 @@
                        {% if basico.intermediarias_reduzem_pmt %}checked{% endif %}>
                 <label class="form-check-label ms-2" for="id_intermediarias_reduzem_pmt">
                   Os reforços abatem o saldo e reduzem a prestação mensal
-                </label>
-                <div class="form-text" id="ajuda-reduzem">
-                  Ligado: o valor dos reforços sai do saldo financiado e as prestações mensais ficam menores.
-                  Desligado: as prestações pagam todo o financiado e os reforços são cobrados além delas.
-                </div>
+                </label>{% include "components/ajuda.html" with rotulo="Reforços reduzem a prestação" texto="Ligado: o valor dos reforços sai do saldo financiado e as prestações mensais ficam menores. Desligado: as prestações pagam todo o financiado e os reforços são cobrados além delas." id="ajuda-reduzem" %}
               </div>
               <div class="form-check form-switch">
                 <input class="form-check-input" type="checkbox" name="intermediarias_reajustadas"
@@ -134,7 +98,7 @@
                        {% if basico.intermediarias_reajustadas is not False %}checked{% endif %}>
                 <label class="form-check-label ms-2" for="id_intermediarias_reajustadas">
                   Os reforços são reajustados pelo índice, como as prestações
-                </label>
+                </label>{% include "components/ajuda.html" with rotulo="Reforços reajustados" texto="Ligado: a cada reajuste, o valor dos reforços ainda não pagos é corrigido pelo mesmo índice das prestações. Desligado: o valor fica fixo." id="ajuda-reajustadas" %}
               </div>
             </div>
           </div>
@@ -147,24 +111,23 @@
               <input type="hidden" name="tipo_reforco" id="tipo_reforco_padrao" value="{{ tipo_reforco }}">
 
               <div class="row g-3 mb-3">
-                <div class="col-sm-6 col-md-3">
-                  <label class="form-label" for="{{ padrao_form.valor.id_for_label }}">Valor de cada reforço *</label>
+                <div class="col-sm-6 col-md-3 campo-obrigatorio">
+                  <label class="form-label" for="{{ padrao_form.valor.id_for_label }}">Valor de cada reforço</label>
                   {{ padrao_form.valor }}
                   {% if padrao_form.valor.errors %}<div class="text-danger small">{{ padrao_form.valor.errors }}</div>{% endif %}
                 </div>
-                <div class="col-sm-6 col-md-3">
-                  <label class="form-label" for="{{ padrao_form.mes_inicio.id_for_label }}" id="label-mes-inicio">Mês do 1º reforço *</label>
+                <div class="col-sm-6 col-md-3 campo-obrigatorio">
+                  <label class="form-label" for="{{ padrao_form.mes_inicio.id_for_label }}" id="label-mes-inicio">Mês do 1º reforço</label>{% include "components/ajuda.html" with rotulo="Mês do reforço" texto=texto_ajuda_mes id="ajuda-mes-reforco" %}
                   {{ padrao_form.mes_inicio }}
-                  <div class="form-text">Nº do mês do contrato (1 a {{ basico.numero_parcelas }}).</div>
                   {% if padrao_form.mes_inicio.errors %}<div class="text-danger small">{{ padrao_form.mes_inicio.errors }}</div>{% endif %}
                 </div>
-                <div class="col-sm-6 col-md-3 campo-periodico">
-                  <label class="form-label" for="{{ padrao_form.intervalo_meses.id_for_label }}">A cada (meses) *</label>
+                <div class="col-sm-6 col-md-3 campo-obrigatorio campo-intervalo">
+                  <label class="form-label" for="{{ padrao_form.intervalo_meses.id_for_label }}">A cada (meses)</label>
                   {{ padrao_form.intervalo_meses }}
                   {% if padrao_form.intervalo_meses.errors %}<div class="text-danger small">{{ padrao_form.intervalo_meses.errors }}</div>{% endif %}
                 </div>
-                <div class="col-sm-6 col-md-3 campo-periodico">
-                  <label class="form-label" for="{{ padrao_form.numero_ocorrencias.id_for_label }}">Quantidade de reforços *</label>
+                <div class="col-sm-6 col-md-3 campo-obrigatorio campo-periodico">
+                  <label class="form-label" for="{{ padrao_form.numero_ocorrencias.id_for_label }}">Quantidade de reforços</label>
                   {{ padrao_form.numero_ocorrencias }}
                   {% if padrao_form.numero_ocorrencias.errors %}<div class="text-danger small">{{ padrao_form.numero_ocorrencias.errors }}</div>{% endif %}
                 </div>
@@ -191,31 +154,31 @@
 
               <div class="table-responsive mb-3">
                 <table class="table table-bordered table-sm align-middle" id="inter-table">
-                  <caption class="small">Um reforço por linha. Mês: nº do mês do contrato (1 a {{ basico.numero_parcelas }}).</caption>
+                  <caption class="small">Um reforço por linha.</caption>
                   <thead class="table-light">
                     <tr>
-                      <th scope="col" style="width: 80px;">Seq. *</th>
-                      <th scope="col" style="width: 100px;">Mês *</th>
-                      <th scope="col" style="width: 160px;">Valor (R$) *</th>
+                      <th scope="col" style="width: 60px;">Nº</th>
+                      <th scope="col" style="width: 120px;">Mês <span class="text-danger">*</span>{% include "components/ajuda.html" with rotulo="Mês" texto=texto_ajuda_mes %}</th>
+                      <th scope="col" style="width: 160px;">Valor (R$) <span class="text-danger">*</span></th>
                       <th scope="col" style="width: 50px;"><span class="visually-hidden">Remover</span></th>
                     </tr>
                   </thead>
                   <tbody id="inter-tbody">
                     {% for row in manual_rows %}
                     <tr>
-                      <td><input type="number" class="form-control form-control-sm" aria-label="Sequência"
+                      <td><input type="number" class="form-control form-control-sm" aria-label="Nº do reforço" readonly tabindex="-1"
                                  name="inter_{{ forloop.counter0 }}_seq" value="{{ row.numero_sequencial }}" min="1" required></td>
-                      <td><input type="number" class="form-control form-control-sm" aria-label="Mês" inputmode="numeric"
+                      <td><input type="number" class="form-control form-control-sm" aria-label="Mês" inputmode="numeric" placeholder="Ex.: 18"
                                  name="inter_{{ forloop.counter0 }}_mes" value="{{ row.mes_vencimento }}" min="1" required></td>
-                      <td><input type="number" class="form-control form-control-sm" aria-label="Valor em reais" inputmode="decimal"
+                      <td><input type="number" class="form-control form-control-sm" aria-label="Valor em reais" inputmode="decimal" placeholder="Ex.: 10000"
                                  name="inter_{{ forloop.counter0 }}_valor" value="{{ row.valor }}" step="0.01" min="0.01" required></td>
                       <td class="text-center"><button type="button" class="btn btn-sm btn-outline-danger remove-inter" aria-label="Remover reforço"><i class="fas fa-trash" aria-hidden="true"></i></button></td>
                     </tr>
                     {% empty %}
                     <tr>
-                      <td><input type="number" class="form-control form-control-sm" aria-label="Sequência" name="inter_0_seq" value="1" min="1" required></td>
-                      <td><input type="number" class="form-control form-control-sm" aria-label="Mês" inputmode="numeric" name="inter_0_mes" min="1" required></td>
-                      <td><input type="number" class="form-control form-control-sm" aria-label="Valor em reais" inputmode="decimal" name="inter_0_valor" step="0.01" min="0.01" required></td>
+                      <td><input type="number" class="form-control form-control-sm" aria-label="Nº do reforço" readonly tabindex="-1" name="inter_0_seq" value="1" min="1" required></td>
+                      <td><input type="number" class="form-control form-control-sm" aria-label="Mês" inputmode="numeric" placeholder="Ex.: 18" name="inter_0_mes" min="1" required></td>
+                      <td><input type="number" class="form-control form-control-sm" aria-label="Valor em reais" inputmode="decimal" placeholder="Ex.: 10000" name="inter_0_valor" step="0.01" min="0.01" required></td>
                       <td class="text-center"><button type="button" class="btn btn-sm btn-outline-danger remove-inter" aria-label="Remover reforço"><i class="fas fa-trash" aria-hidden="true"></i></button></td>
                     </tr>
                     {% endfor %}
@@ -303,10 +266,8 @@
   var campoQtd = document.getElementById('{{ padrao_form.numero_ocorrencias.id_for_label }}');
   var labelMes = document.getElementById('label-mes-inicio');
 
-  function tipoAtual() {
-    var r = document.querySelector('input[name="tipo_reforco_ui"]:checked');
-    return r ? r.value : 'anual';
-  }
+  var selTipo = document.getElementById('tipo_reforco_ui');
+  function tipoAtual() { return selTipo ? selTipo.value : 'anual'; }
 
   function prepararUnico() {
     if (tipoAtual() === 'unico') {
@@ -320,15 +281,15 @@
     document.getElementById('tipo_reforco_padrao').value = tipo;
     panelManual.hidden = tipo !== 'personalizado';
     panelPadrao.hidden = tipo === 'personalizado';
+    // Anual/semestral: o intervalo vem da periodicidade; só "Outro intervalo" mostra o campo
     document.querySelectorAll('.campo-periodico').forEach(function (el) { el.hidden = tipo === 'unico'; });
-    labelMes.textContent = tipo === 'unico' ? 'Mês do reforço *' : 'Mês do 1º reforço *';
+    document.querySelectorAll('.campo-intervalo').forEach(function (el) { el.hidden = tipo !== 'outro'; });
+    labelMes.textContent = tipo === 'unico' ? 'Mês do reforço' : 'Mês do 1º reforço';
     if (!inicial && INTERVALOS[tipo] && campoIntervalo) campoIntervalo.value = String(INTERVALOS[tipo]);
     if (!inicial && tipo !== 'unico' && campoQtd && campoQtd.value === '1') campoQtd.value = '';
     prepararUnico();
   }
-  document.querySelectorAll('input[name="tipo_reforco_ui"]').forEach(function (radio) {
-    radio.addEventListener('change', function () { aplicarTipo(false); agendarPrevia(); });
-  });
+  if (selTipo) selTipo.addEventListener('change', function () { aplicarTipo(false); agendarPrevia(); });
   aplicarTipo(true);
 
   // ── Personalizado: linhas dinâmicas ──────────────────────────────────────
@@ -341,6 +302,8 @@
       tr.querySelectorAll('input[type="number"], input[type="text"]').forEach(function (inp) {
         inp.name = inp.name.replace(/inter_\d+_/, 'inter_' + i + '_');
       });
+      var nro = tr.querySelector('input[name$="_seq"]');
+      if (nro) nro.value = i + 1;  // nº do reforço é a ordem da linha
     });
     countInput.value = rows.length;
   }
@@ -350,9 +313,9 @@
     var idx = tbody.querySelectorAll('tr').length;
     var tr = document.createElement('tr');
     tr.innerHTML =
-      '<td><input type="number" class="form-control form-control-sm" aria-label="Sequência" name="inter_' + idx + '_seq" value="' + (idx + 1) + '" min="1" required></td>' +
-      '<td><input type="number" class="form-control form-control-sm" aria-label="Mês" inputmode="numeric" name="inter_' + idx + '_mes" min="1" required></td>' +
-      '<td><input type="number" class="form-control form-control-sm" aria-label="Valor em reais" inputmode="decimal" name="inter_' + idx + '_valor" step="0.01" min="0.01" required></td>' +
+      '<td><input type="number" class="form-control form-control-sm" aria-label="Nº do reforço" readonly tabindex="-1" name="inter_' + idx + '_seq" value="' + (idx + 1) + '" min="1" required></td>' +
+      '<td><input type="number" class="form-control form-control-sm" aria-label="Mês" inputmode="numeric" placeholder="Ex.: 18" name="inter_' + idx + '_mes" min="1" required></td>' +
+      '<td><input type="number" class="form-control form-control-sm" aria-label="Valor em reais" inputmode="decimal" placeholder="Ex.: 10000" name="inter_' + idx + '_valor" step="0.01" min="0.01" required></td>' +
       '<td class="text-center"><button type="button" class="btn btn-sm btn-outline-danger remove-inter" aria-label="Remover reforço"><i class="fas fa-trash" aria-hidden="true"></i></button></td>';
     tbody.appendChild(tr);
     reindexInter();
@@ -453,10 +416,26 @@
       'Reajustes pelo índice não estão incluídos. Nada foi gravado.', 'small text-muted mb-0'));
   }
 
+  // Campo visível e obrigatório ainda vazio: orientação neutra, sem "Este campo é obrigatório"
+  function faltaPreencher(form) {
+    return Array.prototype.some.call(form.querySelectorAll('input[name]'), function (inp) {
+      if (inp.type === 'hidden' || inp.readOnly || inp.closest('[hidden]')) return false;
+      if (!inp.required && !inp.closest('.campo-obrigatorio')) return false;
+      return !String(inp.value || '').trim();
+    });
+  }
+
   function consultar() {
     if (blocoCom.hidden) return;
     var form = tipoAtual() === 'personalizado' ? document.getElementById('form-manual') : document.getElementById('form-padrao');
     prepararUnico();
+    if (faltaPreencher(form)) {
+      seq++;
+      mostrarMensagem(tipoAtual() === 'personalizado'
+        ? 'Informe o mês e o valor de cada reforço para ver o efeito.'
+        : 'Informe o valor e o mês do reforço para ver o efeito.');
+      return;
+    }
     var dados = new URLSearchParams();
     form.querySelectorAll('input[name]').forEach(function (inp) {
       if (inp.type === 'checkbox' || inp.type === 'radio') return;
