@@ -1135,13 +1135,12 @@ class Imovel(TimeStampedModel):
     identificacao = models.CharField(
         max_length=100,
         verbose_name='Identificação',
-        help_text='Ex.: Apt 301, Quadra A Lote 13, Sala 5.'
+        help_text='Aparece em contratos, relatórios e notificações quando quadra e lote estão vazios; com eles preenchidos, aparece "Quadra A — Lote 13".'
     )
     loteamento = models.CharField(
         max_length=200,
         blank=True,
         verbose_name='Loteamento/Empreendimento',
-        help_text='Opcional. Nome do loteamento ou empreendimento.'
     )
     # D36: quadra e lote como campos próprios (texto, para preservar '01',
     # '12-A', 'A1'). A identificação continua guardando a descrição original.
@@ -1150,14 +1149,12 @@ class Imovel(TimeStampedModel):
         blank=True,
         default='',
         verbose_name='Quadra',
-        help_text='Ex.: A, 03, 03-B'
     )
     lote = models.CharField(
         max_length=30,
         blank=True,
         default='',
         verbose_name='Lote',
-        help_text='Ex.: 09, 12-A'
     )
     # D36 (rev. 2): complemento do lote (desmembramento: "A", "B", "parte A").
     # Não confundir com o complemento do endereço (casa, apartamento, bloco).
@@ -1166,7 +1163,7 @@ class Imovel(TimeStampedModel):
         blank=True,
         default='',
         verbose_name='Complemento do lote',
-        help_text='Opcional. Ex.: A, B, parte A (desmembramento)'
+        help_text='Usado no desmembramento (A, B, parte A). Aparece junto do lote: Lote 09-A.'
     )
     # Chave de ordenação natural (quadra, lote, complemento do lote), mantida em save().
     ordem_lote = models.CharField(
@@ -1196,7 +1193,8 @@ class Imovel(TimeStampedModel):
     complemento = models.CharField(
         max_length=100,
         blank=True,
-        verbose_name='Complemento'
+        verbose_name='Complemento',
+        help_text='Casa, bloco ou sala do endereço. Não entra na identificação do lote.'
     )
     bairro = models.CharField(
         max_length=100,
@@ -1237,7 +1235,6 @@ class Imovel(TimeStampedModel):
         null=True,
         blank=True,
         verbose_name='Latitude',
-        help_text='Ex.: -23.5505199'
     )
     longitude = models.DecimalField(
         max_digits=10,
@@ -1245,7 +1242,6 @@ class Imovel(TimeStampedModel):
         null=True,
         blank=True,
         verbose_name='Longitude',
-        help_text='Ex.: -46.6333094'
     )
 
     # Dados do imóvel
@@ -1272,11 +1268,15 @@ class Imovel(TimeStampedModel):
     inscricao_municipal = models.CharField(
         max_length=100,
         blank=True,
-        verbose_name='Inscrição Municipal'
+        verbose_name='Inscrição Municipal',
+        help_text='Número do imóvel no cadastro da prefeitura (o mesmo do carnê de IPTU).'
     )
 
     observacoes = models.TextField(blank=True, verbose_name='Observações')
-    disponivel = models.BooleanField(default=True, verbose_name='Disponível para Venda')
+    disponivel = models.BooleanField(
+        default=True, verbose_name='Disponível para venda',
+        help_text='Só imóveis disponíveis aparecem para novos contratos.'
+    )
     ativo = models.BooleanField(default=True, verbose_name='Ativo')
 
     class Meta:

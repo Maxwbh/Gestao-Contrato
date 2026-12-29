@@ -490,8 +490,20 @@ class ImovelForm(forms.ModelForm):
             # Outros
             'observacoes', 'disponivel'
         ]
+        labels = {
+            # unidade já aparece no campo (m² / R$): rótulo curto
+            'area': 'Área',
+            'valor': 'Valor',
+        }
         widgets = {
-            'observacoes': forms.Textarea(attrs={'rows': 2}),
+            'identificacao': forms.TextInput(attrs={'placeholder': 'Ex.: Quadra A – Lote 13'}),
+            'loteamento': forms.TextInput(attrs={'placeholder': 'Ex.: Residencial Jardim das Flores'}),
+            'quadra': forms.TextInput(attrs={'placeholder': 'Ex.: 03-B'}),
+            'lote': forms.TextInput(attrs={'placeholder': 'Ex.: 12-A'}),
+            'complemento_lote': forms.TextInput(attrs={'placeholder': 'Ex.: parte A'}),
+            'complemento': forms.TextInput(attrs={'placeholder': 'Ex.: Casa 2'}),
+            'matricula': forms.TextInput(attrs={'placeholder': 'Ex.: 12.345'}),
+            'observacoes': forms.Textarea(attrs={'rows': 2, 'aria-label': 'Observações'}),
             'cep': forms.TextInput(attrs={
                 'placeholder': '00000-000',
                 'data-viacep': 'true',
@@ -508,11 +520,19 @@ class ImovelForm(forms.ModelForm):
                 'placeholder': '-46.6333094',
                 'id': 'id_longitude'
             }),
-            'valor': forms.TextInput(attrs={'data-mask': 'moeda', 'placeholder': 'R$ 0,00'}),
+            # o prefixo "R$" fica fora do campo; a máscara decimal não repete o símbolo
+            'valor': forms.TextInput(attrs={'data-mask': 'decimal', 'placeholder': '0,00', 'inputmode': 'decimal'}),
+            'area': forms.NumberInput(attrs={'step': '0.01', 'min': '0', 'placeholder': 'Ex.: 360', 'inputmode': 'decimal'}),
         }
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
+        if 'imobiliaria' in self.fields:
+            self.fields['imobiliaria'].empty_label = 'Selecione'
+        if 'estado' in self.fields:
+            self.fields['estado'].choices = [('', 'Selecione')] + [c for c in self.fields['estado'].choices if c[0]]
+        if 'cep' in self.fields:
+            self.fields['cep'].help_text = 'Com o CEP completo, rua, bairro, cidade e UF são preenchidos ao sair do campo.'
 
         for field_name, field in self.fields.items():
             if 'class' not in field.widget.attrs:
@@ -531,16 +551,16 @@ class ImovelForm(forms.ModelForm):
             HTML('''
                 <div class="legenda-campos">
                     <i class="fas fa-info-circle me-1"></i>
-                    <span class="obrigatorio">* Campos obrigatorios</span>
-                    <span class="ms-3 opcional">Demais campos sao opcionais</span>
+                    <span class="obrigatorio">* Campos obrigatórios</span>
+                    <span class="ms-3 opcional">Os demais são opcionais</span>
                 </div>
             '''),
 
-            # Card: Informacoes Basicas (Obrigatorio)
+            # Card: Informações básicas (obrigatório)
             HTML('''
                 <div class="card mb-3 card-obrigatorio">
                     <div class="card-header py-2">
-                        <i class="fas fa-home me-2"></i><strong>Informacoes Basicas</strong>
+                        <i class="fas fa-home me-2"></i><strong>Informações básicas</strong>
                     </div>
                     <div class="card-body py-3">
             '''),
@@ -565,8 +585,7 @@ class ImovelForm(forms.ModelForm):
             HTML('''
                 <div class="card mb-3 card-opcional">
                     <div class="card-header py-2">
-                        <i class="fas fa-map-marker-alt me-2"></i><strong>Endereco</strong>
-                        <small class="text-muted ms-2">(CEP preenche automaticamente)</small>
+                        <i class="fas fa-map-marker-alt me-2"></i><strong>Endereço</strong>
                     </div>
                     <div class="card-body py-3">
             '''),
@@ -587,24 +606,23 @@ class ImovelForm(forms.ModelForm):
             HTML('''
                 <div class="card mb-3 card-opcional border-success">
                     <div class="card-header py-2 bg-success text-white">
-                        <i class="fas fa-map-marked-alt me-2"></i><strong>Geolocalizacao</strong>
-                        <small class="ms-2">(Ideal para zonas rurais sem CEP)</small>
+                        <i class="fas fa-map-marked-alt me-2"></i><strong>Localização no mapa</strong>
                     </div>
                     <div class="card-body py-3">
                         <!-- Linha 1: Endereco -> Coordenadas -->
                         <div class="row mb-2">
                             <div class="col-12">
-                                <div class="alert alert-light border py-2 mb-2">
-                                    <strong><i class="fas fa-arrow-right text-primary me-1"></i> Endereco para Coordenadas:</strong>
-                                    <small class="text-muted">Preencha o endereco acima e clique para localizar no mapa</small>
+                                <div class="mapa-passo">
+                                    <strong>Do endereço para o mapa</strong>
+                                    {% include "components/ajuda.html" with rotulo="Do endereço para o mapa" texto="Busque um endereço ou use o endereço preenchido acima para posicionar o marcador. Útil também em zona rural sem CEP." id="ajuda-endereco-mapa" %}
                                 </div>
                                 <div class="input-group">
-                                    <input type="text" id="busca-endereco" class="form-control" placeholder="Buscar endereco no mapa...">
+                                    <input type="text" id="busca-endereco" class="form-control" placeholder="Buscar endereço no mapa" aria-label="Buscar endereço no mapa">
                                     <button type="button" id="btn-buscar-endereco" class="btn btn-outline-success">
                                         <i class="fas fa-search"></i> Buscar
                                     </button>
-                                    <button type="button" id="btn-usar-endereco" class="btn btn-primary" title="Usar campos de endereco preenchidos acima">
-                                        <i class="fas fa-map-pin"></i> Usar Endereco do Formulario
+                                    <button type="button" id="btn-usar-endereco" class="btn btn-primary" title="Usar o endereço preenchido acima">
+                                        <i class="fas fa-map-pin"></i> Usar endereço do formulário
                                     </button>
                                 </div>
                             </div>
@@ -616,29 +634,31 @@ class ImovelForm(forms.ModelForm):
                         <!-- Linha 2: Coordenadas -> Endereco -->
                         <div class="row mt-3">
                             <div class="col-12">
-                                <div class="alert alert-light border py-2 mb-2">
-                                    <strong><i class="fas fa-arrow-left text-success me-1"></i> Coordenadas para Endereco:</strong>
-                                    <small class="text-muted">Clique no mapa ou use GPS, depois preencha o endereco automaticamente</small>
+                                <div class="mapa-passo">
+                                    <strong>Do mapa para o endereço</strong>
+                                    {% include "components/ajuda.html" with rotulo="Do mapa para o endereço" texto="Clique no mapa ou use o GPS do aparelho para marcar o ponto; depois, Preencher endereço completa os campos de endereço a partir das coordenadas." id="ajuda-mapa-endereco" %}
                                 </div>
                                 <div class="btn-group w-100" role="group">
-                                    <button type="button" id="btn-minha-localizacao" class="btn btn-outline-info" title="Usar GPS do dispositivo">
-                                        <i class="fas fa-crosshairs"></i> Usar Meu GPS
+                                    <button type="button" id="btn-minha-localizacao" class="btn btn-outline-info" title="Usar o GPS do aparelho">
+                                        <i class="fas fa-crosshairs"></i> Usar meu GPS
                                     </button>
-                                    <button type="button" id="btn-abrir-google-maps" class="btn btn-outline-secondary" title="Abrir Google Maps para buscar coordenadas">
+                                    <button type="button" id="btn-abrir-google-maps" class="btn btn-outline-secondary" title="Abrir o Google Maps para buscar coordenadas">
                                         <i class="fab fa-google"></i> Abrir Google Maps
                                     </button>
-                                    <button type="button" id="btn-preencher-endereco" class="btn btn-success" title="Preencher endereco a partir das coordenadas">
-                                        <i class="fas fa-map-signs"></i> Preencher Endereco
+                                    <button type="button" id="btn-preencher-endereco" class="btn btn-success" title="Preencher o endereço a partir das coordenadas">
+                                        <i class="fas fa-map-signs"></i> Preencher endereço
                                     </button>
                                 </div>
                             </div>
                         </div>
 
                         <!-- Campo para colar coordenadas -->
-                        <div class="alert alert-secondary mt-3 mb-0 py-2 small">
-                            <i class="fas fa-paste me-1"></i>
-                            <strong>Colar coordenadas:</strong> Copie do Google Maps (botao direito > copiar coordenadas)
-                            <input type="text" id="colar-coordenadas" class="form-control form-control-sm mt-2" placeholder="Cole aqui: -15.7801, -47.9292">
+                        <div class="mt-3">
+                            <div class="rotulo-com-ajuda">
+                                <label for="colar-coordenadas" class="form-label">Colar coordenadas</label>
+                                {% include "components/ajuda.html" with rotulo="Colar coordenadas" texto="No Google Maps, clique com o botão direito no ponto e copie as coordenadas; cole aqui para preencher latitude e longitude." id="ajuda-colar-coordenadas" %}
+                            </div>
+                            <input type="text" id="colar-coordenadas" class="form-control" placeholder="Ex.: -15.7801, -47.9292">
                         </div>
 
                         <!-- Campos de coordenadas -->
@@ -650,29 +670,29 @@ class ImovelForm(forms.ModelForm):
             ),
             HTML('</div></div></div>'),
 
-            # Card: Dados do Imovel (Area obrigatoria)
+            # Card: Dados do imóvel (área obrigatória)
             HTML('''
                 <div class="card mb-3 card-obrigatorio">
                     <div class="card-header py-2">
-                        <i class="fas fa-ruler-combined me-2"></i><strong>Dados do Imovel</strong>
+                        <i class="fas fa-ruler-combined me-2"></i><strong>Dados do imóvel</strong>
                     </div>
                     <div class="card-body py-3">
             '''),
             Row(
-                Column(AppendedText('area', 'm2', wrapper_class='mb-2 campo-obrigatorio'), css_class='col-md-4'),
+                Column(AppendedText('area', 'm²', wrapper_class='mb-2 campo-obrigatorio'), css_class='col-md-4'),
                 Column(PrependedText('valor', 'R$', wrapper_class='mb-2'), css_class='col-md-4'),
                 Column(
-                    Div(Field('disponivel'), css_class='form-check mt-4'),
+                    Div(Field('disponivel'), css_class='form-check campo-disponivel'),
                     css_class='col-md-4'
                 ),
             ),
             HTML('</div></div>'),
 
-            # Card: Documentacao (Opcional)
+            # Card: Documentação (opcional)
             HTML('''
                 <div class="card mb-3 card-opcional">
                     <div class="card-header py-2">
-                        <i class="fas fa-file-alt me-2"></i><strong>Documentacao</strong>
+                        <i class="fas fa-file-alt me-2"></i><strong>Documentação</strong>
                     </div>
                     <div class="card-body py-3">
             '''),
@@ -682,15 +702,15 @@ class ImovelForm(forms.ModelForm):
             ),
             HTML('</div></div>'),
 
-            # Card: Observacoes (Opcional)
+            # Card: Observações (opcional)
             HTML('''
                 <div class="card mb-3 card-opcional">
                     <div class="card-header py-2">
-                        <i class="fas fa-sticky-note me-2"></i><strong>Observacoes</strong>
+                        <i class="fas fa-sticky-note me-2"></i><strong>Observações</strong>
                     </div>
                     <div class="card-body py-2">
             '''),
-            Field('observacoes', wrapper_class='mb-0'),
+            Field('observacoes', wrapper_class='mb-0 sem-rotulo'),
             HTML('</div></div>'),
 
             # Botões
