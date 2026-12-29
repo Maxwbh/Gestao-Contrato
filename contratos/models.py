@@ -391,7 +391,7 @@ class Contrato(TimeStampedModel):
         default=Decimal('0.00'),
         validators=[MinValueValidator(Decimal('0.00'))],
         verbose_name='Valor de Entrada',
-        help_text='Opcional. Valor pago à vista na assinatura; é descontado do valor financiado.'
+        help_text='Valor pago à vista na assinatura; é descontado do valor financiado. Sem entrada, deixe 0.'
     )
 
     # Configurações de Parcelas

@@ -106,17 +106,17 @@
           <!-- Partes -->
           <div class="card mb-3 border-primary">
             <div class="card-header bg-primary bg-opacity-10">
-              <i class="fas fa-users me-2"></i><strong>Partes do Contrato</strong>
+              <i class="fas fa-users me-2"></i><strong>Partes do contrato</strong>
             </div>
             <div class="card-body">
               <div class="row">
-                <div class="col-md-4 mb-2">
-                  <label class="form-label">{{ form.imobiliaria.label }} *</label>
+                <div class="col-md-4 mb-2 campo-obrigatorio">
+                  {% include "contratos/wizard/_rotulo.html" with campo=form.imobiliaria %}
                   {{ form.imobiliaria }}
                   {% if form.imobiliaria.errors %}<div class="text-danger small">{{ form.imobiliaria.errors }}</div>{% endif %}
                 </div>
-                <div class="col-md-4 mb-2">
-                  <label class="form-label" for="{{ form.comprador.id_for_label }}">{{ form.comprador.label }} *</label>
+                <div class="col-md-4 mb-2 campo-obrigatorio">
+                  {% include "contratos/wizard/_rotulo.html" with campo=form.comprador %}
                   {{ form.comprador }}
                   {% if form.comprador.errors %}<div class="text-danger small">{{ form.comprador.errors }}</div>{% endif %}
                   {# HU-01: cadastro rápido sem sair do contrato #}
@@ -125,8 +125,8 @@
                     <i class="fas fa-user-plus me-1" aria-hidden="true"></i>Cadastrar novo comprador
                   </button>
                 </div>
-                <div class="col-md-4 mb-2">
-                  <label class="form-label">{{ form.imovel.label }} *</label>
+                <div class="col-md-4 mb-2 campo-obrigatorio">
+                  {% include "contratos/wizard/_rotulo.html" with campo=form.imovel %}
                   {{ form.imovel }}
                   {% if form.imovel.errors %}<div class="text-danger small">{{ form.imovel.errors }}</div>{% endif %}
                   <small id="imovel_hint" class="form-text text-muted d-none">Selecione uma imobiliária primeiro.</small>
@@ -138,22 +138,22 @@
           <!-- Dados do contrato -->
           <div class="card mb-3 border-primary">
             <div class="card-header bg-primary bg-opacity-10">
-              <i class="fas fa-file-alt me-2"></i><strong>Dados do Contrato</strong>
+              <i class="fas fa-file-alt me-2"></i><strong>Dados do contrato</strong>
             </div>
             <div class="card-body">
               <div class="row">
-                <div class="col-md-4 mb-2">
-                  <label class="form-label">{{ form.numero_contrato.label }} *</label>
+                <div class="col-md-4 mb-2 campo-obrigatorio">
+                  {% include "contratos/wizard/_rotulo.html" with campo=form.numero_contrato %}
                   {{ form.numero_contrato }}
                   {% if form.numero_contrato.errors %}<div class="text-danger small">{{ form.numero_contrato.errors }}</div>{% endif %}
                 </div>
-                <div class="col-md-4 mb-2">
-                  <label class="form-label">{{ form.data_contrato.label }} *</label>
+                <div class="col-md-4 mb-2 campo-obrigatorio">
+                  {% include "contratos/wizard/_rotulo.html" with campo=form.data_contrato %}
                   {{ form.data_contrato }}
                   {% if form.data_contrato.errors %}<div class="text-danger small">{{ form.data_contrato.errors }}</div>{% endif %}
                 </div>
-                <div class="col-md-4 mb-2">
-                  <label class="form-label">{{ form.data_primeiro_vencimento.label }} *</label>
+                <div class="col-md-4 mb-2 campo-obrigatorio">
+                  {% include "contratos/wizard/_rotulo.html" with campo=form.data_primeiro_vencimento %}
                   {{ form.data_primeiro_vencimento }}
                   {% if form.data_primeiro_vencimento.errors %}<div class="text-danger small">{{ form.data_primeiro_vencimento.errors }}</div>{% endif %}
                 </div>
@@ -168,8 +168,8 @@
             </div>
             <div class="card-body">
               <div class="row">
-                <div class="col-md-4 mb-2">
-                  <label class="form-label">{{ form.valor_total.label }} *</label>
+                <div class="col-md-4 mb-2 campo-obrigatorio">
+                  {% include "contratos/wizard/_rotulo.html" with campo=form.valor_total %}
                   <div class="input-group">
                     <span class="input-group-text">R$</span>
                     {{ form.valor_total }}
@@ -177,7 +177,7 @@
                   {% if form.valor_total.errors %}<div class="text-danger small">{{ form.valor_total.errors }}</div>{% endif %}
                 </div>
                 <div class="col-md-4 mb-2">
-                  <label class="form-label">{{ form.valor_entrada.label }}</label>
+                  {% include "contratos/wizard/_rotulo.html" with campo=form.valor_entrada %}
                   <div class="input-group">
                     <span class="input-group-text">R$</span>
                     {{ form.valor_entrada }}
@@ -186,7 +186,7 @@
                 </div>
                 <div class="col-md-4 mb-2 d-flex align-items-end">
                   <div>
-                    <label class="form-label text-muted small">Valor Financiado</label>
+                    <div class="form-label text-muted small mb-0">Valor financiado</div>
                     <div id="valor_financiado_display" class="fw-bold text-primary fs-5">R$ —</div>
                   </div>
                 </div>
@@ -197,42 +197,31 @@
           <!-- Parcelas -->
           <div class="card mb-3 border-primary">
             <div class="card-header bg-primary bg-opacity-10">
-              <i class="fas fa-calendar-alt me-2"></i><strong>Configuração de Parcelas</strong>
+              <i class="fas fa-calendar-alt me-2"></i><strong>Parcelas</strong>
             </div>
             <div class="card-body">
               <div class="row">
-                <div class="col-md-3 mb-2">
-                  <label class="form-label">{{ form.numero_parcelas.label }} *</label>
+                <div class="col-md-3 mb-2 campo-obrigatorio">
+                  {% include "contratos/wizard/_rotulo.html" with campo=form.numero_parcelas %}
                   <div class="input-group">
                     {{ form.numero_parcelas }}
                     <span class="input-group-text">meses</span>
                   </div>
                   {% if form.numero_parcelas.errors %}<div class="text-danger small">{{ form.numero_parcelas.errors }}</div>{% endif %}
                 </div>
-                <div class="col-md-3 mb-2">
-                  <label class="form-label">{{ form.dia_vencimento.label }} *</label>
+                <div class="col-md-3 mb-2 campo-obrigatorio">
+                  {% include "contratos/wizard/_rotulo.html" with campo=form.dia_vencimento %}
                   <div class="input-group">
                     <span class="input-group-text">dia</span>
                     {{ form.dia_vencimento }}
                   </div>
                   {% if form.dia_vencimento.errors %}<div class="text-danger small">{{ form.dia_vencimento.errors }}</div>{% endif %}
                 </div>
-                <div class="col-md-6 mb-2">
-                  <label class="form-label fw-semibold">{{ form.tipo_amortizacao.label }} *</label>
+                <div class="col-md-6 mb-2 campo-obrigatorio">
+                  {% include "contratos/wizard/_rotulo.html" with campo=form.tipo_amortizacao %}
                   {{ form.tipo_amortizacao }}
                   {% if form.tipo_amortizacao.errors %}<div class="text-danger small">{{ form.tipo_amortizacao.errors }}</div>{% endif %}
                 </div>
-              </div>
-              <!-- Painel explicativo do sistema de amortização -->
-              <div id="amort_price_info" class="alert alert-info alert-permanent py-2 mt-1 d-none" role="alert">
-                <strong>Tabela Price:</strong> prestação constante a cada ciclo de reajuste.
-                Juros decrescentes e amortização crescente a cada período.
-                Carga de juros maior no início.
-              </div>
-              <div id="amort_sac_info" class="alert alert-warning alert-permanent py-2 mt-1 d-none" role="alert">
-                <strong>SAC:</strong> Amortização constante = saldo / n restantes.
-                Juros decrescentes, portanto a <em>prestação diminui a cada mês</em>.
-                Saldo devedor real decresce mais rapidamente do que na Price.
               </div>
             </div>
           </div>
@@ -240,19 +229,19 @@
           <!-- Juros e Multa -->
           <div class="card mb-3">
             <div class="card-header">
-              <i class="fas fa-percentage me-2"></i><strong>Juros e Multa por Atraso</strong>
+              <i class="fas fa-percentage me-2"></i><strong>Juros e multa por atraso</strong>
             </div>
             <div class="card-body">
               <div class="row">
-                <div class="col-md-3 mb-2">
-                  <label class="form-label">{{ form.percentual_juros_mora.label }}</label>
+                <div class="col-md-3 mb-2 campo-obrigatorio">
+                  {% include "contratos/wizard/_rotulo.html" with campo=form.percentual_juros_mora %}
                   <div class="input-group">
                     {{ form.percentual_juros_mora }}
                     <span class="input-group-text">% a.m.</span>
                   </div>
                 </div>
-                <div class="col-md-3 mb-2">
-                  <label class="form-label">{{ form.percentual_multa.label }}</label>
+                <div class="col-md-3 mb-2 campo-obrigatorio">
+                  {% include "contratos/wizard/_rotulo.html" with campo=form.percentual_multa %}
                   <div class="input-group">
                     {{ form.percentual_multa }}
                     <span class="input-group-text">%</span>
@@ -265,41 +254,41 @@
           <!-- Correção Monetária -->
           <div class="card mb-3">
             <div class="card-header">
-              <i class="fas fa-chart-line me-2"></i><strong>Correção Monetária</strong>
+              <i class="fas fa-chart-line me-2"></i><strong>Correção monetária</strong>
             </div>
             <div class="card-body">
               <div class="row">
-                <div class="col-md-3 mb-2">
-                  <label class="form-label">{{ form.tipo_correcao.label }}</label>
+                <div class="col-md-3 mb-2 campo-obrigatorio">
+                  {% include "contratos/wizard/_rotulo.html" with campo=form.tipo_correcao %}
                   {{ form.tipo_correcao }}
                 </div>
-                <div class="col-md-3 mb-2">
-                  <label class="form-label">{{ form.prazo_reajuste_meses.label }}</label>
+                <div class="col-md-3 mb-2 campo-obrigatorio">
+                  {% include "contratos/wizard/_rotulo.html" with campo=form.prazo_reajuste_meses %}
                   <div class="input-group">
                     {{ form.prazo_reajuste_meses }}
                     <span class="input-group-text">meses</span>
                   </div>
                 </div>
                 <div class="col-md-3 mb-2">
-                  <label class="form-label">{{ form.tipo_correcao_fallback.label }}</label>
+                  {% include "contratos/wizard/_rotulo.html" with campo=form.tipo_correcao_fallback %}
                   {{ form.tipo_correcao_fallback }}
                 </div>
                 <div class="col-md-3 mb-2">
-                  <label class="form-label">{{ form.spread_reajuste.label }}</label>
+                  {% include "contratos/wizard/_rotulo.html" with campo=form.spread_reajuste %}
                   <div class="input-group">
                     {{ form.spread_reajuste }}
                     <span class="input-group-text">% a.a.</span>
                   </div>
                 </div>
                 <div class="col-md-3 mb-2">
-                  <label class="form-label">{{ form.reajuste_piso.label }}</label>
+                  {% include "contratos/wizard/_rotulo.html" with campo=form.reajuste_piso %}
                   <div class="input-group">
                     {{ form.reajuste_piso }}
                     <span class="input-group-text">%</span>
                   </div>
                 </div>
                 <div class="col-md-3 mb-2">
-                  <label class="form-label">{{ form.reajuste_teto.label }}</label>
+                  {% include "contratos/wizard/_rotulo.html" with campo=form.reajuste_teto %}
                   <div class="input-group">
                     {{ form.reajuste_teto }}
                     <span class="input-group-text">%</span>
@@ -315,6 +304,7 @@
               <i class="fas fa-sticky-note me-2"></i><strong>Observações</strong>
             </div>
             <div class="card-body">
+              <label class="visually-hidden" for="{{ form.observacoes.id_for_label }}">Observações</label>
               {{ form.observacoes }}
             </div>
           </div>
@@ -539,21 +529,6 @@
     new bootstrap.Tooltip(el, { trigger: 'hover focus', placement: 'top' });
   });
 
-  // ── Amortização info ──────────────────────────────────────────────────────
-  var selAmort  = document.getElementById('{{ form.tipo_amortizacao.id_for_label }}');
-  var priceInfo = document.getElementById('amort_price_info');
-  var sacInfo   = document.getElementById('amort_sac_info');
-
-  function atualizarAmortizacaoInfo() {
-    if (!selAmort || !priceInfo || !sacInfo) return;
-    priceInfo.classList.toggle('d-none', selAmort.value !== 'PRICE');
-    sacInfo.classList.toggle('d-none',   selAmort.value !== 'SAC');
-  }
-  if (selAmort) {
-    selAmort.addEventListener('change', atualizarAmortizacaoInfo);
-    atualizarAmortizacaoInfo();
-  }
-
   // ── Valor financiado ──────────────────────────────────────────────────────
   var elTotal   = document.getElementById('{{ form.valor_total.id_for_label }}');
   var elEntrada = document.getElementById('{{ form.valor_entrada.id_for_label }}');
@@ -626,7 +601,7 @@
   function carregarImoveis(imobId, manter) {
     if (!selImovel) return;
     if (!imobId) {
-      selImovel.innerHTML = '<option value="">---------</option>';
+      selImovel.innerHTML = '<option value="">Selecione</option>';
       if (imovelHint) imovelHint.classList.remove('d-none');
       return;
     }
@@ -634,12 +609,12 @@
     fetch(IMOVEIS_URL + '?imobiliaria_id=' + imobId)
       .then(function (r) { return r.json(); })
       .then(function (data) {
-        var html = '<option value="">---------</option>';
+        selImovel.innerHTML = '';
+        selImovel.add(new Option(data.imoveis.length ? 'Selecione' : 'Nenhum imóvel disponível nesta imobiliária', ''));
         data.imoveis.forEach(function (i) {
-          var sel = (manter && String(i.id) === String(imovelSelecionado)) ? ' selected' : '';
-          html += '<option value="' + i.id + '"' + sel + '>' + i.texto + '</option>';
+          var sel = manter && String(i.id) === String(imovelSelecionado);
+          selImovel.add(new Option(i.texto, i.id, sel, sel));
         });
-        selImovel.innerHTML = html;
       })
       .catch(function () {});
   }

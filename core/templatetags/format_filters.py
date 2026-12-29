@@ -109,3 +109,21 @@ def mascarar_final(valor, visiveis=3):
     if len(texto) <= visiveis:
         return '•' * len(texto)
     return '•' * (len(texto) - visiveis) + texto[-visiveis:]
+
+
+@register.filter
+def data_br(valor):
+    """Data em dd/mm/aaaa a partir de date/datetime ou texto ISO (aaaa-mm-dd).
+
+    O assistente de contrato guarda as datas na sessão como texto ISO; sem o
+    filtro a revisão mostrava "2026-12-29". Valor que não é data volta igual.
+    """
+    from datetime import date, datetime
+    if not valor:
+        return ''
+    if isinstance(valor, (date, datetime)):
+        return valor.strftime('%d/%m/%Y')
+    try:
+        return datetime.strptime(str(valor)[:10], '%Y-%m-%d').strftime('%d/%m/%Y')
+    except ValueError:
+        return valor

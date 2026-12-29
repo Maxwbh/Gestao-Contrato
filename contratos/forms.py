@@ -29,6 +29,67 @@ def _compradores_do_form(user, instance=None):
     return qs
 
 
+# UX31: rótulos curtos (cabem numa linha) para o cadastro e o assistente de
+# contrato; a explicação de cada campo fica no ⓘ (help_text).
+ROTULOS_CONTRATO = {
+    'numero_contrato': 'Nº do contrato',
+    'data_contrato': 'Data do contrato',
+    'data_primeiro_vencimento': '1º vencimento',
+    'valor_total': 'Valor total',
+    'valor_entrada': 'Entrada',
+    'tipo_amortizacao': 'Amortização',
+    'numero_parcelas': 'Nº de parcelas',
+    'dia_vencimento': 'Dia do vencimento',
+    'percentual_juros_mora': 'Juros de mora (%)',
+    'percentual_multa': 'Multa (%)',
+    'tipo_correcao': 'Índice de correção',
+    'prazo_reajuste_meses': 'Reajuste a cada (meses)',
+    'tipo_correcao_fallback': 'Índice substituto',
+    'spread_reajuste': 'Spread (p.p.)',
+    'reajuste_piso': 'Piso (%)',
+    'reajuste_teto': 'Teto (%)',
+    'intermediarias_reduzem_pmt': 'Intermediárias reduzem a parcela mensal',
+    'intermediarias_reajustadas': 'Intermediárias reajustadas pelo índice',
+    'percentual_fruicao': 'Taxa de fruição (% a.m.)',
+    'percentual_multa_rescisao_penal': 'Multa penal (%)',
+    'percentual_multa_rescisao_adm': 'Despesas administrativas (%)',
+    'percentual_cessao': 'Taxa de cessão de direitos (%)',
+    'usar_config_boleto_imobiliaria': 'Usar os padrões de boleto da imobiliária',
+    'conta_bancaria_padrao': 'Conta bancária',
+    'metodo_cobranca': 'Método de cobrança',
+    'tipo_valor_multa': 'Multa em',
+    'valor_multa_boleto': 'Multa do boleto',
+    'tipo_valor_juros': 'Juros em',
+    'valor_juros_boleto': 'Juros ao dia',
+    'dias_carencia_boleto': 'Dias sem encargos',
+    'tipo_valor_desconto': 'Desconto em',
+    'valor_desconto_boleto': 'Desconto',
+    'dias_desconto_boleto': 'Dias para desconto',
+    'observacoes': 'Observações',
+}
+# Opções curtas na lista; o detalhe de cada sistema está no ⓘ.
+OPCOES_AMORTIZACAO = [('PRICE', 'Tabela Price'), ('SAC', 'SAC')]
+TEXTO_NAO_ALTERAVEL = 'Não pode ser alterado depois que o contrato é criado.'
+
+
+def _aplicar_rotulos_contrato(form):
+    """Rótulos curtos, opções de amortização e "Selecione" nas listas."""
+    for nome, rotulo in ROTULOS_CONTRATO.items():
+        if nome in form.fields:
+            form.fields[nome].label = rotulo
+    if 'tipo_amortizacao' in form.fields:
+        validos = {v for v, _ in form.fields['tipo_amortizacao'].choices}
+        form.fields['tipo_amortizacao'].choices = [o for o in OPCOES_AMORTIZACAO if o[0] in validos]
+    for nome in ('imobiliaria', 'comprador', 'imovel'):
+        if nome in form.fields:
+            form.fields[nome].empty_label = 'Selecione'
+    if 'conta_bancaria_padrao' in form.fields:
+        form.fields['conta_bancaria_padrao'].empty_label = 'Conta principal da imobiliária'
+    if 'tipo_correcao_fallback' in form.fields:
+        campo = form.fields['tipo_correcao_fallback']
+        campo.choices = [('', 'Nenhum')] + [c for c in campo.choices if c[0]]
+
+
 class ContratoForm(forms.ModelForm):
     """Formulário para cadastro de Contrato"""
 
@@ -70,10 +131,10 @@ class ContratoForm(forms.ModelForm):
                 'data-mask': 'moeda', 'placeholder': 'R$ 100.000,00'
             }),
             'numero_parcelas': forms.TextInput(attrs={
-                'data-mask': 'inteiro', 'placeholder': 'Ex: 120'
+                'data-mask': 'inteiro', 'placeholder': 'Ex.: 120'
             }),
             'dia_vencimento': forms.TextInput(attrs={
-                'data-mask': 'inteiro', 'placeholder': 'Ex: 10'
+                'data-mask': 'inteiro', 'placeholder': 'Ex.: 10'
             }),
             'percentual_juros_mora': forms.TextInput(attrs={
                 'data-mask': 'pct2', 'placeholder': '1,00 %'
@@ -133,17 +194,17 @@ class ContratoForm(forms.ModelForm):
                 'data-mask': 'inteiro', 'placeholder': '0'
             }),
             'instrucao_boleto_1': forms.TextInput(attrs={
-                'placeholder': 'Ex: Após vencimento cobrar multa e juros'
+                'placeholder': 'Ex.: Após o vencimento, cobrar multa e juros'
             }),
             'instrucao_boleto_2': forms.TextInput(attrs={
-                'placeholder': 'Ex: Não receber após 30 dias do vencimento'
+                'placeholder': 'Ex.: Não receber 30 dias após o vencimento'
             }),
             'instrucao_boleto_3': forms.TextInput(attrs={
                 'placeholder': 'Instrução adicional (opcional)'
             }),
             'observacoes': forms.Textarea(attrs={
                 'rows': 3,
-                'placeholder': 'Observações adicionais sobre o contrato...'
+                'placeholder': 'Anotações internas sobre o contrato'
             }),
         }
 
@@ -179,28 +240,12 @@ class ContratoForm(forms.ModelForm):
             'ajuste o cadastro da imobiliária.'
         )
 
-    # Rótulos curtos (cabem numa linha); a explicação fica no ⓘ (help_text).
-    ROTULOS_CURTOS = {
-        'tipo_amortizacao': 'Amortização',
-        'numero_parcelas': 'Nº de parcelas',
-        'dia_vencimento': 'Dia do vencimento',
-        'data_primeiro_vencimento': '1º vencimento',
-        'percentual_fruicao': 'Taxa de fruição (% a.m.)',
-        'percentual_multa_rescisao_penal': 'Multa penal (%)',
-        'percentual_multa_rescisao_adm': 'Despesas administrativas (%)',
-        'percentual_cessao': 'Taxa de cessão de direitos (%)',
-    }
-    # Opções curtas na lista; o detalhe de cada sistema está no ⓘ.
-    OPCOES_AMORTIZACAO = [('PRICE', 'Tabela Price'), ('SAC', 'SAC')]
+    ROTULOS_CURTOS = ROTULOS_CONTRATO
+    OPCOES_AMORTIZACAO = OPCOES_AMORTIZACAO
 
     def __init__(self, *args, user=None, **kwargs):
         super().__init__(*args, **kwargs)
-        for nome, rotulo in self.ROTULOS_CURTOS.items():
-            if nome in self.fields:
-                self.fields[nome].label = rotulo
-        if 'tipo_amortizacao' in self.fields:
-            validos = {v for v, _ in self.fields['tipo_amortizacao'].choices}
-            self.fields['tipo_amortizacao'].choices = [o for o in self.OPCOES_AMORTIZACAO if o[0] in validos]
+        _aplicar_rotulos_contrato(self)
 
         # Adicionar classes Bootstrap
         for field_name, field in self.fields.items():
@@ -246,14 +291,18 @@ class ContratoForm(forms.ModelForm):
         # indisponibilidade no erro de validação, depois de salvar.
         self._limitar_metodos_cobranca()
 
-        # Se for edicao, desabilitar campos que nao devem ser alterados
+        # Na edição, valores e prazo ficam travados (as parcelas já foram geradas)
         if self.instance and self.instance.pk:
-            self.fields['numero_parcelas'].disabled = True
-            self.fields['numero_parcelas'].help_text = 'Nao e possivel alterar apos criacao'
-            self.fields['valor_total'].disabled = True
-            self.fields['valor_total'].help_text = 'Nao e possivel alterar apos criacao'
-            self.fields['valor_entrada'].disabled = True
-            self.fields['valor_entrada'].help_text = 'Nao e possivel alterar apos criacao'
+            for nome in ('numero_parcelas', 'valor_total', 'valor_entrada'):
+                self.fields[nome].disabled = True
+                self.fields[nome].help_text = TEXTO_NAO_ALTERAVEL
+
+        def F(nome, classe='mb-2'):
+            """Campo com o asterisco vermelho padrão quando é obrigatório."""
+            campo = self.fields[nome]
+            if campo.required and not campo.disabled and not isinstance(campo.widget, forms.CheckboxInput):
+                classe += ' campo-obrigatorio'
+            return Field(nome, wrapper_class=classe)
 
         # Layout crispy forms
         self.helper = FormHelper()
@@ -263,8 +312,8 @@ class ContratoForm(forms.ModelForm):
             HTML('''
                 <div class="legenda-campos mb-3">
                     <i class="fas fa-info-circle me-1"></i>
-                    <span class="obrigatorio">* Campos obrigatorios</span>
-                    <span class="ms-3 opcional">Demais campos sao opcionais</span>
+                    <span class="obrigatorio">* Campos obrigatórios</span>
+                    <span class="ms-3 opcional">Os demais são opcionais ou já vêm preenchidos</span>
                 </div>
             '''),
 
@@ -272,14 +321,14 @@ class ContratoForm(forms.ModelForm):
             HTML('''
                 <div class="card mb-3 card-obrigatorio">
                     <div class="card-header py-2">
-                        <i class="fas fa-users me-2"></i><strong>Partes do Contrato</strong>
+                        <i class="fas fa-users me-2"></i><strong>Partes do contrato</strong>
                     </div>
                     <div class="card-body py-3">
             '''),
             Row(
-                Column(Field('imobiliaria', wrapper_class='mb-2 campo-obrigatorio'), css_class='col-md-4'),
-                Column(Field('comprador', wrapper_class='mb-2 campo-obrigatorio'), css_class='col-md-4'),
-                Column(Field('imovel', wrapper_class='mb-2 campo-obrigatorio'), css_class='col-md-4'),
+                Column(F('imobiliaria'), css_class='col-md-4'),
+                Column(F('comprador'), css_class='col-md-4'),
+                Column(F('imovel'), css_class='col-md-4'),
             ),
             HTML('</div></div>'),
 
@@ -287,14 +336,14 @@ class ContratoForm(forms.ModelForm):
             HTML('''
                 <div class="card mb-3 card-obrigatorio">
                     <div class="card-header py-2">
-                        <i class="fas fa-file-alt me-2"></i><strong>Dados do Contrato</strong>
+                        <i class="fas fa-file-alt me-2"></i><strong>Dados do contrato</strong>
                     </div>
                     <div class="card-body py-3">
             '''),
             Row(
-                Column(Field('numero_contrato', wrapper_class='mb-2 campo-obrigatorio'), css_class='col-md-4'),
-                Column(Field('data_contrato', wrapper_class='mb-2 campo-obrigatorio'), css_class='col-md-4'),
-                Column(Field('status', wrapper_class='mb-2'), css_class='col-md-4'),
+                Column(F('numero_contrato'), css_class='col-md-4'),
+                Column(F('data_contrato'), css_class='col-md-4'),
+                Column(F('status'), css_class='col-md-4'),
             ),
             HTML('</div></div>'),
 
@@ -307,17 +356,17 @@ class ContratoForm(forms.ModelForm):
                     <div class="card-body py-3">
             '''),
             Row(
-                Column(Field('valor_total', wrapper_class='mb-2 campo-obrigatorio'), css_class='col-md-6'),
-                Column(Field('valor_entrada', wrapper_class='mb-2'), css_class='col-md-6'),
+                Column(F('valor_total'), css_class='col-md-6'),
+                Column(F('valor_entrada'), css_class='col-md-6'),
             ),
             HTML('''
                 <div class="row mt-2">
                     <div class="col-md-6">
-                        <small class="text-muted">Valor Financiado (calculado):</small>
+                        <small class="text-muted">Valor financiado</small>
                         <div id="valor-financiado" class="valor-calculado">R$ 0,00</div>
                     </div>
                     <div class="col-md-6">
-                        <small class="text-muted">Valor Estimado da Parcela (sem juros):</small>
+                        <small class="text-muted">Parcela estimada, sem juros</small>
                         <div id="valor-parcela" class="valor-calculado">R$ 0,00</div>
                     </div>
                 </div>
@@ -328,127 +377,127 @@ class ContratoForm(forms.ModelForm):
             HTML('''
                 <div class="card mb-3 card-obrigatorio">
                     <div class="card-header py-2">
-                        <i class="fas fa-calendar-alt me-2"></i><strong>Configuracao de Parcelas</strong>
+                        <i class="fas fa-calendar-alt me-2"></i><strong>Parcelas</strong>
                     </div>
                     <div class="card-body py-3">
             '''),
             Row(
-                Column(Field('tipo_amortizacao', wrapper_class='mb-2 campo-obrigatorio'), css_class='col-md-3'),
-                Column(Field('numero_parcelas', wrapper_class='mb-2 campo-obrigatorio'), css_class='col-md-3'),
-                Column(Field('dia_vencimento', wrapper_class='mb-2 campo-obrigatorio'), css_class='col-md-3'),
-                Column(Field('data_primeiro_vencimento', wrapper_class='mb-2 campo-obrigatorio'), css_class='col-md-3'),
+                Column(F('tipo_amortizacao'), css_class='col-md-3'),
+                Column(F('numero_parcelas'), css_class='col-md-3'),
+                Column(F('dia_vencimento'), css_class='col-md-3'),
+                Column(F('data_primeiro_vencimento'), css_class='col-md-3'),
             ),
             HTML('</div></div>'),
 
             # Card: Juros e Multa por Atraso
             HTML('''
-                <div class="card mb-3 card-opcional">
+                <div class="card mb-3">
                     <div class="card-header py-2">
-                        <i class="fas fa-percentage me-2"></i><strong>Juros e Multa por Atraso</strong>
+                        <i class="fas fa-percentage me-2"></i><strong>Juros e multa por atraso</strong>
                     </div>
                     <div class="card-body py-3">
             '''),
             Row(
-                Column(Field('percentual_juros_mora', wrapper_class='mb-2'), css_class='col-md-6'),
-                Column(Field('percentual_multa', wrapper_class='mb-2'), css_class='col-md-6'),
+                Column(F('percentual_juros_mora'), css_class='col-md-6'),
+                Column(F('percentual_multa'), css_class='col-md-6'),
             ),
             HTML('</div></div>'),
 
-            # Card: Correcao Monetaria
+            # Card: Correção monetária
             HTML('''
-                <div class="card mb-3 card-opcional">
+                <div class="card mb-3">
                     <div class="card-header py-2">
-                        <i class="fas fa-chart-line me-2"></i><strong>Correcao Monetaria e Reajuste</strong>
+                        <i class="fas fa-chart-line me-2"></i><strong>Correção monetária e reajuste</strong>
                     </div>
                     <div class="card-body py-3">
             '''),
             Row(
-                Column(Field('tipo_correcao', wrapper_class='mb-2'), css_class='col-md-4'),
-                Column(Field('prazo_reajuste_meses', wrapper_class='mb-2'), css_class='col-md-4'),
-                Column(Field('tipo_correcao_fallback', wrapper_class='mb-2'), css_class='col-md-4'),
+                Column(F('tipo_correcao'), css_class='col-md-4'),
+                Column(F('prazo_reajuste_meses'), css_class='col-md-4'),
+                Column(F('tipo_correcao_fallback'), css_class='col-md-4'),
             ),
             Row(
-                Column(Field('spread_reajuste', wrapper_class='mb-2'), css_class='col-md-4'),
-                Column(Field('reajuste_piso', wrapper_class='mb-2'), css_class='col-md-4'),
-                Column(Field('reajuste_teto', wrapper_class='mb-2'), css_class='col-md-4'),
+                Column(F('spread_reajuste'), css_class='col-md-4'),
+                Column(F('reajuste_piso'), css_class='col-md-4'),
+                Column(F('reajuste_teto'), css_class='col-md-4'),
             ),
             HTML('</div></div>'),
 
-            # Card: Clausulas Contratuais
+            # Card: Cláusulas
             HTML('''
-                <div class="card mb-3 card-opcional">
+                <div class="card mb-3">
                     <div class="card-header py-2">
-                        <i class="fas fa-gavel me-2"></i><strong>Clausulas Contratuais</strong>
+                        <i class="fas fa-gavel me-2"></i><strong>Cláusulas de rescisão e cessão</strong>
                     </div>
                     <div class="card-body py-3">
             '''),
             Row(
-                Column(Field('percentual_fruicao', wrapper_class='mb-2'), css_class='col-md-6'),
-                Column(Field('percentual_multa_rescisao_penal', wrapper_class='mb-2'), css_class='col-md-6'),
-                Column(Field('percentual_multa_rescisao_adm', wrapper_class='mb-2'), css_class='col-md-6'),
-                Column(Field('percentual_cessao', wrapper_class='mb-2'), css_class='col-md-6'),
+                Column(F('percentual_fruicao'), css_class='col-md-6'),
+                Column(F('percentual_multa_rescisao_penal'), css_class='col-md-6'),
+                Column(F('percentual_multa_rescisao_adm'), css_class='col-md-6'),
+                Column(F('percentual_cessao'), css_class='col-md-6'),
             ),
             HTML('</div></div>'),
 
-            # Card: Intermediarias
+            # Card: Intermediárias
             HTML('''
                 <div class="card mb-3 card-opcional">
                     <div class="card-header py-2">
-                        <i class="fas fa-layer-group me-2"></i><strong>Parcelas Intermediarias</strong>
+                        <i class="fas fa-layer-group me-2"></i><strong>Parcelas intermediárias</strong>
                     </div>
                     <div class="card-body py-3">
             '''),
             Row(
-                Column(Field('intermediarias_reduzem_pmt', wrapper_class='mb-2'), css_class='col-md-6'),
-                Column(Field('intermediarias_reajustadas', wrapper_class='mb-2'), css_class='col-md-6'),
+                Column(F('intermediarias_reduzem_pmt'), css_class='col-md-6'),
+                Column(F('intermediarias_reajustadas'), css_class='col-md-6'),
             ),
             HTML('</div></div>'),
 
-            # Card: Configuracao de Boleto
+            # Card: Boleto
             HTML('''
-                <div class="card mb-3 card-opcional">
+                <div class="card mb-3">
                     <div class="card-header py-2">
-                        <i class="fas fa-barcode me-2"></i><strong>Configuracao de Boleto</strong>
+                        <i class="fas fa-barcode me-2"></i><strong>Boleto</strong>
                     </div>
                     <div class="card-body py-3">
             '''),
             Row(
-                Column(Field('usar_config_boleto_imobiliaria', wrapper_class='mb-2'), css_class='col-md-6'),
-                Column(Field('conta_bancaria_padrao', wrapper_class='mb-2'), css_class='col-md-6'),
+                Column(F('usar_config_boleto_imobiliaria'), css_class='col-md-6'),
+                Column(F('conta_bancaria_padrao'), css_class='col-md-6'),
             ),
             Row(
-                Column(Field('metodo_cobranca', wrapper_class='mb-2'), css_class='col-md-6'),
+                Column(F('metodo_cobranca'), css_class='col-md-6'),
             ),
             HTML('<div id="boleto-config-personalizada">'),
             Row(
-                Column(Field('tipo_valor_multa', wrapper_class='mb-2'), css_class='col-md-3'),
-                Column(Field('valor_multa_boleto', wrapper_class='mb-2'), css_class='col-md-3'),
-                Column(Field('tipo_valor_juros', wrapper_class='mb-2'), css_class='col-md-3'),
-                Column(Field('valor_juros_boleto', wrapper_class='mb-2'), css_class='col-md-3'),
+                Column(F('tipo_valor_multa'), css_class='col-md-3'),
+                Column(F('valor_multa_boleto'), css_class='col-md-3'),
+                Column(F('tipo_valor_juros'), css_class='col-md-3'),
+                Column(F('valor_juros_boleto'), css_class='col-md-3'),
             ),
             Row(
-                Column(Field('dias_carencia_boleto', wrapper_class='mb-2'), css_class='col-md-4'),
-                Column(Field('tipo_valor_desconto', wrapper_class='mb-2'), css_class='col-md-4'),
-                Column(Field('valor_desconto_boleto', wrapper_class='mb-2'), css_class='col-md-2'),
-                Column(Field('dias_desconto_boleto', wrapper_class='mb-2'), css_class='col-md-2'),
+                Column(F('dias_carencia_boleto'), css_class='col-md-4'),
+                Column(F('tipo_valor_desconto'), css_class='col-md-4'),
+                Column(F('valor_desconto_boleto'), css_class='col-md-2'),
+                Column(F('dias_desconto_boleto'), css_class='col-md-2'),
             ),
             Row(
-                Column(Field('instrucao_boleto_1', wrapper_class='mb-2'), css_class='col-md-4'),
-                Column(Field('instrucao_boleto_2', wrapper_class='mb-2'), css_class='col-md-4'),
-                Column(Field('instrucao_boleto_3', wrapper_class='mb-2'), css_class='col-md-4'),
+                Column(F('instrucao_boleto_1'), css_class='col-md-4'),
+                Column(F('instrucao_boleto_2'), css_class='col-md-4'),
+                Column(F('instrucao_boleto_3'), css_class='col-md-4'),
             ),
             HTML('</div>'),
             HTML('</div></div>'),
 
-            # Card: Observacoes
+            # Card: Observações
             HTML('''
                 <div class="card mb-3 card-opcional">
                     <div class="card-header py-2">
-                        <i class="fas fa-sticky-note me-2"></i><strong>Observacoes</strong>
+                        <i class="fas fa-sticky-note me-2"></i><strong>Observações</strong>
                     </div>
                     <div class="card-body py-3">
             '''),
-            Field('observacoes', wrapper_class='mb-0'),
+            F('observacoes', 'mb-0 sem-rotulo'),
             HTML('</div></div>'),
 
             # Botoes
@@ -458,7 +507,7 @@ class ContratoForm(forms.ModelForm):
                         <i class="fas fa-arrow-left me-2"></i>Voltar
                     </a>
                     <button type="submit" class="btn btn-primary btn-lg px-5">
-                        <i class="fas fa-save me-2"></i>Salvar Contrato
+                        <i class="fas fa-save me-2"></i>Salvar contrato
                     </button>
                 </div>
             ''')
@@ -684,7 +733,7 @@ class ContratoWizardBasicoForm(forms.ModelForm):
         ]
         widgets = {
             'data_contrato': forms.DateInput(
-                attrs={'type': 'text', 'class': 'form-control mask-date', 'placeholder': 'DD/MM/AAAA', 'maxlength': '10', 'title': 'Data de assinatura do contrato'},
+                attrs={'type': 'text', 'class': 'form-control mask-date', 'placeholder': 'DD/MM/AAAA', 'maxlength': '10'},
                 format='%d/%m/%Y',
             ),
             'data_primeiro_vencimento': forms.DateInput(
@@ -696,16 +745,15 @@ class ContratoWizardBasicoForm(forms.ModelForm):
             }),
             'valor_total': forms.TextInput(attrs={
                 'data-mask': 'moeda', 'placeholder': 'R$ 350.000,00',
-                'title': 'Valor total de venda do imóvel (em R$)',
             }),
             'valor_entrada': forms.TextInput(attrs={
                 'data-mask': 'moeda', 'placeholder': 'R$ 100.000,00',
             }),
             'numero_parcelas': forms.TextInput(attrs={
-                'data-mask': 'inteiro', 'placeholder': 'Ex: 120',
+                'data-mask': 'inteiro', 'placeholder': 'Ex.: 120',
             }),
             'dia_vencimento': forms.TextInput(attrs={
-                'data-mask': 'inteiro', 'placeholder': 'Ex: 10',
+                'data-mask': 'inteiro', 'placeholder': 'Ex.: 10',
             }),
             'tipo_amortizacao': forms.Select(),
             'percentual_juros_mora': forms.TextInput(attrs={
@@ -728,11 +776,13 @@ class ContratoWizardBasicoForm(forms.ModelForm):
             'reajuste_teto': forms.TextInput(attrs={
                 'data-mask': 'pct4', 'placeholder': '15,0000 %',
             }),
-            'observacoes': forms.Textarea(attrs={'rows': 2}),
+            'observacoes': forms.Textarea(attrs={'rows': 2, 'placeholder': 'Anotações internas sobre o contrato'}),
         }
 
     def __init__(self, *args, user=None, **kwargs):
         super().__init__(*args, **kwargs)
+        _aplicar_rotulos_contrato(self)
+        # no assistente a unidade ("meses") fica ao lado do campo
         if 'prazo_reajuste_meses' in self.fields:
             self.fields['prazo_reajuste_meses'].label = 'Reajuste a cada'
         for field_name, field in self.fields.items():

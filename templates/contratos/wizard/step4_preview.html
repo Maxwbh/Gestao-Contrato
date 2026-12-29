@@ -72,7 +72,7 @@
           <div class="col-md-4 mb-3">
             <div class="card h-100">
               <div class="card-body text-center">
-                <div class="text-muted small">Sistema de Amortização</div>
+                <div class="text-muted small">Amortização</div>
                 <div class="fs-5 fw-bold">
                   {% if resumo.tipo_amortizacao == 'SAC' %}
                   <span class="badge bg-warning text-dark">SAC</span>
@@ -226,10 +226,10 @@
               <div class="col-md-4 mb-2"><small class="text-muted">Imóvel:</small><br><strong>{{ partes.imovel|default:"—" }}</strong></div>
               <div class="col-md-4 mb-2"><small class="text-muted">Imobiliária:</small><br>{{ partes.imobiliaria.nome|default:"—" }}</div>
               <div class="col-md-4"><small class="text-muted">Contrato:</small><br><strong>{{ resumo.basico.numero_contrato }}</strong></div>
-              <div class="col-md-4"><small class="text-muted">Data:</small><br>{{ resumo.basico.data_contrato }}</div>
-              <div class="col-md-4"><small class="text-muted">1º Vencimento:</small><br>{{ resumo.basico.data_primeiro_vencimento }}</div>
-              <div class="col-md-4 mt-2"><small class="text-muted">Tipo Correção:</small><br>{{ resumo.basico.tipo_correcao }}</div>
-              <div class="col-md-4 mt-2"><small class="text-muted">Prazo Reajuste:</small><br>{{ resumo.basico.prazo_reajuste_meses }} meses</div>
+              <div class="col-md-4"><small class="text-muted">Data do contrato:</small><br>{{ resumo.basico.data_contrato|data_br }}</div>
+              <div class="col-md-4"><small class="text-muted">1º vencimento:</small><br>{{ resumo.basico.data_primeiro_vencimento|data_br }}</div>
+              <div class="col-md-4 mt-2"><small class="text-muted">Índice de correção:</small><br>{{ resumo.basico.tipo_correcao }}</div>
+              <div class="col-md-4 mt-2"><small class="text-muted">Reajuste a cada:</small><br>{{ resumo.basico.prazo_reajuste_meses }} meses</div>
               <div class="col-md-4 mt-2">
                 <small class="text-muted">Reforços reduzem a prestação mensal:</small><br>
                 {% if resumo.reduzem_pmt %}<span class="badge bg-warning text-dark">Sim</span>{% else %}<span class="badge bg-secondary">Não</span>{% endif %}
@@ -244,7 +244,7 @@
         <!-- Faixas de juros -->
         <div class="card mb-3">
           <div class="card-header d-flex justify-content-between align-items-center">
-            <span><i class="fas fa-percentage me-2"></i><strong>Faixas de Juros ({{ resumo.juros_rows|length }})</strong></span>
+            <span><i class="fas fa-percentage me-2"></i><strong>Faixas de juros ({{ resumo.juros_rows|length }})</strong></span>
             <a href="{% url 'contratos:wizard' step='juros' %}" class="btn btn-sm btn-outline-secondary">
               <i class="fas fa-edit me-1"></i>Editar
             </a>
@@ -255,9 +255,9 @@
               <table class="table table-sm mb-0">
                 <thead class="table-light">
                   <tr>
-                    <th>Ciclo Início</th>
-                    <th>Ciclo Fim</th>
-                    <th>Taxa Mensal (%)</th>
+                    <th>Do ciclo</th>
+                    <th>Até o ciclo</th>
+                    <th>Taxa (% a.m.)</th>
                     <th>Observações</th>
                   </tr>
                 </thead>
@@ -265,8 +265,8 @@
                   {% for row in resumo.juros_rows %}
                   <tr>
                     <td>{{ row.ciclo_inicio }}</td>
-                    <td>{% if row.ciclo_fim %}{{ row.ciclo_fim }}{% else %}<em class="text-muted">em aberto</em>{% endif %}</td>
-                    <td>{{ row.juros_mensal }}%</td>
+                    <td>{% if row.ciclo_fim %}{{ row.ciclo_fim }}{% else %}<em class="text-muted">até o fim</em>{% endif %}</td>
+                    <td>{{ row.juros_mensal|numero_br:4 }}%</td>
                     <td>{{ row.observacoes|default:'-' }}</td>
                   </tr>
                   {% endfor %}
@@ -324,7 +324,7 @@
         <!-- HU-10: Preview de parcelas (primeiras 24) -->
         <div class="card mb-4">
           <div class="card-header d-flex justify-content-between align-items-center">
-            <span><i class="fas fa-calendar-alt me-2"></i><strong>Projeção de Parcelas (primeiras 24)</strong></span>
+            <span><i class="fas fa-calendar-alt me-2"></i><strong>Projeção das parcelas (primeiras 24)</strong></span>
             <button id="btnLoadPreview" class="btn btn-sm btn-outline-info" onclick="carregarPreviewParcelas()">
               <i class="fas fa-sync-alt me-1"></i> Calcular
             </button>
@@ -372,7 +372,10 @@ function carregarPreviewParcelas() {
     btn.innerHTML = '<i class="fas fa-spinner fa-spin me-1"></i> Calculando...';
     container.innerHTML = '<p class="text-muted p-3">Carregando...</p>';
 
-    // Payload via json_script: escape seguro dentro de <script>; interpolar
+    // UX31: números no formato brasileiro (antes "R$ 2500.00")
+  function brl(v) { return Number(v || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+  function num4(v) { return Number(v || 0).toLocaleString('pt-BR', { minimumFractionDigits: 4, maximumFractionDigits: 4 }); }
+  // Payload via json_script: escape seguro dentro de <script>; interpolar
     // json.dumps direto no JS quebra com autoescape (&quot; → SyntaxError).
     var payload = JSON.parse(document.getElementById('wizardPreviewPayload').textContent);
 
@@ -401,17 +404,17 @@ function carregarPreviewParcelas() {
         var isSAC = data.tipo_amortizacao === 'SAC';
         var rows = data.parcelas.map(function(p) {
             var trClass = p.inicio_ciclo ? 'table-warning' : '';
-            var inter = p.intermediaria ? '<br><small class="text-info">+ Inter. R$ ' + p.intermediaria.toFixed(2) + '</small>' : '';
-            var juros = p.juros_mensal > 0 ? p.juros_mensal.toFixed(4) + '% a.m.' : '—';
+            var inter = p.intermediaria ? '<br><small class="text-info">+ Inter. R$ ' + brl(p.intermediaria) + '</small>' : '';
+            var juros = p.juros_mensal > 0 ? num4(p.juros_mensal) + '% a.m.' : '—';
             var breakdown = isSAC && p.amortizacao !== null
-                ? '<br><small class="text-muted">Amort: R$ ' + p.amortizacao.toFixed(2) + ' | Juros: R$ ' + p.juros_embutido.toFixed(2) + '</small>'
+                ? '<br><small class="text-muted">Amort: R$ ' + brl(p.amortizacao) + ' | Juros: R$ ' + brl(p.juros_embutido) + '</small>'
                 : '';
-            return '<tr class="' + trClass + '"><td>' + p.numero + '</td><td>' + p.vencimento + '</td><td>' + p.ciclo + (p.inicio_ciclo ? ' <span class="badge bg-warning text-dark">início</span>' : '') + '</td><td>' + juros + '</td><td>R$ ' + p.valor.toFixed(2) + inter + breakdown + '</td></tr>';
+            return '<tr class="' + trClass + '"><td>' + p.numero + '</td><td>' + p.vencimento + '</td><td>' + p.ciclo + (p.inicio_ciclo ? ' <span class="badge bg-warning text-dark">início</span>' : '') + '</td><td>' + juros + '</td><td>R$ ' + brl(p.valor) + inter + breakdown + '</td></tr>';
         }).join('');
         var sistema = isSAC ? '<span class="badge bg-warning text-dark">SAC</span>' : '<span class="badge bg-info text-dark">Price</span>';
         container.innerHTML =
             '<div class="table-responsive"><table class="table table-sm table-hover mb-0"><thead class="table-light"><tr><th>#</th><th>Vencimento</th><th>Ciclo</th><th>Juros</th><th>Valor' + (isSAC ? ' (Amort + Juros)' : '') + '</th></tr></thead><tbody>' + rows + '</tbody></table></div>' +
-            '<p class="text-muted p-2 mb-0 small">' + sistema + ' | 1ª prestação: <strong>R$ ' + data.pmt.toFixed(2) + '</strong> &mdash; base: <strong>R$ ' + data.base_pmt.toFixed(2) + '</strong> &mdash; ' + data.preview_count + ' de ' + data.total_parcelas + ' parcelas</p>';
+            '<p class="text-muted p-2 mb-0 small">' + sistema + ' | 1ª prestação: <strong>R$ ' + brl(data.pmt) + '</strong> &mdash; base: <strong>R$ ' + brl(data.base_pmt) + '</strong> &mdash; ' + data.preview_count + ' de ' + data.total_parcelas + ' parcelas</p>';
     })
     .catch(function(err) {
         btn.disabled = false;
