@@ -2075,6 +2075,8 @@ label.form-label,
 
 .campo-obrigatorio label::after,
 .campo-obrigatorio .form-label::after { content: " *"; color: var(--danger-color); font-weight: bold; }
+/* o Crispy já põe um "*" (asteriskField): com o asterisco vermelho acima, some o dele */
+.campo-obrigatorio .asteriskField, .required-field .asteriskField { display: none; }
 
 .campo-obrigatorio .form-control,
 .campo-obrigatorio .form-select { border-left: 3px solid var(--danger-color); }

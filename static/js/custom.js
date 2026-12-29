@@ -447,9 +447,10 @@
 
             // Atualizar labels
             if (labelNome) {
-                labelNome.innerHTML = isPF
-                    ? 'Nome Completo <span class="text-danger">*</span>'
-                    : 'Razão Social <span class="text-danger">*</span>';
+                // Com .campo-obrigatorio o CSS já põe o "*" vermelho: não repetir.
+                const asterisco = labelNome.closest('.campo-obrigatorio, .required-field')
+                    ? '' : ' <span class="text-danger">*</span>';
+                labelNome.innerHTML = (isPF ? 'Nome completo' : 'Razão social') + asterisco;
             }
             if (tituloIdentificacao) {
                 tituloIdentificacao.innerHTML = isPF

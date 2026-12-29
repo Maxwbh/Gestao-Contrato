@@ -316,7 +316,7 @@
                             </div>
                             <div class="col-md-6 mb-2">
                                 <label class="form-label" for="{{ form.percentual_juros_padrao.id_for_label }}">Juros ao dia</label>
-                                {% include "components/ajuda.html" with rotulo="Juros ao dia" texto="Valor por dia de atraso, em % ou R$ conforme o tipo. Referência: 0,0333% ao dia ≈ 1% ao mês." %}
+                                {% include "components/ajuda.html" with rotulo="Juros ao dia" texto=form.percentual_juros_padrao.help_text %}
                                 {{ form.percentual_juros_padrao }}
                             </div>
                             <div class="col-md-3 mb-2">

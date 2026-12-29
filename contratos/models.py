@@ -58,7 +58,7 @@ class IndiceReajuste(TimeStampedModel):
         max_digits=8,
         decimal_places=4,
         verbose_name='Valor (%)',
-        help_text='Valor percentual do índice no mês'
+        help_text='Variação do índice no mês, em %.'
     )
     valor_acumulado_ano = models.DecimalField(
         max_digits=10,
@@ -66,7 +66,7 @@ class IndiceReajuste(TimeStampedModel):
         null=True,
         blank=True,
         verbose_name='Acumulado no Ano (%)',
-        help_text='Valor acumulado desde janeiro do ano corrente'
+        help_text='Acumulado de janeiro até este mês, em %.'
     )
     valor_acumulado_12m = models.DecimalField(
         max_digits=10,
@@ -74,7 +74,7 @@ class IndiceReajuste(TimeStampedModel):
         null=True,
         blank=True,
         verbose_name='Acumulado 12 meses (%)',
-        help_text='Valor acumulado nos últimos 12 meses'
+        help_text='Acumulado dos últimos 12 meses, em %.'
     )
     numero_indice = models.DecimalField(
         max_digits=12,
@@ -83,9 +83,8 @@ class IndiceReajuste(TimeStampedModel):
         blank=True,
         verbose_name='Número Índice (IBGE/FGV)',
         help_text=(
-            'Número índice acumulado publicado pelo IBGE (IPCA) ou FGV (IGPM). '
-            'Permite cálculo exato: acumulado = C(fim) / C(mês anterior ao início) − 1. '
-            'Quando disponível, tem prioridade sobre o produto das variações mensais.'
+            'Número-índice publicado pelo IBGE (IPCA) ou pela FGV (IGP-M). Quando informado, '
+            'o acumulado é calculado por ele, com mais precisão que o produto das variações mensais.'
         ),
     )
     fonte = models.CharField(
@@ -93,7 +92,7 @@ class IndiceReajuste(TimeStampedModel):
         blank=True,
         default='',
         verbose_name='Fonte',
-        help_text='Fonte dos dados (ex: IBGE, BCB, FGV)'
+        help_text='Ex.: IBGE, BCB, FGV.'
     )
     data_importacao = models.DateTimeField(
         null=True,
@@ -369,7 +368,7 @@ class Contrato(TimeStampedModel):
         max_length=50,
         unique=True,
         verbose_name='Número do Contrato',
-        help_text='Número único de identificação do contrato'
+        help_text='Gerado no formato CTR-ANO-SEQUÊNCIA; pode ser alterado, mas não pode se repetir.'
     )
     data_contrato = models.DateField(
         default=timezone.now,
@@ -377,7 +376,6 @@ class Contrato(TimeStampedModel):
     )
     data_primeiro_vencimento = models.DateField(
         verbose_name='Data do Primeiro Vencimento',
-        help_text='Data de vencimento da primeira parcela'
     )
 
     # Valores
@@ -393,19 +391,19 @@ class Contrato(TimeStampedModel):
         default=Decimal('0.00'),
         validators=[MinValueValidator(Decimal('0.00'))],
         verbose_name='Valor de Entrada',
-        help_text='Valor pago como entrada (opcional)'
+        help_text='Opcional. Valor pago à vista na assinatura; é descontado do valor financiado.'
     )
 
     # Configurações de Parcelas
     numero_parcelas = models.PositiveIntegerField(
         validators=[MinValueValidator(1), MaxValueValidator(360)],
         verbose_name='Número de Parcelas',
-        help_text='Quantidade total de parcelas do contrato (máximo 360 meses = 30 anos)'
+        help_text='Quantidade total de parcelas, até 360 (30 anos).'
     )
     dia_vencimento = models.PositiveIntegerField(
         validators=[MinValueValidator(1), MaxValueValidator(31)],
         verbose_name='Dia de Vencimento',
-        help_text='Dia do mês para vencimento das parcelas (1-31)'
+        help_text='Dia do mês em que as parcelas vencem (1 a 31). Prefira até o dia 28, que existe em todos os meses.'
     )
 
     # Prestações Intermediárias
@@ -440,7 +438,7 @@ class Contrato(TimeStampedModel):
         default=Decimal('1.00'),
         validators=[MinValueValidator(Decimal('0.00')), MaxValueValidator(Decimal('100.00'))],
         verbose_name='Juros de Mora (%)',
-        help_text='Percentual de juros ao mês sobre o valor em atraso'
+        help_text='Percentual ao mês sobre o valor em atraso.'
     )
     percentual_multa = models.DecimalField(
         max_digits=5,
@@ -448,7 +446,7 @@ class Contrato(TimeStampedModel):
         default=Decimal('2.00'),
         validators=[MinValueValidator(Decimal('0.00')), MaxValueValidator(Decimal('100.00'))],
         verbose_name='Multa (%)',
-        help_text='Percentual de multa sobre o valor em atraso'
+        help_text='Percentual sobre o valor em atraso.'
     )
 
     # Correção Monetária
@@ -456,13 +454,14 @@ class Contrato(TimeStampedModel):
         max_length=10,
         choices=TipoCorrecao.choices,
         default=TipoCorrecao.IPCA,
-        verbose_name='Tipo de Correção'
+        verbose_name='Tipo de Correção',
+        help_text='Índice que reajusta as parcelas. Ex.: IPCA (inflação ao consumidor), IGP-M (preços em geral).'
     )
     prazo_reajuste_meses = models.PositiveIntegerField(
         default=12,
         validators=[MinValueValidator(1), MaxValueValidator(120)],
         verbose_name='Prazo para Reajuste (meses)',
-        help_text='Intervalo em meses para aplicação do reajuste'
+        help_text='Intervalo, em meses, entre um reajuste e o seguinte. Ex.: 12 = anual.'
     )
     data_ultimo_reajuste = models.DateField(
         null=True,
@@ -476,7 +475,7 @@ class Contrato(TimeStampedModel):
         blank=True,
         validators=[MinValueValidator(Decimal('0'))],
         verbose_name='Piso de Reajuste (%)',
-        help_text='Percentual mínimo aplicado ao reajuste (ex: 0 para nunca aplicar deflação)'
+        help_text='Reajuste mínimo, em %. Em branco: sem piso. Ex.: 0 impede deflação.'
     )
     reajuste_teto = models.DecimalField(
         max_digits=8,
@@ -485,7 +484,7 @@ class Contrato(TimeStampedModel):
         blank=True,
         validators=[MinValueValidator(Decimal('0'))],
         verbose_name='Teto de Reajuste (%)',
-        help_text='Percentual máximo aplicado ao reajuste (ex: 15 para limitar a 15%)'
+        help_text='Reajuste máximo, em %. Em branco: sem teto. Ex.: 15 limita a 15%.'
     )
     spread_reajuste = models.DecimalField(
         max_digits=8,
@@ -494,14 +493,14 @@ class Contrato(TimeStampedModel):
         blank=True,
         default=Decimal('0'),
         verbose_name='Spread de Reajuste (p.p.)',
-        help_text='Pontos percentuais adicionados ao índice (ex: IPCA + 2 p.p. → spread=2.0000)'
+        help_text='Pontos percentuais somados ao índice. Ex.: IPCA + 2 p.p. → informe 2.'
     )
     tipo_correcao_fallback = models.CharField(
         max_length=10,
         choices=TipoCorrecao.choices,
         blank=True,
         verbose_name='Índice de Fallback',
-        help_text='Índice substituto caso o principal seja extinto (ex: INPC se IGPM for extinto)'
+        help_text='Índice usado quando o principal não tem dados para o período. Ex.: INPC no lugar do IGP-M.'
     )
 
     # Cláusulas contratuais
@@ -511,7 +510,7 @@ class Contrato(TimeStampedModel):
         default=Decimal('0.5000'),
         validators=[MinValueValidator(Decimal('0')), MaxValueValidator(Decimal('100'))],
         verbose_name='Taxa de Fruição (% a.m.)',
-        help_text='Percentual mensal de fruição em caso de rescisão (uso do imóvel pelo comprador)'
+        help_text='Percentual mensal pelo uso do imóvel, cobrado na rescisão.'
     )
     percentual_multa_rescisao_penal = models.DecimalField(
         max_digits=6,
@@ -519,7 +518,7 @@ class Contrato(TimeStampedModel):
         default=Decimal('10.0000'),
         validators=[MinValueValidator(Decimal('0')), MaxValueValidator(Decimal('100'))],
         verbose_name='Multa Penal de Rescisão (%)',
-        help_text='Percentual de cláusula penal retido em caso de rescisão pelo comprador'
+        help_text='Cláusula penal retida na rescisão pelo comprador, em %.'
     )
     percentual_multa_rescisao_adm = models.DecimalField(
         max_digits=6,
@@ -527,7 +526,7 @@ class Contrato(TimeStampedModel):
         default=Decimal('12.0000'),
         validators=[MinValueValidator(Decimal('0')), MaxValueValidator(Decimal('100'))],
         verbose_name='Despesas Administrativas de Rescisão (%)',
-        help_text='Percentual de despesas administrativas retido em caso de rescisão'
+        help_text='Despesas administrativas retidas na rescisão, em %.'
     )
     percentual_cessao = models.DecimalField(
         max_digits=6,
@@ -535,7 +534,7 @@ class Contrato(TimeStampedModel):
         default=Decimal('3.0000'),
         validators=[MinValueValidator(Decimal('0')), MaxValueValidator(Decimal('100'))],
         verbose_name='Taxa de Cessão de Direitos (%)',
-        help_text='Percentual cobrado sobre o valor atualizado para cessão de direitos a terceiros'
+        help_text='Percentual sobre o valor atualizado, cobrado na cessão de direitos a terceiros.'
     )
     # Sistema de Amortização
     tipo_amortizacao = models.CharField(
@@ -544,8 +543,8 @@ class Contrato(TimeStampedModel):
         default=TipoAmortizacao.PRICE,
         verbose_name='Sistema de Amortização',
         help_text=(
-            'Tabela Price: PMT constante por ciclo, juros decrescentes, amortização crescente. '
-            'SAC: amortização constante, PMT e juros decrescentes a cada período.'
+            'Price: parcela fixa a cada ciclo de reajuste; os juros caem e a amortização cresce. '
+            'SAC: amortização fixa; parcela e juros caem a cada mês.'
         )
     )
 
@@ -554,19 +553,17 @@ class Contrato(TimeStampedModel):
         default=False,
         verbose_name='Intermediárias Reduzem PMT',
         help_text=(
-            'Se marcado, o valor das intermediárias é deduzido do saldo '
-            'financiado antes de calcular a parcela mensal. '
-            'Se desmarcado, as intermediárias são amortizações extras sobre '
-            'a parcela mensal cheia.'
+            'Marcado: as intermediárias são descontadas do saldo antes de calcular '
+            'a parcela mensal. Desmarcado: são amortizações extras, e a parcela '
+            'mensal fica cheia.'
         )
     )
     intermediarias_reajustadas = models.BooleanField(
         default=True,
         verbose_name='Intermediárias Reajustadas pelo Índice',
         help_text=(
-            'Se marcado, as intermediárias têm o valor atualizado pelo mesmo '
-            'índice (IPCA etc.) a cada ciclo de reajuste. '
-            'Se desmarcado, o valor das intermediárias é fixo até o vencimento.'
+            'Marcado: as intermediárias são reajustadas pelo mesmo índice do '
+            'contrato a cada ciclo. Desmarcado: o valor fica fixo até o vencimento.'
         )
     )
 
@@ -586,7 +583,7 @@ class Contrato(TimeStampedModel):
     usar_config_boleto_imobiliaria = models.BooleanField(
         default=True,
         verbose_name='Usar Configurações da Imobiliária',
-        help_text='Se marcado, usa as configurações de boleto da imobiliária'
+        help_text='Marcado: usa os padrões de boleto da imobiliária.'
     )
 
     # Conta Bancária padrão para este contrato
@@ -597,7 +594,6 @@ class Contrato(TimeStampedModel):
         blank=True,
         related_name='contratos',
         verbose_name='Conta Bancária Padrão',
-        help_text='Conta bancária para geração de boletos deste contrato'
     )
 
     # Método de cobrança escolhido para este contrato (deve estar habilitado
@@ -607,7 +603,7 @@ class Contrato(TimeStampedModel):
         choices=MetodoCobranca.choices,
         default=MetodoCobranca.BOLETO,
         verbose_name='Método de Cobrança',
-        help_text='Forma de cobrança deste contrato (habilitada na imobiliária).'
+        help_text='Só aparecem as formas habilitadas na imobiliária.'
     )
 
     # Configurações de Multa (personalizadas)
@@ -622,7 +618,7 @@ class Contrato(TimeStampedModel):
         decimal_places=2,
         default=0,
         verbose_name='Multa do Boleto',
-        help_text='Valor em percentual ou reais conforme tipo'
+        help_text='Em % ou R$, conforme o tipo escolhido.'
     )
 
     # Configurações de Juros (personalizadas)
@@ -637,14 +633,14 @@ class Contrato(TimeStampedModel):
         decimal_places=4,
         default=0,
         verbose_name='Juros ao Dia do Boleto',
-        help_text='Valor em percentual (0,0333 = 1% ao mês) ou reais'
+        help_text='Por dia de atraso, em % ou R$, conforme o tipo. Referência: 0,0333% ao dia ≈ 1% ao mês.'
     )
 
     # Dias sem encargos
     dias_carencia_boleto = models.IntegerField(
         default=0,
         verbose_name='Dias sem Encargos',
-        help_text='Dias sem cobrar multa/juros após vencimento'
+        help_text='Dias após o vencimento sem cobrar multa e juros.'
     )
 
     # Desconto
@@ -659,12 +655,12 @@ class Contrato(TimeStampedModel):
         decimal_places=2,
         default=0,
         verbose_name='Desconto do Boleto',
-        help_text='Valor em percentual ou reais conforme tipo'
+        help_text='Em % ou R$, conforme o tipo escolhido.'
     )
     dias_desconto_boleto = models.IntegerField(
         default=0,
         verbose_name='Dias para Desconto',
-        help_text='Dias antes do vencimento para conceder desconto'
+        help_text='Dias antes do vencimento em que o desconto vale.'
     )
 
     # Instruções personalizadas
@@ -672,26 +668,25 @@ class Contrato(TimeStampedModel):
         max_length=255,
         blank=True,
         verbose_name='Instrução 1',
-        help_text='Primeira linha de instrução do boleto'
+        help_text='Impressa no campo de instruções do boleto.'
     )
     instrucao_boleto_2 = models.CharField(
         max_length=255,
         blank=True,
         verbose_name='Instrução 2',
-        help_text='Segunda linha de instrução do boleto'
+        help_text='Impressa no campo de instruções do boleto.'
     )
     instrucao_boleto_3 = models.CharField(
         max_length=255,
         blank=True,
         verbose_name='Instrução 3',
-        help_text='Terceira linha de instrução do boleto'
+        help_text='Impressa no campo de instruções do boleto.'
     )
 
     # Observações
     observacoes = models.TextField(
         blank=True,
         verbose_name='Observações',
-        help_text='Observações gerais sobre o contrato'
     )
 
     # Campos calculados

@@ -316,7 +316,7 @@ class Imobiliaria(TimeStampedModel):
         blank=True,
         null=True,
         verbose_name='CNPJ',
-        help_text='Obrigatório para PJ. Suporta formato alfanumérico (preparado para 2026)'
+        help_text='Obrigatório para pessoa jurídica. Aceita também o CNPJ alfanumérico.'
     )
     cpf = models.CharField(
         max_length=14,
@@ -331,7 +331,6 @@ class Imobiliaria(TimeStampedModel):
         max_length=9,
         blank=True,
         verbose_name='CEP',
-        help_text='Formato: 99999-999'
     )
     logradouro = models.CharField(
         max_length=200,
@@ -432,7 +431,7 @@ class Imobiliaria(TimeStampedModel):
         decimal_places=2,
         default=0,
         verbose_name='Multa Padrão',
-        help_text='Valor em percentual ou reais conforme tipo'
+        help_text='Em % ou R$, conforme o tipo escolhido.'
     )
 
     # Juros
@@ -447,14 +446,14 @@ class Imobiliaria(TimeStampedModel):
         decimal_places=4,
         default=0,
         verbose_name='Juros ao Dia Padrão',
-        help_text='Valor em percentual (0,0333 = 1% ao mês) ou reais'
+        help_text='Por dia de atraso, em % ou R$, conforme o tipo. Referência: 0,0333% ao dia ≈ 1% ao mês.'
     )
 
     # Dias sem encargos
     dias_para_encargos_padrao = models.IntegerField(
         default=0,
         verbose_name='Dias sem Encargos',
-        help_text='Dias sem cobrar multa/juros após vencimento'
+        help_text='Dias após o vencimento sem cobrar multa e juros.'
     )
 
     # Opções de Boleto
@@ -485,7 +484,7 @@ class Imobiliaria(TimeStampedModel):
         decimal_places=2,
         default=0,
         verbose_name='Desconto Padrão',
-        help_text='Valor em percentual ou reais conforme tipo'
+        help_text='Em % ou R$, conforme o tipo escolhido.'
     )
     dias_para_desconto_padrao = models.IntegerField(
         default=0,
@@ -1136,13 +1135,13 @@ class Imovel(TimeStampedModel):
     identificacao = models.CharField(
         max_length=100,
         verbose_name='Identificação',
-        help_text='Identificação do imóvel (ex: Apt 301, Quadra A Lote 13, Sala 5, Quarto 214)'
+        help_text='Ex.: Apt 301, Quadra A Lote 13, Sala 5.'
     )
     loteamento = models.CharField(
         max_length=200,
         blank=True,
         verbose_name='Loteamento/Empreendimento',
-        help_text='Opcional. Nome do loteamento ou empreendimento'
+        help_text='Opcional. Nome do loteamento ou empreendimento.'
     )
     # D36: quadra e lote como campos próprios (texto, para preservar '01',
     # '12-A', 'A1'). A identificação continua guardando a descrição original.
@@ -1183,7 +1182,6 @@ class Imovel(TimeStampedModel):
         max_length=9,
         blank=True,
         verbose_name='CEP',
-        help_text='Formato: 99999-999'
     )
     logradouro = models.CharField(
         max_length=200,
@@ -1239,7 +1237,7 @@ class Imovel(TimeStampedModel):
         null=True,
         blank=True,
         verbose_name='Latitude',
-        help_text='Coordenada de latitude (ex: -23.5505199)'
+        help_text='Ex.: -23.5505199'
     )
     longitude = models.DecimalField(
         max_digits=10,
@@ -1247,7 +1245,7 @@ class Imovel(TimeStampedModel):
         null=True,
         blank=True,
         verbose_name='Longitude',
-        help_text='Coordenada de longitude (ex: -46.6333094)'
+        help_text='Ex.: -46.6333094'
     )
 
     # Dados do imóvel
@@ -1255,7 +1253,6 @@ class Imovel(TimeStampedModel):
         max_digits=10,
         decimal_places=2,
         verbose_name='Área (m²)',
-        help_text='Área em metros quadrados'
     )
     valor = models.DecimalField(
         max_digits=12,
@@ -1263,7 +1260,6 @@ class Imovel(TimeStampedModel):
         null=True,
         blank=True,
         verbose_name='Valor (R$)',
-        help_text='Valor do imóvel'
     )
 
     # Documentação
@@ -1271,7 +1267,7 @@ class Imovel(TimeStampedModel):
         max_length=100,
         blank=True,
         verbose_name='Matrícula',
-        help_text='Número da matrícula do imóvel'
+        help_text='Número da matrícula no Cartório de Registro de Imóveis.'
     )
     inscricao_municipal = models.CharField(
         max_length=100,
@@ -1479,7 +1475,7 @@ class Comprador(TimeStampedModel):
     nome = models.CharField(
         max_length=200,
         verbose_name='Nome Completo / Razão Social',
-        help_text='Nome completo para PF ou Razão Social para PJ'
+        help_text='Nome completo (pessoa física) ou razão social (pessoa jurídica).'
     )
 
     # Dados Pessoa Física
@@ -1492,19 +1488,19 @@ class Comprador(TimeStampedModel):
             message='CPF deve estar no formato XXX.XXX.XXX-XX'
         )],
         verbose_name='CPF',
-        help_text='Obrigatório para Pessoa Física'
+        help_text='Obrigatório para pessoa física.'
     )
     rg = models.CharField(
         max_length=20,
         blank=True,
         verbose_name='RG',
-        help_text='Apenas para Pessoa Física'
+        help_text='Só para pessoa física.'
     )
     data_nascimento = models.DateField(
         blank=True,
         null=True,
         verbose_name='Data de Nascimento',
-        help_text='Apenas para Pessoa Física'
+        help_text='Só para pessoa física.'
     )
     estado_civil = models.CharField(
         max_length=50,
@@ -1517,13 +1513,13 @@ class Comprador(TimeStampedModel):
             ('UNIAO_ESTAVEL', 'União Estável'),
         ],
         verbose_name='Estado Civil',
-        help_text='Apenas para Pessoa Física'
+        help_text='Só para pessoa física.'
     )
     profissao = models.CharField(
         max_length=100,
         blank=True,
         verbose_name='Profissão',
-        help_text='Apenas para Pessoa Física'
+        help_text='Só para pessoa física.'
     )
 
     # Dados Pessoa Jurídica
@@ -1532,37 +1528,37 @@ class Comprador(TimeStampedModel):
         blank=True,
         null=True,
         verbose_name='CNPJ',
-        help_text='Obrigatório para PJ. Suporta formato alfanumérico (preparado para 2026)'
+        help_text='Obrigatório para pessoa jurídica. Aceita também o CNPJ alfanumérico.'
     )
     nome_fantasia = models.CharField(
         max_length=200,
         blank=True,
         verbose_name='Nome Fantasia',
-        help_text='Apenas para Pessoa Jurídica'
+        help_text='Só para pessoa jurídica.'
     )
     inscricao_estadual = models.CharField(
         max_length=20,
         blank=True,
         verbose_name='Inscrição Estadual',
-        help_text='Apenas para Pessoa Jurídica'
+        help_text='Só para pessoa jurídica.'
     )
     inscricao_municipal = models.CharField(
         max_length=20,
         blank=True,
         verbose_name='Inscrição Municipal',
-        help_text='Apenas para Pessoa Jurídica'
+        help_text='Só para pessoa jurídica.'
     )
     responsavel_legal = models.CharField(
         max_length=200,
         blank=True,
         verbose_name='Responsável Legal',
-        help_text='Nome do representante legal da empresa (apenas PJ)'
+        help_text='Nome do representante legal (só pessoa jurídica).'
     )
     responsavel_cpf = models.CharField(
         max_length=14,
         blank=True,
         verbose_name='CPF do Responsável',
-        help_text='CPF do representante legal (apenas PJ)'
+        help_text='CPF do representante legal (só pessoa jurídica).'
     )
 
     # Dados de Endereço (estruturado)
@@ -1570,7 +1566,6 @@ class Comprador(TimeStampedModel):
         max_length=9,
         blank=True,
         verbose_name='CEP',
-        help_text='Formato: 99999-999'
     )
     logradouro = models.CharField(
         max_length=200,
@@ -1624,7 +1619,7 @@ class Comprador(TimeStampedModel):
         blank=True,
         validators=[EmailValidator()],
         verbose_name='E-mail',
-        help_text='E-mail para envio de notificações'
+        help_text='Usado para enviar as notificações ao comprador.'
     )
 
     # Preferências de Notificação
@@ -1830,18 +1825,18 @@ class AcessoUsuario(TimeStampedModel):
     pode_editar = models.BooleanField(
         default=True,
         verbose_name='Pode Editar',
-        help_text='Permite criar/editar registros'
+        help_text='Pode criar e editar registros.'
     )
     pode_excluir = models.BooleanField(
         default=False,
         verbose_name='Pode Excluir',
-        help_text='Permite excluir registros'
+        help_text='Pode excluir registros.'
     )
     # D35 (HU-19): assumir, transferir e encerrar atendimentos do WhatsApp.
     pode_atender_whatsapp = models.BooleanField(
         default=False,
         verbose_name='Pode atender no WhatsApp',
-        help_text='Permite assumir, transferir e encerrar atendimentos do WhatsApp desta imobiliária'
+        help_text='Pode assumir, transferir e encerrar atendimentos do WhatsApp desta imobiliária.'
     )
 
     ativo = models.BooleanField(default=True, verbose_name='Ativo')

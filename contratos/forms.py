@@ -179,8 +179,28 @@ class ContratoForm(forms.ModelForm):
             'ajuste o cadastro da imobiliária.'
         )
 
+    # Rótulos curtos (cabem numa linha); a explicação fica no ⓘ (help_text).
+    ROTULOS_CURTOS = {
+        'tipo_amortizacao': 'Amortização',
+        'numero_parcelas': 'Nº de parcelas',
+        'dia_vencimento': 'Dia do vencimento',
+        'data_primeiro_vencimento': '1º vencimento',
+        'percentual_fruicao': 'Taxa de fruição (% a.m.)',
+        'percentual_multa_rescisao_penal': 'Multa penal (%)',
+        'percentual_multa_rescisao_adm': 'Despesas administrativas (%)',
+        'percentual_cessao': 'Taxa de cessão de direitos (%)',
+    }
+    # Opções curtas na lista; o detalhe de cada sistema está no ⓘ.
+    OPCOES_AMORTIZACAO = [('PRICE', 'Tabela Price'), ('SAC', 'SAC')]
+
     def __init__(self, *args, user=None, **kwargs):
         super().__init__(*args, **kwargs)
+        for nome, rotulo in self.ROTULOS_CURTOS.items():
+            if nome in self.fields:
+                self.fields[nome].label = rotulo
+        if 'tipo_amortizacao' in self.fields:
+            validos = {v for v, _ in self.fields['tipo_amortizacao'].choices}
+            self.fields['tipo_amortizacao'].choices = [o for o in self.OPCOES_AMORTIZACAO if o[0] in validos]
 
         # Adicionar classes Bootstrap
         for field_name, field in self.fields.items():
@@ -313,10 +333,10 @@ class ContratoForm(forms.ModelForm):
                     <div class="card-body py-3">
             '''),
             Row(
-                Column(Field('tipo_amortizacao', wrapper_class='mb-2 campo-obrigatorio'), css_class='col-md-4'),
-                Column(Field('numero_parcelas', wrapper_class='mb-2 campo-obrigatorio'), css_class='col-md-2'),
-                Column(Field('dia_vencimento', wrapper_class='mb-2 campo-obrigatorio'), css_class='col-md-2'),
-                Column(Field('data_primeiro_vencimento', wrapper_class='mb-2 campo-obrigatorio'), css_class='col-md-4'),
+                Column(Field('tipo_amortizacao', wrapper_class='mb-2 campo-obrigatorio'), css_class='col-md-3'),
+                Column(Field('numero_parcelas', wrapper_class='mb-2 campo-obrigatorio'), css_class='col-md-3'),
+                Column(Field('dia_vencimento', wrapper_class='mb-2 campo-obrigatorio'), css_class='col-md-3'),
+                Column(Field('data_primeiro_vencimento', wrapper_class='mb-2 campo-obrigatorio'), css_class='col-md-3'),
             ),
             HTML('</div></div>'),
 
@@ -363,10 +383,10 @@ class ContratoForm(forms.ModelForm):
                     <div class="card-body py-3">
             '''),
             Row(
-                Column(Field('percentual_fruicao', wrapper_class='mb-2'), css_class='col-md-3'),
-                Column(Field('percentual_multa_rescisao_penal', wrapper_class='mb-2'), css_class='col-md-3'),
-                Column(Field('percentual_multa_rescisao_adm', wrapper_class='mb-2'), css_class='col-md-3'),
-                Column(Field('percentual_cessao', wrapper_class='mb-2'), css_class='col-md-3'),
+                Column(Field('percentual_fruicao', wrapper_class='mb-2'), css_class='col-md-6'),
+                Column(Field('percentual_multa_rescisao_penal', wrapper_class='mb-2'), css_class='col-md-6'),
+                Column(Field('percentual_multa_rescisao_adm', wrapper_class='mb-2'), css_class='col-md-6'),
+                Column(Field('percentual_cessao', wrapper_class='mb-2'), css_class='col-md-6'),
             ),
             HTML('</div></div>'),
 
@@ -503,6 +523,12 @@ class IndiceReajusteForm(forms.ModelForm):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
+        # rótulos curtos (cabem numa linha); a explicação fica no ⓘ
+        for nome, rotulo in (('valor_acumulado_ano', 'Acum. no ano (%)'),
+                             ('valor_acumulado_12m', 'Acum. 12 meses (%)'),
+                             ('numero_indice', 'Número-índice')):
+            if nome in self.fields:
+                self.fields[nome].label = rotulo
 
         # Adicionar classes Bootstrap
         for field_name, field in self.fields.items():
@@ -662,12 +688,10 @@ class ContratoWizardBasicoForm(forms.ModelForm):
                 format='%d/%m/%Y',
             ),
             'data_primeiro_vencimento': forms.DateInput(
-                attrs={'type': 'text', 'class': 'form-control mask-date', 'placeholder': 'DD/MM/AAAA', 'maxlength': '10', 'title': 'Data de vencimento da primeira parcela'},
+                attrs={'type': 'text', 'class': 'form-control mask-date', 'placeholder': 'DD/MM/AAAA', 'maxlength': '10'},
                 format='%d/%m/%Y',
             ),
             'numero_contrato': forms.TextInput(attrs={
-                'title': 'Gerado automaticamente no formato CTR-ANO-SEQUÊNCIA. '
-                         'Você pode alterar para qualquer valor único.',
                 'autocomplete': 'off',
             }),
             'valor_total': forms.TextInput(attrs={
@@ -676,66 +700,41 @@ class ContratoWizardBasicoForm(forms.ModelForm):
             }),
             'valor_entrada': forms.TextInput(attrs={
                 'data-mask': 'moeda', 'placeholder': 'R$ 100.000,00',
-                'title': 'Valor pago à vista no ato da assinatura. '
-                         'Será descontado do valor financiado.',
             }),
             'numero_parcelas': forms.TextInput(attrs={
                 'data-mask': 'inteiro', 'placeholder': 'Ex: 120',
-                'title': 'Quantidade total de parcelas mensais (máximo 360 = 30 anos)',
             }),
             'dia_vencimento': forms.TextInput(attrs={
                 'data-mask': 'inteiro', 'placeholder': 'Ex: 10',
-                'title': 'Dia do mês em que as parcelas vencem. '
-                         'Use até o dia 28 para evitar problemas em fevereiro.',
             }),
-            'tipo_amortizacao': forms.Select(attrs={
-                'title': 'Sistema de cálculo das prestações: '
-                         'Price = parcela fixa por ciclo; '
-                         'SAC = amortização constante, parcela decrescente.',
-            }),
+            'tipo_amortizacao': forms.Select(),
             'percentual_juros_mora': forms.TextInput(attrs={
                 'data-mask': 'pct2', 'placeholder': '1,00 %',
-                'title': 'Percentual de juros cobrado ao mês sobre o valor das parcelas em atraso. '
-                         'Limite legal: 2% a.m.',
             }),
             'percentual_multa': forms.TextInput(attrs={
                 'data-mask': 'pct2', 'placeholder': '2,00 %',
-                'title': 'Multa aplicada sobre o valor da parcela no primeiro dia de atraso. '
-                         'Limite legal: 2%.',
             }),
-            'tipo_correcao': forms.Select(attrs={
-                'title': 'Índice econômico utilizado para reajustar as parcelas periodicamente '
-                         '(ex.: IPCA = inflação ao consumidor, IGP-M = índice geral de preços).',
-            }),
+            'tipo_correcao': forms.Select(),
             'prazo_reajuste_meses': forms.TextInput(attrs={
                 'data-mask': 'inteiro', 'placeholder': '12',
-                'title': 'Intervalo em meses entre cada reajuste das parcelas. '
-                         'Valor 12 = reajuste anual.',
             }),
-            'tipo_correcao_fallback': forms.Select(attrs={
-                'title': 'Índice substituto usado quando o índice principal não está disponível '
-                         'para o período de reajuste.',
-            }),
+            'tipo_correcao_fallback': forms.Select(),
             'spread_reajuste': forms.TextInput(attrs={
                 'data-mask': 'pct4', 'placeholder': '0,0000 %',
-                'title': 'Percentual adicional somado ao índice de correção a cada reajuste '
-                         '(ex.: IPCA + 0,5% a.a.). Deixe 0 para não aplicar.',
             }),
             'reajuste_piso': forms.TextInput(attrs={
                 'data-mask': 'pct4', 'placeholder': '0,0000 %',
-                'title': 'Variação mínima garantida no reajuste, mesmo que o índice fique abaixo. '
-                         'Deixe em branco para não ter piso.',
             }),
             'reajuste_teto': forms.TextInput(attrs={
                 'data-mask': 'pct4', 'placeholder': '15,0000 %',
-                'title': 'Variação máxima aplicada no reajuste, limitando o índice. '
-                         'Deixe em branco para não ter teto.',
             }),
             'observacoes': forms.Textarea(attrs={'rows': 2}),
         }
 
     def __init__(self, *args, user=None, **kwargs):
         super().__init__(*args, **kwargs)
+        if 'prazo_reajuste_meses' in self.fields:
+            self.fields['prazo_reajuste_meses'].label = 'Reajuste a cada'
         for field_name, field in self.fields.items():
             if 'class' not in field.widget.attrs:
                 if isinstance(field.widget, forms.Select):
