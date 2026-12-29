@@ -1560,6 +1560,16 @@ class AcessoUsuarioForm(forms.ModelForm):
                     Q(pk__in=usuarios.values('pk')) | Q(pk=usuario_atual_id))
         self.fields['usuario'].queryset = usuarios.order_by('username')
         self.fields['usuario'].label_from_instance = self._rotulo_usuario
+        # UX33: rótulos curtos e listas com "Selecione"
+        for nome, rotulo in (('usuario', 'Usuário'), ('contabilidade', 'Contabilidade'),
+                             ('imobiliaria', 'Imobiliária'), ('pode_editar', 'Editar'),
+                             ('pode_excluir', 'Excluir'),
+                             ('pode_atender_whatsapp', 'Atender no WhatsApp')):
+            self.fields[nome].label = rotulo
+        for nome in ('usuario', 'contabilidade', 'imobiliaria'):
+            self.fields[nome].empty_label = 'Selecione'
+        self.fields['pode_editar'].help_text = 'Pode criar e alterar registros desta imobiliária.'
+        self.fields['pode_excluir'].help_text = 'Pode apagar registros desta imobiliária.'
         if cadastrador is not None and not usuario_tem_permissao_total(cadastrador):
             self._conts = get_contabilidades_usuario(cadastrador)
             self._imobs = get_imobiliarias_usuario(cadastrador)
@@ -1581,21 +1591,23 @@ class AcessoUsuarioForm(forms.ModelForm):
 
         self.helper = FormHelper()
         self.helper.form_method = 'post'
+        # o template já tem o <form> (com o csrf): sem isto o Crispy abria outro dentro dele
+        self.helper.form_tag = False
         self.helper.layout = Layout(
             # Card: Acesso
             HTML('''
                 <div class="card mb-3">
                     <div class="card-header py-2">
-                        <i class="fas fa-key me-2"></i><strong>Configurar Acesso</strong>
+                        <i class="fas fa-key me-2" aria-hidden="true"></i><strong>Acesso autorizado</strong>
                     </div>
                     <div class="card-body py-3">
             '''),
-            Field('usuario', wrapper_class='mb-3'),
+            Field('usuario', wrapper_class='mb-3 campo-obrigatorio'),
             Row(
-                Column(Field('contabilidade', wrapper_class='mb-2'), css_class='col-md-6'),
-                Column(Field('imobiliaria', wrapper_class='mb-2'), css_class='col-md-6'),
+                Column(Field('contabilidade', wrapper_class='mb-2 campo-obrigatorio'), css_class='col-md-6'),
+                Column(Field('imobiliaria', wrapper_class='mb-2 campo-obrigatorio'), css_class='col-md-6'),
             ),
-            HTML('<hr><h6 class="text-muted mb-3"><i class="fas fa-shield-alt me-1"></i>Permissões</h6>'),
+            HTML('<hr><h6 class="mb-3">Permissões nesta imobiliária</h6>'),
             Row(
                 Column(
                     Div(Field('pode_editar'), css_class='form-check'),
@@ -1618,10 +1630,10 @@ class AcessoUsuarioForm(forms.ModelForm):
             HTML('''
                 <div class="d-flex justify-content-between align-items-center mt-4 pt-3 border-top">
                     <a href="{% url 'core:listar_acessos' %}" class="btn btn-outline-secondary">
-                        <i class="fas fa-arrow-left me-2"></i>Voltar
+                        <i class="fas fa-arrow-left me-2" aria-hidden="true"></i>Voltar
                     </a>
                     <button type="submit" class="btn btn-primary btn-lg px-5">
-                        <i class="fas fa-save me-2"></i>Salvar Acesso
+                        <i class="fas fa-save me-2" aria-hidden="true"></i>Salvar acesso
                     </button>
                 </div>
             ''')
@@ -1669,15 +1681,20 @@ class NovoUsuarioForm(forms.Form):
     senha é definida aqui (troca obrigatória no 1º login); com `enviar_convite`
     o usuário define a própria senha por link de e-mail.
     """
-    first_name = forms.CharField(label='Nome', max_length=30)
-    last_name = forms.CharField(label='Sobrenome', max_length=30)
-    email = forms.EmailField(label='E-mail (login)')
+    first_name = forms.CharField(label='Nome', max_length=30, widget=forms.TextInput(
+        attrs={'placeholder': 'Ex.: Maria', 'autocomplete': 'off'}))
+    last_name = forms.CharField(label='Sobrenome', max_length=30, widget=forms.TextInput(
+        attrs={'placeholder': 'Ex.: Souza', 'autocomplete': 'off'}))
+    email = forms.EmailField(label='E-mail de acesso', widget=forms.EmailInput(
+        attrs={'placeholder': 'Ex.: maria@imobiliaria.com.br', 'autocomplete': 'off'}))
     is_admin = forms.BooleanField(label='Administrador', required=False)
     enviar_convite = forms.BooleanField(label='Enviar convite por e-mail', required=False)
     senha1 = forms.CharField(label='Senha inicial', required=False,
-                             widget=forms.PasswordInput, strip=False)
+                             widget=forms.PasswordInput(attrs={'autocomplete': 'new-password'}),
+                             strip=False)
     senha2 = forms.CharField(label='Confirmar senha', required=False,
-                             widget=forms.PasswordInput, strip=False)
+                             widget=forms.PasswordInput(attrs={'autocomplete': 'new-password'}),
+                             strip=False)
 
     def __init__(self, *args, cadastrador=None, **kwargs):
         super().__init__(*args, **kwargs)
@@ -1692,6 +1709,12 @@ class NovoUsuarioForm(forms.Form):
                 if imobs:
                     self.escopo.append((cont, imobs))
                 for im in imobs:
+                    # UX33: ao voltar com erro, mantém o que foi marcado
+                    # (sem envio, Editar já vem marcado)
+                    im.marcada = bool(self.data.get(f'imob_{im.id}'))
+                    im.pode_editar_marcado = (bool(self.data.get(f'edit_{im.id}'))
+                                              if self.is_bound else True)
+                    im.pode_excluir_marcado = bool(self.data.get(f'excl_{im.id}'))
                     self._imob_ids.add(im.id)
                     self.fields[f'imob_{im.id}'] = forms.BooleanField(required=False)
                     self.fields[f'edit_{im.id}'] = forms.BooleanField(required=False, initial=True)

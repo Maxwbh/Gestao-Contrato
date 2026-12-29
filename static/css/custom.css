@@ -3242,3 +3242,7 @@ input.buscando {
 }
 @keyframes campo-buscando { from { background-position: 200% 0; } to { background-position: -200% 0; } }
 @media (prefers-reduced-motion: reduce) { input.buscando { animation: none; } }
+
+/* UX33: o atributo hidden esconde de verdade — .row/.d-flex (display:flex)
+   venciam o [hidden] do navegador e o elemento continuava visível */
+[hidden] { display: none !important; }

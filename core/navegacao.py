@@ -107,7 +107,7 @@ TELAS = (
          'compradores clientes', icone='fa-user-tie'),
     Tela('usuarios', 'Usuários', 'core:listar_usuarios', 'Administração',
          'usuarios equipe convite', visibilidade=GESTOR_USUARIOS, icone='fa-user-shield'),
-    Tela('acessos', 'Acessos de usuários', 'core:listar_acessos', 'Administração',
+    Tela('acessos', 'Acessos autorizados', 'core:listar_acessos', 'Administração',
          'acessos usuarios vinculos imobiliaria revogar', visibilidade=GESTOR_USUARIOS, icone='fa-key'),
     # Comunicação (D35): a rotina com os compradores — Atendimentos WhatsApp,
     # Notificações, Histórico e Modelos de mensagens. Régua de cobrança fica em
