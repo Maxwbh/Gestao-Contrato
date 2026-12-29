@@ -1790,6 +1790,15 @@ class ImobiliariaCreateView(LoginRequiredMixin, CreateView):
                     _metodos = sanitizar_metodos_conta(_prov, conta_data.get('metodos'))
                     if not _metodos:
                         _metodos = metodos_default_provider(_prov)
+                    _banco = conta_data.get('banco', '')
+                    # D01: Sicredi sem série válida (ou com a 1, da cooperativa) → 2.
+                    _byte_idt = (conta_data.get('byte_idt') or '').strip()
+                    if _banco == SICREDI and (not _byte_idt or _erro_byte_idt(_banco, _byte_idt)):
+                        _byte_idt = '2'
+                    # D02: Caixa → emissão 4 (beneficiário).
+                    _emissao = (conta_data.get('emissao') or '').strip()
+                    if _banco == CAIXA and not _emissao:
+                        _emissao = EMISSAO_CAIXA_BENEFICIARIO
                     _conta = ContaBancaria(
                         imobiliaria=self.object,
                         banco=conta_data.get('banco', ''),
@@ -1809,6 +1818,10 @@ class ImobiliariaCreateView(LoginRequiredMixin, CreateView):
                         conta=conta_completa,
                         convenio=conta_data.get('convenio', ''),
                         carteira=conta_data.get('carteira', ''),
+                        posto=(conta_data.get('posto') or '').strip(),
+                        byte_idt=_byte_idt,
+                        emissao=_emissao,
+                        codigo_beneficiario=(conta_data.get('codigo_beneficiario') or '').strip(),
                         principal=conta_data.get('principal', False),
                     )
                     _cred = conta_data.get('credenciais')
@@ -1921,6 +1934,7 @@ def api_listar_contas_bancarias(request, imobiliaria_id):
                 'chave_pix': conta.chave_pix,
                 'principal': conta.principal,
                 'cobranca_registrada': conta.cobranca_registrada,
+                'revisao_pendente': conta.revisao_pendente,
             })
 
         return JsonResponse({'status': 'success', 'contas': data})
@@ -1981,6 +1995,11 @@ def api_obter_conta_bancaria(request, conta_id):
             'prazo_protesto': conta.prazo_protesto,
             'layout_cnab': conta.layout_cnab,
             'numero_remessa_cnab_atual': conta.numero_remessa_cnab_atual,
+            # D03: só banco/provedor/modo anteriores (sem segredos).
+            'revisao_pendente': conta.revisao_pendente,
+            'revisao_motivo': conta.revisao_motivo,
+            'revisao_dados_anteriores': _dados_anteriores_legiveis(conta),
+            'pode_conferir': _pode_conferir_conta(request.user),
         }
 
         return JsonResponse({'status': 'success', 'conta': data})
@@ -2012,6 +2031,57 @@ def _derivar_account_config(provider, account_config, conta):
         if cc and not (account_config.get('numeroContaCorrente') or '').strip():
             return {**account_config, 'numeroContaCorrente': cc}
     return account_config
+
+
+def _pode_conferir_conta(user):
+    """D03: a conferência de conta em revisão é administrativa."""
+    if not getattr(user, 'is_authenticated', False):
+        return False
+    if user.is_superuser or user.is_staff:
+        return True
+    perfil = getattr(user, 'perfil', None)
+    return bool(perfil and getattr(perfil, 'is_admin', False))
+
+
+def _dados_anteriores_legiveis(conta):
+    """Valores anteriores à correção automática, com nomes legíveis (D03)."""
+    ant = conta.revisao_dados_anteriores or {}
+    if not ant:
+        return {}
+    from financeiro.services import bancos as _b
+    from core.conta_revisao import NOME_PROVIDER
+    banco = ant.get('banco') or ''
+    prov = (ant.get('provider') or '').strip().lower()
+    return {
+        'banco': banco,
+        'banco_nome': _b.nome(banco) or banco,
+        'provider': prov,
+        'provider_nome': NOME_PROVIDER.get(prov) or ('Off-line' if prov in ('pycobranca', 'brcobranca')
+                                                     else (prov or '(vazio)')),
+        'modo_cobranca': ant.get('modo_cobranca') or '',
+    }
+
+
+SICREDI = '748'
+CAIXA = '104'
+EMISSAO_CAIXA_BENEFICIARIO = '4'
+
+
+def _erro_byte_idt(banco, novo, atual=None):
+    """
+    D01: Byte IDT do Sicredi = série de geração do Nosso Número (0 a 9).
+    O 1 é exclusivo da cooperativa: não pode ser escolhido para emissão própria,
+    mas o valor já gravado é preservado.
+    """
+    novo = (novo or '').strip()
+    if banco != SICREDI or not novo:
+        return ''
+    if len(novo) != 1 or not novo.isdigit():
+        return 'O Byte IDT deve ser um dígito de 0 a 9.'
+    if novo == '1' and (atual or '').strip() != '1':
+        return ('O Byte IDT 1 é de uso exclusivo da cooperativa Sicredi. '
+                'Use 2 (padrão) ou outra série do beneficiário.')
+    return ''
 
 
 def _provider_do_pedido(data, banco):
@@ -2064,9 +2134,16 @@ def api_criar_conta_bancaria(request):
         erros = _bancos.validar_conta(
             banco, provider=provider, layout_cnab=layout_cnab, agencia=data.get('agencia', ''),
             conta=data.get('conta', ''), carteira=data.get('carteira', ''))
+        erro_idt = _erro_byte_idt(banco, data.get('byte_idt', ''))
+        if erro_idt:
+            erros['byte_idt'] = erro_idt
         if erros:
             return JsonResponse({'status': 'error', 'message': ' '.join(erros.values()),
                                  'erros': erros}, status=400)
+        # D02: na Caixa, emissão própria = 4 (beneficiário), preenchido sozinho.
+        emissao = (data.get('emissao') or '').strip()
+        if banco == CAIXA and not emissao:
+            emissao = EMISSAO_CAIXA_BENEFICIARIO
 
         conta = ContaBancaria.objects.create(
             imobiliaria=imobiliaria,
@@ -2094,7 +2171,7 @@ def api_criar_conta_bancaria(request):
             modalidade=data.get('modalidade', ''),
             posto=data.get('posto', ''),
             byte_idt=data.get('byte_idt', ''),
-            emissao=data.get('emissao', ''),
+            emissao=emissao,
             codigo_beneficiario=data.get('codigo_beneficiario', ''),
             tipo_pix=data.get('tipo_pix', ''),
             chave_pix=data.get('chave_pix', ''),
@@ -2172,8 +2249,26 @@ def api_atualizar_conta_bancaria(request, conta_id):
         conta.nosso_numero_atual = data.get('nosso_numero_atual', conta.nosso_numero_atual)
         conta.modalidade = data.get('modalidade', conta.modalidade)
         conta.posto = data.get('posto', conta.posto)
+        if 'byte_idt' in data:
+            erro_idt = _erro_byte_idt(conta.banco, data.get('byte_idt'), atual=conta.byte_idt)
+            if erro_idt:
+                return JsonResponse({'status': 'error', 'message': erro_idt,
+                                     'erros': {'byte_idt': erro_idt}}, status=400)
         conta.byte_idt = data.get('byte_idt', conta.byte_idt)
+        # D02: valor legado diferente de 4 é preservado (fica para revisão).
         conta.emissao = data.get('emissao', conta.emissao)
+        if conta.banco == CAIXA and not (conta.emissao or '').strip():
+            conta.emissao = EMISSAO_CAIXA_BENEFICIARIO
+        # D03: a conferência (administrativa) libera a emissão da conta.
+        if data.get('revisao_conferida') and conta.revisao_pendente:
+            if not _pode_conferir_conta(request.user):
+                return JsonResponse({'status': 'error', 'message':
+                                     'Só um administrador pode concluir a conferência da conta.'},
+                                    status=403)
+            conta.revisao_pendente = False
+            conta.revisao_motivo = ''
+            logger.info('Conta bancária id=%s conferida por usuario id=%s (D03).',
+                        conta.pk, request.user.pk)
         conta.codigo_beneficiario = data.get('codigo_beneficiario', conta.codigo_beneficiario)
         conta.tipo_pix = data.get('tipo_pix', conta.tipo_pix)
         conta.chave_pix = data.get('chave_pix', conta.chave_pix)

@@ -123,6 +123,19 @@ def template_boleto(valor=None, permitir_carne=True):
     return valor
 
 
+def erro_conta_em_revisao(conta_bancaria):
+    """
+    D03: conta com banco/provedor incoerente fica bloqueada para emissão até a
+    conferência. Devolve a mensagem de erro, ou '' se a conta pode emitir.
+    """
+    if getattr(conta_bancaria, 'revisao_pendente', False) is not True:
+        return ''
+    nome = getattr(conta_bancaria, 'descricao', '') or getattr(conta_bancaria, 'pk', '')
+    motivo = getattr(conta_bancaria, 'revisao_motivo', '') or 'dados de cobrança incoerentes.'
+    return (f'A conta bancária "{nome}" está com revisão pendente: {motivo} '
+            'Confira o cadastro da conta antes de emitir boletos.')
+
+
 class BoletoService:
     """
     Servico para geracao de boletos bancarios via boleto_cnab_api.
@@ -942,6 +955,9 @@ class BoletoService:
         Gera boleto para a parcela usando BRCobranca.
         Retorna dict padronizado: {'sucesso': bool, 'erro': str, ...}
         """
+        erro_revisao = erro_conta_em_revisao(conta_bancaria)
+        if erro_revisao:
+            return {'sucesso': False, 'revisao_pendente': True, 'erro': erro_revisao}
         try:
             # Validar conta bancária para bancos com campos obrigatórios
             banco = getattr(conta_bancaria, 'banco', '')
@@ -1071,6 +1087,9 @@ class BoletoService:
         Returns:
             dict com 'sucesso', 'pdf_content', 'valor_total', 'valor_juros', 'valor_multa', 'erro'
         """
+        erro_revisao = erro_conta_em_revisao(conta_bancaria)
+        if erro_revisao:
+            return {'sucesso': False, 'revisao_pendente': True, 'erro': erro_revisao}
         try:
             if data_referencia is None:
                 data_referencia = timezone.localdate()
@@ -1257,6 +1276,10 @@ class BoletoService:
         grupos: dict = defaultdict(list)
         conta_por_pk: dict = {}
         for parcela, conta in parcelas_contas:
+            erro_revisao = erro_conta_em_revisao(conta)
+            if erro_revisao:
+                _falha([parcela], erro_revisao)
+                continue
             banco_nome = self._get_banco_brcobranca(getattr(conta, 'banco', ''))
             if not banco_nome:
                 logger.warning(

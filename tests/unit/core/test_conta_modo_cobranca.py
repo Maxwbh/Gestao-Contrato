@@ -72,18 +72,22 @@ class TestDerivacao:
 
 
 class TestMigracao:
-    def test_preenche_modo_e_corrige_banco(self, imob):
+    def test_preenche_modo_sem_trocar_banco(self, imob):
+        """D03: a 0046 nunca altera o banco; a incoerente fica para a 0050."""
         from django.apps import apps
         mig = importlib.import_module('core.migrations.0046_conta_modo_cobranca')
         a = _conta(imob, banco='756', modo_cobranca='online')
         b = _conta(imob, banco='237')
-        # incoerentes, gravadas sem passar pelo save()
+        c = _conta(imob, banco='336', modo_cobranca='online')
+        # gravadas sem passar pelo save()
         ContaBancaria.objects.filter(pk=a.pk).update(banco='001', provider='c6', modo_cobranca='offline')
         ContaBancaria.objects.filter(pk=b.pk).update(provider='brcobranca', modo_cobranca='online')
+        ContaBancaria.objects.filter(pk=c.pk).update(modo_cobranca='offline')
         mig.preencher_modo(apps, None)
-        a.refresh_from_db(); b.refresh_from_db()
-        assert (a.banco, a.provider, a.modo_cobranca) == ('336', 'c6', 'online')
+        a.refresh_from_db(); b.refresh_from_db(); c.refresh_from_db()
+        assert (a.banco, a.provider) == ('001', 'c6')   # banco preservado
         assert (b.banco, b.provider, b.modo_cobranca) == ('237', 'pycobranca', 'offline')
+        assert (c.banco, c.provider, c.modo_cobranca) == ('336', 'c6', 'online')
 
 
 class TestApi:

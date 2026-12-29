@@ -789,6 +789,23 @@ class ContaBancaria(TimeStampedModel):
         verbose_name='Provedor de Cobrança',
         help_text='Off-line = boleto/CNAB pelo motor offline; On-line = cobrança registrada no banco.',
     )
+    # D03: conta com banco e provedor incoerentes passa a Off-line e fica
+    # bloqueada para emissão até a conferência. O banco original nunca é
+    # trocado; os valores anteriores ficam guardados para reversão.
+    revisao_pendente = models.BooleanField(
+        default=False,
+        verbose_name='Revisão pendente',
+        help_text='Emissão bloqueada até a conferência dos dados da conta.',
+    )
+    revisao_motivo = models.CharField(
+        max_length=255, blank=True, default='',
+        verbose_name='Motivo da revisão',
+    )
+    revisao_dados_anteriores = models.JSONField(
+        default=dict, blank=True,
+        verbose_name='Dados anteriores à revisão',
+        help_text='Banco, provedor e modo antes da correção automática (sem segredos).',
+    )
     # Interno, DERIVADO de banco + modo no save(): 'pycobranca' (off-line) ou o
     # provedor on-line do banco ('c6', 'sicoob', 'inter'). Mantido porque a
     # emissão, a conciliação e o histórico das parcelas usam este valor.

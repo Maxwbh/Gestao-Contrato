@@ -1282,6 +1282,12 @@ class Parcela(TimeStampedModel):
         if not conta_bancaria:
             raise ValueError("Nenhuma conta bancária disponível para gerar boleto")
 
+        # D03: conta com banco/provedor incoerente fica bloqueada até a conferência.
+        from financeiro.services.boleto_service import erro_conta_em_revisao
+        erro_revisao = erro_conta_em_revisao(conta_bancaria)
+        if erro_revisao:
+            return {'sucesso': False, 'revisao_pendente': True, 'erro': erro_revisao}
+
         # Feature flag por conta: provider registrado (c6/sicoob) → cobrança
         # registrada via Boleto-API. Mantém fluxo offline (CNAB/pyCobrança)
         # intacto quando desligado (nenhuma mudança de comportamento).

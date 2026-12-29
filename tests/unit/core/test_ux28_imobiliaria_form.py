@@ -35,14 +35,16 @@ def test_ajudas_contextuais_presentes(html):
         assert f'aria-label="Ajuda: {rotulo}"' in html, rotulo
 
 
-def test_byte_idt_e_emissao_viram_lista(html):
+def test_byte_idt_lista_e_emissao_somente_leitura(html):
     assert '<select class="form-select" id="byte_idt" name="byte_idt">' in html
-    assert '<option value="2">2 — Beneficiário (padrão)</option>' in html
-    assert '<select class="form-select" id="emissao" name="emissao">' in html
-    assert '<option value="4">4 — Beneficiário</option>' in html
+    assert '<option value="2">2 — Beneficiário, padrão</option>' in html
+    # D02: Caixa — 4 preenchido sozinho, somente leitura (sem combobox de 1 opção)
+    assert '<select class="form-select" id="emissao"' not in html
+    assert '<input type="hidden" id="emissao" name="emissao" value="">' in html
+    assert 'id="emissao_exibicao" value="4 — Beneficiário"' in html
     # valor antigo fora da lista não se perde ao editar
     assert 'function _valorSelect(id, valor)' in html
-    assert "_valorSelect('emissao', conta.emissao);" in html
+    assert "_valorEmissao(conta.emissao);" in html
 
 
 def test_posto_aceita_so_digitos(html):
