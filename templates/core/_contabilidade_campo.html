@@ -1,0 +1,6 @@
+{% comment %}UX34: um campo da contabilidade — rótulo curto, ⓘ com a regra (help_text) e "*" padrão.{% endcomment %}
+<div class="mb-2{% if campo.field.required %} campo-obrigatorio{% endif %}">
+  <label class="form-label" for="{{ campo.id_for_label }}">{{ campo.label }}</label>{% if campo.help_text %}{% include "components/ajuda.html" with rotulo=campo.label texto=campo.help_text id=campo.id_for_label|add:"_ajuda" %}{% endif %}
+  {{ campo }}
+  {% for e in campo.errors %}<div class="text-danger small mt-1">{{ e }}</div>{% endfor %}
+</div>

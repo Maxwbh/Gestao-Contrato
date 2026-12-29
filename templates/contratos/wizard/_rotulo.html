@@ -1,0 +1,2 @@
+{% comment %}UX31 — rótulo do campo do assistente + ⓘ (help_text). O asterisco
+vermelho vem do CSS quando a coluna tem .campo-obrigatorio.{% endcomment %}<label class="form-label" for="{{ campo.id_for_label }}">{{ campo.label }}</label>{% if campo.help_text %}{% include "components/ajuda.html" with rotulo=campo.label texto=campo.help_text id=campo.id_for_label|add:"_ajuda" %}{% endif %}

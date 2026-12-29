@@ -9,6 +9,7 @@
 .example-box { background: #F4F7FC; border-left: 4px solid #1D4ED8; padding: 0.75rem 1rem; border-radius: 0.25rem; }
 .taxa-preview { font-size: 1.1rem; font-weight: 700; color: #047857; }
 .ciclo-period { font-size: 0.78rem; color: #5F6C88; }
+.ajuda-faixas > summary { cursor: pointer; color: #1D4ED8; font-weight: 600; font-size: .9rem; }
 .info-tip { background: #E8EEFC; border: 1px solid #bee3f8; border-radius: 0.375rem; padding: 0.75rem 1rem; font-size: 0.875rem; }
 </style>
 {% endblock %}
@@ -28,15 +29,20 @@
       {% endfor %}
     {% endif %}
 
-    <!-- Explicação conceitual -->
-    <div class="info-tip mb-4">
-      <div class="d-flex align-items-start gap-2">
-        <i class="fas fa-lightbulb text-warning mt-1 flex-shrink-0"></i>
-        <div>
-          <strong>O que são Juros Escalantes (Tabela Price)?</strong>
+    <div class="card shadow-sm">
+      <div class="card-header d-flex justify-content-between align-items-center">
+        <h5 class="mb-0">
+          <i class="fas fa-percentage me-2" aria-hidden="true"></i>Etapa 2: Condições de pagamento — juros por ciclo
+        </h5>
+        <span class="badge bg-light text-dark border" id="badge-faixas">0 faixas</span>
+      </div>
+      <div class="card-body">
+        <details class="ajuda-faixas mb-3">
+          <summary><i class="fas fa-circle-info me-1" aria-hidden="true"></i>Como funcionam as faixas de juros</summary>
+          <div class="info-tip mt-2">
           <p class="mb-2 mt-1">
             Em contratos longos, a taxa de juros mensal pode variar por <em>ciclo de reajuste</em>.
-            Cada <strong>ciclo</strong> corresponde a um período de parcelas — geralmente 12 meses (definido em Dados Básicos).
+            Cada <strong>ciclo</strong> corresponde a um período de parcelas — geralmente 12 meses (definido na etapa 1).
           </p>
           <div class="example-box mt-2">
             <strong>Exemplo prático — contrato de 360 parcelas, ciclo = 12 meses:</strong>
@@ -50,21 +56,11 @@
           <p class="mb-0 mt-2 small text-muted">
             <i class="fas fa-info-circle me-1"></i>
             A cada ciclo, o sistema recalcula a prestação mensal usando o saldo devedor atualizado pelo índice de correção (IPCA etc.) e a nova taxa de juros da faixa.
-            Deixe o <strong>Ciclo Fim</strong> em branco na última linha para indicar "a partir deste ciclo até o fim do contrato".
+            Deixe <strong>Até o ciclo</strong> vazio na última faixa para valer até o fim do contrato.
           </p>
-        </div>
-      </div>
-    </div>
-
-    <div class="card shadow-sm">
-      <div class="card-header d-flex justify-content-between align-items-center">
-        <h5 class="mb-0">
-          <i class="fas fa-percentage me-2" aria-hidden="true"></i>Etapa 2: Condições de pagamento — taxa de juros por ciclo
-        </h5>
-        <span class="badge bg-light text-dark border" id="badge-faixas">0 faixas</span>
-      </div>
-      <div class="card-body">
-
+            <p class="mb-0 mt-2 small text-muted">Para uma taxa única do início ao fim, use uma só faixa: do ciclo 1, com "Até o ciclo" vazio.</p>
+          </div>
+        </details>
         <form method="post" action="{% url 'contratos:wizard' step='juros' %}" id="juros-form">
           {% csrf_token %}
           <input type="hidden" name="juros_count" id="juros-count" value="{{ juros_rows|length }}">
@@ -74,20 +70,19 @@
               <thead class="table-primary">
                 <tr>
                   <th style="width: 120px;">
-                    Ciclo Início <span class="text-danger">*</span>
-                    <div class="ciclo-period">Ex: 1, 2, 3…</div>
+                    Do ciclo <span class="text-danger">*</span>
+                    {% include "components/ajuda.html" with rotulo="Do ciclo" texto="Ciclo em que a taxa começa a valer. Cada ciclo tem a duração do reajuste (ex.: 12 parcelas)." %}
                   </th>
                   <th style="width: 120px;">
-                    Ciclo Fim
-                    <div class="ciclo-period">Vazio = até o fim</div>
+                    Até o ciclo
+                    {% include "components/ajuda.html" with rotulo="Até o ciclo" texto="Último ciclo com esta taxa. Vazio: vale até o fim do contrato." %}
                   </th>
                   <th style="width: 170px;">
-                    Taxa Mensal (%) <span class="text-danger">*</span>
-                    <div class="ciclo-period">Ex: 0,6000 = 0,60% a.m.</div>
+                    Taxa (% a.m.) <span class="text-danger">*</span>
+                    {% include "components/ajuda.html" with rotulo="Taxa" texto="Juros ao mês nesta faixa. Ex.: 0,6 = 0,60% a.m. A taxa anual equivalente aparece abaixo do campo." %}
                   </th>
                   <th style="width: 180px;">
-                    Parcelas do ciclo
-                    <div class="ciclo-period">Calculado automaticamente</div>
+                    Parcelas
                   </th>
                   <th>Observações</th>
                   <th style="width: 50px;"></th>
@@ -106,7 +101,7 @@
                     <input type="number" class="form-control form-control-sm ciclo-fim"
                            name="juros_{{ forloop.counter0 }}_ciclo_fim"
                            value="{{ row.ciclo_fim|default:'' }}" min="1"
-                           placeholder="(em aberto)"
+                           placeholder="Até o fim"
                            oninput="atualizarParcelas(this.closest('tr'))">
                   </td>
                   <td>
@@ -173,15 +168,10 @@
             </table>
           </div>
 
-          <!-- Botão adicionar + dica -->
-          <div class="d-flex align-items-start gap-3 mb-4">
+          <div class="mb-4">
             <button type="button" class="btn btn-outline-success btn-sm" id="add-row">
-              <i class="fas fa-plus me-1"></i>Adicionar Faixa
+              <i class="fas fa-plus me-1"></i>Adicionar faixa
             </button>
-            <div class="text-muted small">
-              <i class="fas fa-info-circle me-1"></i>
-              <strong>Dica:</strong> Para taxa única do início ao fim, adicione apenas uma linha com Ciclo Início = 1 e Ciclo Fim vazio.
-            </div>
           </div>
 
           <!-- Preview visual das faixas -->
@@ -274,10 +264,10 @@
       const pIni     = (inicio - 1) * prazoMeses + 1;
       const pFim     = fim ? fim * prazoMeses : '∞';
       const color    = colors[i % colors.length];
-      html += `<div class="badge ${color} py-2 px-3" style="font-size:0.82rem;">
-        Ciclo ${inicio}${fim && fim !== inicio ? '–' + fim : ''}
-        <br><span style="font-size:1rem;font-weight:700;">${taxa.toFixed(4).replace('.', ',')}% a.m.</span>
-        <br><small>Parc. ${pIni}–${pFim}</small>
+      html += `<div class="badge ${color} py-2 px-3 d-inline-flex flex-column align-items-start gap-1" style="font-size:0.82rem;">
+        <span>Ciclo ${inicio}${fim && fim !== inicio ? '–' + fim : ''}</span>
+        <span style="font-size:1rem;font-weight:700;">${taxa.toFixed(2).replace('.', ',')}% a.m.</span>
+        <small>Parcelas ${pIni}–${pFim}</small>
       </div>`;
     });
     timeline.innerHTML = html;
@@ -300,7 +290,7 @@
       </td>
       <td>
         <input type="number" class="form-control form-control-sm ciclo-fim"
-               name="juros_${idx}_ciclo_fim" min="1" placeholder="(em aberto)"
+               name="juros_${idx}_ciclo_fim" min="1" placeholder="Até o fim"
                oninput="atualizarParcelas(this.closest('tr'))">
       </td>
       <td>

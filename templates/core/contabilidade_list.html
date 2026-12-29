@@ -1,7 +1,7 @@
 {% extends 'base.html' %}
 {% load crispy_forms_tags %}
 
-{% block title %}Contabilidades - Gestao de Contratos{% endblock %}
+{% block title %}Contabilidades — Gestão de Contratos{% endblock %}
 
 {% block content %}
 <div class="row">
@@ -9,10 +9,10 @@
         <div class="card">
             <div class="card-header d-flex justify-content-between align-items-center">
                 <h4 class="mb-0">
-                    <i class="fas fa-calculator"></i> Gerenciar Contabilidades
+                    <i class="fas fa-calculator" aria-hidden="true"></i> Contabilidades
                 </h4>
                 <a href="{% url 'core:criar_contabilidade' %}" class="btn btn-light">
-                    <i class="fas fa-plus"></i> Nova Contabilidade
+                    <i class="fas fa-plus" aria-hidden="true"></i> Nova contabilidade
                 </a>
             </div>
             <div class="card-body">
@@ -21,21 +21,21 @@
                     <div class="col-md-8">
                         <form method="get" class="d-flex">
                             <input type="text" name="search" class="form-control me-2"
-                                   placeholder="Buscar por nome, CNPJ ou responsavel..."
+                                   placeholder="Buscar por nome, CNPJ ou responsável" aria-label="Buscar contabilidade"
                                    value="{{ search }}">
                             <button type="submit" class="btn btn-primary">
-                                <i class="fas fa-search"></i> Buscar
+                                <i class="fas fa-search" aria-hidden="true"></i> Buscar
                             </button>
                             {% if search %}
                                 <a href="{% url 'core:listar_contabilidades' %}" class="btn btn-secondary ms-2">
-                                    <i class="fas fa-times"></i> Limpar
+                                    <i class="fas fa-times" aria-hidden="true"></i> Limpar
                                 </a>
                             {% endif %}
                         </form>
                     </div>
                     <div class="col-md-4 text-end">
-                        <div class="badge bg-success text-dark fs-6">
-                            <i class="fas fa-calculator"></i> Total: {{ total_contabilidades }}
+                        <div class="badge bg-success fs-6">
+                            <i class="fas fa-calculator" aria-hidden="true"></i> Total: {{ total_contabilidades }}
                         </div>
                     </div>
                 </div>
@@ -44,11 +44,11 @@
                 {% if contabilidades %}
                     <div class="row">
                         {% for contabilidade in contabilidades %}
-                            <div class="col-md-6 col-lg-4 mb-4">
+                            <div class="col-md-6 col-lg-4 mb-4 contabilidade-card">
                                 <div class="card h-100 border-success">
                                     <div class="card-header bg-success text-white">
                                         <h5 class="mb-0">
-                                            <i class="fas fa-calculator"></i>
+                                            <i class="fas fa-calculator" aria-hidden="true"></i>
                                             {{ contabilidade.nome }}
                                         </h5>
                                     </div>
@@ -58,11 +58,11 @@
                                         </h6>
 
                                         <p class="card-text">
-                                            <i class="fas fa-id-card text-primary"></i>
-                                            <strong>CNPJ:</strong> {{ contabilidade.cnpj }}<br>
+                                            <i class="fas fa-id-card text-primary" aria-hidden="true"></i>
+                                            <strong>CNPJ:</strong> {{ contabilidade.cnpj|default:"—" }}<br>
 
-                                            <i class="fas fa-user-tie text-secondary"></i>
-                                            <strong>Responsavel:</strong>
+                                            <i class="fas fa-user-tie text-secondary" aria-hidden="true"></i>
+                                            <strong>Responsável:</strong>
                                             {{ contabilidade.responsavel }}<br>
                                         </p>
 
@@ -70,12 +70,12 @@
 
                                         <p class="card-text">
                                             {% if contabilidade.telefone %}
-                                                <i class="fas fa-phone text-info"></i>
+                                                <i class="fas fa-phone text-info" aria-hidden="true"></i>
                                                 {{ contabilidade.telefone }}<br>
                                             {% endif %}
 
                                             {% if contabilidade.email %}
-                                                <i class="fas fa-envelope text-warning"></i>
+                                                <i class="fas fa-envelope text-warning" aria-hidden="true"></i>
                                                 {{ contabilidade.email }}<br>
                                             {% endif %}
                                         </p>
@@ -83,41 +83,42 @@
                                         {% if contabilidade.endereco %}
                                             <hr>
                                             <p class="card-text">
-                                                <i class="fas fa-map-marker-alt text-danger"></i>
+                                                <i class="fas fa-map-marker-alt text-danger" aria-hidden="true"></i>
                                                 <small>{{ contabilidade.endereco }}</small>
                                             </p>
                                         {% endif %}
 
-                                        <!-- Contagem de Imobiliarias -->
+                                        <!-- Contagem de imobiliárias -->
                                         <hr>
                                         <p class="card-text">
-                                            <i class="fas fa-building text-primary"></i>
-                                            <strong>Imobiliarias:</strong>
+                                            <i class="fas fa-building text-primary" aria-hidden="true"></i>
+                                            <strong>Imobiliárias:</strong>
                                             {{ contabilidade.imobiliarias.count }}
                                         </p>
                                     </div>
                                     <div class="card-footer bg-transparent">
                                         <div class="d-flex justify-content-between align-items-center">
                                             <small class="text-muted">
-                                                <i class="fas fa-calendar"></i>
+                                                <i class="fas fa-calendar" aria-hidden="true"></i>
                                                 Desde {{ contabilidade.criado_em|date:"m/Y" }}
                                             </small>
                                             <div class="acoes-lista" role="group">
                                                 <a href="{% url 'core:contabilidade_configuracoes' contabilidade.pk %}"
                                                    class="btn btn-outline-primary"
-                                                   title="Configurações">
-                                                    <i class="fas fa-cog"></i>
+                                                   title="Configurações" aria-label="Configurações de {{ contabilidade.nome }}">
+                                                    <i class="fas fa-cog" aria-hidden="true"></i>
                                                 </a>
                                                 <a href="{% url 'core:editar_contabilidade' contabilidade.pk %}"
                                                    class="btn btn-outline-success"
-                                                   title="Editar">
-                                                    <i class="fas fa-edit"></i>
+                                                   title="Editar" aria-label="Editar {{ contabilidade.nome }}">
+                                                    <i class="fas fa-edit" aria-hidden="true"></i>
                                                 </a>
                                                 <button type="button"
-                                                        class="btn btn-outline-danger"
-                                                        title="Excluir"
-                                                        onclick="confirmarExclusao('{{ contabilidade.nome }}', '{% url 'core:excluir_contabilidade' contabilidade.pk %}')">
-                                                    <i class="fas fa-trash"></i>
+                                                        class="btn btn-outline-danger btn-excluir-contabilidade"
+                                                        title="Excluir" aria-label="Excluir {{ contabilidade.nome }}"
+                                                        data-nome="{{ contabilidade.nome }}"
+                                                        data-url="{% url 'core:excluir_contabilidade' contabilidade.pk %}">
+                                                    <i class="fas fa-trash" aria-hidden="true"></i>
                                                 </button>
                                             </div>
                                         </div>
@@ -130,17 +131,17 @@
                     {% include "includes/pagination_perpage.html" %}
                 {% else %}
                     <div class="alert alert-info text-center">
-                        <i class="fas fa-info-circle fa-3x mb-3"></i>
+                        <i class="fas fa-info-circle fa-3x mb-3" aria-hidden="true"></i>
                         <h5>Nenhuma contabilidade encontrada</h5>
                         <p>
                             {% if search %}
-                                Sua busca por "{{ search }}" nao retornou resultados.
+                                Sua busca por "{{ search }}" não retornou resultados.
                             {% else %}
                                 Comece cadastrando uma nova contabilidade.
                             {% endif %}
                         </p>
                         <a href="{% url 'core:criar_contabilidade' %}" class="btn btn-success">
-                            <i class="fas fa-plus"></i> Cadastrar Primeira Contabilidade
+                            <i class="fas fa-plus" aria-hidden="true"></i> Cadastrar a primeira contabilidade
                         </a>
                     </div>
                 {% endif %}
@@ -149,20 +150,20 @@
     </div>
 </div>
 
-<!-- Modal de Confirmacao de Exclusao -->
-<div class="modal fade" id="modalExclusao" tabindex="-1">
+<!-- Modal de confirmação de exclusão -->
+<div class="modal fade" id="modalExclusao" tabindex="-1" aria-labelledby="modalExclusaoTitulo" aria-hidden="true">
     <div class="modal-dialog">
         <div class="modal-content">
             <div class="modal-header bg-danger text-white">
-                <h5 class="modal-title">
-                    <i class="fas fa-exclamation-triangle"></i> Confirmar Exclusao
+                <h5 class="modal-title" id="modalExclusaoTitulo">
+                    <i class="fas fa-exclamation-triangle" aria-hidden="true"></i> Excluir contabilidade?
                 </h5>
-                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Fechar"></button>
             </div>
             <div class="modal-body">
                 <p>Tem certeza que deseja excluir a contabilidade <strong id="nomeContabilidade"></strong>?</p>
                 <p class="text-danger">
-                    <i class="fas fa-info-circle"></i> Esta acao nao pode ser desfeita.
+                    <i class="fas fa-info-circle" aria-hidden="true"></i> Esta ação não pode ser desfeita.
                 </p>
             </div>
             <div class="modal-footer">
@@ -172,7 +173,7 @@
                 <form id="formExclusao" method="post" style="display: inline;">
                     {% csrf_token %}
                     <button type="submit" class="btn btn-danger">
-                        <i class="fas fa-trash"></i> Excluir
+                        <i class="fas fa-trash" aria-hidden="true"></i> Excluir
                     </button>
                 </form>
             </div>
@@ -183,10 +184,12 @@
 
 {% block extra_js %}
 <script>
-    function confirmarExclusao(nome, url) {
-        document.getElementById('nomeContabilidade').textContent = nome;
-        document.getElementById('formExclusao').action = url;
-        new bootstrap.Modal(document.getElementById('modalExclusao')).show();
-    }
+    document.querySelectorAll('.btn-excluir-contabilidade').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+            document.getElementById('nomeContabilidade').textContent = btn.dataset.nome;
+            document.getElementById('formExclusao').action = btn.dataset.url;
+            new bootstrap.Modal(document.getElementById('modalExclusao')).show();
+        });
+    });
 </script>
 {% endblock %}

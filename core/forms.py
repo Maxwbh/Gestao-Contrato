@@ -24,7 +24,10 @@ logger = logging.getLogger(__name__)
 
 
 class ContabilidadeForm(forms.ModelForm):
-    """Formulário para cadastro de Contabilidade"""
+    """Formulário para cadastro de Contabilidade.
+
+    As telas (cadastro e configurações) montam o layout no template; aqui ficam
+    rótulos, exemplos e ajudas (UX34)."""
 
     class Meta:
         model = Contabilidade
@@ -33,10 +36,22 @@ class ContabilidadeForm(forms.ModelForm):
             'endereco', 'telefone', 'email', 'responsavel'
         ]
         widgets = {
-            'cnpj': forms.TextInput(attrs={'placeholder': '00.000.000/0000-00 (opcional)', 'maxlength': '20'}),
-            'endereco': forms.Textarea(attrs={'rows': 2}),
-            'telefone': forms.TextInput(attrs={'placeholder': '(00) 0000-0000'}),
-            'email': forms.EmailInput(attrs={'placeholder': 'contato@contabilidade.com'}),
+            'nome': forms.TextInput(attrs={'placeholder': 'Ex.: Contabilidade Centro'}),
+            'razao_social': forms.TextInput(attrs={'placeholder': 'Ex.: Contabilidade Centro Ltda'}),
+            'cnpj': forms.TextInput(attrs={'placeholder': 'AA.BBB.000/0001-00', 'maxlength': '18',
+                                           'class': 'form-control mask-cnpj'}),
+            'endereco': forms.Textarea(attrs={'rows': 2,
+                                              'placeholder': 'Ex.: Rua das Flores, 100 — Centro — Cidade/UF'}),
+            'telefone': forms.TextInput(attrs={'placeholder': '(00) 0000-0000',
+                                               'class': 'form-control mask-phone'}),
+            'email': forms.EmailInput(attrs={'placeholder': 'Ex.: contato@contabilidade.com.br'}),
+            'responsavel': forms.TextInput(attrs={'placeholder': 'Ex.: Maria Souza'}),
+        }
+        labels = {
+            'nome': 'Nome',
+            'razao_social': 'Razão social',
+            'endereco': 'Endereço',
+            'responsavel': 'Responsável',
         }
 
     def __init__(self, *args, **kwargs):
@@ -44,6 +59,10 @@ class ContabilidadeForm(forms.ModelForm):
 
         # CNPJ é opcional
         self.fields['cnpj'].required = False
+        # UX34: regras curtas, mostradas no ⓘ
+        self.fields['nome'].help_text = 'Nome usado nas listas e menus do sistema.'
+        self.fields['cnpj'].help_text = 'Aceita também o CNPJ alfanumérico.'
+        self.fields['responsavel'].help_text = 'Pessoa de contato na contabilidade.'
 
         for field_name, field in self.fields.items():
             if 'class' not in field.widget.attrs:
@@ -51,62 +70,6 @@ class ContabilidadeForm(forms.ModelForm):
                     field.widget.attrs['class'] = 'form-select'
                 else:
                     field.widget.attrs['class'] = 'form-control'
-
-        self.helper = FormHelper()
-        self.helper.form_method = 'post'
-        self.helper.layout = Layout(
-            # Legenda
-            HTML('''
-                <div class="legenda-campos">
-                    <i class="fas fa-info-circle me-1"></i>
-                    <span class="obrigatorio">* Campos obrigatorios</span>
-                    <span class="ms-3 opcional">Demais campos sao opcionais</span>
-                </div>
-            '''),
-
-            # Card: Informacoes da Contabilidade (Obrigatorio)
-            HTML('''
-                <div class="card mb-3 card-obrigatorio">
-                    <div class="card-header py-2">
-                        <i class="fas fa-calculator me-2"></i><strong>Informacoes da Contabilidade</strong>
-                    </div>
-                    <div class="card-body py-3">
-            '''),
-            Row(
-                Column(Field('nome', wrapper_class='mb-2 campo-obrigatorio'), css_class='col-md-6'),
-                Column(Field('cnpj', wrapper_class='mb-2'), css_class='col-md-6'),
-            ),
-            Field('razao_social', wrapper_class='mb-2'),
-            HTML('</div></div>'),
-
-            # Card: Contato (Opcional)
-            HTML('''
-                <div class="card mb-3 card-opcional">
-                    <div class="card-header py-2">
-                        <i class="fas fa-phone me-2"></i><strong>Contato</strong>
-                    </div>
-                    <div class="card-body py-3">
-            '''),
-            Field('endereco', wrapper_class='mb-2'),
-            Row(
-                Column(Field('telefone', wrapper_class='mb-2'), css_class='col-md-4'),
-                Column(Field('email', wrapper_class='mb-2'), css_class='col-md-4'),
-                Column(Field('responsavel', wrapper_class='mb-2'), css_class='col-md-4'),
-            ),
-            HTML('</div></div>'),
-
-            # Botoes
-            HTML('''
-                <div class="d-flex justify-content-between align-items-center mt-4 pt-3 border-top">
-                    <a href="{% url 'core:listar_contabilidades' %}" class="btn btn-outline-secondary">
-                        <i class="fas fa-arrow-left me-2"></i>Voltar
-                    </a>
-                    <button type="submit" class="btn btn-primary btn-lg px-5">
-                        <i class="fas fa-save me-2"></i>Salvar Contabilidade
-                    </button>
-                </div>
-            ''')
-        )
 
 
 class CompradorForm(forms.ModelForm):
@@ -154,13 +117,21 @@ class CompradorForm(forms.ModelForm):
             'celular': forms.TextInput(attrs={'placeholder': '(00) 00000-0000', 'class': 'form-control mask-phone'}),
             'email': forms.EmailInput(attrs={'placeholder': 'email@exemplo.com'}),
             'numero': forms.TextInput(attrs={'placeholder': 'Nº'}),
+            'nome': forms.TextInput(attrs={'placeholder': 'Ex.: Maria da Silva'}),
+            'rg': forms.TextInput(attrs={'placeholder': 'Ex.: MG-12.345.678'}),
+            'profissao': forms.TextInput(attrs={'placeholder': 'Ex.: Engenheira'}),
+            'nome_fantasia': forms.TextInput(attrs={'placeholder': 'Ex.: Construtora Exemplo'}),
+            'responsavel_legal': forms.TextInput(attrs={'placeholder': 'Nome completo do representante'}),
+            'complemento': forms.TextInput(attrs={'placeholder': 'Ex.: Apto 101'}),
+            'conjuge_rg': forms.TextInput(attrs={'placeholder': 'Ex.: MG-12.345.678'}),
             'estado': forms.Select(attrs={'class': 'form-select'}),
             'estado_civil': forms.Select(attrs={'class': 'form-select'}),
         }
         labels = {
             'tipo_pessoa': 'Tipo de Pessoa',
-            'nome': 'Nome Completo / Razão Social',
-            'notificar_email': 'Email',
+            # o JS troca para "Razão social" quando o tipo é pessoa jurídica
+            'nome': 'Nome completo',
+            'notificar_email': 'E-mail',
             'notificar_sms': 'SMS',
             'notificar_whatsapp': 'WhatsApp',
         }
@@ -187,6 +158,14 @@ class CompradorForm(forms.ModelForm):
                     field.widget.attrs['class'] = 'form-control'
 
         self._configurar_vinculo_imobiliaria()
+        if 'estado' in self.fields:
+            self.fields['estado'].choices = [('', 'Selecione')] + [c for c in self.fields['estado'].choices if c[0]]
+        if 'estado_civil' in self.fields:
+            self.fields['estado_civil'].choices = [('', 'Selecione')] + [c for c in self.fields['estado_civil'].choices if c[0]]
+        if 'cep' in self.fields:
+            self.fields['cep'].help_text = 'Com o CEP completo, rua, bairro, cidade e UF são preenchidos ao sair do campo.'
+        if 'tipo_pessoa' in self.fields:
+            self.fields['tipo_pessoa'].help_text = ''
 
         self.helper = FormHelper()
         self.helper.form_method = 'post'
@@ -196,8 +175,8 @@ class CompradorForm(forms.ModelForm):
             HTML('''
                 <div class="legenda-campos">
                     <i class="fas fa-info-circle me-1"></i>
-                    <span class="obrigatorio">* Campos obrigatorios</span>
-                    <span class="ms-3 opcional">Demais campos sao opcionais</span>
+                    <span class="obrigatorio">* Campos obrigatórios</span>
+                    <span class="ms-3 opcional">Os demais são opcionais</span>
                 </div>
             '''),
 
@@ -205,7 +184,7 @@ class CompradorForm(forms.ModelForm):
             HTML('''
                 <div class="card mb-3 card-obrigatorio border-primary">
                     <div class="card-header bg-primary text-white py-2">
-                        <i class="fas fa-user-tag me-2"></i><strong>Tipo de Cadastro</strong>
+                        <i class="fas fa-user-tag me-2"></i><strong>Tipo de cadastro</strong>
                     </div>
                     <div class="card-body py-3">
                         <div class="d-flex justify-content-center gap-4">
@@ -217,11 +196,11 @@ class CompradorForm(forms.ModelForm):
                 </div>
             '''),
 
-            # Card: Identificacao (Obrigatorio - campos dinamicos PF/PJ)
+            # Card: Identificação (obrigatório; campos dinâmicos PF/PJ)
             HTML('''
                 <div class="card mb-3 card-obrigatorio">
                     <div class="card-header py-2">
-                        <i class="fas fa-id-card me-2"></i><strong id="titulo-identificacao">Identificacao</strong>
+                        <i class="fas fa-id-card me-2"></i><strong id="titulo-identificacao">Dados pessoais</strong>
                     </div>
                     <div class="card-body py-3">
             '''),
@@ -255,7 +234,7 @@ class CompradorForm(forms.ModelForm):
                     Column(Field('inscricao_estadual', wrapper_class='mb-2'), css_class='col-md-6'),
                     Column(Field('inscricao_municipal', wrapper_class='mb-2'), css_class='col-md-6'),
                 ),
-                HTML('<hr class="my-2"><small class="text-muted mb-2 d-block"><i class="fas fa-user-tie me-1"></i>Responsavel Legal</small>'),
+                HTML('<hr class="my-2">'),
                 Row(
                     Column(Field('responsavel_legal', wrapper_class='mb-2'), css_class='col-md-8'),
                     Column(Field('responsavel_cpf', wrapper_class='mb-2'), css_class='col-md-4'),
@@ -270,8 +249,7 @@ class CompradorForm(forms.ModelForm):
             HTML('''
                 <div class="card mb-3 card-opcional">
                     <div class="card-header py-2">
-                        <i class="fas fa-map-marker-alt me-2"></i><strong>Endereco</strong>
-                        <small class="text-muted ms-2">(CEP preenche automaticamente)</small>
+                        <i class="fas fa-map-marker-alt me-2"></i><strong>Endereço</strong>
                     </div>
                     <div class="card-body py-3">
             '''),
@@ -289,7 +267,7 @@ class CompradorForm(forms.ModelForm):
             HTML('</div></div>'),
 
             # Card: Contato + Notificacoes (lado a lado) - Opcionais
-            HTML('<div class="row">'),
+            HTML('<div class="row align-items-stretch mb-3">'),
 
             # Contato
             HTML('''
@@ -312,7 +290,8 @@ class CompradorForm(forms.ModelForm):
                 <div class="col-md-5">
                     <div class="card mb-3 h-100 card-opcional">
                         <div class="card-header py-2">
-                            <i class="fas fa-bell me-2"></i><strong>Notificacoes</strong>
+                            <i class="fas fa-bell me-2"></i><strong>Notificações</strong>
+                            {% include "components/ajuda.html" with rotulo="Notificações" texto="Avisos de boleto e cobrança. O e-mail vai para o e-mail informado em Contato; o WhatsApp, para o celular; o SMS, para o celular ou, sem ele, para o telefone." id="ajuda-notificacoes" %}
                         </div>
                         <div class="card-body py-3 d-flex flex-column justify-content-center">
                             <div class="d-flex justify-content-around">
@@ -338,8 +317,7 @@ class CompradorForm(forms.ModelForm):
                 HTML('''
                     <div class="card mb-3 card-opcional">
                         <div class="card-header py-2">
-                            <i class="fas fa-ring me-2"></i><strong>Conjuge</strong>
-                            <small class="text-muted ms-2">(se casado)</small>
+                            <i class="fas fa-ring me-2"></i><strong>Cônjuge</strong>
                         </div>
                         <div class="card-body py-3">
                 '''),
@@ -356,11 +334,11 @@ class CompradorForm(forms.ModelForm):
             HTML('''
                 <div class="card mb-3 card-opcional">
                     <div class="card-header py-2">
-                        <i class="fas fa-sticky-note me-2"></i><strong>Observacoes</strong>
+                        <i class="fas fa-sticky-note me-2"></i><strong>Observações</strong>
                     </div>
                     <div class="card-body py-2">
             '''),
-            Field('observacoes', wrapper_class='mb-0'),
+            Field('observacoes', wrapper_class='mb-0 sem-rotulo'),
             HTML('</div></div>'),
 
             # Botões
@@ -392,16 +370,8 @@ class CompradorForm(forms.ModelForm):
 
     def clean(self):
         cleaned_data = super().clean()
-        tipo_pessoa = cleaned_data.get('tipo_pessoa')
-        cpf = cleaned_data.get('cpf')
-        cnpj = cleaned_data.get('cnpj')
-
-        if tipo_pessoa == 'PF':
-            if not cpf:
-                raise ValidationError({'cpf': 'CPF é obrigatório para Pessoa Física'})
-        elif tipo_pessoa == 'PJ':
-            if not cnpj:
-                raise ValidationError({'cnpj': 'CNPJ é obrigatório para Pessoa Jurídica'})
+        # CPF (PF) / CNPJ (PJ) obrigatórios: validados em Comprador.clean(), que o
+        # formulário já executa — repetir aqui mostrava a mensagem duas vezes (UX30).
 
         if self._sem_imobiliaria:
             raise ValidationError(self.MSG_SEM_IMOBILIARIA)
@@ -1553,6 +1523,16 @@ class AcessoUsuarioForm(forms.ModelForm):
                     Q(pk__in=usuarios.values('pk')) | Q(pk=usuario_atual_id))
         self.fields['usuario'].queryset = usuarios.order_by('username')
         self.fields['usuario'].label_from_instance = self._rotulo_usuario
+        # UX33: rótulos curtos e listas com "Selecione"
+        for nome, rotulo in (('usuario', 'Usuário'), ('contabilidade', 'Contabilidade'),
+                             ('imobiliaria', 'Imobiliária'), ('pode_editar', 'Editar'),
+                             ('pode_excluir', 'Excluir'),
+                             ('pode_atender_whatsapp', 'Atender no WhatsApp')):
+            self.fields[nome].label = rotulo
+        for nome in ('usuario', 'contabilidade', 'imobiliaria'):
+            self.fields[nome].empty_label = 'Selecione'
+        self.fields['pode_editar'].help_text = 'Pode criar e alterar registros desta imobiliária.'
+        self.fields['pode_excluir'].help_text = 'Pode apagar registros desta imobiliária.'
         if cadastrador is not None and not usuario_tem_permissao_total(cadastrador):
             self._conts = get_contabilidades_usuario(cadastrador)
             self._imobs = get_imobiliarias_usuario(cadastrador)
@@ -1574,21 +1554,23 @@ class AcessoUsuarioForm(forms.ModelForm):
 
         self.helper = FormHelper()
         self.helper.form_method = 'post'
+        # o template já tem o <form> (com o csrf): sem isto o Crispy abria outro dentro dele
+        self.helper.form_tag = False
         self.helper.layout = Layout(
             # Card: Acesso
             HTML('''
                 <div class="card mb-3">
                     <div class="card-header py-2">
-                        <i class="fas fa-key me-2"></i><strong>Configurar Acesso</strong>
+                        <i class="fas fa-key me-2" aria-hidden="true"></i><strong>Acesso autorizado</strong>
                     </div>
                     <div class="card-body py-3">
             '''),
-            Field('usuario', wrapper_class='mb-3'),
+            Field('usuario', wrapper_class='mb-3 campo-obrigatorio'),
             Row(
-                Column(Field('contabilidade', wrapper_class='mb-2'), css_class='col-md-6'),
-                Column(Field('imobiliaria', wrapper_class='mb-2'), css_class='col-md-6'),
+                Column(Field('contabilidade', wrapper_class='mb-2 campo-obrigatorio'), css_class='col-md-6'),
+                Column(Field('imobiliaria', wrapper_class='mb-2 campo-obrigatorio'), css_class='col-md-6'),
             ),
-            HTML('<hr><h6 class="text-muted mb-3"><i class="fas fa-shield-alt me-1"></i>Permissões</h6>'),
+            HTML('<hr><h6 class="mb-3">Permissões nesta imobiliária</h6>'),
             Row(
                 Column(
                     Div(Field('pode_editar'), css_class='form-check'),
@@ -1611,10 +1593,10 @@ class AcessoUsuarioForm(forms.ModelForm):
             HTML('''
                 <div class="d-flex justify-content-between align-items-center mt-4 pt-3 border-top">
                     <a href="{% url 'core:listar_acessos' %}" class="btn btn-outline-secondary">
-                        <i class="fas fa-arrow-left me-2"></i>Voltar
+                        <i class="fas fa-arrow-left me-2" aria-hidden="true"></i>Voltar
                     </a>
                     <button type="submit" class="btn btn-primary btn-lg px-5">
-                        <i class="fas fa-save me-2"></i>Salvar Acesso
+                        <i class="fas fa-save me-2" aria-hidden="true"></i>Salvar acesso
                     </button>
                 </div>
             ''')
@@ -1662,15 +1644,20 @@ class NovoUsuarioForm(forms.Form):
     senha é definida aqui (troca obrigatória no 1º login); com `enviar_convite`
     o usuário define a própria senha por link de e-mail.
     """
-    first_name = forms.CharField(label='Nome', max_length=30)
-    last_name = forms.CharField(label='Sobrenome', max_length=30)
-    email = forms.EmailField(label='E-mail (login)')
+    first_name = forms.CharField(label='Nome', max_length=30, widget=forms.TextInput(
+        attrs={'placeholder': 'Ex.: Maria', 'autocomplete': 'off'}))
+    last_name = forms.CharField(label='Sobrenome', max_length=30, widget=forms.TextInput(
+        attrs={'placeholder': 'Ex.: Souza', 'autocomplete': 'off'}))
+    email = forms.EmailField(label='E-mail de acesso', widget=forms.EmailInput(
+        attrs={'placeholder': 'Ex.: maria@imobiliaria.com.br', 'autocomplete': 'off'}))
     is_admin = forms.BooleanField(label='Administrador', required=False)
     enviar_convite = forms.BooleanField(label='Enviar convite por e-mail', required=False)
     senha1 = forms.CharField(label='Senha inicial', required=False,
-                             widget=forms.PasswordInput, strip=False)
+                             widget=forms.PasswordInput(attrs={'autocomplete': 'new-password'}),
+                             strip=False)
     senha2 = forms.CharField(label='Confirmar senha', required=False,
-                             widget=forms.PasswordInput, strip=False)
+                             widget=forms.PasswordInput(attrs={'autocomplete': 'new-password'}),
+                             strip=False)
 
     def __init__(self, *args, cadastrador=None, **kwargs):
         super().__init__(*args, **kwargs)
@@ -1685,6 +1672,12 @@ class NovoUsuarioForm(forms.Form):
                 if imobs:
                     self.escopo.append((cont, imobs))
                 for im in imobs:
+                    # UX33: ao voltar com erro, mantém o que foi marcado
+                    # (sem envio, Editar já vem marcado)
+                    im.marcada = bool(self.data.get(f'imob_{im.id}'))
+                    im.pode_editar_marcado = (bool(self.data.get(f'edit_{im.id}'))
+                                              if self.is_bound else True)
+                    im.pode_excluir_marcado = bool(self.data.get(f'excl_{im.id}'))
                     self._imob_ids.add(im.id)
                     self.fields[f'imob_{im.id}'] = forms.BooleanField(required=False)
                     self.fields[f'edit_{im.id}'] = forms.BooleanField(required=False, initial=True)

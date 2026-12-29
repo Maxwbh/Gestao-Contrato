@@ -1467,15 +1467,13 @@ class Comprador(TimeStampedModel):
         max_length=2,
         choices=TIPO_PESSOA_CHOICES,
         default='PF',
-        verbose_name='Tipo de Pessoa',
-        help_text='Pessoa Física ou Pessoa Jurídica'
+        verbose_name='Tipo de Pessoa'
     )
 
     # Dados Gerais (para ambos PF e PJ)
     nome = models.CharField(
         max_length=200,
-        verbose_name='Nome Completo / Razão Social',
-        help_text='Nome completo (pessoa física) ou razão social (pessoa jurídica).'
+        verbose_name='Nome Completo / Razão Social'
     )
 
     # Dados Pessoa Física
@@ -1487,20 +1485,17 @@ class Comprador(TimeStampedModel):
             regex=r'^\d{3}\.\d{3}\.\d{3}-\d{2}$',
             message='CPF deve estar no formato XXX.XXX.XXX-XX'
         )],
-        verbose_name='CPF',
-        help_text='Obrigatório para pessoa física.'
+        verbose_name='CPF'
     )
     rg = models.CharField(
         max_length=20,
         blank=True,
-        verbose_name='RG',
-        help_text='Só para pessoa física.'
+        verbose_name='RG'
     )
     data_nascimento = models.DateField(
         blank=True,
         null=True,
-        verbose_name='Data de Nascimento',
-        help_text='Só para pessoa física.'
+        verbose_name='Data de Nascimento'
     )
     estado_civil = models.CharField(
         max_length=50,
@@ -1512,14 +1507,12 @@ class Comprador(TimeStampedModel):
             ('VIUVO', 'Viúvo(a)'),
             ('UNIAO_ESTAVEL', 'União Estável'),
         ],
-        verbose_name='Estado Civil',
-        help_text='Só para pessoa física.'
+        verbose_name='Estado Civil'
     )
     profissao = models.CharField(
         max_length=100,
         blank=True,
-        verbose_name='Profissão',
-        help_text='Só para pessoa física.'
+        verbose_name='Profissão'
     )
 
     # Dados Pessoa Jurídica
@@ -1528,44 +1521,39 @@ class Comprador(TimeStampedModel):
         blank=True,
         null=True,
         verbose_name='CNPJ',
-        help_text='Obrigatório para pessoa jurídica. Aceita também o CNPJ alfanumérico.'
+        help_text='Aceita também o CNPJ alfanumérico.'
     )
     nome_fantasia = models.CharField(
         max_length=200,
         blank=True,
-        verbose_name='Nome Fantasia',
-        help_text='Só para pessoa jurídica.'
+        verbose_name='Nome Fantasia'
     )
     inscricao_estadual = models.CharField(
         max_length=20,
         blank=True,
-        verbose_name='Inscrição Estadual',
-        help_text='Só para pessoa jurídica.'
+        verbose_name='Inscrição Estadual'
     )
     inscricao_municipal = models.CharField(
         max_length=20,
         blank=True,
-        verbose_name='Inscrição Municipal',
-        help_text='Só para pessoa jurídica.'
+        verbose_name='Inscrição Municipal'
     )
     responsavel_legal = models.CharField(
         max_length=200,
         blank=True,
-        verbose_name='Responsável Legal',
-        help_text='Nome do representante legal (só pessoa jurídica).'
+        verbose_name='Responsável Legal'
     )
     responsavel_cpf = models.CharField(
         max_length=14,
         blank=True,
-        verbose_name='CPF do Responsável',
-        help_text='CPF do representante legal (só pessoa jurídica).'
+        verbose_name='CPF do Responsável'
     )
 
     # Dados de Endereço (estruturado)
     cep = models.CharField(
         max_length=9,
         blank=True,
-        verbose_name='CEP',
+        verbose_name='CEP'
     )
     logradouro = models.CharField(
         max_length=200,
@@ -1664,12 +1652,12 @@ class Comprador(TimeStampedModel):
     )
     bloqueio_credito_motivo = models.TextField(
         blank=True,
-        verbose_name='Motivo do Bloqueio',
+        verbose_name='Motivo do Bloqueio'
     )
     bloqueio_credito_em = models.DateTimeField(
         null=True,
         blank=True,
-        verbose_name='Bloqueado em',
+        verbose_name='Bloqueado em'
     )
 
     # D17: vínculo cadastral direto com as imobiliárias (pode ser mais de uma).
@@ -1680,7 +1668,7 @@ class Comprador(TimeStampedModel):
         through='CompradorImobiliaria',
         related_name='compradores_vinculados',
         blank=True,
-        verbose_name='Imobiliárias vinculadas',
+        verbose_name='Imobiliárias vinculadas'
     )
 
     class Meta:

@@ -129,7 +129,7 @@
                 {% if pode_gerenciar_usuarios %}
                 <li><span class="dropdown-header-item">Usuários e acessos</span></li>
                 <li><a href="{% url 'core:listar_usuarios' %}"><i class="fas fa-user-shield" aria-hidden="true"></i> Usuários</a></li>
-                <li><a href="{% url 'core:listar_acessos' %}"><i class="fas fa-key" aria-hidden="true"></i> Acessos de usuários</a></li>
+                <li><a href="{% url 'core:listar_acessos' %}"><i class="fas fa-key" aria-hidden="true"></i> Acessos autorizados</a></li>
                 {% endif %}
                 {% if user.is_superuser %}{# D30: configuração global, integrações, IA e auditoria só do superusuário #}
                 <li><span class="dropdown-header-item">Auditoria</span></li>
@@ -330,7 +330,7 @@
         {% if pode_gerenciar_usuarios %}
         <li><span class="dropdown-header-item">Usuários e acessos</span></li>
         <li><a href="{% url 'core:listar_usuarios' %}"><i class="fas fa-user-shield" aria-hidden="true"></i> Usuários</a></li>
-        <li><a href="{% url 'core:listar_acessos' %}"><i class="fas fa-key" aria-hidden="true"></i> Acessos de usuários</a></li>
+        <li><a href="{% url 'core:listar_acessos' %}"><i class="fas fa-key" aria-hidden="true"></i> Acessos autorizados</a></li>
         {% endif %}
         {% if user.is_superuser %}{# D30: configuração global, integrações, IA e auditoria só do superusuário #}
         <li><span class="dropdown-header-item">Auditoria</span></li>

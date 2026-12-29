@@ -34,7 +34,7 @@
                 <i class="fas fa-plus me-1" aria-hidden="true"></i> Incluir parcela adicional
             </button>
             <a href="{% url 'contratos:detalhe' contrato.pk|hashid %}" class="btn btn-outline-secondary">
-                <i class="fas fa-arrow-left"></i> Voltar ao Contrato
+                <i class="fas fa-arrow-left" aria-hidden="true"></i> Voltar ao contrato
             </a>
         </div>
     </div>
@@ -69,7 +69,7 @@
             <div class="card text-center border-warning">
                 <div class="card-body py-3">
                     <div class="fs-4 fw-bold text-warning">{{ valor_pendente|moeda }}</div>
-                    <div class="text-muted small">Valor Pendente</div>
+                    <div class="text-muted small">Valor pendente</div>
                 </div>
             </div>
         </div>
@@ -86,12 +86,12 @@
                     <tr>
                         <th>#</th>
                         <th>Mês</th>
-                        <th>Valor Original</th>
-                        <th>Valor Reajustado</th>
+                        <th>Valor</th>
+                        <th>Reajustado</th>
                         <th>Situação</th>
                         <th>Boleto</th>
                         <th>Pago em</th>
-                        <th></th>
+                        <th><span class="visually-hidden">Ações</span></th>
                     </tr>
                 </thead>
                 <tbody>
@@ -137,7 +137,7 @@
                             {% if not inter.parcela_vinculada %}
                             <button class="btn btn-sm btn-outline-primary btn-gerar-boleto-inter"
                                     data-inter-id="{{ inter.pk|hashid }}"
-                                    title="Gerar boleto">
+                                    title="Gerar boleto" aria-label="Gerar boleto">
                                 <i class="fas fa-barcode"></i>
                             </button>
                             {% endif %}
@@ -145,7 +145,7 @@
                                     data-inter-id="{{ inter.pk|hashid }}"
                                     data-seq="{{ inter.numero_sequencial }}"
                                     data-valor="{{ inter.valor_atual|default:inter.valor|floatformat:2 }}"
-                                    title="Registrar pagamento">
+                                    title="Registrar pagamento" aria-label="Registrar pagamento">
                                 <i class="fas fa-dollar-sign"></i>
                             </button>
                             <button class="btn btn-sm btn-outline-secondary btn-editar-inter"
@@ -154,13 +154,13 @@
                                     data-mes="{{ inter.mes_vencimento }}"
                                     data-valor="{{ inter.valor|floatformat:2 }}"
                                     data-obs="{{ inter.observacoes|default:'' }}"
-                                    title="Editar">
+                                    title="Editar" aria-label="Editar">
                                 <i class="fas fa-pen"></i>
                             </button>
                             <button class="btn btn-sm btn-outline-danger btn-excluir-inter"
                                     data-inter-id="{{ inter.pk|hashid }}"
                                     data-seq="{{ inter.numero_sequencial }}"
-                                    title="Excluir">
+                                    title="Excluir" aria-label="Excluir">
                                 <i class="fas fa-trash"></i>
                             </button>
                             {% else %}
@@ -196,49 +196,40 @@
             <div class="modal-body">
                 <div id="interAlert" class="alert alert-danger d-none mb-3" role="alert"></div>
                 <input type="hidden" id="interId">
-                <fieldset class="mb-3" id="interTipoBloco">
-                    <legend class="form-label fs-6 mb-1">Tipo de reforço</legend>
-                    <div class="d-flex flex-wrap gap-3">
-                        <div class="form-check">
-                            <input class="form-check-input" type="radio" name="interTipo" id="interTipoUnico" value="0" checked>
-                            <label class="form-check-label" for="interTipoUnico">Único <span class="small text-muted">(um só pagamento)</span></label>
-                        </div>
-                        <div class="form-check">
-                            <input class="form-check-input" type="radio" name="interTipo" id="interTipoAnual" value="12">
-                            <label class="form-check-label" for="interTipoAnual">Anual <span class="small text-muted">(a cada 12 meses)</span></label>
-                        </div>
-                        <div class="form-check">
-                            <input class="form-check-input" type="radio" name="interTipo" id="interTipoSemestral" value="6">
-                            <label class="form-check-label" for="interTipoSemestral">Semestral <span class="small text-muted">(a cada 6 meses)</span></label>
-                        </div>
-                        <div class="form-check">
-                            <input class="form-check-input" type="radio" name="interTipo" id="interTipoOutro" value="outro">
-                            <label class="form-check-label" for="interTipoOutro">Personalizado <span class="small text-muted">(você escolhe o intervalo)</span></label>
-                        </div>
-                    </div>
-                </fieldset>
+                <div id="interTipoBloco">
                 <div class="row">
                     <div class="col-sm-6 mb-3">
-                        <label class="form-label" for="interMes" id="interMesLabel">Mês de vencimento <span class="text-danger">*</span></label>
-                        <input type="number" class="form-control" id="interMes" min="1" max="{{ contrato.numero_parcelas }}" inputmode="numeric" placeholder="Ex: 12" aria-describedby="interMesAjuda">
-                        <div class="form-text" id="interMesAjuda">Nº do mês do contrato (1 a {{ contrato.numero_parcelas }}).</div>
+                        <label class="form-label" for="interTipo">Periodicidade</label>{% include "components/ajuda.html" with rotulo="Periodicidade" texto="Único: um só pagamento. Anual: a cada 12 meses (ex.: meses 12, 24, 36). Semestral: a cada 6 meses. Outro intervalo: você define quantos meses entre os reforços." id="ajuda-inter-periodicidade" %}
+                        <select class="form-select" id="interTipo">
+                            <option value="0" selected>Único (um só pagamento)</option>
+                            <option value="12">Anual (a cada 12 meses)</option>
+                            <option value="6">Semestral (a cada 6 meses)</option>
+                            <option value="outro">Outro intervalo</option>
+                        </select>
                     </div>
-                    <div class="col-sm-6 mb-3">
-                        <label class="form-label" for="interValor">Valor de cada reforço (R$) <span class="text-danger">*</span></label>
-                        <input type="number" class="form-control" id="interValor" min="0.01" step="0.01" inputmode="decimal" placeholder="Ex: 5000.00">
+                </div>
+                </div>
+                <div class="row">
+                    <div class="col-sm-6 mb-3 campo-obrigatorio">
+                        <label class="form-label" for="interMes" id="interMesLabel">Mês do reforço</label>{% include "components/ajuda.html" with rotulo="Mês do reforço" texto=texto_ajuda_mes id="interMesAjuda" %}
+                        <input type="number" class="form-control" id="interMes" min="1" max="{{ contrato.numero_parcelas }}" inputmode="numeric" placeholder="Ex.: 12" aria-describedby="interMesAjuda">
                     </div>
-                    <div class="col-sm-6 mb-3 inter-serie" hidden>
-                        <label class="form-label" for="interIntervalo">A cada (meses) <span class="text-danger">*</span></label>
+                    <div class="col-sm-6 mb-3 campo-obrigatorio">
+                        <label class="form-label" for="interValor">Valor de cada reforço (R$)</label>
+                        <input type="number" class="form-control" id="interValor" min="0.01" step="0.01" inputmode="decimal" placeholder="Ex.: 5000">
+                    </div>
+                    <div class="col-sm-6 mb-3 campo-obrigatorio inter-intervalo" hidden>
+                        <label class="form-label" for="interIntervalo">A cada (meses)</label>
                         <input type="number" class="form-control" id="interIntervalo" min="1" max="{{ contrato.numero_parcelas }}" inputmode="numeric">
                     </div>
-                    <div class="col-sm-6 mb-3 inter-serie" hidden>
-                        <label class="form-label" for="interQtd">Quantidade de reforços <span class="text-danger">*</span></label>
-                        <input type="number" class="form-control" id="interQtd" min="1" max="30" inputmode="numeric">
+                    <div class="col-sm-6 mb-3 campo-obrigatorio inter-serie" hidden>
+                        <label class="form-label" for="interQtd">Quantidade de reforços</label>
+                        <input type="number" class="form-control" id="interQtd" min="1" max="30" inputmode="numeric" placeholder="Ex.: 5">
                     </div>
                 </div>
                 <div class="mb-3">
                     <label class="form-label" for="interObs">Observações</label>
-                    <textarea class="form-control" id="interObs" rows="2"></textarea>
+                    <textarea class="form-control" id="interObs" rows="2" placeholder="Anotação interna (opcional)"></textarea>
                 </div>
                 <!-- HU-14: efeito antes de salvar (prévia do servidor; nada é gravado) -->
                 <section class="border rounded p-3 bg-light d-none" id="interPrevia" aria-live="polite" aria-labelledby="interPreviaTitulo">
@@ -258,48 +249,51 @@
 </div>
 
 <!-- Modal: registrar pagamento -->
-<div class="modal fade" id="modalPagarInter" tabindex="-1">
+<div class="modal fade" id="modalPagarInter" tabindex="-1" aria-labelledby="modalPagarTitulo" aria-hidden="true">
     <div class="modal-dialog">
         <div class="modal-content">
             <div class="modal-header">
-                <h5 class="modal-title fs-6">Registrar Pagamento — Intermediária <span id="pagarSeq"></span></h5>
-                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                <h5 class="modal-title fs-6" id="modalPagarTitulo">Registrar pagamento — parcela adicional nº <span id="pagarSeq"></span></h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fechar"></button>
             </div>
             <div class="modal-body">
                 <div id="pagarAlert" class="alert alert-danger d-none mb-3"></div>
                 <input type="hidden" id="pagarId">
                 <div class="mb-3">
-                    <label class="form-label">Valor pago (R$) <span class="text-danger">*</span></label>
+                    <label class="form-label" for="pagarValor">Valor pago (R$) <span class="text-danger">*</span></label>
                     <input type="number" class="form-control" id="pagarValor" min="0.01" step="0.01">
                 </div>
                 <div class="mb-3">
-                    <label class="form-label">Data do pagamento <span class="text-danger">*</span></label>
+                    <label class="form-label" for="pagarData">Data do pagamento <span class="text-danger">*</span></label>
                     <input type="date" class="form-control" id="pagarData">
                 </div>
                 <div class="mb-3">
                     <label class="form-label" for="pagarForma">Forma de pagamento <span class="text-danger">*</span></label>
                     <select class="form-select" id="pagarForma" required>
-                        <option value="">Selecione...</option>
+                        <option value="">Selecione</option>
                         {% for valor, rotulo in formas_pagamento %}
                         <option value="{{ valor }}">{{ rotulo }}</option>
                         {% endfor %}
                     </select>
                 </div>
                 <div class="mb-3">
-                    <label class="form-label">Observações</label>
+                    <label class="form-label" for="pagarObs">Observações</label>
                     <textarea class="form-control" id="pagarObs" rows="2"></textarea>
                 </div>
             </div>
             <div class="modal-footer">
                 <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Cancelar</button>
                 <button type="button" class="btn btn-success btn-sm" id="btnConfirmarPagarInter">
-                    <i class="fas fa-check me-1"></i> Confirmar Pagamento
+                    <i class="fas fa-check me-1" aria-hidden="true"></i> Confirmar pagamento
                 </button>
             </div>
         </div>
     </div>
 </div>
 
+{% endblock %}
+
+{% block extra_js %}
 <script>
 (function () {
     const CSRF = document.cookie.match(/csrftoken=([^;]+)/)?.[1] || '';
@@ -369,10 +363,8 @@
     const TXT_VER = '<i class="fas fa-calculator me-1" aria-hidden="true"></i> Ver efeito antes de salvar';
     let previaPronta = false;
 
-    function tipoInter() {
-        const r = document.querySelector('input[name="interTipo"]:checked');
-        return r ? r.value : '0';
-    }
+    const selTipoInter = document.getElementById('interTipo');
+    function tipoInter() { return selTipoInter.value; }
     function invalidarPrevia() {
         previaPronta = false;
         btnSalvar.disabled = false;
@@ -383,13 +375,15 @@
         const t = tipoInter();
         const serie = t !== '0';
         document.querySelectorAll('.inter-serie').forEach(el => { el.hidden = !serie; });
-        document.getElementById('interMesLabel').firstChild.textContent = serie ? 'Mês do 1º reforço ' : 'Mês de vencimento ';
+        // anual/semestral: o intervalo vem da periodicidade; só "Outro intervalo" mostra o campo
+        document.querySelectorAll('.inter-intervalo').forEach(el => { el.hidden = t !== 'outro'; });
+        document.getElementById('interMesLabel').textContent = serie ? 'Mês do 1º reforço' : 'Mês do reforço';
         const intervalo = document.getElementById('interIntervalo');
-        if (t === '12' || t === '6') { intervalo.value = t; intervalo.readOnly = true; }
-        else { intervalo.readOnly = false; if (!serie) intervalo.value = ''; }
+        if (t === '12' || t === '6') intervalo.value = t;
+        else if (!serie) intervalo.value = '';
         invalidarPrevia();
     }
-    document.querySelectorAll('input[name="interTipo"]').forEach(r => r.addEventListener('change', aplicarTipoInter));
+    selTipoInter.addEventListener('change', aplicarTipoInter);
     ['interMes', 'interValor', 'interIntervalo', 'interQtd'].forEach(id =>
         document.getElementById(id).addEventListener('input', invalidarPrevia));
 
@@ -400,7 +394,7 @@
         document.getElementById('interValor').value = dados.valor || '';
         document.getElementById('interObs').value = dados.obs || '';
         document.getElementById('interQtd').value = '';
-        document.getElementById('interTipoUnico').checked = true;
+        selTipoInter.value = '0';
         // A série (anual/semestral) só existe na inclusão.
         document.getElementById('interTipoBloco').hidden = !!dados.id;
         document.getElementById('interAlert').classList.add('d-none');
@@ -416,7 +410,7 @@
     // ── Editar ────────────────────────────────────────────────────────────
     document.querySelectorAll('.btn-editar-inter').forEach(btn => {
         btn.addEventListener('click', () => {
-            abrirModal('Alterar parcela adicional #' + btn.dataset.seq, {
+            abrirModal('Alterar parcela adicional nº ' + btn.dataset.seq, {
                 id: btn.dataset.interId, mes: btn.dataset.mes,
                 valor: btn.dataset.valor, obs: btn.dataset.obs,
             });
@@ -489,7 +483,7 @@
         const tipo = id ? '0' : tipoInter();
         const intervalo = tipo === '0' ? 0 : parseInt(document.getElementById('interIntervalo').value);
         const qtd = tipo === '0' ? 1 : parseInt(document.getElementById('interQtd').value);
-        if (!mes || mes < 1) { showAlert('interAlert', 'Informe o mês de vencimento.'); return; }
+        if (!mes || mes < 1) { showAlert('interAlert', 'Informe o mês do reforço.'); return; }
         if (!valor || valor <= 0) { showAlert('interAlert', 'Informe um valor maior que zero.'); return; }
         if (tipo !== '0' && (!intervalo || intervalo < 1)) { showAlert('interAlert', 'Informe a cada quantos meses o reforço se repete.'); return; }
         if (tipo !== '0' && (!qtd || qtd < 1)) { showAlert('interAlert', 'Informe a quantidade de reforços.'); return; }
@@ -535,7 +529,7 @@
     // ── Registrar pagamento ───────────────────────────────────────────────
     document.querySelectorAll('.btn-pagar-inter').forEach(btn => {
         btn.addEventListener('click', () => {
-            document.getElementById('pagarSeq').textContent = '#' + btn.dataset.seq;
+            document.getElementById('pagarSeq').textContent = btn.dataset.seq;
             document.getElementById('pagarId').value = btn.dataset.interId;
             document.getElementById('pagarValor').value = btn.dataset.valor;
             document.getElementById('pagarData').value = new Date().toISOString().slice(0, 10);

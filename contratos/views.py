@@ -1818,6 +1818,8 @@ class IntermediariasListView(LoginRequiredMixin, PaginacaoMixin, ListView):
         context['valor_pago'] = agg['valor_pago'] or Decimal('0.00')
         context['valor_pendente'] = agg['valor_pendente'] or Decimal('0.00')
         context['formas_pagamento'] = _formas_pagamento_choices()
+        n = self.contrato.numero_parcelas
+        context['texto_ajuda_mes'] = f'Nº do mês do contrato, de 1 a {n}. Ex.: 12 = junto com a 12ª prestação.'
 
         return context
 
@@ -2956,6 +2958,7 @@ class ContratoWizardView(LoginRequiredMixin, View):
                 'tipo_reforco': self._tipo_reforco(modo, sess.get('intermediarias_padrao_initial')),
                 'step': step, 'step_num': 3,
                 'basico': sess['basico'],
+                'texto_ajuda_mes': self._texto_ajuda_mes(sess['basico']),
             })
 
         elif step == 'preview':
@@ -2996,9 +2999,19 @@ class ContratoWizardView(LoginRequiredMixin, View):
             return 'anual'
         if int(padrao.get('numero_ocorrencias') or 0) == 1:
             return 'unico'
-        if int(padrao.get('intervalo_meses') or 0) == 6:
+        intervalo = int(padrao.get('intervalo_meses') or 0)
+        if intervalo == 6:
             return 'semestral'
-        return 'anual'
+        if intervalo in (0, 12):
+            return 'anual'
+        return 'outro'  # UX32: intervalo informado à mão
+
+    @staticmethod
+    def _texto_ajuda_mes(basico):
+        """ⓘ do mês do reforço (etapa 3), com o prazo do contrato."""
+        n = (basico or {}).get('numero_parcelas')
+        faixa = f', de 1 a {n}' if n else ''
+        return f'Nº do mês do contrato{faixa}. Ex.: 12 = junto com a 12ª prestação.'
 
     def post(self, request, step='basico'):
         from .forms import (
@@ -3105,6 +3118,7 @@ class ContratoWizardView(LoginRequiredMixin, View):
                         'padrao_form': padrao_form, 'manual_rows': [],
                         'modo': modo, 'tipo_reforco': request.POST.get('tipo_reforco') or 'anual',
                         'step': step, 'step_num': 3, 'basico': sess.get('basico', {}),
+                        'texto_ajuda_mes': self._texto_ajuda_mes(sess.get('basico', {})),
                     })
                 if errors:
                     messages.error(request, f'Erros nas parcelas adicionais: {"; ".join(errors[:3])}')
