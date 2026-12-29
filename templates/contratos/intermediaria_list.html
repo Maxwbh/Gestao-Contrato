@@ -132,7 +132,7 @@
                                 <span class="text-muted">—</span>
                             {% endif %}
                         </td>
-                        <td class="text-end text-nowrap">
+                        <td class="text-end text-nowrap"><div class="acoes-lista">
                             {% if not inter.paga %}
                             {% if not inter.parcela_vinculada %}
                             <button class="btn btn-sm btn-outline-primary btn-gerar-boleto-inter"
@@ -165,7 +165,7 @@
                             </button>
                             {% else %}
                             <span class="text-muted small">—</span>
-                            {% endif %}
+                            {% endif %}</div>
                         </td>
                     </tr>
                     {% empty %}

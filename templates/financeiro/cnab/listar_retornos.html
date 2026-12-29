@@ -204,7 +204,7 @@ document.addEventListener('DOMContentLoaded', function() {
                   cellRenderer: p => p.data.data_upload_fmt, sort: 'desc' },
                 { headerName: 'Status', field: 'status', filter: 'agTextColumnFilter', minWidth: 130,
                   cellRenderer: statusRetornoRenderer },
-                { headerName: 'Ações', pinned: 'right', resizable: false, suppressMovable: true, cellClass: 'ag-cell-acoes', suppressSizeToFit: true, field: 'pk', sortable: false, filter: false, minWidth: 132, width: 132,
+                { headerName: 'Ações', pinned: 'right', resizable: false, suppressMovable: true, cellClass: 'ag-cell-acoes', suppressSizeToFit: true, field: 'pk', sortable: false, filter: false, minWidth: larguraAcoes(3), width: larguraAcoes(3),
                   cellRenderer: acoesRetornoRenderer },
             ],
             rowData: retornosRowData,

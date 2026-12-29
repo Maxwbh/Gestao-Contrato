@@ -882,3 +882,10 @@
     };
 
 })();
+
+/* UX37: largura da coluna Ações das grades conforme o nº de botões
+   (30px no mouse, 40px no toque — igual ao CSS de .ag-grid-actions). */
+window.larguraAcoes = function (botoes) {
+    const toque = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
+    return 36 + botoes * ((toque ? 40 : 30) + 2);
+};

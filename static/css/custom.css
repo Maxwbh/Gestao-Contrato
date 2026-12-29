@@ -3217,3 +3217,10 @@ body.dark-mode .ag-grid-actions .btn-outline-info,    body.dark-mode .acoes-list
 body.dark-mode .ag-grid-actions .btn, body.dark-mode .acoes-lista .btn { color: #C8D3EA; }
 /* coluna de ações fixada à direita nas grades: centraliza e não corta o foco */
 .ag-cell.ag-cell-acoes { display: flex; align-items: center; overflow: visible; }
+.acoes-lista form { display: contents; }
+.acoes-lista { justify-content: flex-end; }
+/* botão com texto dentro do grupo de ações: largura livre, com moldura leve */
+.ag-grid-actions .btn.btn-com-texto, .acoes-lista .btn.btn-com-texto {
+    width: auto; padding: 0 10px !important; font-size: 13px; gap: 6px;
+    border: 1px solid currentColor !important;
+}

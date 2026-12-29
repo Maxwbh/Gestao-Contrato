@@ -134,7 +134,7 @@ document.addEventListener('DOMContentLoaded', function() {
                   cellRenderer: segurancaRenderer },
                 { headerName: 'Status', field: 'ativo', filter: 'agTextColumnFilter', minWidth: 90,
                   cellRenderer: ativoRenderer },
-                { headerName: 'Ações', pinned: 'right', resizable: false, suppressMovable: true, cellClass: 'ag-cell-acoes', suppressSizeToFit: true, field: 'pk', sortable: false, filter: false, minWidth: 132, width: 132,
+                { headerName: 'Ações', pinned: 'right', resizable: false, suppressMovable: true, cellClass: 'ag-cell-acoes', suppressSizeToFit: true, field: 'pk', sortable: false, filter: false, minWidth: larguraAcoes(3), width: larguraAcoes(3),
                   cellRenderer: acoesSmtpRenderer },
             ],
             rowData: smtpRowData,

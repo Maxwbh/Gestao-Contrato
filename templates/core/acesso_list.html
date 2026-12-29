@@ -177,7 +177,7 @@ document.addEventListener('DOMContentLoaded', function() {
                   cellStyle: { textAlign: 'center' }, cellRenderer: checkRenderer },
                 { headerName: 'Pode Excluir', field: 'pode_excluir', filter: false, minWidth: 110,
                   cellStyle: { textAlign: 'center' }, cellRenderer: checkRenderer },
-                { headerName: 'Ações', pinned: 'right', resizable: false, suppressMovable: true, cellClass: 'ag-cell-acoes', suppressSizeToFit: true, field: 'pk', sortable: false, filter: false, minWidth: 100, width: 100,
+                { headerName: 'Ações', pinned: 'right', resizable: false, suppressMovable: true, cellClass: 'ag-cell-acoes', suppressSizeToFit: true, field: 'pk', sortable: false, filter: false, minWidth: larguraAcoes(2), width: larguraAcoes(2),
                   cellRenderer: acoesAcessoRenderer },
             ],
             rowData: acessoRowData,

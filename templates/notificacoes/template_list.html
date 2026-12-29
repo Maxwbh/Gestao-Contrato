@@ -171,7 +171,7 @@ document.addEventListener('DOMContentLoaded', function() {
                   cellRenderer: p => `<small class="text-muted">${p.value || '—'}</small>` },
                 { headerName: 'Status', field: 'ativo', filter: false, minWidth: 90,
                   cellRenderer: ativoTplRenderer },
-                { headerName: 'Ações', pinned: 'right', resizable: false, suppressMovable: true, cellClass: 'ag-cell-acoes', suppressSizeToFit: true, field: 'pk', sortable: false, filter: false, minWidth: 164, width: 164,
+                { headerName: 'Ações', pinned: 'right', resizable: false, suppressMovable: true, cellClass: 'ag-cell-acoes', suppressSizeToFit: true, field: 'pk', sortable: false, filter: false, minWidth: larguraAcoes(4), width: larguraAcoes(4),
                   cellRenderer: acoesTplRenderer },
             ],
             rowData: tplRowData,
