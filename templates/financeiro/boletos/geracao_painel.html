@@ -507,11 +507,7 @@
     function unlock(btn, sucesso) { MsProcessamento.concluir(btn, sucesso); }
 
     // Notificações visuais — usa o showToast/showErrorModal globais (base.html)
-    function notify(msg, type, duration) {
-        if (window.showToast) { window.showToast(msg, type, duration); return; }
-        // Fallback mínimo caso o helper global não esteja disponível
-        if (type === 'error') alert(msg);
-    }
+    function notify(msg, type, duration) { window.showToast(msg, type, duration); }
 
     // ---- Barra de progresso (estimativa baseada em tempo decorrido) ----
     // A geração é um único POST síncrono que só retorna no fim; por isso a barra

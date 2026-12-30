@@ -1495,14 +1495,6 @@ body.dark-mode .app-footer-marca { color: #fff; }
 .alert-dismissible .btn-close:hover { opacity: 1; }
 .alert-dismissible .btn-close::before { content: '×'; }
 
-/* Botão copiar mensagem de alerta */
-.btn-copy-msg {
-    position: absolute; top: 50%; right: 2.6rem; transform: translateY(-50%);
-    background: transparent; border: none; cursor: pointer; opacity: 0.55;
-    font-size: 0.85rem; padding: 2px 4px; color: currentColor; line-height: 1;
-}
-.btn-copy-msg:hover { opacity: 1; }
-
 /* ========================================================================
    BOOTSTRAP BUTTON BRIDGE
    ======================================================================== */

@@ -920,7 +920,7 @@ async function gerarBoletosSelecionados(force) {
 
     const ids = selecionados.filter(r => !r.pago).map(r => r.pk);
     if (!ids.length) {
-        alert('Nenhuma parcela não-paga selecionada.');
+        MsAvisos.toast('Nenhuma parcela em aberto selecionada.', 'alerta');
         return;
     }
 
@@ -1084,12 +1084,12 @@ function confirmarPagar() {
     const btn = document.getElementById('btnConfirmarPagar');
     const data = document.getElementById('pagarData').value;
     if (!data) {
-        alert('Preencha a data do pagamento.');
+        MsAvisos.erroCampo('pagarData', 'Preencha a data do pagamento.');
         return;
     }
     const valorTotal = parseFloat(document.getElementById('pagarValorTotal').value) || 0;
     if (valorTotal <= 0) {
-        alert('Valor a pagar inválido. Verifique a data e o desconto.');
+        MsAvisos.erroCampo('pagarValorTotal', 'Valor a pagar inválido. Confira a data e o desconto.');
         return;
     }
     if (!MsProcessamento.iniciar(btn, {texto: 'Registrando…'})) return;
@@ -1130,12 +1130,12 @@ function confirmarPagar() {
             }
         } else {
             MsProcessamento.concluir(btn, false);
-            alert('Erro: ' + (resp.erro || 'Erro ao registrar pagamento.'));
+            MsAvisos.erro('Erro: ' + (resp.erro || 'Erro ao registrar o pagamento.'));
         }
     })
     .catch(err => {
         MsProcessamento.concluir(btn, false);
-        alert('Erro: ' + err.message);
+        MsAvisos.erro('Erro: ' + err.message, {tecnico: true});
     });
 }
 
@@ -1281,12 +1281,12 @@ function confirmarGerarCnab() {
     const selecionados = window.parcelasGridApi ? window.parcelasGridApi.getSelectedRows() : [];
     const ids = selecionados.filter(r => !r.pago).map(r => r.pk);
     if (!ids.length) {
-        alert('Nenhuma parcela não-paga selecionada.');
+        MsAvisos.toast('Nenhuma parcela em aberto selecionada.', 'alerta');
         return;
     }
     const contaId = document.getElementById('cnabContaBancaria').value;
     if (!contaId) {
-        alert('Selecione uma conta bancária.');
+        MsAvisos.erroCampo('cnabContaBancaria', 'Selecione uma conta bancária.');
         return;
     }
     const layout = document.getElementById('cnabLayout').value;
@@ -1327,7 +1327,7 @@ function abrirModalPagamentoMassa() {
     const selecionados = window.parcelasGridApi ? window.parcelasGridApi.getSelectedRows() : [];
     const naoPagas = selecionados.filter(r => !r.pago);
     if (!naoPagas.length) {
-        alert('Nenhuma parcela não-paga selecionada.');
+        MsAvisos.toast('Nenhuma parcela em aberto selecionada.', 'alerta');
         return;
     }
     document.getElementById('massaContador').textContent = naoPagas.length;
@@ -1352,13 +1352,13 @@ function confirmarPagamentoMassa() {
 
     const dataVal = document.getElementById('massaData').value;
     if (!dataVal) {
-        alert('Informe a data do pagamento.');
+        MsAvisos.erroCampo('massaData', 'Informe a data do pagamento.');
         return;
     }
     const usarOriginal = document.getElementById('massaUsarValorOriginal').checked;
     const valorFixo = document.getElementById('massaValor').value;
     if (!usarOriginal && !valorFixo) {
-        alert('Informe o valor fixo ou marque "usar valor original".');
+        MsAvisos.erroCampo('massaValor', 'Informe o valor fixo ou marque "usar valor original".');
         return;
     }
 

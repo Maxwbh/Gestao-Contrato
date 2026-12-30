@@ -406,21 +406,7 @@
         <!-- Main Content -->
         <div class="sidebar-content-wrapper" id="sidebarContentWrapper">
             <div class="main-container">
-                {% if messages %}
-                    {% for message in messages %}
-                        {% if 'error' in message.tags or 'danger' in message.tags %}
-                            <div class="d-none msg-error-popup">{{ message }}</div>
-                        {% else %}
-                            <div class="alert alert-{{ message.tags }} alert-dismissible fade show" role="alert">
-                                <span class="msg-text">{{ message }}</span>
-                                <button type="button" class="btn-copy-msg" title="Copiar mensagem" onclick="copiarMensagem(this)">
-                                    <i class="fas fa-copy"></i>
-                                </button>
-                                <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
-                            </div>
-                        {% endif %}
-                    {% endfor %}
-                {% endif %}
+                {% include 'includes/_mensagens.html' %}
 
                 {% block breadcrumb_block %}
                     {% if breadcrumb %}{% include 'includes/breadcrumb.html' with items=breadcrumb %}{% endif %}
@@ -488,6 +474,7 @@
     <script src="{% static 'vendor/ag-grid/js/ag-grid-community.min.js' %}"></script>
     <!-- Custom JS -->
     <script src="{% static 'js/custom.js' %}"></script>
+    <script src="{% static 'js/ms-avisos.js' %}"></script>
     <script src="{% static 'js/ms-confirmar.js' %}"></script>
     <script src="{% static 'js/ms-processamento.js' %}"></script>
     <!-- Máscaras de entrada numérica -->
@@ -518,12 +505,6 @@
     })();
     </script>
 
-    <!-- Toast Container (keeping our custom system) -->
-    <div id="globalToastContainer" style="
-        position: fixed; top: 70px; right: 20px; z-index: 99999;
-        display: flex; flex-direction: column; gap: 10px; min-width: 320px;
-        pointer-events: none;
-    "></div>
 
     <style>
         :root {
@@ -535,24 +516,6 @@
             --light-bg: #F4F7FC;
         }
 
-        .global-toast {
-            display: flex; align-items: flex-start; gap: 12px;
-            padding: 14px 18px; border-radius: 8px; color: #fff;
-            box-shadow: 0 4px 16px rgba(0,0,0,.2);
-            animation: toastIn var(--mov-longa) var(--mov-curva-entrada);
-            cursor: pointer;
-            pointer-events: all;
-        }
-        @keyframes toastIn { from { transform: translateX(120%); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
-        @keyframes toastOut { from { transform: translateX(0); opacity: 1; } to { transform: translateX(120%); opacity: 0; } }
-        .global-toast.success { background: linear-gradient(135deg,#047857,#047857); }
-        .global-toast.error   { background: linear-gradient(135deg,#B42318,#B42318); }
-        .global-toast.warning { background: linear-gradient(135deg,#93370D,#B54708); }
-        .global-toast.info    { background: linear-gradient(135deg,#0D1B4B,#1E40AF); }
-        .global-toast .toast-icon { font-size: 1.3rem; margin-top: 1px; }
-        .global-toast .toast-body { flex: 1; font-size: .92rem; line-height: 1.4; }
-        .global-toast .toast-close { opacity: .7; font-size: .85rem; margin-top: 2px; flex-shrink: 0; }
-        .global-toast .toast-close:hover { opacity: 1; }
         .badge-notify { font-size: .6rem; vertical-align: super; }
     </style>
 
@@ -693,28 +656,7 @@
         });
     };
 
-    window.showToast = function(message, type, duration) {
-        type = type || 'info';
-        if (type === 'error') {
-            window.showErrorModal(message);
-            return;
-        }
-        duration = duration || 4000;
-        var icons = { success: 'fa-check-circle', warning: 'fa-exclamation-triangle', info: 'fa-info-circle' };
-        var container = document.getElementById('globalToastContainer');
-        var toast = document.createElement('div');
-        toast.className = 'global-toast ' + type;
-        toast.innerHTML =
-            '<i class="fas ' + (icons[type] || icons.info) + ' toast-icon"></i>' +
-            '<div class="toast-body">' + message + '</div>' +
-            '<i class="fas fa-times toast-close" onclick="this.closest(\'.global-toast\').remove()"></i>';
-        container.appendChild(toast);
-        setTimeout(function() {
-            toast.style.animation = 'toastOut var(--mov-longa) var(--mov-curva-saida) forwards';
-            setTimeout(function() { if (toast.parentNode) toast.remove(); }, 310);
-        }, duration);
-        toast.addEventListener('click', function() { toast.remove(); });
-    };
+    // window.showToast: static/js/ms-avisos.js (padrão de interface §3)
 
     // ================================================================
     // INITIALIZE MATERIALIZE COMPONENTS
@@ -950,11 +892,6 @@
             if (alert) alert.remove();
         });
 
-        // Show Django error messages as modal
-        document.querySelectorAll('.msg-error-popup').forEach(function(el) {
-            window.showErrorModal(el.textContent.trim());
-            el.remove();
-        });
     });
 
     // ================================================================
@@ -1444,28 +1381,5 @@
     });
     </script>
 
-    <!-- ================================================================
-         Copiar mensagem de alerta para área de transferência
-         ================================================================ -->
-    <script>
-    function copiarMensagem(btn) {
-        var texto = btn.closest('.alert').querySelector('.msg-text');
-        if (!texto) return;
-        navigator.clipboard.writeText(texto.textContent.trim())
-            .then(function() {
-                var icon = btn.querySelector('i');
-                icon.className = 'fas fa-check';
-                setTimeout(function() { icon.className = 'fas fa-copy'; }, 1500);
-            })
-            .catch(function() {
-                // Fallback para navegadores sem clipboard API
-                var range = document.createRange();
-                range.selectNodeContents(texto);
-                var sel = window.getSelection();
-                sel.removeAllRanges();
-                sel.addRange(range);
-            });
-    }
-    </script>
 </body>
 </html>

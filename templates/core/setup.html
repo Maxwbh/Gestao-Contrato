@@ -688,6 +688,7 @@
     </div>
 
     <script src="{% static 'vendor/materialize/js/materialize.min.js' %}"></script>
+    <script src="{% static 'js/ms-avisos.js' %}"></script>
     <script src="{% static 'js/ms-confirmar.js' %}"></script>
     <script src="{% static 'js/ms-processamento.js' %}"></script>
     <script>
@@ -1306,15 +1307,15 @@
                 .then(data => {
                     MsProcessamento.concluir(btn, data.status === 'success');
                     if (data.status === 'success') {
-                        alert('✅ ' + (data.messages ? data.messages.join('\n') : 'Ação executada com sucesso!'));
+                        MsAvisos.aposRecarregar(data.messages ? data.messages.join('\n') : 'Ação executada.', 'sucesso');
                         location.reload();
                     } else {
-                        alert('❌ Erro: ' + data.message);
+                        MsAvisos.erro('Erro: ' + data.message);
                     }
                 })
                 .catch(error => {
                     MsProcessamento.concluir(btn, false);
-                    alert('❌ Erro: ' + error);
+                    MsAvisos.erro('Erro: ' + error, {tecnico: true});
                 });
         }
 
@@ -1332,13 +1333,13 @@
                 const data = await response.json();
 
                 if (data.status === 'success') {
-                    alert('✅ Dados excluídos com sucesso!');
+                    MsAvisos.aposRecarregar('Dados excluídos.', 'sucesso');
                     location.reload();
                 } else {
-                    alert('❌ Erro: ' + (data.message || data.error));
+                    MsAvisos.erro('Erro: ' + (data.message || data.error));
                 }
             } catch (error) {
-                alert('❌ Erro: ' + error);
+                MsAvisos.erro('Erro: ' + error, {tecnico: true});
             }
 
             MsProcessamento.restaurar(btn);

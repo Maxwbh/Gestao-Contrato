@@ -299,10 +299,7 @@
     const CSRF = document.cookie.match(/csrftoken=([^;]+)/)?.[1] || '';
     const URL_CRIAR = "{% url 'contratos:intermediarias_criar' contrato.pk|hashid %}";
 
-    function notify(msg, type, dur) {
-        if (window.showToast) window.showToast(msg, type || 'info', dur || 4000);
-        else if (type === 'error') alert(msg);
-    }
+    function notify(msg, type, dur) { window.showToast(msg, type || 'info', dur); }
     function postJSON(url, body) {
         return fetch(url, {
             method: 'POST',
@@ -510,7 +507,7 @@
         postJSON(url, corpo)
             .then(data => {
                 if (data.sucesso) {
-                    if (data.recalculo && data.recalculo.qtd_atualizacao_bancaria) alert(data.mensagem);
+                    if (data.recalculo && data.recalculo.qtd_atualizacao_bancaria) MsAvisos.toast(data.mensagem, 'alerta', 10000);
                     else notify(data.mensagem || 'Parcela adicional salva.', 'success');
                     setTimeout(() => location.reload(), 900);
                 } else {
@@ -575,7 +572,7 @@
                 .then(d => {
                     if (d.cancelado) { unlock(btn); return; }
                     if (d.sucesso) {
-                        if (d.recalculo && d.recalculo.qtd_atualizacao_bancaria) alert(d.mensagem);
+                        if (d.recalculo && d.recalculo.qtd_atualizacao_bancaria) MsAvisos.toast(d.mensagem, 'alerta', 10000);
                     else notify(d.mensagem || 'Intermediária excluída.', 'success');
                         setTimeout(() => location.reload(), 900);
                     } else {

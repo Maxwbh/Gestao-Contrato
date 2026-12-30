@@ -92,3 +92,59 @@
   from { opacity: 0; transform: translateY(0.5rem); }
   to { opacity: 1; transform: none; }
 }
+
+/* ── Padrão de interface §3: avisos (static/js/ms-avisos.js) ──────────────── */
+.ms-avisos {
+  position: fixed;
+  top: 4.5rem;
+  right: 1.25rem;
+  z-index: 99999;
+  display: flex;
+  flex-direction: column;
+  gap: 0.625rem;
+  width: min(24rem, calc(100vw - 2.5rem));
+  pointer-events: none;      /* a região não bloqueia cliques; cada aviso, sim */
+}
+.ms-aviso {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+  padding: 0.875rem 0.75rem 0.875rem 1rem;
+  border-radius: 0.5rem;
+  border-left: 4px solid currentColor;
+  background: var(--ms-branco);
+  color: var(--ms-informacao);
+  box-shadow: 0 0.5rem 1.5rem rgba(10, 20, 40, 0.18);
+  pointer-events: auto;
+  animation: ms-aviso-entrada var(--mov-longa) var(--mov-curva-entrada);
+}
+.ms-aviso--sucesso { color: var(--ms-sucesso); }
+.ms-aviso--alerta { color: var(--ms-alerta); }
+.ms-aviso--erro { color: var(--ms-erro); }
+.ms-aviso.is-saindo { animation: ms-aviso-saida var(--mov-media) var(--mov-curva-saida) forwards; }
+.ms-aviso__icone { font-size: 1.15rem; margin-top: 0.1rem; flex: none; }
+.ms-aviso__texto {
+  flex: 1;
+  color: var(--ms-texto);
+  font-size: 0.92rem;
+  line-height: 1.45;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+.ms-aviso__fechar {
+  flex: none;
+  border: 0;
+  background: transparent;
+  color: var(--ms-apoio);
+  padding: 0.125rem 0.375rem;
+  border-radius: 0.25rem;
+  cursor: pointer;
+  line-height: 1;
+}
+.ms-aviso__fechar:hover { color: var(--ms-texto); }
+.ms-aviso__fechar:focus-visible { outline: 2px solid var(--ms-foco); outline-offset: 2px; }
+@keyframes ms-aviso-entrada { from { transform: translateX(1.5rem); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes ms-aviso-saida { to { transform: translateX(1.5rem); opacity: 0; } }
+@media (max-width: 575.98px) {
+  .ms-avisos { right: 0.75rem; left: 0.75rem; width: auto; }
+}

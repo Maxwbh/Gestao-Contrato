@@ -370,13 +370,13 @@ async function gerarBoletoDetalhe() {
             }
         } else {
             MsProcessamento.concluir(btn, false);
-            if (window.showToast) window.showToast('Erro: ' + (data.erro || 'Erro ao gerar boleto.'), 'error', 8000);
-            else alert('Erro: ' + (data.erro || 'Erro ao gerar boleto.'));
+            MsAvisos.erro('Erro: ' + (data.erro || 'Erro ao gerar boleto.'));
+            
         }
     } catch (err) {
         MsProcessamento.concluir(btn, false);
-        if (window.showToast) window.showToast('Erro: ' + err.message, 'error', 8000);
-        else alert('Erro: ' + err.message);
+        MsAvisos.erro('Erro: ' + err.message, {tecnico: true});
+        
     }
 }
 {% endif %}
@@ -394,16 +394,16 @@ function notificarInadimplente() {
         .then(data => {
             MsProcessamento.concluir(btn, !!data.sucesso);
             if (data.sucesso) {
-                if (window.showToast) window.showToast(data.mensagem, 'success');
-                else alert(data.mensagem);
+                MsAvisos.toast(data.mensagem, 'sucesso');
+                
             } else {
-                if (window.showToast) window.showToast('Erro: ' + (data.erro || 'Falha ao enviar'), 'warning');
-                else alert('Erro: ' + (data.erro || 'Falha ao enviar notificação.'));
+                MsAvisos.erro('Erro: ' + (data.erro || 'Falha ao enviar a notificação.'));
+                
             }
         })
         .catch(err => {
             MsProcessamento.concluir(btn, false);
-            alert('Erro: ' + err.message);
+            MsAvisos.erro('Erro: ' + err.message, {tecnico: true});
         });
 }
 {% endif %}

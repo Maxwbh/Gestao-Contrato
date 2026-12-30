@@ -117,56 +117,6 @@
         color: #5F6C88;
     }
 
-    /* Toast Notifications */
-    .toast-container {
-        position: fixed;
-        top: 20px;
-        right: 20px;
-        z-index: 9999;
-    }
-    .toast-notification {
-        min-width: 300px;
-        padding: 15px 20px;
-        margin-bottom: 10px;
-        border-radius: 8px;
-        box-shadow: 0 4px 12px rgba(0,0,0,0.15);
-        display: flex;
-        align-items: center;
-        animation: slideIn var(--mov-longa) var(--mov-curva-entrada);
-    }
-    .toast-notification.success {
-        background: linear-gradient(135deg, #047857, #047857);
-        color: white;
-    }
-    .toast-notification.error {
-        background: linear-gradient(135deg, #B42318, #B42318);
-        color: white;
-    }
-    .toast-notification.info {
-        background: linear-gradient(135deg, #0891B2, #06B6D4);
-        color: white;
-    }
-    .toast-notification i {
-        font-size: 1.2rem;
-        margin-right: 12px;
-    }
-    .toast-notification .toast-close {
-        margin-left: auto;
-        cursor: pointer;
-        opacity: 0.7;
-    }
-    .toast-notification .toast-close:hover {
-        opacity: 1;
-    }
-    @keyframes slideIn {
-        from { transform: translateX(100%); opacity: 0; }
-        to { transform: translateX(0); opacity: 1; }
-    }
-    @keyframes slideOut {
-        from { transform: translateX(0); opacity: 1; }
-        to { transform: translateX(100%); opacity: 0; }
-    }
-
     /* Botao Loading */
     .btn-loading {
         position: relative;
@@ -359,8 +309,6 @@
 {% endblock %}
 
 {% block content %}
-<!-- Toast Container -->
-<div id="toastContainer" class="toast-container"></div>
 
 <div class="row contrato-detail-v2">
     <div class="col-12">
@@ -2343,7 +2291,7 @@ async function enviarBoletoEmailServidor(btn) {
         }
     } catch (e) {
         MsProcessamento.concluir(btn, false);
-        showToast('Erro de conexão: ' + e.message, 'error');
+        MsAvisos.erro('Erro de conexão: ' + e.message, {tecnico: true});
     }
 }
 
@@ -2461,7 +2409,7 @@ async function gerarBoleto(parcelaId, btn) {
         }
     } catch (error) {
         MsProcessamento.concluir(btn, false);
-        showToast('Erro de conexão: ' + error.message, 'error', 8000);
+        MsAvisos.erro('Erro de conexão: ' + error.message, {tecnico: true});
     }
 }
 
@@ -2505,7 +2453,7 @@ function regenerarBoleto(parcelaId, btn) {
         }
     })
     .catch(error => {
-        showToast('Erro de conexao: ' + error, 'error', 6000);
+        MsAvisos.erro('Erro de conexão: ' + error, {tecnico: true});
         MsProcessamento.concluir(btn, false);
     });
 }
@@ -2612,7 +2560,7 @@ document.getElementById('formPagamento').addEventListener('submit', function(e) 
     .then(response => response.json())
     .then(data => {
         if (data.sucesso) {
-            showToast('Pagamento registrado com sucesso!', 'success');
+            MsAvisos.aposRecarregar('Pagamento registrado.', 'sucesso');
             location.reload();
         } else {
             showErrorModal('Erro ao registrar pagamento: ' + data.erro);

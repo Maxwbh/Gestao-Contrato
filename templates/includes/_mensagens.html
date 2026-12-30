@@ -1,0 +1,13 @@
+{% comment %}
+Mensagens do Django no padrão de interface §3 (static/js/ms-avisos.js):
+sucesso, informação e alerta viram toast; erro vai para o modal de erro (no
+portal, um toast de erro que fica até ser fechado). Sem JavaScript, a lista
+aparece como texto comum.
+{% endcomment %}
+{% if messages %}
+<div id="ms-mensagens" class="ms-mensagens-servidor">
+    {% for message in messages %}
+    <p data-tipo="{{ message.level_tag }}" role="{% if message.level >= 40 %}alert{% else %}status{% endif %}">{{ message }}</p>
+    {% endfor %}
+</div>
+{% endif %}

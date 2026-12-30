@@ -213,10 +213,10 @@ async function marcarEnviada() {
     .then(response => response.json())
     .then(data => {
         if (data.sucesso) {
-            alert('Remessa marcada como enviada!');
+            MsAvisos.aposRecarregar('Remessa marcada como enviada.', 'sucesso');
             location.reload();
         } else {
-            alert('Erro: ' + data.erro);
+            MsAvisos.erro('Erro: ' + data.erro);
         }
     });
 }
@@ -234,10 +234,10 @@ async function regenerarRemessa() {
     .then(response => response.json())
     .then(data => {
         if (data.sucesso) {
-            alert('Remessa regenerada com sucesso!');
+            MsAvisos.aposRecarregar('Remessa regenerada.', 'sucesso');
             location.reload();
         } else {
-            alert('Erro: ' + data.erro);
+            MsAvisos.erro('Erro: ' + data.erro);
         }
     });
 }
@@ -255,10 +255,10 @@ async function excluirRemessa() {
     .then(response => response.json())
     .then(data => {
         if (data.sucesso) {
-            alert('Remessa excluída com sucesso!');
+            MsAvisos.aposRecarregar('Remessa excluída.', 'sucesso');
             location.href = '{% url "financeiro:listar_remessas" %}';
         } else {
-            alert('Erro: ' + data.erro);
+            MsAvisos.erro('Erro: ' + data.erro);
         }
     });
 }

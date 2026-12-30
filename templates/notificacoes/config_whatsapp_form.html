@@ -165,7 +165,7 @@ document.addEventListener('DOMContentLoaded', function() {
         if (testeResultado) {
             testeResultado.innerHTML = '<div class="alert alert-' + cls + ' py-2 mb-0 small"><i class="fas ' + icone + ' me-1"></i>' + msg + '</div>';
         } else if (cls === 'danger') {
-            alert(msg);
+            MsAvisos.erro(msg);
         }
     }
     if (btnTestar) {

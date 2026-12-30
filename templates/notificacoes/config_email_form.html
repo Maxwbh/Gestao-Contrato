@@ -94,17 +94,17 @@ document.addEventListener('DOMContentLoaded', function() {
                 MsProcessamento.restaurar(btnTestar);
 
                 if (data.status === 'success') {
-                    alert('Sucesso: ' + data.message);
+                    MsAvisos.toast(data.message, 'sucesso');
                 } else {
-                    alert('Erro: ' + data.message);
+                    MsAvisos.erro(data.message);
                 }
             })
             .catch(error => {
                 MsProcessamento.concluir(btnTestar, false);
-                alert('Erro: ' + error.message);
+                MsAvisos.erro('Erro: ' + error.message, {tecnico: true});
             });
             {% else %}
-            alert('Salve a configuracao primeiro para poder testar.');
+            MsAvisos.toast('Salve a configuração primeiro para poder testar.', 'alerta');
             {% endif %}
         });
     }

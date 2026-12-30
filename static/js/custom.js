@@ -26,32 +26,10 @@
         };
     }
 
-    /**
-     * Show toast notification
-     */
-    function showToast(message, type = 'info') {
-        let toastContainer = document.getElementById('toastContainer');
-        if (!toastContainer) {
-            toastContainer = document.createElement('div');
-            toastContainer.id = 'toastContainer';
-            toastContainer.style.cssText = 'position:fixed;top:20px;right:20px;z-index:9999;';
-            document.body.appendChild(toastContainer);
-        }
-
-        const toast = document.createElement('div');
-        toast.className = `alert alert-${type} alert-dismissible fade show`;
-        toast.setAttribute('role', 'alert');
-        toast.innerHTML = `
-            ${message}
-            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
-        `;
-
-        toastContainer.appendChild(toast);
-
-        setTimeout(() => {
-            toast.classList.remove('show');
-            setTimeout(() => toast.remove(), 300);
-        }, 5000);
+    // Aviso: padrão de interface §3 (static/js/ms-avisos.js). Mantido o nome
+    // para os usos internos e para GestaoContratos.showToast.
+    function showToast(message, type, duracao) {
+        if (window.MsAvisos) return window.showToast(message, type, duracao);
     }
 
     // ========================================================================

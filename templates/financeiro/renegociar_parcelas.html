@@ -283,10 +283,7 @@ document.getElementById('select-all')?.addEventListener('change', function() {
 });
 
 // Feedback estilizado (toast) com fallback
-function notify(msg, type) {
-  if (window.showToast) window.showToast(msg, type || 'warning', 5000);
-  else alert(msg);
-}
+function notify(msg, type) { window.showToast(msg, type || 'warning'); }
 
 // Aplicar data global a todas as linhas selecionadas
 function aplicarDataGlobal() {

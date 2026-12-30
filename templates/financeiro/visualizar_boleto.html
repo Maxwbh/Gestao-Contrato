@@ -357,6 +357,7 @@
 </div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/materialize/1.0.0/js/materialize.min.js"></script>
+<script src="{% static 'js/ms-avisos.js' %}"></script>
 <script src="{% static 'js/ms-processamento.js' %}"></script>
 <script>
 document.addEventListener('DOMContentLoaded', function() {
@@ -416,7 +417,7 @@ function gerarNovoLink(btn) {
         .then(function (data) {
             if (!data.sucesso) {
                 MsProcessamento.concluir(btn, false);
-                alert('Não foi possível gerar o link: ' + (data.erro || 'tente novamente.'));
+                MsAvisos.erro('Não foi possível gerar o link: ' + (data.erro || 'tente de novo.'));
                 return;
             }
             var novo = document.createElement('button');
@@ -429,7 +430,7 @@ function gerarNovoLink(btn) {
         })
         .catch(function () {
             MsProcessamento.concluir(btn, false);
-            alert('Sem conexão no momento. Tente novamente.');
+            MsAvisos.erro('Sem conexão no momento. Tente de novo.', {tecnico: true});
         });
 }
 
@@ -469,12 +470,12 @@ if (formCancelar) {
             if (data.sucesso) {
                 location.reload();
             } else {
-                alert('Erro: ' + data.erro);
+                MsAvisos.erro('Erro: ' + data.erro);
             }
         })
         .catch(error => {
             console.error('Erro:', error);
-            alert('Erro ao cancelar boleto');
+            MsAvisos.erro('Erro ao cancelar o boleto.', {tecnico: true});
         });
     });
 }

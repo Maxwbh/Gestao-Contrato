@@ -338,18 +338,16 @@ document.getElementById('btnReenviar').addEventListener('click', function() {
     .then(data => {
         if (data.sucesso) {
             MsProcessamento.concluir(btn, true, {texto: 'Reenviada', duracao: 1200});
-            if (window.showToast) window.showToast('Mensagem reenviada com sucesso.', 'success', 4000);
+            MsAvisos.aposRecarregar('Mensagem reenviada.', 'sucesso');
             setTimeout(() => location.reload(), 1200);
         } else {
             MsProcessamento.concluir(btn, false);
-            if (window.showToast) window.showToast('Erro ao reenviar: ' + (data.erro || 'desconhecido'), 'error', 8000);
-            else alert('Erro ao reenviar: ' + (data.erro || 'desconhecido'));
+            MsAvisos.erro('Erro ao reenviar: ' + (data.erro || 'desconhecido'));
         }
     })
     .catch(() => {
         MsProcessamento.concluir(btn, false);
-        if (window.showToast) window.showToast('Erro de comunicação com o servidor.', 'error', 8000);
-        else alert('Erro de comunicação com o servidor.');
+        MsAvisos.erro('Erro de comunicação com o servidor.', {tecnico: true});
     });
 });
 

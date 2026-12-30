@@ -500,7 +500,7 @@ function confirmarLote() {
 
     if (_modoLote === 'informado') {
         var pct = document.getElementById('lote_perc_informado').value;
-        if (!pct) { alert('Informe o percentual de reajuste.'); return; }
+        if (!pct) { MsAvisos.erroCampo('lote_perc_informado', 'Informe o percentual de reajuste.'); return; }
         payload.percentual_informado = parseFloat(pct);
         url = '/financeiro/reajustes/aplicar-informado-lote/';
     }
@@ -555,10 +555,7 @@ function confirmarLote() {
 
 /* ---- helpers de feedback (toast estilizado; alert só como fallback de erro) ---- */
 var _reajusteAplicado = false;  // recarrega ao fechar o modal do lote
-function notify(msg, type, dur) {
-    if (window.showToast) window.showToast(msg, type || 'info', dur);
-    else if (type === 'error') alert(msg);
-}
+function notify(msg, type, dur) { window.showToast(msg, type || 'info', dur); }
 
 /* ---- aprovar único ---- */
 async function aprovarUnico(contratoId, numero, ciclo) {

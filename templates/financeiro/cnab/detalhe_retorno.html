@@ -347,16 +347,16 @@ async function conciliarItem(itemId, parcelaId, btn) {
     .then(function (r) { return r.json(); })
     .then(function (data) {
         if (data.sucesso) {
-            alert(data.mensagem);
+            MsAvisos.aposRecarregar(data.mensagem, 'sucesso');
             location.reload();
         } else {
-            alert(data.erro || 'Não foi possível concluir a conciliação.');
+            MsAvisos.erro(data.erro || 'Não foi possível concluir a conciliação.');
             if (btn) MsProcessamento.concluir(btn, false);
             botoes.forEach(function (b) { if (b !== btn) b.disabled = false; });
         }
     })
     .catch(function (error) {
-        alert('Erro de conexão: ' + error);
+        MsAvisos.erro('Erro de conexão: ' + error, {tecnico: true});
         if (btn) MsProcessamento.concluir(btn, false);
         botoes.forEach(function (b) { if (b !== btn) b.disabled = false; });
     });
@@ -383,20 +383,21 @@ async function processarRetorno(repetir) {
     .then(response => response.json())
     .then(data => {
         if (data.sucesso) {
-            alert(data.mensagem + '\n\n' +
+            // Resumo do processamento: sobrevive ao reload; com aviso, fica 12 s e em alerta
+            MsAvisos.aposRecarregar(data.mensagem + '\n' +
                   'Pagamentos recebidos: ' + data.pagamentos_recebidos + ' (R$ ' + data.valor_total_pago + ')\n' +
                   'Recusados pelo banco: ' + data.rejeicoes + '\n' +
                   'Aguardando escolha do boleto: ' + data.divergencias +
                   (data.valor_divergente ? '\nValor pago diferente do valor do título: ' + data.valor_divergente : '') +
-                  (data.aviso ? '\n\nAtenção: ' + data.aviso : ''));
+                  (data.aviso ? '\nAtenção: ' + data.aviso : ''), data.aviso ? 'alerta' : 'sucesso', 12000);
             location.reload();
         } else {
-            alert('Não foi possível processar: ' + data.erro);
+            MsAvisos.erro('Não foi possível processar: ' + data.erro);
             MsProcessamento.concluir(btn, false);
         }
     })
     .catch(error => {
-        alert('Erro de conexão. Nada foi confirmado; confira a lista antes de tentar de novo. (' + error + ')');
+        MsAvisos.erro('Erro de conexão. Nada foi confirmado; confira a lista antes de tentar de novo. (' + error + ')', {tecnico: true});
         MsProcessamento.concluir(btn, false);
     });
 }

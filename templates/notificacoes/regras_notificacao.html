@@ -331,7 +331,7 @@ function toggleRegra(pk, btn) {
                 btn.setAttribute('aria-pressed', ativo ? 'true' : 'false');
             }
         })
-        .catch(() => alert('Erro ao alterar status.'));
+        .catch(() => MsAvisos.erro('Erro ao alterar status.', {tecnico: true}));
 }
 
 function abrirEditar(pk, nome, gatilho, dias, canal, templateId, ativo) {

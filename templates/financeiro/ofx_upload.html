@@ -521,7 +521,7 @@ async function enviarArquivo(simular) {
         const data = await resp.json();
         document.getElementById('loading').classList.add('d-none');
         if (!data.sucesso) {
-            alert('Erro: ' + (data.erro || 'Falha desconhecida'));
+            MsAvisos.erro('Erro: ' + (data.erro || 'falha desconhecida.'));
             return;
         }
         if (!simular) document.getElementById('modo_importar').checked = true;
@@ -529,7 +529,7 @@ async function enviarArquivo(simular) {
         renderResultado(data);
     } catch (err) {
         document.getElementById('loading').classList.add('d-none');
-        alert('Erro de comunicação: ' + err.message);
+        MsAvisos.erro('Erro de comunicação: ' + err.message, {tecnico: true});
     } finally {
         MsProcessamento.concluir(btn, ok);
         if (ok) MsProcessamento.restaurar(btn);  // o rótulo muda conforme o modo

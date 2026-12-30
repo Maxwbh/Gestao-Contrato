@@ -277,12 +277,12 @@ document.addEventListener('DOMContentLoaded', function() {
                     latInput.value = lat.toFixed(7);
                     lngInput.value = lng.toFixed(7);
                 } else {
-                    alert('Endereço não encontrado. Tente ser mais específico ou clique diretamente no mapa.');
+                    MsAvisos.toast('Endereço não encontrado. Tente ser mais específico ou clique direto no mapa.', 'alerta');
                 }
             })
             .catch(error => {
                 console.error('Erro ao buscar endereço:', error);
-                alert('Erro ao buscar endereço. Tente novamente.');
+                MsAvisos.erro('Erro ao buscar endereço. Tente de novo.', {tecnico: true});
             });
     }
 
@@ -321,7 +321,7 @@ document.addEventListener('DOMContentLoaded', function() {
                 buscaInput.value = endereco;
                 buscarEndereco(endereco);
             } else {
-                alert('Preencha pelo menos alguns campos do endereço.');
+                MsAvisos.toast('Preencha pelo menos alguns campos do endereço.', 'alerta');
             }
         });
     }
@@ -372,7 +372,7 @@ document.addEventListener('DOMContentLoaded', function() {
     if (btnMinhaLocalizacao) {
         btnMinhaLocalizacao.addEventListener('click', function() {
             if (!navigator.geolocation) {
-                alert('Geolocalização não é suportada pelo seu navegador.');
+                MsAvisos.toast('Seu navegador não permite usar a localização.', 'alerta');
                 return;
             }
 
@@ -401,7 +401,7 @@ document.addEventListener('DOMContentLoaded', function() {
                         default:
                             mensagem += 'Erro desconhecido.';
                     }
-                    alert(mensagem);
+                    MsAvisos.toast(mensagem, 'alerta');
                 },
                 {
                     enableHighAccuracy: true,
@@ -419,7 +419,7 @@ document.addEventListener('DOMContentLoaded', function() {
             const lng = parseFloat(lngInput.value);
 
             if (isNaN(lat) || isNaN(lng)) {
-                alert('Primeiro defina as coordenadas no mapa ou preencha latitude/longitude.');
+                MsAvisos.toast('Primeiro defina as coordenadas no mapa ou preencha latitude e longitude.', 'alerta');
                 return;
             }
 
@@ -487,15 +487,15 @@ document.addEventListener('DOMContentLoaded', function() {
                             cep.value = cepVal;
                         }
 
-                        alert('Endereço preenchido com base nas coordenadas. Verifique e ajuste se necessário.');
+                        MsAvisos.toast('Endereço preenchido com base nas coordenadas. Confira e ajuste se precisar.', 'sucesso');
                     } else {
-                        alert('Não foi possível obter o endereço para estas coordenadas.');
+                        MsAvisos.toast('Não foi possível obter o endereço para estas coordenadas.', 'alerta');
                     }
                 })
                 .catch(error => {
                     MsProcessamento.restaurar(btnPreencherEndereco);
                     console.error('Erro na geocodificação reversa:', error);
-                    alert('Erro ao buscar endereço. Tente novamente.');
+                    MsAvisos.erro('Erro ao buscar endereço. Tente de novo.', {tecnico: true});
                 });
         });
     }
@@ -575,7 +575,7 @@ document.addEventListener('DOMContentLoaded', function() {
                 colarCoordenadasInput.placeholder = 'Ex.: -15.7801, -47.9292';
             }, 2000);
         } else {
-            alert('Formato inválido. Use: -15.7801, -47.9292');
+            MsAvisos.erroCampo(colarCoordenadasInput, 'Formato inválido. Use: -15.7801, -47.9292');
         }
     }
 

@@ -680,7 +680,7 @@ function exportarConfig() {
         a.download = 'config_sistema_' + new Date().toISOString().slice(0,10) + '.json';
         document.body.appendChild(a); a.click();
         document.body.removeChild(a); URL.revokeObjectURL(url);
-    }).catch(() => alert('Erro ao exportar configurações.'));
+    }).catch(() => MsAvisos.erro('Erro ao exportar configurações.', {tecnico: true}));
 }
 
 // ── Confirmar exclusão ───────────────────────────────────────────────────

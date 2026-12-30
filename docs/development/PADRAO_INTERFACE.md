@@ -97,12 +97,30 @@ Cada tipo de mensagem tem um lugar só. Nunca `alert()` do navegador.
 | Erro de campo | Abaixo do campo, campo marcado | Até corrigir | "CPF inválido." |
 | Impedimento permanente | Faixa fixa na tela (alerta Bootstrap) | Enquanto valer | "Sem conta bancária ativa: não dá para gerar boletos." |
 
-- Modal de erro: `showErrorModal(mensagem)` para o erro tratado;
-  `showErrorModal(mensagem, null, {tecnico: true})` no `catch` (decisão de 30/12/2026).
-- Uma implementação de toast só (hoje são três). No máximo 3 empilhados.
-- Leitores de tela: toast em região `aria-live="polite"`; erro em `assertive`.
-- Ícone do aviso conforme a tabela de situação (seção 5.4), sempre com texto.
-- Mensagens do Django (`messages`) seguem a mesma tabela.
+Componente: `static/js/ms-avisos.js` (carregado em `base.html`, no portal e nas páginas avulsas).
+
+| Situação | Chamada |
+|---|---|
+| Sucesso, informação, atenção | `MsAvisos.toast(msg, 'sucesso' \| 'info' \| 'alerta')` |
+| Antes de `location.reload()` ou de redirecionar | `MsAvisos.aposRecarregar(msg, tipo)`: o aviso aparece na página seguinte |
+| Erro já tratado (`data.erro` do servidor) | `MsAvisos.erro(msg)` |
+| Erro não tratado (`catch` de `fetch`) | `MsAvisos.erro(msg, {tecnico: true})` |
+| Erro de campo | `MsAvisos.erroCampo(campoOuId, msg)`: marca o campo, liga a mensagem por `aria-describedby`, põe o foco e limpa ao digitar |
+
+- `MsAvisos.erro` usa o modal de erro do `base.html` (`showErrorModal`; com `tecnico`, mostra
+  "Copiar", decisão de 30/12/2026). Onde não há o modal (portal, páginas avulsas), vira um
+  toast de erro que fica até a pessoa fechar.
+- `window.showToast(msg, tipo, duracao)` continua valendo (aceita também os nomes `success`,
+  `warning`, `danger`, `error`); o tipo erro vai para o modal. Não criar outro toast.
+- O texto entra como texto, nunca como HTML: tags que venham do servidor aparecem escritas.
+- No máximo 3 empilhados (o mais antigo sai). Pausa com o mouse ou o foco em cima. Botão
+  fechar com `aria-label`. Erro de toast não some sozinho.
+- Leitores de tela: região `aria-live="polite"`; o aviso de erro tem `role="alert"`.
+- Mensagens do Django (`messages`): `templates/includes/_mensagens.html` entrega a lista ao
+  componente, que aplica a mesma tabela (erro no modal, sem "Copiar": é erro tratado). Sem
+  JavaScript, a lista aparece como texto comum.
+- Impedimento permanente continua como alerta Bootstrap fixo no próprio template.
+- Teste: `tests/unit/test_avisos.py` falha com `alert(` em templates ou JS e com outro toast.
 
 ## 4. Dicas (tooltips)
 

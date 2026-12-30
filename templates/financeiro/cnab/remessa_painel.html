@@ -360,10 +360,7 @@
     function lockBtn(btn, txt) { return MsProcessamento.iniciar(btn, { texto: txt || 'Processando…', longo: true }); }
     function unlockBtn(btn, sucesso) { MsProcessamento.concluir(btn, sucesso); }
 
-    function notify(msg, type) {
-        if (window.showToast) window.showToast(msg, type || 'info');
-        else if (type === 'error') alert(msg);
-    }
+    function notify(msg, type) { window.showToast(msg, type || 'info'); }
     function esc(s) {
         return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
     }

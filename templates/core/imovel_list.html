@@ -499,10 +499,10 @@ function salvarPoligono() {
             renderizarPoligonos(imoveisData);
             window.showToast && window.showToast('Polígono salvo com sucesso.', 'success');
         } else {
-            alert('Erro ao salvar: ' + (data.erro || 'Tente novamente.'));
+            MsAvisos.erro('Erro ao salvar: ' + (data.erro || 'tente de novo.'));
         }
     })
-    .catch(() => alert('Erro de conexão ao salvar polígono.'));
+    .catch(() => MsAvisos.erro('Erro de conexão ao salvar o polígono.', {tecnico: true}));
 }
 
 function finalizarEditor(silencioso) {

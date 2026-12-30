@@ -203,7 +203,7 @@ async function reenviarNotif(evt, pk) {
     })
     .then(r => r.json())
     .then(data => {
-        const toast = (m, t) => window.showToast ? window.showToast(m, t, t === 'error' ? 8000 : 4000) : alert(m);
+        const toast = (m, t) => window.showToast(m, t);
         if (data.sucesso) {
             const msg = data.status === 'ENVIADA'
                 ? 'Notificação enviada com sucesso!'
@@ -215,8 +215,8 @@ async function reenviarNotif(evt, pk) {
         }
     })
     .catch(() => {
-        if (window.showToast) window.showToast('Falha na requisição de reenvio.', 'error', 8000);
-        else alert('Falha na requisição de reenvio.');
+        MsAvisos.erro('Falha na requisição de reenvio.', {tecnico: true});
+
     });
 }
 

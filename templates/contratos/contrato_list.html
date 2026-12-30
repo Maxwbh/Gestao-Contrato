@@ -97,51 +97,10 @@
         border-radius: 8px;
         box-shadow: 0 -2px 10px rgba(0,0,0,0.1);
     }
-    /* Toast Notifications */
-    .toast-container {
-        position: fixed;
-        top: 20px;
-        right: 20px;
-        z-index: 9999;
-    }
-    .toast-notification {
-        min-width: 300px;
-        padding: 15px 20px;
-        margin-bottom: 10px;
-        border-radius: 8px;
-        box-shadow: 0 4px 12px rgba(0,0,0,0.15);
-        display: flex;
-        align-items: center;
-        animation: slideIn var(--mov-longa) var(--mov-curva-entrada);
-    }
-    .toast-notification.success {
-        background: linear-gradient(135deg, #047857, #047857);
-        color: white;
-    }
-    .toast-notification.error {
-        background: linear-gradient(135deg, #B42318, #B42318);
-        color: white;
-    }
-    .toast-notification i {
-        font-size: 1.2rem;
-        margin-right: 12px;
-    }
-    .toast-notification .toast-close {
-        margin-left: auto;
-        cursor: pointer;
-        opacity: 0.7;
-    }
-    @keyframes slideIn {
-        from { transform: translateX(100%); opacity: 0; }
-        to { transform: translateX(0); opacity: 1; }
-    }
 </style>
 {% endblock %}
 
 {% block content %}
-<!-- Toast Container -->
-<div id="toastContainer" class="toast-container"></div>
-
 <div class="row">
     <div class="col-12">
         <div class="card">
@@ -483,29 +442,7 @@
         new bootstrap.Modal(document.getElementById('modalCancelamento')).show();
     }
 
-    // ============ FUNCOES DE TOAST ============
-
-    function showToast(message, type, duration) {
-        type = type || 'success';
-        duration = duration || 4000;
-        var container = document.getElementById('toastContainer');
-        var toast = document.createElement('div');
-        toast.className = 'toast-notification ' + type;
-
-        var icon = type === 'success' ? 'fa-check-circle' :
-                   type === 'error' ? 'fa-exclamation-circle' : 'fa-info-circle';
-
-        toast.innerHTML = '<i class="fas ' + icon + '"></i>' +
-                          '<span>' + message + '</span>' +
-                          '<span class="toast-close" onclick="this.parentElement.remove()"><i class="fas fa-times"></i></span>';
-
-        container.appendChild(toast);
-
-        setTimeout(function() {
-            toast.style.animation = 'slideOut var(--mov-longa) var(--mov-curva-saida) forwards';
-            setTimeout(function() { toast.remove(); }, 300);
-        }, duration);
-    }
+    // Avisos: window.showToast (static/js/ms-avisos.js)
 
     function cleanCsvCellContratos(params) {
         const v = params.value;
@@ -801,7 +738,7 @@
             }
         })
         .catch(function(error) {
-            showToast('Erro de conexão: ' + error, 'error');
+            MsAvisos.erro('Erro de conexão: ' + error, {tecnico: true});
             MsProcessamento.concluir(btn, false);
         });
     }

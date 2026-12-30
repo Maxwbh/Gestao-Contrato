@@ -326,7 +326,7 @@
         btn.closest('tr').remove();
         reindex();
       } else {
-        alert('O contrato deve ter pelo menos uma faixa de juros.');
+        MsAvisos.toast('O contrato deve ter pelo menos uma faixa de juros.', 'alerta');
       }
     }
   });

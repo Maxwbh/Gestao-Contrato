@@ -688,10 +688,10 @@ function recalcularPreview(novoPerc) {
 function confirmarAlterar() {
     const novoPerc = document.getElementById('altNovoPercentual').value;
 
-    if (novoPerc === '' || novoPerc == null) { alert('Informe o novo percentual.'); return; }
+    if (novoPerc === '' || novoPerc == null) { MsAvisos.erroCampo('altNovoPercentual', 'Informe o novo percentual.'); return; }
     const percNum = parsePtBR(novoPerc);
-    if (isNaN(percNum)) { alert('Percentual inválido.'); return; }
-    if (percNum <= -100) { alert('Percentual deve ser maior que -100%.'); return; }
+    if (isNaN(percNum)) { MsAvisos.erroCampo('altNovoPercentual', 'Percentual inválido.'); return; }
+    if (percNum <= -100) { MsAvisos.erroCampo('altNovoPercentual', 'O percentual deve ser maior que -100%.'); return; }
 
     const btn = document.getElementById('btnConfirmarAlterar');
     if (!MsProcessamento.iniciar(btn, {texto: 'Salvando…'})) return;

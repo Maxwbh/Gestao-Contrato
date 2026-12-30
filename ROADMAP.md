@@ -3513,15 +3513,22 @@ remessa em duplicidade.
   `tests/unit/test_confirmar.py`, com teste de navegador para Esc, foco e envio único);
   prints antes/depois da exclusão de um imóvel fictício
 
-### 37.3 R3 — Avisos (P3)
+### 37.3 R3 — Avisos (P3) — concluído em 30/12/2026
 
-- [ ] Toast único (no máximo 3 empilhados, pausa no hover, duração pelo tamanho do texto,
-  `aria-live`), substituindo as 3 implementações
-- [ ] Erro do servidor no modal de erro existente (com "Copiar"); erro de campo junto do campo;
-  impedimento permanente em faixa fixa
-- [ ] Mensagens do Django seguem a mesma tabela
-- [ ] Trocar os 77 `alert()` (prioridade: `listar_parcelas`, `imovel_form`, CNAB, `detalhe_parcela`)
-- **Aceite:** nenhum `alert(` em templates/JS (teste); uma só função de toast
+- [x] Toast único `static/js/ms-avisos.js` (no máximo 3 empilhados, pausa com mouse e foco,
+  4–8 s pelo tamanho do texto, `aria-live`, texto sem HTML). Saíram o toast do `base.html`, o
+  do `custom.js` (agora chama o componente), a cópia de `contrato_list` e o CSS órfão de
+  `contrato_detail`; os `notify` locais perderam o recurso ao `alert()`
+- [x] Erro do servidor no modal de erro (`MsAvisos.erro`; "Copiar" só no `catch`); erro de
+  campo junto do campo (`MsAvisos.erroCampo`) em parcelas, reajustes e imóvel; aviso que
+  precisa sobreviver ao `reload` com `MsAvisos.aposRecarregar` (CNAB, setup, mensagens)
+- [x] Mensagens do Django pelo mesmo componente (`includes/_mensagens.html`), também no portal;
+  saiu o botão de copiar das mensagens de sucesso
+- [x] Os 77 `alert()` trocados
+- [x] Aceite: `tests/unit/test_avisos.py` (sem `alert(`, um só toast, bases carregando,
+  teste de navegador com pilha, pausa, XSS, campo e reload)
+- Fica para depois (vinda da R2): os modais próprios de cancelar contrato, excluir minuta e
+  cancelar boleto em `visualizar_boleto` ainda não usam `MsConfirmar`
 
 ### 37.4 R4 — Dicas e nome acessível (P3)
 
