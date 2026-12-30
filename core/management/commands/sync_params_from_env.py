@@ -13,12 +13,19 @@ Opções:
 from django.core.management.base import BaseCommand
 from django.db import transaction
 
-# (chave, grupo, tipo, default, descricao)
+SIM_NAO = [['1', 'Sim'], ['0', 'Não']]
+
+# (chave, grupo, tipo, default, descricao[, opcoes])
+# Nome, grupo, domínio (tipo e opções) e descrição são do sistema: o comando os
+# mantém iguais a esta lista. Pela tela o usuário só altera o valor.
 PARAMETROS = [
     # ── E-mail SMTP ──────────────────────────────────────────────────────────
-    ('EMAIL_BACKEND',    'email', 'str',    'django.core.mail.backends.console.EmailBackend',
-     'Backend Django de e-mail. SMTP: django.core.mail.backends.smtp.EmailBackend. '
-     'Render Free (SMTP bloqueado): notificacoes.email_brevo.BrevoEmailBackend + BREVO_API_KEY no ambiente'),
+    ('EMAIL_BACKEND',    'email', 'lista',  'django.core.mail.backends.console.EmailBackend',
+     'Forma de envio dos e-mails. No Render Free o SMTP é bloqueado: use a API do Brevo '
+     '(exige BREVO_API_KEY)',
+     [['django.core.mail.backends.smtp.EmailBackend', 'SMTP'],
+      ['notificacoes.email_brevo.BrevoEmailBackend', 'API do Brevo'],
+      ['django.core.mail.backends.console.EmailBackend', 'Console (não envia; só desenvolvimento)']]),
     ('EMAIL_HOST',       'email', 'str',    'localhost',
      'Servidor SMTP. Ex.: smtp.zoho.com, smtp.gmail.com'),
     ('EMAIL_PORT',       'email', 'int',    '587',
@@ -72,12 +79,14 @@ PARAMETROS = [
      'Dias de antecedência para notificar vencimento próximo'),
     ('NOTIFICACAO_DIAS_INADIMPLENCIA', 'notificacao', 'int', '3',
      'Dias após vencimento para alertar inadimplência'),
-    ('NOTIFICACAO_EMAIL_AO_GERAR_BOLETO', 'notificacao', 'str', '0',
-     'Envia e-mail ao comprador automaticamente ao gerar boleto: 1 = Sim, 0 = Não'),
+    ('NOTIFICACAO_EMAIL_AO_GERAR_BOLETO', 'notificacao', 'lista', '0',
+     'Envia e-mail ao comprador automaticamente ao gerar boleto', SIM_NAO),
 
     # ── Tarefas Agendadas ────────────────────────────────────────────────────
     ('TASK_TOKEN', 'tarefa', 'secret', '',
-     'Token Bearer para autenticar chamadas à API /api/tasks/run-all/'),
+     'Token das tarefas agendadas: o cron-job.org envia no cabeçalho X-Task-Token'),
+    ('CRONJOB_API_KEY', 'tarefa', 'secret', '',
+     'Chave da API do cron-job.org (Settings → API). Usada para validar, criar e testar os jobs'),
 
     # ── BRCobrança ───────────────────────────────────────────────────────────
     ('BRCOBRANCA_URL',           'pycobranca', 'str', 'http://localhost:9292',
@@ -98,9 +107,9 @@ PARAMETROS = [
      'URL pública do portal do comprador (ex.: https://portal.suaempresa.com.br)'),
     ('PORTAL_TOKEN_DIAS', 'portal', 'int', '30',
      'Validade em dias do token de acesso do comprador ao portal'),
-    ('PORTAL_AUTO_CADASTRO', 'portal', 'str', '0',
-     'Permite auto-cadastro no portal: 1 = Sim, 0 = Não'),
-    ('PORTAL_MSG_BOAS_VINDAS', 'portal', 'str', '',
+    ('PORTAL_AUTO_CADASTRO', 'portal', 'lista', '0',
+     'Permite auto-cadastro no portal', SIM_NAO),
+    ('PORTAL_MSG_BOAS_VINDAS', 'portal', 'texto', '',
      'Mensagem de boas-vindas exibida ao comprador no portal'),
 
     # ── Aplicação ────────────────────────────────────────────────────────────
@@ -128,15 +137,16 @@ PARAMETROS = [
     # texto claro no banco (visível no Admin). A chave vive só como variável de
     # ambiente (settings); linhas legadas no banco seguem funcionando como
     # fallback de leitura, mas não são criadas/atualizadas por este comando.
-    ('CHATBOT_IA_ATIVO', 'chatbot_ia', 'str', 'false',
-     'H-10: ativa/desativa IA no chatbot sem deploy. Valores: true | false'),
+    ('CHATBOT_IA_ATIVO', 'chatbot_ia', 'lista', 'false',
+     'H-10: ativa ou desativa a IA no chatbot sem deploy',
+     [['true', 'Ativa'], ['false', 'Desativada']]),
     ('CHATBOT_MODELO', 'chatbot_ia', 'str', 'claude-haiku-4-5-20251001',
      'H-09: modelo Claude a usar. Padrão: claude-haiku-4-5-20251001 (rápido e barato)'),
     ('CHATBOT_MAX_TOKENS_POR_RESPOSTA', 'chatbot_ia', 'int', '300',
      'H-09: limite de tokens na resposta humanizada (~200-300 palavras)'),
-    ('CHATBOT_SYSTEM_PROMPT', 'chatbot_ia', 'str', '',
+    ('CHATBOT_SYSTEM_PROMPT', 'chatbot_ia', 'texto', '',
      'H-08: prompt de sistema para humanizador. Deixe vazio para usar o padrão embutido.'),
-    ('CHATBOT_SYSTEM_PROMPT_CLASSIFIER', 'chatbot_ia', 'str', '',
+    ('CHATBOT_SYSTEM_PROMPT_CLASSIFIER', 'chatbot_ia', 'texto', '',
      'H-08: prompt para classificador de intent. Deixe vazio para usar o padrão embutido.'),
 
     # ── IA — modelos configuráveis (importação de PDF) ───────────────────────
@@ -187,7 +197,9 @@ class Command(BaseCommand):
         criados = []
 
         with transaction.atomic():
-            for chave, grupo, tipo, default, descricao in PARAMETROS:
+            for item in PARAMETROS:
+                chave, grupo, tipo, default, descricao = item[:5]
+                opcoes = item[5] if len(item) > 5 else []
                 valor_env = str(env_config(chave, default=default))
                 tem_valor_env = valor_env.strip() and valor_env != default
 
@@ -198,6 +210,7 @@ class Command(BaseCommand):
                         'tipo': tipo,
                         'grupo': grupo,
                         'descricao': descricao,
+                        'opcoes': opcoes,
                     },
                 )
 
@@ -205,13 +218,22 @@ class Command(BaseCommand):
                     criados.append((chave, valor_env if tipo != 'secret' else '••••••••'))
                     continue
 
+                # Metadados são do sistema: sempre iguais à lista acima.
+                definicao = {'tipo': tipo, 'grupo': grupo, 'descricao': descricao, 'opcoes': opcoes}
+                mudou = [c for c, v in definicao.items() if getattr(obj, c) != v]
+                if mudou and not dry_run:
+                    for campo in mudou:
+                        setattr(obj, campo, definicao[campo])
+                    obj.save()
+
                 # Valores alterados manualmente pelo admin têm prioridade
                 if obj.modificado_manualmente and not force:
                     ignorados.append((chave, 'alterado manualmente — use --force para sobrescrever'))
                     continue
 
                 deve_atualizar = force or tem_valor_env
-                if deve_atualizar and obj.valor != valor_env:
+                atual = obj.get_valor_tipado() if tipo == 'secret' else obj.valor
+                if deve_atualizar and atual != valor_env:
                     valor_exibir = valor_env if tipo != 'secret' else '••••••••'
                     valor_anterior = obj.valor if tipo != 'secret' else '••••••••'
                     atualizados.append((chave, valor_anterior, valor_exibir))

@@ -1,0 +1,16 @@
+{% comment %}
+P2 — permissão mista: o que fica de fora de uma ação em lote porque o acesso
+a algumas imobiliárias é só de leitura. Uso:
+  {% include "includes/_fora_da_edicao.html" with fora=fora_da_edicao unidade="boleto" acao="da remessa" %}
+`fora` vem de `_resumo_fora` (quantidade, valor, imobiliarias); sem `fora`, nada aparece.
+{% endcomment %}
+{% if fora %}
+<div class="alert alert-secondary d-flex align-items-start py-2 fora-da-edicao" role="status">
+    <i class="fas fa-lock me-2 mt-1" aria-hidden="true"></i>
+    <div class="small">
+        <strong>Fica{{ fora.quantidade|pluralize:",m" }} de fora {{ acao }}: {{ fora.quantidade }} {{ unidade }}{{ fora.quantidade|pluralize }}{% if fora.valor %} (R$ {{ fora.valor|floatformat:2 }}){% endif %}</strong>
+        de {{ fora.imobiliarias|join:", " }}. Seu acesso a {{ fora.imobiliarias|length|pluralize:"essa imobiliária,essas imobiliárias" }} é só de leitura;
+        os itens aparecem em cinza. Para gravar, peça acesso de edição ao administrador.
+    </div>
+</div>
+{% endif %}

@@ -215,17 +215,30 @@ class ParametroSistemaAdmin(admin.ModelAdmin):
     list_per_page = 50
 
     def get_readonly_fields(self, request, obj=None):
+        # Nome, grupo, domínio e descrição são do sistema (sync_params_from_env).
+        # Segredo: o valor fica cifrado e só se troca pela tela de configurações.
         if obj:
-            return ['chave', 'atualizado_em', 'modificado_manualmente']
+            campos = ['chave', 'grupo', 'tipo', 'opcoes', 'descricao', 'atualizado_em', 'modificado_manualmente']
+            if obj.tipo == ParametroSistema.TIPO_SECRET:
+                campos.append('valor_admin')
+            return campos
         return ['atualizado_em', 'modificado_manualmente']
+
+    def get_fieldsets(self, request, obj=None):
+        fieldsets = super().get_fieldsets(request, obj)
+        if obj and obj.tipo == ParametroSistema.TIPO_SECRET:
+            return [(nome, {**opcoes, 'fields': tuple('valor_admin' if f == 'valor' else f
+                                                       for f in opcoes['fields'])})
+                    for nome, opcoes in fieldsets]
+        return fieldsets
 
     fieldsets = (
         (None, {
-            'fields': ('chave', 'grupo', 'tipo', 'descricao')
+            'fields': ('chave', 'grupo', 'tipo', 'opcoes', 'descricao')
         }),
         ('Valor', {
             'fields': ('valor',),
-            'description': 'Campos do tipo Senha/Token são exibidos mascarados na listagem.',
+            'description': 'Senha / Token: fica cifrado e não é exibido; troque pela tela de configurações.',
         }),
         ('Auditoria', {
             'fields': ('atualizado_em', 'modificado_manualmente'),

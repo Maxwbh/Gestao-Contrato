@@ -577,10 +577,10 @@ def gerar_dados_teste(request):
             limpar = request.POST.get('limpar', 'false').lower() == 'true'
             banco = request.POST.get('banco') or None
 
-        if banco and banco not in ('001', '756', '237', '336'):
+        if banco and banco not in ('001', '756', '237', '336', '077'):
             return JsonResponse({
                 'status': 'error',
-                'message': f'Banco inválido: {banco}. Use 001, 756, 237 ou 336.',
+                'message': f'Banco inválido: {banco}. Use 001, 756, 237, 336 ou 077.',
             }, status=400)
 
         estado = _job_dados_teste_get()
@@ -769,7 +769,8 @@ def gerar_boletos_teste(request):
     POST: Inicia geração assíncrona de boletos para dados existentes.
 
     Parâmetros POST (JSON):
-        banco (str): Banco para os boletos (001, 756, 237, 336 ou null para round-robin).
+        banco (str): Banco para os boletos (001, 756, 237, 336, 077 ou null para round-robin).
+            077 (Inter, só On-line) cria a conta Inter de teste e gera boletos fictícios.
     """
     _bloq = _bloqueia_dados_teste(request)
     if _bloq is not None:
@@ -788,10 +789,10 @@ def gerar_boletos_teste(request):
         else:
             banco = request.POST.get('banco') or None
 
-        if banco and banco not in ('001', '756', '237', '336'):
+        if banco and banco not in ('001', '756', '237', '336', '077'):
             return JsonResponse({
                 'status': 'error',
-                'message': f'Banco inválido: {banco}. Use 001, 756, 237 ou 336.',
+                'message': f'Banco inválido: {banco}. Use 001, 756, 237, 336 ou 077.',
             }, status=400)
 
         estado = _job_boletos_get()
@@ -2629,7 +2630,17 @@ def api_listar_bancos(request):
     from django.conf import settings as _s
     from financeiro.services.bancos import descobrir_bancos_fallback
     brcobranca_url = getattr(_s, 'BRCOBRANCA_URL', 'http://localhost:9292')
-    bancos = descobrir_bancos_fallback(brcobranca_url)
+    bancos = list(descobrir_bancos_fallback(brcobranca_url))  # cópia: não altera o cache
+    # Bancos só On-line (ex.: Inter 077) não estão no motor offline, mas a conta
+    # pode ser cadastrada para cobrança registrada pelo provedor on-line.
+    from .models import BANCOS_SO_ONLINE, BancoBrasil
+    _cods = {b.get('codigo') for b in bancos}
+    for _cod in BANCOS_SO_ONLINE:
+        if _cod not in _cods:
+            _nome = dict(BancoBrasil.choices).get(_cod, _cod).split(' - ', 1)[-1]
+            bancos.append({'codigo': _cod, 'nome': _nome,
+                           'suporta_boleto': False, 'so_online': True,
+                           'layouts_cnab': [], 'layouts_retorno': []})
     layouts = [{'codigo': choice[0], 'nome': choice[1]} for choice in LayoutCNAB.choices]
     return JsonResponse({
         'status': 'success',
@@ -3677,51 +3688,51 @@ def configuracoes_sistema(request):
         raise PermissionDenied
     from django.conf import settings as django_settings
     from .models import ParametroSistema
-    from notificacoes.models import (
-        ConfiguracaoEmail, ConfiguracaoSMS, ConfiguracaoWhatsApp, RegraNotificacao
-    )
+    from notificacoes.models import ConfiguracaoEmail, ConfiguracaoWhatsApp, RegraNotificacao
     from collections import defaultdict
 
-    def _params_por_prefixo(prefixo):
-        """Retorna dict {chave: valor} para params cujas chaves começam com prefixo."""
-        return {
-            p.chave: p.valor
-            for p in ParametroSistema.objects.filter(chave__startswith=prefixo)
-        }
+    from core.parametros import get_param
 
-    params_twilio = _params_por_prefixo('TWILIO_')
-    params_pycobranca = _params_por_prefixo('BRCOBRANCA_')
-    params_portal = _params_por_prefixo('PORTAL_')
-    params_notif = _params_por_prefixo('NOTIFICACAO_')
-
-    brcobranca_url = (
-        params_pycobranca.get('BRCOBRANCA_URL')
-        or getattr(django_settings, 'BRCOBRANCA_URL', 'http://localhost:9292')
-    )
-
-    todos = ParametroSistema.objects.all().order_by('grupo', 'chave')
-    grupo_display = dict(ParametroSistema.GRUPO_CHOICES)
-    parametros_por_grupo = defaultdict(list)
+    from core.parametros import CHAVES_SOMENTE_AMBIENTE
+    # Modo de teste (D01) vem só do ambiente: não aparece para edição.
+    todos = list(ParametroSistema.objects.exclude(chave__in=CHAVES_SOMENTE_AMBIENTE)
+                 .order_by('grupo', 'chave'))
+    _ordem_grupo = {g: i for i, (g, _) in enumerate(ParametroSistema.GRUPO_CHOICES)}
+    por_grupo = defaultdict(list)
     for p in todos:
-        parametros_por_grupo[grupo_display.get(p.grupo, p.grupo)].append(p)
+        por_grupo[p.grupo].append(p)
+
+    twilio_configurado = all(get_param(c, '') for c in (
+        'TWILIO_ACCOUNT_SID', 'TWILIO_AUTH_TOKEN', 'TWILIO_PHONE_NUMBER'))
+    brcobranca_url = get_param('BRCOBRANCA_URL', '') or getattr(
+        django_settings, 'BRCOBRANCA_URL', 'http://localhost:9292')
 
     context = {
-        'configs_email': ConfiguracaoEmail.objects.all().order_by('-ativo', 'nome'),
-        'configs_whatsapp': ConfiguracaoWhatsApp.objects.all().order_by('-ativo', 'nome'),
-        'config_email': ConfiguracaoEmail.objects.filter(ativo=True).first(),
-        'config_whatsapp': ConfiguracaoWhatsApp.objects.filter(ativo=True).first(),
-        'config_sms': ConfiguracaoSMS.objects.filter(ativo=True).first(),
-        'status_pycobranca': bool(params_pycobranca.get('BRCOBRANCA_URL')),
-        'params_twilio': params_twilio,
-        'params_pycobranca': params_pycobranca,
-        'params_portal': params_portal,
-        'params_notif': params_notif,
-        'parametros_por_grupo': dict(parametros_por_grupo),
+        'config_email': ConfiguracaoEmail.objects.first(),
+        'config_whatsapp': ConfiguracaoWhatsApp.objects.first(),
+        'twilio_configurado': twilio_configurado,
+        'status_pycobranca': bool(get_param('BRCOBRANCA_URL', '')),
+        # Tabela única: ordem dos grupos do cadastro (GRUPO_CHOICES), depois nome.
+        'todos_parametros': sorted(todos, key=lambda p: (_ordem_grupo.get(p.grupo, 99), p.grupo, p.chave)),
+        'params_twilio': por_grupo.get(ParametroSistema.GRUPO_TWILIO, []),
+        'params_pycobranca': por_grupo.get(ParametroSistema.GRUPO_PYCOBRANCA, []),
+        'params_portal': por_grupo.get(ParametroSistema.GRUPO_PORTAL, []),
+        'params_notif': por_grupo.get(ParametroSistema.GRUPO_NOTIFICACAO, []),
+        'params_tarefa': por_grupo.get(ParametroSistema.GRUPO_TAREFA, []),
+        'jobs_agendados': _jobs_para_tela(),
         'regras_notificacao': RegraNotificacao.objects.filter(ativo=True).order_by('nome')[:10],
         'brcobranca_url': brcobranca_url,
         'brcobranca_ok': False,
     }
     return render(request, 'core/configuracoes_sistema.html', context)
+
+
+def _jobs_para_tela():
+    """Lista de jobs do sistema (core/agendamento.py) para o painel Agendamento."""
+    from core import agendamento
+    return [{'codigo': j.codigo, 'nome': j.nome, 'descricao': j.descricao, 'metodo': j.metodo,
+             'caminho': j.caminho, 'agenda': agendamento.descrever_agenda(j.agenda),
+             'exige': ', '.join(j.exige)} for j in agendamento.JOBS]
 
 
 def _sem_permissao_parametros(request):
@@ -3746,72 +3757,133 @@ def _parametro_e_segredo(chave, tipo):
     return tipo == ParametroSistema.TIPO_SECRET or any(p in chave for p in _PALAVRAS_SEGREDO)
 
 
+def _gravar_parametro(param, valor, apagar=False):
+    """Valida pelo domínio, grava e já aplica no processo atual (o cache dos
+    outros processos expira em até 5 min). Levanta ValidationError."""
+    from core.parametros import invalidar_cache, _aplicar_parametros
+    param.definir_valor(valor, apagar=apagar)
+    param.modificado_manualmente = True
+    param.save()
+    invalidar_cache()
+    _aplicar_parametros({param.chave: param})
+
+
+def _resposta_parametro(param, mensagem):
+    """Nunca devolve o valor de um segredo: só se está definido."""
+    dados = {'sucesso': True, 'mensagem': mensagem, 'definido': param.definido}
+    if param.tipo != param.TIPO_SECRET:
+        dados['valor'] = param.valor
+    return JsonResponse(dados)
+
+
 @login_required
 @require_http_methods(['POST'])
 def api_parametros_salvar_grupo(request):
-    """POST /core/api/parametros/ — salva múltiplos ParametroSistema de um grupo."""
+    """
+    POST /core/api/parametros/ — altera o valor de vários parâmetros que já
+    existem. Não cria parâmetros nem muda grupo ou domínio (são do sistema);
+    segredo vazio mantém o valor atual.
+    """
+    from django.core.exceptions import ValidationError
     from .models import ParametroSistema
     negado = _sem_permissao_parametros(request)
     if negado:
         return negado
     try:
         data = json.loads(request.body)
-        grupo = data.get('grupo', '')
-        parametros = data.get('parametros', {})
-        if not isinstance(parametros, dict):
-            return JsonResponse({'sucesso': False, 'erro': 'Formato inválido.'}, status=400)
-        chaves = list(parametros.keys())
-        existentes = {p.chave: p for p in ParametroSistema.objects.filter(chave__in=chaves)}
-        to_create = []
-        to_update = []
-        for chave, valor in parametros.items():
-            valor_str = str(valor)
-            if chave in existentes:
-                obj = existentes[chave]
-                obj.valor = valor_str
-                obj.modificado_manualmente = True
-                if grupo and obj.grupo != grupo:
-                    obj.grupo = grupo
-                to_update.append(obj)
-            else:
-                to_create.append(ParametroSistema(
-                    chave=chave,
-                    valor=valor_str,
-                    grupo=grupo,
-                    modificado_manualmente=True,
-                ))
-        if to_update:
-            ParametroSistema.objects.bulk_update(to_update, ['valor', 'modificado_manualmente', 'grupo'])
-        if to_create:
-            ParametroSistema.objects.bulk_create(to_create, ignore_conflicts=True)
-        salvos = len(to_update) + len(to_create)
-        return JsonResponse({'sucesso': True, 'mensagem': f'{salvos} parâmetro(s) salvos.'})
-    except Exception as e:
-        logger.exception('Erro ao salvar parâmetros: %s', e)
-        return JsonResponse({'sucesso': False, 'erro': str(e)}, status=500)
+    except ValueError:
+        return JsonResponse({'sucesso': False, 'erro': 'Formato inválido.'}, status=400)
+    parametros = data.get('parametros', {})
+    if not isinstance(parametros, dict):
+        return JsonResponse({'sucesso': False, 'erro': 'Formato inválido.'}, status=400)
+    from core.parametros import CHAVES_SOMENTE_AMBIENTE
+    existentes = {p.chave: p for p in ParametroSistema.objects.filter(chave__in=list(parametros))
+                  .exclude(chave__in=CHAVES_SOMENTE_AMBIENTE)}
+    desconhecidos = sorted(set(parametros) - set(existentes))
+    if desconhecidos:
+        return JsonResponse({'sucesso': False,
+                             'erro': 'Parâmetro inexistente: ' + ', '.join(desconhecidos)}, status=400)
+    erros = {}
+    salvos = 0
+    for chave, valor in parametros.items():
+        param = existentes[chave]
+        if param.tipo == param.TIPO_SECRET and not str(valor or '').strip():
+            continue
+        try:
+            _gravar_parametro(param, valor)
+            salvos += 1
+        except ValidationError as e:
+            erros[chave] = ' '.join(e.messages)
+    if erros:
+        return JsonResponse({'sucesso': False, 'erro': 'Valor inválido.', 'erros': erros}, status=400)
+    return JsonResponse({'sucesso': True, 'mensagem': f'{salvos} parâmetro(s) salvos.'})
 
 
 @login_required
 @require_http_methods(['PATCH'])
 def api_parametro_atualizar(request, parametro_id):
-    """PATCH /core/api/parametros/<id>/ — atualiza valor de um ParametroSistema."""
+    """
+    PATCH /core/api/parametros/<id>/ — altera só o valor, validado pelo
+    domínio. ``{"valor": "..."}``; segredo: ``{"apagar": true}`` apaga.
+    """
+    from django.core.exceptions import ValidationError
     from .models import ParametroSistema
-    from django.http import Http404
     negado = _sem_permissao_parametros(request)
     if negado:
         return negado
-    param = get_object_or_404(ParametroSistema, pk=parametro_id)
+    from core.parametros import CHAVES_SOMENTE_AMBIENTE
+    param = get_object_or_404(ParametroSistema.objects.exclude(chave__in=CHAVES_SOMENTE_AMBIENTE),
+                              pk=parametro_id)
     try:
         data = json.loads(request.body)
-        param.valor = str(data.get('valor', ''))
-        param.modificado_manualmente = True
-        param.save()
-        return JsonResponse({'sucesso': True, 'mensagem': f'"{param.chave}" atualizado.'})
-    except Http404:
-        raise
-    except Exception as e:
-        logger.exception('Erro ao atualizar parâmetro %s: %s', parametro_id, e)
-        return JsonResponse({'sucesso': False, 'erro': str(e)}, status=500)
+    except ValueError:
+        return JsonResponse({'sucesso': False, 'erro': 'Formato inválido.'}, status=400)
+    if not isinstance(data, dict):
+        return JsonResponse({'sucesso': False, 'erro': 'Formato inválido.'}, status=400)
+    apagar = data.get('apagar') is True
+    try:
+        _gravar_parametro(param, data.get('valor', ''), apagar=apagar)
+    except ValidationError as e:
+        return JsonResponse({'sucesso': False, 'erro': ' '.join(e.messages)}, status=400)
+    acao = 'apagado' if apagar else 'salvo'
+    return _resposta_parametro(param, f'{param.chave} {acao}.')
+
+
+@login_required
+@require_http_methods(['POST'])
+def api_testar_twilio(request):
+    """
+    POST /core/api/parametros/testar-twilio/ — confere as credenciais Twilio
+    consultando a própria conta (não envia SMS nem gera custo).
+    """
+    from core.parametros import get_param
+    negado = _sem_permissao_parametros(request)
+    if negado:
+        return negado
+    sid = get_param('TWILIO_ACCOUNT_SID', '')
+    token = get_param('TWILIO_AUTH_TOKEN', '')
+    if not sid or not token:
+        return JsonResponse({'sucesso': False,
+                             'erro': 'Preencha TWILIO_ACCOUNT_SID e TWILIO_AUTH_TOKEN.'}, status=400)
+    try:
+        from twilio.rest import Client
+        from twilio.base.exceptions import TwilioRestException
+    except ImportError:
+        return JsonResponse({'sucesso': False, 'erro': 'Biblioteca Twilio não instalada.'}, status=500)
+    try:
+        conta = Client(sid, token).api.v2010.accounts(sid).fetch()
+    except TwilioRestException as e:
+        if e.status == 401:
+            return JsonResponse({'sucesso': False,
+                                 'erro': 'O Twilio recusou as credenciais: confira o Account SID e o Auth Token.'})
+        return JsonResponse({'sucesso': False, 'erro': f'Twilio respondeu {e.status} (código {e.code}).'})
+    except Exception as e:  # rede, DNS, tempo esgotado
+        logger.warning('Teste Twilio sem resposta: %s', e.__class__.__name__)
+        return JsonResponse({'sucesso': False, 'erro': 'Sem resposta do Twilio. Tente de novo em instantes.'})
+    ativa = getattr(conta, 'status', '') == 'active'
+    mensagem = 'Conexão OK: a conta Twilio está ativa.' if ativa else \
+        f'Credenciais aceitas, mas a conta está "{getattr(conta, "status", "?")}".'
+    return JsonResponse({'sucesso': ativa, 'mensagem': mensagem, 'erro': None if ativa else mensagem})
 
 
 @login_required
@@ -4992,3 +5064,43 @@ def api_gerar_logos_teste(request):
     except Exception as e:
         logger.exception('api_gerar_logos_teste: %s', e)
         return JsonResponse({'status': 'error', 'message': str(e)}, status=500)
+
+
+# =============================================================================
+# AGENDAMENTO — jobs do cron-job.org (core/agendamento.py)
+# =============================================================================
+
+def _agendamento(request, operacao):
+    negado = _sem_permissao_parametros(request)
+    if negado:
+        return negado
+    from core import agendamento
+    try:
+        return JsonResponse({'sucesso': True, 'itens': operacao(agendamento)})
+    except agendamento.ErroAgendamento as e:
+        return JsonResponse({'sucesso': False, 'erro': str(e)}, status=400)
+    except Exception as e:  # pragma: no cover - rede/terceiros
+        logger.exception('Agendamento: falha inesperada: %s', e)
+        return JsonResponse({'sucesso': False, 'erro': 'Falha inesperada ao falar com o cron-job.org.',
+                             'tecnico': str(e)}, status=500)
+
+
+@login_required
+@require_http_methods(['GET'])
+def api_agendamento_validar(request):
+    """Compara os jobs da conta do cron-job.org com a lista do sistema (só lê)."""
+    return _agendamento(request, lambda a: a.validar())
+
+
+@login_required
+@require_http_methods(['POST'])
+def api_agendamento_aplicar(request):
+    """Cria o que falta, corrige o que diverge e habilita; devolve o que foi feito."""
+    return _agendamento(request, lambda a: a.aplicar())
+
+
+@login_required
+@require_http_methods(['POST'])
+def api_agendamento_testar(request):
+    """Verifica os endpoints sem executar as tarefas e traz a última execução."""
+    return _agendamento(request, lambda a: a.testar())

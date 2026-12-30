@@ -187,8 +187,14 @@ def provider_online_do_banco(banco) -> str:
 PROVIDERS_POR_BANCO = {
     '336': {ProviderBoleto.C6, ProviderBoleto.PYCOBRANCA},      # C6 Bank
     '756': {ProviderBoleto.SICOOB, ProviderBoleto.PYCOBRANCA},  # Sicoob / Bancoob
-    '077': {ProviderBoleto.INTER, ProviderBoleto.PYCOBRANCA},   # Banco Inter
+    # Banco Inter: só On-line. O motor offline (pyCobrança) não emite boleto do
+    # Inter (financeiro.services.bancos.BANCOS_SUPORTADOS não tem o 077).
+    '077': {ProviderBoleto.INTER},
 }
+
+# Bancos que só têm cobrança On-line (sem o motor offline): a tela esconde o Off-line.
+BANCOS_SO_ONLINE = tuple(sorted(
+    b for b, provs in PROVIDERS_POR_BANCO.items() if ProviderBoleto.PYCOBRANCA not in provs))
 
 # Métodos de cobrança habilitáveis por provider (dupla Banco/Provider). O
 # método fica DENTRO da conta bancária; só os listados aqui podem ser marcados
@@ -269,6 +275,12 @@ ACCOUNT_CONFIG_SCHEMA = {
     },
     ProviderBoleto.SICOOB: {
         'obrigatorias': ['numeroCliente', 'codigoModalidade', 'numeroContaCorrente'],
+        'opcionais': ['chave_pix'],
+    },
+    # Inter: a conta é identificada pelas credenciais (client_id e certificado);
+    # não há parâmetro obrigatório (decisão de 12/2026).
+    ProviderBoleto.INTER: {
+        'obrigatorias': [],
         'opcionais': ['chave_pix'],
     },
     ProviderBoleto.PYCOBRANCA: {
@@ -2361,16 +2373,28 @@ def get_acesso_usuario(user, imobiliaria):
 # =============================================================================
 
 class ParametroSistema(models.Model):
+    """
+    Parâmetro global da plataforma. Nome (chave), descrição, domínio (tipo e
+    opções) e grupo são definidos pelo sistema (``sync_params_from_env``); pela
+    tela o usuário só altera o valor, validado pelo domínio em ``definir_valor``.
+    Senhas e tokens ficam cifrados no banco e nunca voltam à tela.
+    """
     TIPO_STR = 'str'
+    TIPO_TEXTO = 'texto'
     TIPO_INT = 'int'
     TIPO_BOOL = 'bool'
+    TIPO_LISTA = 'lista'
     TIPO_SECRET = 'secret'
     TIPO_CHOICES = [
         (TIPO_STR, 'Texto'),
-        (TIPO_INT, 'Inteiro'),
-        (TIPO_BOOL, 'Booleano'),
+        (TIPO_TEXTO, 'Texto longo'),
+        (TIPO_INT, 'Número'),
+        (TIPO_BOOL, 'Sim / Não'),
+        (TIPO_LISTA, 'Lista'),
         (TIPO_SECRET, 'Senha / Token'),
     ]
+    # Prefixo dos tokens Fernet: identifica um segredo já cifrado.
+    _PREFIXO_CIFRADO = 'gAAAAA'
 
     GRUPO_EMAIL = 'email'
     GRUPO_TWILIO = 'twilio'
@@ -2382,6 +2406,8 @@ class ParametroSistema(models.Model):
     GRUPO_PORTAL = 'portal'
     GRUPO_APLICACAO = 'aplicacao'
     GRUPO_BCB = 'bcb'
+    GRUPO_SEGURANCA = 'seguranca'
+    GRUPO_CHATBOT_IA = 'chatbot_ia'
     GRUPO_CHOICES = [
         (GRUPO_EMAIL, 'E-mail SMTP'),
         (GRUPO_TWILIO, 'Twilio (SMS / WhatsApp)'),
@@ -2393,12 +2419,18 @@ class ParametroSistema(models.Model):
         (GRUPO_PORTAL, 'Portal do Comprador'),
         (GRUPO_APLICACAO, 'Aplicação'),
         (GRUPO_BCB, 'APIs BCB'),
+        (GRUPO_SEGURANCA, 'Segurança'),
+        (GRUPO_CHATBOT_IA, 'Inteligência artificial'),
     ]
 
-    chave = models.CharField(max_length=100, unique=True, verbose_name='Chave')
+    chave = models.CharField(max_length=100, unique=True, verbose_name='Nome')
     valor = models.TextField(blank=True, default='', verbose_name='Valor')
     tipo = models.CharField(
-        max_length=10, choices=TIPO_CHOICES, default=TIPO_STR, verbose_name='Tipo'
+        max_length=10, choices=TIPO_CHOICES, default=TIPO_STR, verbose_name='Domínio'
+    )
+    opcoes = models.JSONField(
+        default=list, blank=True, verbose_name='Opções',
+        help_text='Domínio Lista: pares [valor, rótulo] aceitos.',
     )
     grupo = models.CharField(
         max_length=20, choices=GRUPO_CHOICES, default=GRUPO_APLICACAO, verbose_name='Grupo'
@@ -2424,9 +2456,81 @@ class ParametroSistema(models.Model):
     def valor_exibicao(self):
         if self.tipo == self.TIPO_SECRET and self.valor:
             return '••••••••'
+        if self.tipo == self.TIPO_LISTA:
+            return dict(self.opcoes_validas()).get(self.valor, self.valor)
         return self.valor
 
+    @property
+    def nome_quebravel(self):
+        """Nome com ponto de quebra depois de cada sublinhado (nomes longos na tabela)."""
+        from django.utils.html import escape
+        from django.utils.safestring import mark_safe
+        return mark_safe(escape(self.chave).replace('_', '_<wbr>'))
+
+    @property
+    def definido(self):
+        """Há valor gravado (para segredos, a tela mostra só isto)."""
+        return bool(self.valor)
+
+    def opcoes_validas(self):
+        """Pares (valor, rótulo) do domínio Lista; ignora entradas malformadas."""
+        pares = []
+        for item in self.opcoes or []:
+            if isinstance(item, (list, tuple)) and len(item) == 2:
+                pares.append((str(item[0]), str(item[1])))
+        return pares
+
+    def _segredo_em_claro(self):
+        valor = self.valor or ''
+        if valor.startswith(self._PREFIXO_CIFRADO):
+            from core.crypto import decrypt_str
+            return decrypt_str(valor)
+        return valor  # legado gravado antes do cifrado: cifrado no próximo save()
+
+    def save(self, *args, **kwargs):
+        if self.tipo == self.TIPO_SECRET and self.valor and not self.valor.startswith(self._PREFIXO_CIFRADO):
+            from core.crypto import encrypt_str
+            self.valor = encrypt_str(self.valor)
+        super().save(*args, **kwargs)
+
+    def definir_valor(self, texto, apagar=False):
+        """
+        Valida ``texto`` pelo domínio e o grava em ``valor`` (sem salvar).
+        Segredo vazio sem ``apagar`` é recusado: a tela nunca mostra o valor
+        atual, então campo vazio não pode significar "apagar".
+        """
+        from django.core.exceptions import ValidationError
+        texto = '' if texto is None else str(texto)
+        if self.tipo == self.TIPO_SECRET:
+            if apagar:
+                self.valor = ''
+                return
+            if not texto.strip():
+                raise ValidationError('Digite o novo valor ou use "Apagar".')
+            self.valor = texto.strip()
+            return
+        if self.tipo == self.TIPO_INT:
+            try:
+                self.valor = str(int(texto.strip()))
+            except ValueError:
+                raise ValidationError('Informe um número inteiro.')
+            return
+        if self.tipo == self.TIPO_BOOL:
+            normal = texto.strip().lower()
+            if normal not in ('true', 'false', '1', '0', 'sim', 'não', 'nao'):
+                raise ValidationError('Escolha Sim ou Não.')
+            self.valor = 'True' if normal in ('true', '1', 'sim') else 'False'
+            return
+        if self.tipo == self.TIPO_LISTA:
+            if texto not in dict(self.opcoes_validas()):
+                raise ValidationError('Escolha uma das opções da lista.')
+            self.valor = texto
+            return
+        self.valor = texto.strip() if self.tipo == self.TIPO_STR else texto
+
     def get_valor_tipado(self):
+        if self.tipo == self.TIPO_SECRET:
+            return self._segredo_em_claro()
         if self.tipo == self.TIPO_INT:
             try:
                 return int(self.valor)

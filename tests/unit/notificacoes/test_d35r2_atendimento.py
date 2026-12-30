@@ -321,7 +321,7 @@ class TestMenuComunicacao(Base):
     def test_contador_no_escopo_e_so_o_que_aguarda_resposta(self):
         u = self.atendente(self.imob_a)
         self.abrir()                                    # aguardando atendente → conta
-        at2 = self.abrir(canal=self.canal_b)            # em atendimento, aguardando a equipe → conta
+        at2 = self.abrir(numero='5531999990002')        # em atendimento, aguardando a equipe → conta
         svc.assumir(at2, u)
         at3 = self.abrir(numero='5531999990003')        # aguardando o comprador → não conta
         svc.assumir(at3, u)

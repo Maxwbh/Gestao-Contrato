@@ -17,11 +17,11 @@
                         {% if object %}Editar: {{ object.nome }}{% else %}Nova Configuracao de E-mail{% endif %}
                     </h4>
                     <small class="text-muted">
-                        {% if object %}Atualize os dados do servidor SMTP{% else %}Configure um novo servidor SMTP{% endif %}
+                        {% if object %}Atualize os dados do servidor SMTP{% else %}Configure o servidor SMTP{% endif %}
                     </small>
                 </div>
-                <a href="{% url 'notificacoes:listar_config_email' %}" class="btn btn-outline-secondary btn-sm">
-                    <i class="fas fa-list me-1" aria-hidden="true"></i>Ver Lista
+                <a href="{% url 'core:configuracoes_sistema' %}#email" class="btn btn-outline-secondary btn-sm">
+                    <i class="fas fa-arrow-left me-1" aria-hidden="true"></i>Voltar às configurações
                 </a>
             </div>
 

@@ -46,8 +46,6 @@ class Base(TestCase):
         self.bot = WhatsAppBotService()
         self.canal = ConfiguracaoWhatsApp.objects.create(
             nome='Canal A', provedor='EVOLUTION', instancia='inst-a')
-        self.canal_b = ConfiguracaoWhatsApp.objects.create(
-            nome='Canal B', provedor='EVOLUTION', instancia='inst-b')
         self.imob_a = ImobiliariaFactory()
         self.imob_b = ImobiliariaFactory()
         self.comprador = CompradorFactory(celular='31999990001', telefone='')
@@ -178,12 +176,6 @@ class TestPausaDoRobo(Base):
         self.assertEqual(AtendimentoWhatsApp.objects.abertos().count(), 1)
         self.assertEqual(AtendimentoWhatsApp.objects.count(), 2)
 
-    def test_outro_canal_nao_fica_pausado(self):
-        self.enviar('oi')
-        self.enviar('0')
-        respostas = self.enviar('menu', canal=self.canal_b)
-        self.assertTrue(respostas)
-
     def test_atendimento_de_outra_imobiliaria_nao_bloqueia(self):
         """Mesmo telefone e canal: a conversa sobre o contrato da imobiliária B segue."""
         contrato_b = ContratoFactory(
@@ -235,7 +227,7 @@ class TestDuplicidade(Base):
     def test_chaves_diferentes_abrem_atendimentos_separados(self):
         self.abrir(imob=self.imob_a)
         self.abrir(imob=self.imob_b)
-        self.abrir(canal=self.canal_b)
+        self.abrir(numero='5531999990009')
         self.assertEqual(AtendimentoWhatsApp.objects.abertos().count(), 3)
 
 
@@ -244,8 +236,8 @@ class TestInatividade(Base):
         AtendimentoWhatsApp.objects.filter(pk=at.pk).update(
             ultima_atividade_em=timezone.now() - datetime.timedelta(hours=horas))
 
-    def _aguardando_comprador(self, canal=None):
-        at = self.abrir(canal=canal)
+    def _aguardando_comprador(self, numero=NUMERO):
+        at = self.abrir(numero=numero)
         u = self.atendente(self.imob_a)
         svc.assumir(at, u)
         svc.registrar_resposta(at, u)
@@ -254,7 +246,7 @@ class TestInatividade(Base):
     def test_padrao_24_horas(self):
         self.assertEqual(svc.prazo_inatividade(), datetime.timedelta(hours=24))
         recente = self._aguardando_comprador()
-        antigo = self._aguardando_comprador(canal=self.canal_b)
+        antigo = self._aguardando_comprador(numero='5531999990009')
         self._envelhecer(recente, 23)
         self._envelhecer(antigo, 25)
         self.assertEqual(svc.encerrar_inativos(), 1)

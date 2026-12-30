@@ -276,12 +276,17 @@ class TestWebhookBSPPost:
         body = json.dumps(self._make_status_payload('id', 'sent')).encode()
         assert self._post(client, body).status_code == 403
 
-    def test_chatbot_so_na_configuracao_que_assinou(self, client, config_bsp, db):
-        """A chave de um BSP não aciona o chatbot do número de outro."""
-        ConfiguracaoWhatsApp.objects.create(
-            nome='Outro BSP', provedor='BSP', api_url='https://app.hablla.com',
-            api_key='tok-outro-456', phone_number_id='11112222333344', ativo=True,
-        )
+    def test_cadastro_unico_recusa_segundo_bsp(self, config_bsp, db):
+        """WhatsApp tem cadastro único: o banco recusa um segundo registro."""
+        from django.db import IntegrityError, transaction
+        with pytest.raises(IntegrityError), transaction.atomic():
+            ConfiguracaoWhatsApp.objects.create(
+                nome='Outro BSP', provedor='BSP', api_url='https://app.hablla.com',
+                api_key='tok-outro-456', phone_number_id='11112222333344', ativo=True,
+            )
+
+    def test_chatbot_recusa_chave_errada(self, client, config_bsp, db):
+        """Chave que não é a do cadastro não aciona o chatbot."""
         payload = {
             'object': 'whatsapp_business_account',
             'entry': [{'changes': [{'value': {
@@ -291,7 +296,7 @@ class TestWebhookBSPPost:
         }
         body = json.dumps(payload).encode()
         with patch('notificacoes.whatsapp_bot.WhatsAppBotService.processar') as mock_proc:
-            assert self._post(client, body, secret='tok-outro-456').status_code == 200
+            assert self._post(client, body, secret='tok-outro-456').status_code == 403
         mock_proc.assert_not_called()
         with patch('notificacoes.whatsapp_bot.WhatsAppBotService.processar') as mock_proc:
             assert self._post(client, body).status_code == 200

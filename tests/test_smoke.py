@@ -494,21 +494,27 @@ class TestSmokeNotificacoes:
     def test_configuracoes(self, dados):
         assert check(staff(dados), '/notificacoes/configuracoes/') == 200
 
+    # E-mail e WhatsApp: cadastro único. Com o registro criado, a lista e o
+    # "novo" abrem a edição dele.
     def test_listar_config_email(self, dados):
-        assert check(staff(dados), '/notificacoes/email/') == 200
+        pk = dados['cfg_email'].pk
+        assert staff(dados).get('/notificacoes/email/').url == f'/notificacoes/email/{pk}/editar/'
 
     def test_criar_config_email(self, dados):
-        assert check(staff(dados), '/notificacoes/email/novo/') == 200
+        pk = dados['cfg_email'].pk
+        assert staff(dados).get('/notificacoes/email/novo/').url == f'/notificacoes/email/{pk}/editar/'
 
     def test_editar_config_email(self, dados):
         pk = dados['cfg_email'].pk
         assert check(staff(dados), f'/notificacoes/email/{pk}/editar/') == 200
 
     def test_listar_config_whatsapp(self, dados):
-        assert check(staff(dados), '/notificacoes/whatsapp/') == 200
+        pk = dados['cfg_wa'].pk
+        assert staff(dados).get('/notificacoes/whatsapp/').url == f'/notificacoes/whatsapp/{pk}/editar/'
 
     def test_criar_config_whatsapp(self, dados):
-        assert check(staff(dados), '/notificacoes/whatsapp/novo/') == 200
+        pk = dados['cfg_wa'].pk
+        assert staff(dados).get('/notificacoes/whatsapp/novo/').url == f'/notificacoes/whatsapp/{pk}/editar/'
 
     def test_editar_config_whatsapp(self, dados):
         pk = dados['cfg_wa'].pk

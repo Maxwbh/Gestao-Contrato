@@ -7,7 +7,7 @@ Email: maxwbh@gmail.com
 from django.contrib import admin
 from django.utils.html import format_html
 from .models import (
-    ConfiguracaoEmail, ConfiguracaoSMS, ConfiguracaoWhatsApp,
+    ConfiguracaoEmail, ConfiguracaoWhatsApp,
     Notificacao, TemplateNotificacao, RegraNotificacao, StatusNotificacao,
     SessaoConversaWhatsApp, ComprovantePendente, ASSUNTO_COMPROVANTE_RECEBIDO,
 )
@@ -22,13 +22,9 @@ class ConfiguracaoEmailAdmin(admin.ModelAdmin):
     search_fields = ['nome', 'host', 'email_remetente']
     readonly_fields = ['criado_em', 'atualizado_em']
 
-
-@admin.register(ConfiguracaoSMS)
-class ConfiguracaoSMSAdmin(admin.ModelAdmin):
-    list_display = ['nome', 'provedor', 'numero_remetente', 'ativo']
-    list_filter = ['provedor', 'ativo']
-    search_fields = ['nome', 'numero_remetente']
-    readonly_fields = ['criado_em', 'atualizado_em']
+    def has_add_permission(self, request):
+        # Cadastro único: com um registro, só se edita.
+        return super().has_add_permission(request) and not self.model.objects.exists()
 
 
 @admin.register(ConfiguracaoWhatsApp)
@@ -38,6 +34,10 @@ class ConfiguracaoWhatsAppAdmin(admin.ModelAdmin):
     search_fields = ['nome', 'numero_remetente', 'instancia']
     list_editable = ['ativo']
     readonly_fields = ['criado_em', 'atualizado_em']
+
+    def has_add_permission(self, request):
+        # Cadastro único: com um registro, só se edita.
+        return super().has_add_permission(request) and not self.model.objects.exists()
 
     fieldsets = (
         ('Identificação', {

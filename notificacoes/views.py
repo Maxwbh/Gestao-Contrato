@@ -7,6 +7,7 @@ Email: maxwbh@gmail.com
 from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.mixins import LoginRequiredMixin
+from django.views import View
 from django.views.generic import ListView, CreateView, UpdateView, DeleteView
 from django.urls import reverse_lazy
 from django.contrib import messages
@@ -20,9 +21,37 @@ import logging
 
 from .models import (
     Notificacao, TemplateNotificacao,
-    ConfiguracaoEmail, ConfiguracaoSMS, ConfiguracaoWhatsApp,
+    ConfiguracaoEmail, ConfiguracaoWhatsApp,
     RegraNotificacao, TipoGatilho, TipoNotificacao, StatusNotificacao,
 )
+from core.parametros import get_param
+
+
+class CadastroUnicoMixin:
+    """E-mail e WhatsApp têm um cadastro só: a lista abre o registro
+    (ou o formulário de cadastro, se ainda não existe) e "novo" abre o
+    registro que já existe."""
+    url_editar = None
+    url_criar = None
+
+    def _existente(self):
+        return self.model.objects.order_by('pk').first()
+
+
+class CadastroUnicoListaMixin(CadastroUnicoMixin):
+    def get(self, request, *args, **kwargs):
+        obj = self._existente()
+        if obj:
+            return redirect(self.url_editar, pk=obj.pk)
+        return redirect(self.url_criar)
+
+
+class CadastroUnicoCriarMixin(CadastroUnicoMixin):
+    def dispatch(self, request, *args, **kwargs):
+        obj = self._existente()
+        if obj and request.user.is_authenticated:
+            return redirect(self.url_editar, pk=obj.pk)
+        return super().dispatch(request, *args, **kwargs)
 from .forms import ConfiguracaoEmailForm, ConfiguracaoWhatsAppForm, TemplateNotificacaoForm
 
 
@@ -133,8 +162,10 @@ def configuracoes(request):
     """Exibe as configuracoes de notificacoes"""
     context = {
         'config_email': ConfiguracaoEmail.objects.filter(ativo=True).first(),
-        'config_sms': ConfiguracaoSMS.objects.filter(ativo=True).first(),
         'config_whatsapp': ConfiguracaoWhatsApp.objects.filter(ativo=True).first(),
+        'twilio_configurado': all(get_param(c) for c in (
+            'TWILIO_ACCOUNT_SID', 'TWILIO_AUTH_TOKEN', 'TWILIO_PHONE_NUMBER')),
+        'twilio_numero': get_param('TWILIO_PHONE_NUMBER', ''),
     }
     return render(request, 'notificacoes/configuracoes.html', context)
 
@@ -143,36 +174,17 @@ def configuracoes(request):
 # CRUD VIEWS - CONFIGURACAO EMAIL
 # =============================================================================
 
-class ConfiguracaoEmailListView(PermissaoTotalMixin, PaginacaoMixin, ListView):
-    """Lista todas as configuracoes de email"""
+class ConfiguracaoEmailListView(PermissaoTotalMixin, CadastroUnicoListaMixin, View):
+    """Cadastro único: abre o registro de e-mail ou o formulário de cadastro."""
     model = ConfiguracaoEmail
-    template_name = 'notificacoes/config_email_list.html'
-    context_object_name = 'configuracoes'
-    paginate_by = 20
-
-    def get_queryset(self):
-        queryset = ConfiguracaoEmail.objects.all().order_by('-ativo', '-criado_em')
-
-        search = self.request.GET.get('search')
-        if search:
-            queryset = queryset.filter(
-                Q(nome__icontains=search) |
-                Q(host__icontains=search) |
-                Q(email_remetente__icontains=search)
-            )
-
-        return queryset
-
-    def get_context_data(self, **kwargs):
-        context = super().get_context_data(**kwargs)
-        context['total_configuracoes'] = ConfiguracaoEmail.objects.count()
-        context['search'] = self.request.GET.get('search', '')
-        return context
+    url_editar = 'notificacoes:editar_config_email'
+    url_criar = 'notificacoes:criar_config_email'
 
 
-class ConfiguracaoEmailCreateView(PermissaoTotalMixin, CreateView):
-    """Cria uma nova configuracao de email"""
+class ConfiguracaoEmailCreateView(PermissaoTotalMixin, CadastroUnicoCriarMixin, CreateView):
+    """Cadastra o e-mail; se já existe, abre o registro."""
     model = ConfiguracaoEmail
+    url_editar = 'notificacoes:editar_config_email'
     form_class = ConfiguracaoEmailForm
     template_name = 'notificacoes/config_email_form.html'
     success_url = reverse_lazy('notificacoes:listar_config_email')
@@ -265,32 +277,17 @@ def testar_conexao_email(request, pk):
 # CRUD VIEWS - CONFIGURACAO WHATSAPP
 # =============================================================================
 
-class ConfiguracaoWhatsAppListView(PermissaoTotalMixin, PaginacaoMixin, ListView):
+class ConfiguracaoWhatsAppListView(PermissaoTotalMixin, CadastroUnicoListaMixin, View):
+    """Cadastro único: abre o registro de WhatsApp ou o formulário de cadastro."""
     model = ConfiguracaoWhatsApp
-    template_name = 'notificacoes/config_whatsapp_list.html'
-    context_object_name = 'configuracoes'
-    paginate_by = 20
-
-    def get_queryset(self):
-        queryset = ConfiguracaoWhatsApp.objects.all().order_by('-ativo', '-criado_em')
-        search = self.request.GET.get('search')
-        if search:
-            queryset = queryset.filter(
-                Q(nome__icontains=search) |
-                Q(instancia__icontains=search) |
-                Q(api_url__icontains=search)
-            )
-        return queryset
-
-    def get_context_data(self, **kwargs):
-        context = super().get_context_data(**kwargs)
-        context['total_configuracoes'] = ConfiguracaoWhatsApp.objects.count()
-        context['search'] = self.request.GET.get('search', '')
-        return context
+    url_editar = 'notificacoes:editar_config_whatsapp'
+    url_criar = 'notificacoes:criar_config_whatsapp'
 
 
-class ConfiguracaoWhatsAppCreateView(PermissaoTotalMixin, CreateView):
+class ConfiguracaoWhatsAppCreateView(PermissaoTotalMixin, CadastroUnicoCriarMixin, CreateView):
+    """Cadastra o WhatsApp; se já existe, abre o registro."""
     model = ConfiguracaoWhatsApp
+    url_editar = 'notificacoes:editar_config_whatsapp'
     form_class = ConfiguracaoWhatsAppForm
     template_name = 'notificacoes/config_whatsapp_form.html'
     success_url = reverse_lazy('notificacoes:listar_config_whatsapp')
@@ -1419,16 +1416,15 @@ def reenviar_notificacao_ajax(request, pk):
 
 def _get_twilio_auth_token():
     """Retorna o Twilio auth_token do banco ou das settings."""
-    config_sms = ConfiguracaoSMS.objects.filter(ativo=True, provedor='TWILIO').first()
-    if config_sms and config_sms.auth_token:
-        return config_sms.auth_token
+    from core.parametros import get_param
+    token = get_param('TWILIO_AUTH_TOKEN', '')
+    if token:
+        return token
 
     config_wa = ConfiguracaoWhatsApp.objects.filter(ativo=True, provedor='TWILIO').first()
     if config_wa and config_wa.auth_token:
         return config_wa.auth_token
-
-    from django.conf import settings as _s
-    return getattr(_s, 'TWILIO_AUTH_TOKEN', '')
+    return ''
 
 
 def track_click(request, token):

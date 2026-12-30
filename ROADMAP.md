@@ -438,7 +438,7 @@ Auditoria identificou 4 histórias de usuário totalmente implementadas no siste
 ### 7.5 Infraestrutura de Testes ✅ CONCLUÍDO (P2)
 | Prioridade | Item | Status |
 |------------|------|--------|
-| P2 | 13 factories faltantes (notificacoes, portal, CNAB) | ✅ ConfiguracaoEmailFactory, ConfiguracaoSMSFactory, ConfiguracaoWhatsAppFactory, NotificacaoFactory, TemplateNotificacaoFactory, RegraNotificacaoFactory, AcessoCompradorFactory, LogAcessoCompradorFactory, ArquivoRemessaFactory, ItemRemessaFactory, ItemRetornoFactory, AcessoUsuarioFactory + registradas no conftest.py |
+| P2 | 13 factories faltantes (notificacoes, portal, CNAB) | ✅ ConfiguracaoEmailFactory, ConfiguracaoWhatsAppFactory (ConfiguracaoSMSFactory saiu com o modelo, §38), NotificacaoFactory, TemplateNotificacaoFactory, RegraNotificacaoFactory, AcessoCompradorFactory, LogAcessoCompradorFactory, ArquivoRemessaFactory, ItemRemessaFactory, ItemRetornoFactory, AcessoUsuarioFactory + registradas no conftest.py |
 | P2 | Mocks: Twilio SMS/WhatsApp, IBGE, SMTP | ✅ `mock_twilio_sms`, `mock_twilio_whatsapp`, `mock_twilio_error`, `mock_ibge_ipca`, `mock_ibge_inpc`, `mock_ibge_error`, `mock_smtp` fixtures no conftest.py |
 | P3 | CI/CD GitHub Actions | ✅ `.github/workflows/ci.yml` |
 | P4 | Badge de cobertura no README | — |
@@ -1344,47 +1344,45 @@ para ciclo = 2..total_ciclos+1:
 
 ---
 
-### 24.1 Jobs a Configurar no cron-job.org (P1 — Imediatos)
+### 24.1 Lista única de jobs — revisada em 30/12/2026 (P7)
 
-> Sem estes jobs o serviço "adormece" após 15 min e notificações diárias não são enviadas.
+Fonte única: `core/agendamento.py`. A tabela abaixo e a de `docs/deployment/CRONJOB.md`
+são geradas dela; antes havia numeração e horários diferentes nos dois documentos.
 
-| # | Job | URL | Método | Agenda (BRT) | Auth | Status |
-|---|-----|-----|--------|--------------|------|--------|
-| J-01 | Keep-alive app Django | `GET /health/` | GET | A cada 10 min | — | — |
-| J-02 | Keep-alive BRCobrança | `GET /api/health` (BRCobrança) | GET | A cada 10 min | — | — |
-| J-03 | Tarefas diárias (status, reajustes, notificações) | `POST /api/tasks/run-all/` | POST | Diário 08:00 | `X-Task-Token` | — |
+| # | Job | Endpoint | Horário (Brasília) |
+|---|-----|----------|--------------------|
+| J-01 | Mantém o sistema acordado no horário comercial (plano gratuito dorme após 15 min) | `GET /health/` | Seg/Ter/Qua/Qui/Sex, 08h–18h, a cada 14 min |
+| J-03 | Parcelas vencidas, reajustes, fila, avisos de vencimento e inadimplência, bloqueio de crédito | `POST /api/tasks/run-all/` | todo dia, 08:00 |
+| J-04 | Relatório semanal para cada imobiliária | `POST /api/tasks/relatorio-semanal/` | Seg, 08:30 |
+| J-05 | Relatório mensal consolidado para as contabilidades | `POST /api/tasks/relatorio-mensal/` | dia 1, 07:30 |
+| J-06 | Lê a caixa de bounces e marca e-mails devolvidos | `POST /api/tasks/processar-bounces/` | todo dia, a cada 30 min |
+| J-07 | Apaga sessões expiradas do Django | `POST /api/tasks/limpar-sessoes/` | Dom, 03:00 |
+| J-08 | Baixa os índices econômicos (IBGE e BCB) | `POST /api/tasks/atualizar-indices/` | Seg, 07:00 |
+| J-09 | Fila de notificações e avisos (sem duplicar os já enviados no dia) | `POST /api/tasks/processar-notificacoes/` | todo dia, 02:00, 08:00, 14:00, 20:00 |
+| J-10 | Encerra atendimentos de WhatsApp parados além do prazo | `POST /api/tasks/encerrar-atendimentos-whatsapp/` | todo dia, 07h–22h, min 10 |
+| J-11 | Apaga sessões de conversa do robô já expiradas | `POST /api/tasks/limpar-sessoes-whatsapp/` | todo dia, 03:30 |
 
-**Configuração do header de autenticação:**
-```
-X-Task-Token: <valor de TASK_TOKEN no painel Render>
-```
+- **J-02 removido** (keep-alive do BRCobrança): o motor de boletos não usa keep-alive.
+- **J-10 e J-11 novos**: encerramento de atendimentos de WhatsApp parados (D35) e
+  limpeza das sessões do robô — os endpoints existiam, mas nenhum job os chamava.
+- O Render não agenda nada (sem cron no `render.yaml`, Celery Beat não roda no plano
+  gratuito): os jobs ficam no cron-job.org.
 
----
+### 24.2 Validar, aplicar e testar (P7) — ✅ concluído em 30/12/2026
 
-### 24.2 Jobs Recomendados (P2)
+| # | Item | Situação |
+|---|------|----------|
+| A-01 | Configurações → Agendamento: **Validar** (compara a conta com a lista), **Aplicar** (cria, corrige, liga; desliga o J-02), **Testar** (verifica endpoints sem executar e mostra a última execução) | ✅ |
+| A-02 | `python manage.py agendar_jobs [--aplicar [--simular] | --testar [J-XX ...]]` | ✅ |
+| A-03 | Cabeçalho `X-Task-Verificar: 1` nos endpoints de tarefa: confere token, sem executar | ✅ |
+| A-04 | `CRONJOB_API_KEY` como parâmetro do sistema (Senha / Token, cifrado) | ✅ |
+| A-05 | J-06 só liga com `BOUNCE_IMAP_HOST`, `BOUNCE_IMAP_USER` e `BOUNCE_IMAP_PASSWORD` preenchidos | ✅ |
+| A-06 | Script antigo `configurar_cronjob.py` (só J-01/J-02) removido | ✅ |
+| A-07 | A chave do cron-job.org que esteve no `CRONJOB.md` precisa ser **revogada** no cron-job.org (continua no histórico do git) | ⏳ usuário |
 
-| # | Job | URL | Método | Agenda (BRT) | Auth | Status |
-|---|-----|-----|--------|--------------|------|--------|
-| J-04 | Relatório semanal para imobiliárias | `POST /api/tasks/relatorio-semanal/` | POST | Segunda 08:30 | `X-Task-Token` | — |
-| J-05 | Relatório mensal consolidado | `POST /api/tasks/relatorio-mensal/` | POST | 1º dia 07:30 | `X-Task-Token` | — |
-| J-06 | Monitoramento de bounces de e-mail | `POST /api/tasks/processar-bounces/` | POST | A cada 30 min | `X-Task-Token` | ✅ Implementado |
-| J-07 | Limpeza de sessões Django expiradas | `POST /api/tasks/limpar-sessoes/` | POST | Domingo 03:00 | `X-Task-Token` | ✅ Implementado |
-| J-08 | Baixar índices econômicos (IBGE + BCB) | `POST /api/tasks/atualizar-indices/` | POST | Toda segunda 07:00 | `X-Task-Token` | ✅ Implementado |
-| J-09 | Notificações dedicado (fila + venc. + inad.) | `POST /api/tasks/processar-notificacoes/` | POST | A cada 6 horas | `X-Task-Token` | ✅ Implementado |
+### 24.3 Endpoints HTTP
 
----
-
-### 24.3 Endpoints HTTP Pendentes de Implementação (P2)
-
-> Os endpoints J-06 e J-07 precisam ser criados em `core/views.py` (ou `notificacoes/views.py`)
-> como wrappers HTTP dos management commands existentes.
-
-| # | Endpoint | Management Command | Arquivo | Status |
-|---|----------|--------------------|---------|--------|
-| E-01 | `POST /api/tasks/processar-bounces/` | `processar_bounces` | `core/tasks.py` → `task_processar_bounces` | ✅ |
-| E-02 | `POST /api/tasks/limpar-sessoes/` | `clearsessions` (Django built-in) | `core/tasks.py` → `task_limpar_sessoes` | ✅ |
-
----
+Todos implementados em `core/tasks.py` (incluindo `processar-bounces` e `limpar-sessoes`).
 
 ### 24.4 Configurações Manuais Pendentes no Render (P1)
 
@@ -1406,7 +1404,7 @@ X-Task-Token: <valor de TASK_TOKEN no painel Render>
 |---|------|---------|--------|
 | X-01 | Criar caixa `bounces@msbrasil.inf.br` no painel Zoho | Zoho Mail | — |
 | X-02 | Habilitar IMAP na caixa de bounces (Zoho → Settings → Mail Accounts → IMAP) | Zoho Mail | — |
-| X-03 | Criar conta gratuita em cron-job.org e configurar os 7 jobs | cron-job.org | — |
+| X-03 | Criar conta gratuita em cron-job.org e gerar a chave da API (os jobs são criados pelo **Aplicar**, §24.2) | cron-job.org | — |
 | X-04 | Verificar URL do callback Twilio: `TWILIO_STATUS_CALLBACK_URL` deve apontar para a URL real do app em produção | Render / Twilio | ✅ Configurado em `render.yaml` |
 
 ---
@@ -1414,21 +1412,11 @@ X-Task-Token: <valor de TASK_TOKEN no painel Render>
 ### 24.6 Checklist de Ativação
 
 ```
-[ ] J-01 keep-alive Django criado no cron-job.org
-[ ] J-02 keep-alive BRCobrança criado no cron-job.org
-[ ] J-03 tarefas diárias criado no cron-job.org (com X-Task-Token)
-[ ] J-04 relatório semanal criado no cron-job.org
-[ ] J-05 relatório mensal criado no cron-job.org
-[ ] BOUNCE_IMAP_PASSWORD configurado no Render (manual)
-[ ] EMAIL_HOST_PASSWORD configurado no Render (manual)
-[ ] TWILIO_ACCOUNT_SID + TWILIO_AUTH_TOKEN configurados no Render (manual)
-[ ] Caixa bounces@msbrasil.inf.br criada e IMAP habilitado no Zoho
-[x] E-01 endpoint /api/tasks/processar-bounces/ implementado
-[ ] J-06 bounce monitoring criado no cron-job.org
-[x] E-02 endpoint /api/tasks/limpar-sessoes/ implementado
-[ ] J-07 limpeza de sessões criado no cron-job.org
-[ ] J-08 atualizar-indices criado no cron-job.org (toda segunda 07:00)
-[ ] J-09 processar-notificacoes criado no cron-job.org (a cada 6h, opcional)
+[ ] Chave antiga do cron-job.org revogada; nova gerada
+[ ] CRONJOB_API_KEY, TASK_TOKEN e SITE_URL preenchidos em Configurações
+[ ] Configurações → Agendamento → Validar, Aplicar e Testar (todos respondendo)
+[ ] Caixa de bounces + IMAP habilitado + BOUNCE_IMAP_* preenchidos → Aplicar (liga o J-06)
+[ ] Alertas de falha por e-mail ligados no cron-job.org
 ```
 
 ---
@@ -3586,3 +3574,28 @@ ou erro; e são duas barreiras, a visual e a de execução no servidor.
 R1 Processamento  →  R2 Confirmação  →  R3 Avisos  →  R4 Dicas  →  R5 Ícones
 (risco de duplicidade)  (ações destrutivas)  (118 pop-ups nativos)  (troca mecânica, por partes)
 ```
+
+---
+
+## 38. CONFIGURAÇÕES — PARÂMETROS POR DOMÍNIO E CADASTROS ÚNICOS — concluído em 30/12/2026
+
+Decisões do usuário (P6): "o usuário só altera o Valor"; nome com prefixo para
+agrupar; tabela única com divisão por grupo; E-mail e WhatsApp com cadastro único,
+como o SMTP; SMS (Twilio) vai para os parâmetros.
+
+| # | Item | Situação |
+|---|------|----------|
+| C-01 | Tela de parâmetros: tabela única (Nome / Descrição / Domínio / Valor), grupo como linha divisória, busca | ✅ |
+| C-02 | Domínios: Texto, Texto longo, Número, Sim / Não, Lista (opções do registro) e Senha / Token; validação por domínio na API | ✅ |
+| C-03 | Nome, domínio, grupo e descrição vêm do registro (`sync_params_from_env.PARAMETROS`); tela e admin só alteram o valor | ✅ |
+| C-04 | Senha / Token cifrado no banco (Fernet, `core.crypto`); nunca volta ao navegador; trocar exige digitar, apagar exige confirmação | ✅ migração `core/0051` |
+| C-05 | `TEST_MODE` e `TEST_RECIPIENT_*` fora da tela (somente ambiente, D01); a API recusa alterá-los | ✅ |
+| C-06 | Twilio / SMS pelos parâmetros `TWILIO_*`, com "Testar conexão" (consulta a conta, não envia) | ✅ |
+| C-07 | Modelo `ConfiguracaoSMS` removido; registro ativo copiado para os parâmetros vazios | ✅ migrações `notificacoes/0022` e `0023` |
+| C-08 | E-mail e WhatsApp com cadastro único: trava no banco (`unico`), lista e "novo" abrem o registro, admin sem "adicionar" | ✅ |
+| C-09 | Duplicados: fica o ativo alterado por último (sem ativo, o alterado por último); os outros são apagados com o nome no log da migração | ✅ |
+| C-10 | Pendente: senha do SMTP e segredos do WhatsApp ainda em texto puro no banco (o webhook BSP busca pela `api_key`, o que pede outra forma de conferir antes de cifrar) | ⏳ |
+
+Efeito do cadastro único no WhatsApp: o atendimento (D35) e o webhook BSP passam
+a ter um canal só; os testes de "outro canal" saíram.
+

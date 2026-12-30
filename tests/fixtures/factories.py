@@ -33,7 +33,6 @@ from financeiro.models import (
 )
 from notificacoes.models import (
     ConfiguracaoEmail,
-    ConfiguracaoSMS,
     ConfiguracaoWhatsApp,
     Notificacao,
     TemplateNotificacao,
@@ -368,18 +367,6 @@ class ConfiguracaoEmailFactory(DjangoModelFactory):
     usar_ssl = False
     email_remetente = factory.Sequence(lambda n: f'noreply{n}@example.com')
     nome_remetente = 'Sistema de Gestão'
-    ativo = True
-
-
-class ConfiguracaoSMSFactory(DjangoModelFactory):
-    class Meta:
-        model = ConfiguracaoSMS
-
-    nome = factory.Sequence(lambda n: f'Config SMS {n}')
-    provedor = 'TWILIO'
-    account_sid = factory.Sequence(lambda n: f'AC{n:032d}')
-    auth_token = factory.Sequence(lambda n: f'token{n:028d}')
-    numero_remetente = '+5511999990000'
     ativo = True
 
 

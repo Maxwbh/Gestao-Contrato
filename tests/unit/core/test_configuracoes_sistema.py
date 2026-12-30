@@ -52,9 +52,9 @@ class TestConfiguracoesSistemaView:
     def test_contexto_contem_chaves_esperadas(self):
         staff = SuperUserFactory()
         r = make_client(staff).get(reverse('core:configuracoes_sistema'), secure=True)
-        for key in ('configs_email', 'configs_whatsapp', 'params_twilio',
+        for key in ('config_email', 'config_whatsapp', 'twilio_configurado', 'params_twilio',
                     'params_pycobranca', 'params_portal', 'params_notif',
-                    'parametros_por_grupo', 'regras_notificacao', 'brcobranca_url'):
+                    'todos_parametros', 'regras_notificacao', 'brcobranca_url'):
             assert key in r.context, f"Chave '{key}' ausente no contexto"
 
     def test_usa_template_correto(self):
@@ -74,8 +74,20 @@ class TestApiParametrosSalvarGrupo:
         r = Client().post(url, data='{}', content_type='application/json', secure=True)
         assert r.status_code in (301, 302)
 
+    def test_nao_cria_parametro_inexistente(self):
+        """Nome, domínio e grupo são do sistema: a API só altera valores."""
+        staff = SuperUserFactory()
+        url = reverse('core:api_parametros_salvar')
+        payload = {'grupo': 'portal', 'parametros': {'PARAMETRO_INVENTADO': 'x'}}
+        r = make_client(staff).post(url, data=json.dumps(payload),
+                                    content_type='application/json', secure=True)
+        assert r.status_code == 400
+        assert not ParametroSistema.objects.filter(chave='PARAMETRO_INVENTADO').exists()
+
     def test_salva_novos_parametros(self):
         staff = SuperUserFactory()
+        ParametroSistema.objects.create(chave='BRCOBRANCA_URL', valor='', grupo='pycobranca')
+        ParametroSistema.objects.create(chave='BRCOBRANCA_TIMEOUT', valor='30', tipo='int', grupo='pycobranca')
         url = reverse('core:api_parametros_salvar')
         payload = {
             'grupo': 'pycobranca',
@@ -114,6 +126,7 @@ class TestApiParametrosSalvarGrupo:
     def test_marca_modificado_manualmente(self):
         staff = SuperUserFactory()
         url = reverse('core:api_parametros_salvar')
+        ParametroSistema.objects.create(chave='PORTAL_NOME', valor='', grupo='portal')
         payload = {'grupo': 'portal', 'parametros': {'PORTAL_NOME': 'Meu Portal'}}
         make_client(staff).post(url, data=json.dumps(payload), content_type='application/json', secure=True)
         p = ParametroSistema.objects.get(chave='PORTAL_NOME')

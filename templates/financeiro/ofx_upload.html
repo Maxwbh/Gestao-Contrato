@@ -37,10 +37,14 @@
                             <select name="imobiliaria_id" class="form-select" required>
                                 {% if imobiliarias|length != 1 %}<option value="">Selecione...</option>{% endif %}
                                 {% for imob in imobiliarias %}
-                                <option value="{{ imob.pk }}">{{ imob.razao_social }}</option>
+                                <option value="{{ imob.pk }}"{% if imob.pk in imobs_so_leitura %} data-so-leitura="1"{% endif %}>{{ imob.razao_social }}{% if imob.pk in imobs_so_leitura %} (somente leitura){% endif %}</option>
                                 {% endfor %}
                             </select>
                             <div class="form-text">A reconciliação considera apenas as parcelas desta imobiliária.</div>
+                            <div class="alert alert-secondary small py-2 mt-2 mb-0 d-none" id="ofxSoLeitura" role="status">
+                                <i class="fas fa-lock me-1" aria-hidden="true"></i>
+                                Seu acesso a esta imobiliária é só de leitura: dá para <strong>simular</strong>, mas não para importar nem baixar parcelas.
+                            </div>
                         </div>
 
                         <div class="mb-3">
@@ -544,6 +548,26 @@ document.getElementById('escolhaBusca').addEventListener('keydown', e => {
 });
 document.getElementById('btnEscolhaConfirmar').addEventListener('click', confirmarEscolha);
 document.querySelectorAll('input[name=dry_run]').forEach(el => el.addEventListener('change', atualizarBotaoProcessar));
+
+// P2: imobiliária só de leitura → só simular (o servidor recusa importar e conciliar)
+(function () {
+    const sel = document.querySelector('#ofxForm select[name=imobiliaria_id]');
+    if (!sel) return;
+    const importar = document.getElementById('modo_importar');
+    const gravar = [document.getElementById('btnImportarDeVerdade'), document.getElementById('btnEscolhaConfirmar')];
+    const editavel = gravar.map(b => !b.hasAttribute('data-somente-leitura'));  // estado vindo do servidor
+    function aplicar() {
+        const opt = sel.selectedOptions[0];
+        const soLeitura = !!(opt && opt.dataset.soLeitura);
+        document.getElementById('ofxSoLeitura').classList.toggle('d-none', !soLeitura);
+        importar.disabled = soLeitura;
+        if (soLeitura) document.getElementById('modo_simular').checked = true;
+        gravar.forEach((b, i) => MsPermissao.aplicar([b], soLeitura ? false : editavel[i]));
+        atualizarBotaoProcessar();
+    }
+    sel.addEventListener('change', aplicar);
+    aplicar();
+})();
 atualizarBotaoProcessar();
 
 document.getElementById('ofxForm').addEventListener('submit', function(e) {

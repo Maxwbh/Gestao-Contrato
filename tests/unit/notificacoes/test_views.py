@@ -85,7 +85,7 @@ class TestConfiguracaoEmailViews:
         assert response.status_code == 302
 
     def test_list_exibe_configs(self, client, user_factory):
-        """List exibe configurações existentes"""
+        """Cadastro único: com registro, a lista abre o formulário dele."""
         user = user_factory(is_superuser=True)  # integrações: só superusuário
         user.set_password('test123')
         user.save()
@@ -99,8 +99,9 @@ class TestConfiguracaoEmailViews:
             email_remetente='test@test.com'
         )
 
-        response = client.get(reverse('notificacoes:listar_config_email'))
+        response = client.get(reverse('notificacoes:listar_config_email'), follow=True)
         assert response.status_code == 200
+        assert b'SMTP Teste' in response.content
 
     def test_create_get(self, client, user_factory):
         """GET no create retorna formulário"""
