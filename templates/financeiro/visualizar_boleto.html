@@ -10,6 +10,7 @@
     {% load static %}
     <link rel="stylesheet" href="{% static 'vendor/materialize/css/materialize.min.css' %}">
     <link rel="stylesheet" href="{% static 'vendor/fontawesome/css/all.min.css' %}">
+    <link rel="stylesheet" href="{% static 'css/ms-tokens.css' %}">
     <link rel="stylesheet" href="{% static 'css/movimento.css' %}">
     <link rel="stylesheet" href="{% static 'css/custom.css' %}">
     <link rel="stylesheet" href="{% static 'css/componentes.css' %}">
@@ -255,7 +256,7 @@
                         </button>
                         {% if not parcela.pago and parcela.status_boleto != 'CANCELADO' %}
                         <button type="button" class="btn btn-outline-danger"
-                                data-bs-toggle="modal" data-bs-target="#modalCancelar"{% somente_leitura parcela 'editar' %}>
+                                onclick="cancelarBoleto()"{% somente_leitura parcela 'editar' %}>
                             <i class="fas fa-times-circle me-1" aria-hidden="true"></i>Cancelar Boleto
                         </button>
                         {% endif %}
@@ -331,35 +332,10 @@
 </div>
 
 <!-- Modal Cancelar -->
-<div class="modal fade" id="modalCancelar" tabindex="-1">
-    <div class="modal-dialog">
-        <div class="modal-content">
-            <div class="modal-header">
-                <h5 class="modal-title">Cancelar Boleto</h5>
-                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
-            </div>
-            <form id="formCancelar" method="post"
-                  action="{% url 'financeiro:cancelar_boleto' parcela.pk|hashid %}">
-                {% csrf_token %}
-                <div class="modal-body">
-                    <p>Tem certeza que deseja cancelar este boleto?</p>
-                    <div class="mb-3">
-                        <label class="form-label">Motivo (opcional)</label>
-                        <textarea name="motivo" class="form-control" rows="3"></textarea>
-                    </div>
-                </div>
-                <div class="modal-footer">
-                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Não</button>
-                    <button type="submit" class="btn btn-danger">Sim, cancelar</button>
-                </div>
-            </form>
-        </div>
-    </div>
-</div>
-
 <script src="https://cdnjs.cloudflare.com/ajax/libs/materialize/1.0.0/js/materialize.min.js"></script>
 <script src="{% static 'js/ms-avisos.js' %}"></script>
 <script src="{% static 'js/ms-dicas.js' %}"></script>
+<script src="{% static 'js/ms-confirmar.js' %}"></script>
 <script src="{% static 'js/ms-permissao.js' %}"></script>
 <script src="{% static 'js/ms-processamento.js' %}"></script>
 <script>
@@ -456,30 +432,34 @@ function copiarTexto(elementId) {
     }, 2000);
 }
 
-const formCancelar = document.getElementById('formCancelar');
-if (formCancelar) {
-    formCancelar.addEventListener('submit', function(e) {
-        e.preventDefault();
-
-        fetch(this.action, {
-            method: 'POST',
-            body: new FormData(this),
-            headers: {
-                'X-Requested-With': 'XMLHttpRequest'
-            }
-        })
-        .then(response => response.json())
-        .then(data => {
-            if (data.sucesso) {
-                location.reload();
-            } else {
-                MsAvisos.erro('Erro: ' + data.erro);
-            }
-        })
-        .catch(error => {
-            console.error('Erro:', error);
-            MsAvisos.erro('Erro ao cancelar o boleto.', {tecnico: true});
-        });
+// Cancelar boleto: confirmação do MsConfirmar (padrão §2), com o motivo opcional
+async function cancelarBoleto() {
+    const opcoes = {
+        titulo: 'Cancelar este boleto?',
+        mensagem: 'O boleto deixa de valer. Não dá para desfazer.',
+        confirmar: 'Cancelar boleto', cancelar: 'Voltar', destrutivo: true,
+        campo: {rotulo: 'Motivo (opcional)'},
+    };
+    if (!(await MsConfirmar.perguntar(opcoes))) return;
+    const dados = new FormData();
+    dados.append('csrfmiddlewaretoken', '{{ csrf_token }}');
+    dados.append('motivo', opcoes.campo.valor || '');
+    fetch('{% url "financeiro:cancelar_boleto" parcela.pk|hashid %}', {
+        method: 'POST',
+        body: dados,
+        headers: {'X-Requested-With': 'XMLHttpRequest'}
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.sucesso) {
+            location.reload();
+        } else {
+            MsAvisos.erro('Erro: ' + data.erro);
+        }
+    })
+    .catch(error => {
+        console.error('Erro:', error);
+        MsAvisos.erro('Erro ao cancelar o boleto.', {tecnico: true});
     });
 }
 </script>

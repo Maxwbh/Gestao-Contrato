@@ -76,6 +76,22 @@ const PAGINA = `<!doctype html><html><head><meta charset="utf-8">
     return { foco, resumo, cancelar: r1, confirmar: await p2 };
   });
 
+  // 2b) Campo opcional (motivo): aparece, devolve o texto no sim e some sem `campo`
+  saida.campo = await pagina.evaluate(async () => {
+    const d = document.querySelector('dialog.ms-confirmar');
+    const opcoes = { titulo: 'Cancelar este boleto?', confirmar: 'Cancelar boleto', destrutivo: true, campo: { rotulo: 'Motivo (opcional)' } };
+    const p = MsConfirmar.perguntar(opcoes);
+    const caixa = d.querySelector('.ms-confirmar__campo');
+    const visivel = !caixa.hidden, rotulo = caixa.textContent.trim();
+    caixa.querySelector('textarea').value = '  Pago por fora  ';
+    d.querySelector('.ms-confirmar__confirmar').click();
+    const sim = await p;
+    const p2 = MsConfirmar.perguntar({ titulo: 'Outra?' });
+    const escondido = d.querySelector('.ms-confirmar__campo').hidden;
+    d.querySelector('.ms-confirmar__cancelar').click(); await p2;
+    return { visivel, rotulo, sim, valor: opcoes.campo.valor, escondido };
+  });
+
   // 3) Formulário: no sim, um único envio, com o valor do botão
   await pagina.click('#bExcluir');
   await pagina.waitForSelector('dialog.ms-confirmar[open]');

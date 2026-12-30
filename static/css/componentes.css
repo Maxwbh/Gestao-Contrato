@@ -81,6 +81,10 @@
 }
 .ms-confirmar__resumo dt { font-weight: 400; color: var(--ms-apoio); }
 .ms-confirmar__resumo dd { margin: 0; font-weight: 600; text-align: right; }
+.ms-confirmar__campo { display: block; margin: 0 0 1rem; }
+.ms-confirmar__campo[hidden] { display: none; }
+.ms-confirmar__campo-rotulo { display: block; margin-bottom: .35rem; font-size: .875rem; color: var(--ms-texto); }
+.ms-confirmar__campo textarea { width: 100%; resize: vertical; }
 .ms-confirmar__rodape {
   display: flex;
   flex-wrap: wrap;

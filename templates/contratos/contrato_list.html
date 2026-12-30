@@ -332,38 +332,10 @@
 </div>
 
 <!-- Modal de Confirmacao de Cancelamento -->
-<div class="modal fade" id="modalCancelamento" tabindex="-1">
-    <div class="modal-dialog">
-        <div class="modal-content">
-            <div class="modal-header bg-danger text-white">
-                <h5 class="modal-title">
-                    <i class="fas fa-exclamation-triangle" aria-hidden="true"></i> Confirmar Cancelamento
-                </h5>
-                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
-            </div>
-            <div class="modal-body">
-                <p>Tem certeza que deseja cancelar o contrato <strong id="nomeContrato"></strong>?</p>
-                <p class="text-warning">
-                    <i class="fas fa-info-circle" aria-hidden="true"></i> O cancelamento nao pode ser desfeito e o imovel sera liberado para novas vendas.
-                </p>
-                <p class="text-danger">
-                    <i class="fas fa-exclamation-circle" aria-hidden="true"></i> Se houver parcelas pagas, o cancelamento nao sera permitido.
-                </p>
-            </div>
-            <div class="modal-footer">
-                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">
-                    Voltar
-                </button>
-                <form id="formCancelamento" method="post" style="display: inline;">
-                    {% csrf_token %}
-                    <button type="submit" class="btn btn-danger">
-                        <i class="fas fa-ban" aria-hidden="true"></i> Cancelar Contrato
-                    </button>
-                </form>
-            </div>
-        </div>
-    </div>
-</div>
+{# Cancelar contrato: a confirmação é do MsConfirmar (padrão §2); este formulário só envia #}
+<form id="formCancelamento" method="post" hidden>
+    {% csrf_token %}
+</form>
 
 <!-- Modal de Geracao em Lote -->
 <div class="modal fade" id="modalGerarLote" tabindex="-1">
@@ -439,10 +411,15 @@
         }
     }
 
-    function confirmarCancelamento(numero, url) {
-        document.getElementById('nomeContrato').textContent = numero;
-        document.getElementById('formCancelamento').action = url;
-        new bootstrap.Modal(document.getElementById('modalCancelamento')).show();
+    async function confirmarCancelamento(numero, url) {
+        if (!(await MsConfirmar.perguntar({
+            titulo: 'Cancelar o contrato ' + numero + '?',
+            mensagem: 'O imóvel é liberado para novas vendas. Não dá para desfazer. Contrato com parcela paga não pode ser cancelado.',
+            confirmar: 'Cancelar contrato', cancelar: 'Voltar', destrutivo: true,
+        }))) return;
+        const form = document.getElementById('formCancelamento');
+        form.action = url;
+        form.submit();
     }
 
     // Avisos: window.showToast (static/js/ms-avisos.js)

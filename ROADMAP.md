@@ -3505,8 +3505,10 @@ remessa em duplicidade.
 - [x] Removida a confirmação genérica do `custom.js` ("Tem certeza que deseja executar esta
   ação?" em todo botão vermelho de envio): esses botões já ficam numa tela ou modal de
   confirmação, e a pessoa confirmava duas vezes
-- Fica para a R3: os modais de confirmação próprios que não usam `confirm()` (cancelar
-  contrato, excluir minuta, cancelar boleto na tela do boleto) seguem como estão
+- [x] Migrados em 30/12/2026 os 3 modais de confirmação próprios: cancelar contrato (detalhe e
+  lista; com parcela paga, o detalhe só avisa que não pode cancelar), excluir minuta (atributo
+  `data-confirmar`) e cancelar boleto na tela do boleto (motivo opcional pelo novo `campo`
+  do MsConfirmar, gravado como antes); a tela do boleto e o setup passaram a carregar os tokens
 - **Decisão (2026-12-30):** nas ações em massa irreversíveis (cancelar boletos em lote,
   excluir remessa, aplicar reajuste em lote) basta o botão com o nome da ação e a
   quantidade ("Cancelar 12 boletos"); não se exige digitar para confirmar.

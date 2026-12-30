@@ -47,6 +47,24 @@ def test_sem_copias_do_modal_de_exclusao():
     assert not achados, f'Use MsConfirmar.excluir(): {achados}'
 
 
+def test_sem_modais_de_confirmacao_proprios():
+    """Cancelar contrato, excluir minuta e cancelar boleto usam o MsConfirmar
+    (migrados em 30/12/2026); os modais próprios não voltam."""
+    marcas = ('id="modalCancelamento"', 'id="modalExcluir{{', 'id="modalCancelar"')
+    achados = [f'{a.relative_to(RAIZ)}: {m}' for a in TEMPLATES.rglob('*.html')
+               for m in marcas if m in a.read_text(encoding='utf-8')]
+    assert not achados, f'Use MsConfirmar: {achados}'
+
+
+def test_telas_avulsas_carregam_os_tokens():
+    """Tela que não herda o base.html e usa os componentes precisa das cores da
+    marca: sem ms-tokens.css o diálogo e os avisos ficam sem fundo."""
+    faltando = [str(a.relative_to(RAIZ)) for a in TEMPLATES.rglob('*.html')
+                if 'componentes.css' in (t := a.read_text(encoding='utf-8'))
+                and '{% extends' not in t and 'ms-tokens.css' not in t]
+    assert not faltando, f'Inclua css/ms-tokens.css: {faltando}'
+
+
 def _carrega(arq, vistos=()):
     texto = arq.read_text(encoding='utf-8')
     if COMPONENTE in texto:
@@ -114,6 +132,32 @@ def test_navegador_dialogo_de_confirmacao():
     assert saida['funcao'] == {
         'foco': 'Gerar 3 boletos', 'resumo': 'TotalR$ 30,00', 'cancelar': False, 'confirmar': True,
     }
+    assert saida['campo'] == {
+        'visivel': True, 'rotulo': 'Motivo (opcional)', 'sim': True, 'valor': 'Pago por fora', 'escondido': True,
+    }
     assert saida['envio'] == {'posts': 1, 'corpo': 'x=1&acao=excluir'}
     assert saida['link'] == {'posts': 1, 'corpo': 'csrfmiddlewaretoken=tok-ficticio'}
     assert saida['erros'] == []
+
+
+@pytest.mark.django_db
+def test_cancelar_contrato_no_detalhe(client, django_user_model):
+    """Sem parcela paga: pergunta (MsConfirmar) e envia o formulário escondido.
+    Com parcela paga: só o aviso, sem pergunta nem envio (regra do servidor)."""
+    from django.urls import reverse
+    from core.hashids_utils import encode_id
+    from tests.fixtures.factories import ContratoFactory
+    contrato = ContratoFactory(numero_contrato='CTR-CONF-0001')
+    client.force_login(django_user_model.objects.create_superuser(username='admin-conf-ficticio', password='x'))
+    from django.utils.html import escapejs
+    titulo = f"titulo: 'Cancelar o contrato {escapejs('CTR-CONF-0001')}?'"
+    url = reverse('contratos:detalhe', kwargs={'hid': encode_id(contrato.pk)})
+    html = client.get(url).content.decode()
+    assert titulo in html
+    assert 'id="formCancelarContrato"' in html and reverse('contratos:excluir', kwargs={'hid': encode_id(contrato.pk)}) in html
+    parcela = contrato.parcelas.order_by('numero_parcela').first()
+    parcela.pago = True
+    parcela.save()
+    html = client.get(url).content.decode()
+    assert 'tem 1 parcela(s) paga(s) e não pode ser cancelado' in html
+    assert titulo not in html

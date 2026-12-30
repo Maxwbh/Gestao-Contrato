@@ -1649,45 +1649,10 @@
 </div>
 
 <!-- Modal de Cancelamento -->
-<div class="modal fade" id="modalCancelamento" tabindex="-1">
-    <div class="modal-dialog">
-        <div class="modal-content">
-            <div class="modal-header bg-danger text-white">
-                <h5 class="modal-title">
-                    <i class="fas fa-exclamation-triangle" aria-hidden="true"></i> Confirmar Cancelamento
-                </h5>
-                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
-            </div>
-            <div class="modal-body">
-                <p>Tem certeza que deseja cancelar o contrato <strong>{{ contrato.numero_contrato }}</strong>?</p>
-                {% if parcelas_pagas > 0 %}
-                <div class="alert alert-danger">
-                    <i class="fas fa-exclamation-circle" aria-hidden="true"></i>
-                    <strong>Atencao:</strong> Este contrato possui {{ parcelas_pagas }} parcela(s) paga(s).
-                    O cancelamento NAO sera permitido.
-                </div>
-                {% else %}
-                <p class="text-warning">
-                    <i class="fas fa-info-circle" aria-hidden="true"></i> O imovel sera liberado para novas vendas.
-                </p>
-                {% endif %}
-            </div>
-            <div class="modal-footer">
-                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">
-                    Voltar
-                </button>
-                {% if parcelas_pagas == 0 %}
-                <form action="{% url 'contratos:excluir' contrato.pk|hashid %}" method="post" style="display: inline;">
-                    {% csrf_token %}
-                    <button type="submit" class="btn btn-danger">
-                        <i class="fas fa-ban" aria-hidden="true"></i> Confirmar Cancelamento
-                    </button>
-                </form>
-                {% endif %}
-            </div>
-        </div>
-    </div>
-</div>
+{# Cancelar contrato: a confirmação é do MsConfirmar (padrão §2); este formulário só envia #}
+<form id="formCancelarContrato" action="{% url 'contratos:excluir' contrato.pk|hashid %}" method="post" hidden>
+    {% csrf_token %}
+</form>
 
 <!-- Modal de Pagamento -->
 <div class="modal fade" id="modalPagamento" tabindex="-1">
@@ -2150,8 +2115,18 @@ var pagamentoTaxaJuros = 0;
 var pagamentoTaxaMulta = 0;
 var pagamentoVencimento = null;
 
-function confirmarCancelamento() {
-    new bootstrap.Modal(document.getElementById('modalCancelamento')).show();
+async function confirmarCancelamento() {
+    {% if parcelas_pagas > 0 %}
+    // Regra do servidor: contrato com parcela paga não é cancelado
+    MsAvisos.toast('O contrato {{ contrato.numero_contrato|escapejs }} tem {{ parcelas_pagas }} parcela(s) paga(s) e não pode ser cancelado.', 'alerta');
+    {% else %}
+    if (!(await MsConfirmar.perguntar({
+        titulo: 'Cancelar o contrato {{ contrato.numero_contrato|escapejs }}?',
+        mensagem: 'O imóvel é liberado para novas vendas. Não dá para desfazer.',
+        confirmar: 'Cancelar contrato', cancelar: 'Voltar', destrutivo: true,
+    }))) return;
+    document.getElementById('formCancelarContrato').submit();
+    {% endif %}
 }
 
 // ============ FUNCOES DE BOLETO ============
