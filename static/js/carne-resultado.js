@@ -15,11 +15,11 @@
 
     var SITUACOES = {
         a_gerar:    {rotulo: 'Será gerado',               cor: 'primary',   icone: 'fa-barcode'},
-        gerada:     {rotulo: 'Gerado',                    cor: 'success',   icone: 'fa-circle-check'},
+        gerada:     {rotulo: 'Gerado',                    cor: 'success',   icone: 'fa-check-circle'},
         existente:  {rotulo: 'Já existia',                cor: 'info',      icone: 'fa-copy'},
         bloqueada:  {rotulo: 'Bloqueado por reajuste',    cor: 'warning',   icone: 'fa-lock'},
-        aguardando: {rotulo: 'Aguardando o banco',        cor: 'warning',   icone: 'fa-hourglass-half'},
-        erro:       {rotulo: 'Com erro',                  cor: 'danger',    icone: 'fa-circle-xmark'}
+        aguardando: {rotulo: 'Aguardando o banco',        cor: 'warning',   icone: 'fa-clock'},
+        erro:       {rotulo: 'Com erro',                  cor: 'danger',    icone: 'fa-times-circle'}
     };
 
     function esc(v) {
@@ -106,7 +106,7 @@
     function renderResultado(el, data, opcoes) {
         opcoes = opcoes || {};
         if (!data || !data.sucesso) {
-            el.innerHTML = '<div class="alert alert-danger" role="alert"><i class="fas fa-triangle-exclamation me-1" aria-hidden="true"></i>'
+            el.innerHTML = '<div class="alert alert-danger" role="alert"><i class="fas fa-exclamation-triangle me-1" aria-hidden="true"></i>'
                 + esc((data && (data.erro || data.mensagem)) || 'Erro ao gerar o carnê.') + '</div>';
             return;
         }
@@ -141,11 +141,11 @@
             + '" aria-expanded="false" aria-controls="' + idDet + '"><i class="fas fa-list me-1" aria-hidden="true"></i>Ver detalhes</button>';
         if (falhas.length && opcoes.repetir) {
             html += '<button type="button" class="btn btn-sm btn-outline-danger" data-acao="repetir">'
-                + '<i class="fas fa-rotate-right me-1" aria-hidden="true"></i>Repetir falhas (' + falhas.length + ')</button>';
+                + '<i class="fas fa-redo me-1" aria-hidden="true"></i>Repetir falhas (' + falhas.length + ')</button>';
         }
         if (opcoes.atualizar) {
             html += '<button type="button" class="btn btn-sm btn-outline-secondary" data-acao="atualizar">'
-                + '<i class="fas fa-rotate me-1" aria-hidden="true"></i>Atualizar a lista</button>';
+                + '<i class="fas fa-sync-alt me-1" aria-hidden="true"></i>Atualizar a lista</button>';
         }
         html += '</div></div><div class="collapse" id="' + idDet + '">' + tabela(resultados) + '</div>';
         el.innerHTML = html;

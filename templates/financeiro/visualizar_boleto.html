@@ -36,7 +36,7 @@
                 </ol>
             </nav>
             <a href="{{ voltar_url }}" class="btn btn-outline-secondary btn-sm">
-                <i class="fas fa-arrow-left me-1"></i>Voltar
+                <i class="fas fa-arrow-left me-1" aria-hidden="true"></i>Voltar
             </a>
         </div>
     </div>
@@ -48,7 +48,7 @@
             <div class="card mb-4">
                 <div class="card-header d-flex justify-content-between align-items-center">
                     <h5 class="mb-0">
-                        <i class="fas fa-barcode me-2"></i>Dados do Boleto
+                        <i class="fas fa-barcode me-2" aria-hidden="true"></i>Dados do Boleto
                     </h5>
                     <span class="badge bg-{{ parcela.status_boleto|lower }}">
                         {{ parcela.get_status_boleto_display }}
@@ -64,7 +64,7 @@
                                    id="linhaDigitavel" readonly>
                             <button class="btn btn-outline-primary" type="button"
                                     onclick="copiarTexto('linhaDigitavel')">
-                                <i class="far fa-clipboard"></i> Copiar
+                                <i class="far fa-clipboard" aria-hidden="true"></i> Copiar
                             </button>
                         </div>
                     </div>
@@ -78,7 +78,7 @@
                                    id="codigoBarras" readonly>
                             <button class="btn btn-outline-primary" type="button"
                                     onclick="copiarTexto('codigoBarras')">
-                                <i class="far fa-clipboard"></i> Copiar
+                                <i class="far fa-clipboard" aria-hidden="true"></i> Copiar
                             </button>
                         </div>
                     </div>
@@ -126,7 +126,7 @@
                     <!-- Valores Calculados para Hoje -->
                     {% if not parcela.pago %}
                     <div class="alert alert-info">
-                        <h6 class="mb-3"><i class="fas fa-calculator me-2"></i>Valores para Pagamento Hoje ({{ valores_hoje.dias_atraso|default:0 }} {% if valores_hoje.dias_atraso == 1 %}dia{% else %}dias{% endif %} de atraso)</h6>
+                        <h6 class="mb-3"><i class="fas fa-calculator me-2" aria-hidden="true"></i>Valores para Pagamento Hoje ({{ valores_hoje.dias_atraso|default:0 }} {% if valores_hoje.dias_atraso == 1 %}dia{% else %}dias{% endif %} de atraso)</h6>
                         <div class="row">
                             <div class="col-md-3">
                                 <label class="form-label fw-bold small">Valor Original</label>
@@ -198,7 +198,7 @@
                     <hr>
                     <div class="mb-3">
                         <label class="form-label fw-bold">
-                            <i class="fas fa-qrcode me-1"></i>PIX Copia e Cola
+                            <i class="fas fa-qrcode me-1" aria-hidden="true"></i>PIX Copia e Cola
                         </label>
                         <div class="row align-items-start">
                             <div class="col">
@@ -207,7 +207,7 @@
                                               rows="2" readonly>{{ parcela.pix_copia_cola }}</textarea>
                                     <button class="btn btn-outline-success" type="button"
                                             onclick="copiarTexto('pixCopiaECola')">
-                                        <i class="far fa-clipboard"></i> Copiar
+                                        <i class="far fa-clipboard" aria-hidden="true"></i> Copiar
                                     </button>
                                 </div>
                             </div>
@@ -226,11 +226,11 @@
                         {% if parcela.boleto_pdf %}
                         <a href="{{ parcela.boleto_pdf.url }}"
                            class="btn btn-success" target="_blank">
-                            <i class="fas fa-eye me-1"></i>Visualizar PDF
+                            <i class="fas fa-eye me-1" aria-hidden="true"></i>Visualizar PDF
                         </a>
                         <a href="{% url 'financeiro:download_boleto' parcela.pk|hashid %}"
                            class="btn btn-primary">
-                            <i class="fas fa-download me-1"></i>Download PDF
+                            <i class="fas fa-download me-1" aria-hidden="true"></i>Download PDF
                         </a>
                         {% endif %}
                         <!-- Link público (sem autenticação). D33: link vencido não é copiado. -->
@@ -239,23 +239,23 @@
                                 data-url="{% url 'financeiro:gerar_novo_link_publico' parcela.pk|hashid %}"
                                 onclick="gerarNovoLink(this)"
                                 title="O link anterior venceu. Gera um link novo, válido por mais 90 dias">
-                            <i class="fas fa-link me-1"></i>Gerar novo link
+                            <i class="fas fa-link me-1" aria-hidden="true"></i>Gerar novo link
                         </button>
                         {% else %}
                         <button type="button" class="btn btn-outline-info" id="btnCompartilharLink"
                                 onclick="compartilharLink('{{ link_publico }}')"
                                 title="Compartilhar link público (sem senha)">
-                            <i class="fas fa-share-alt me-1"></i>Compartilhar
+                            <i class="fas fa-share-alt me-1" aria-hidden="true"></i>Compartilhar
                         </button>
                         {% endif %}
                         <button type="button" class="btn btn-outline-secondary"
                                 onclick="window.print()">
-                            <i class="fas fa-print me-1"></i>Imprimir
+                            <i class="fas fa-print me-1" aria-hidden="true"></i>Imprimir
                         </button>
                         {% if not parcela.pago and parcela.status_boleto != 'CANCELADO' %}
                         <button type="button" class="btn btn-outline-danger"
                                 data-bs-toggle="modal" data-bs-target="#modalCancelar">
-                            <i class="fas fa-times-circle me-1"></i>Cancelar Boleto
+                            <i class="fas fa-times-circle me-1" aria-hidden="true"></i>Cancelar Boleto
                         </button>
                         {% endif %}
                     </div>
@@ -267,7 +267,7 @@
         <div class="col-lg-4">
             <div class="card mb-4">
                 <div class="card-header">
-                    <h5 class="mb-0"><i class="fas fa-info-circle me-2"></i>Informações</h5>
+                    <h5 class="mb-0"><i class="fas fa-info-circle me-2" aria-hidden="true"></i>Informações</h5>
                 </div>
                 <div class="card-body">
                     <dl class="row mb-0">
@@ -307,7 +307,7 @@
             {% if parcela.status_boleto == 'PAGO' %}
             <div class="card border-success">
                 <div class="card-header bg-success text-white">
-                    <h5 class="mb-0"><i class="fas fa-check-circle me-2"></i>Pagamento Confirmado</h5>
+                    <h5 class="mb-0"><i class="fas fa-check-circle me-2" aria-hidden="true"></i>Pagamento Confirmado</h5>
                 </div>
                 <div class="card-body">
                     <dl class="row mb-0">
@@ -397,7 +397,7 @@ function compartilharLink(url, ev) {
         navigator.clipboard.writeText(url).then(() => {
             if (!btn) return;
             const orig = btn.innerHTML;
-            btn.innerHTML = '<i class="fas fa-check me-1"></i>Link copiado!';
+            btn.innerHTML = '<i class="fas fa-check me-1" aria-hidden="true"></i>Link copiado!';
             btn.classList.replace('btn-outline-info', 'btn-info');
             setTimeout(() => {
                 btn.innerHTML = orig;
@@ -425,7 +425,7 @@ function gerarNovoLink(btn) {
             novo.type = 'button';
             novo.className = 'btn btn-outline-info';
             novo.title = 'Link válido até ' + data.valido_ate;
-            novo.innerHTML = '<i class="fas fa-share-alt me-1"></i>Compartilhar';
+            novo.innerHTML = '<i class="fas fa-share-alt me-1" aria-hidden="true"></i>Compartilhar';
             novo.addEventListener('click', function (ev) { compartilharLink(data.link, ev); });
             btn.replaceWith(novo);
         })
@@ -443,7 +443,7 @@ function copiarTexto(elementId) {
 
     const btn = elemento.nextElementSibling;
     const textoOriginal = btn.innerHTML;
-    btn.innerHTML = '<i class="fas fa-check"></i> Copiado!';
+    btn.innerHTML = '<i class="fas fa-check" aria-hidden="true"></i> Copiado!';
     btn.classList.remove('btn-outline-primary', 'btn-outline-success');
     btn.classList.add('btn-success');
 

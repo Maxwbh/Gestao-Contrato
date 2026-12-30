@@ -55,10 +55,10 @@
   {% for n in notificacoes %}
   <li class="d-flex gap-2 mb-2 align-items-start">
     <span class="mt-1 flex-shrink-0">
-      {% if n.tipo == 'EMAIL' %}<i class="fas fa-envelope text-primary"></i>
-      {% elif n.tipo == 'WHATSAPP' %}<i class="fab fa-whatsapp text-success"></i>
-      {% elif n.tipo == 'SMS' %}<i class="fas fa-sms text-info"></i>
-      {% else %}<i class="fas fa-bell text-secondary"></i>{% endif %}
+      {% if n.tipo == 'EMAIL' %}<i class="fas fa-envelope text-primary" aria-hidden="true"></i>
+      {% elif n.tipo == 'WHATSAPP' %}<i class="fab fa-whatsapp text-success" aria-hidden="true"></i>
+      {% elif n.tipo == 'SMS' %}<i class="fas fa-sms text-info" aria-hidden="true"></i>
+      {% else %}<i class="fas fa-bell text-secondary" aria-hidden="true"></i>{% endif %}
     </span>
     <div>
       <span class="fw-medium">{{ n.get_tipo_display }}</span>
@@ -80,6 +80,6 @@
 
 <div class="mt-3 d-flex gap-2">
   <a href="/financeiro/parcelas/{{ parcela.pk|hashid }}/" class="btn btn-sm btn-outline-primary">
-    <i class="fas fa-external-link-alt me-1"></i>Ver detalhes completos
+    <i class="fas fa-external-link-alt me-1" aria-hidden="true"></i>Ver detalhes completos
   </a>
 </div>

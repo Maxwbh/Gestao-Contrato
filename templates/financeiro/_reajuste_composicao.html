@@ -5,7 +5,7 @@
 
     {% if composicao.percentual_mudou or composicao.ajuste_rs %}
     <div class="alert alert-warning py-2 px-2 mb-2" role="status">
-        <i class="fas fa-user-edit me-1" aria-hidden="true"></i>
+        <i class="fas fa-edit me-1" aria-hidden="true"></i>
         <strong>Alterado manualmente em relação ao índice.</strong>
         {% if composicao.percentual_mudou %}
         Pelo índice seriam {{ composicao.percentual_sem_ajuste|floatformat:4 }}%; com o ajuste informado serão {{ preview.percentual_final|floatformat:4 }}%.

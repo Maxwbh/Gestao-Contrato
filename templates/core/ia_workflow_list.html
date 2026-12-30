@@ -11,11 +11,11 @@
 
   <div class="d-flex justify-content-between align-items-center mb-4">
     <div>
-      <h4 class="mb-1"><i class="fas fa-project-diagram me-2 text-primary"></i>Workflows de IA</h4>
+      <h4 class="mb-1"><i class="fas fa-project-diagram me-2 text-primary" aria-hidden="true"></i>Workflows de IA</h4>
       <small class="text-muted">Configure a cascade de modelos usada na importação de contratos via IA.</small>
     </div>
     <button class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#modalNovo">
-      <i class="fas fa-plus me-1"></i>Novo Workflow
+      <i class="fas fa-plus me-1" aria-hidden="true"></i>Novo Workflow
     </button>
   </div>
 
@@ -30,11 +30,11 @@
   {% if not workflows %}
     <div class="card border-0 shadow-sm">
       <div class="card-body text-center py-5">
-        <i class="fas fa-project-diagram fa-3x text-muted mb-3"></i>
+        <i class="fas fa-project-diagram fa-3x text-muted mb-3" aria-hidden="true"></i>
         <h6 class="text-muted">Nenhum workflow configurado</h6>
         <p class="text-muted small mb-3">A cascade padrão (Haiku → Sonnet → Opus) está em uso.</p>
         <button class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#modalNovo">
-          <i class="fas fa-plus me-1"></i>Criar primeiro workflow
+          <i class="fas fa-plus me-1" aria-hidden="true"></i>Criar primeiro workflow
         </button>
       </div>
     </div>
@@ -67,26 +67,26 @@
             </div>
             <div class="d-flex gap-2 flex-wrap">
               <a href="{% url 'core:ia_workflow_editar' pk=wf.pk %}" class="btn btn-outline-primary btn-sm">
-                <i class="fas fa-edit me-1"></i>Editar
+                <i class="fas fa-edit me-1" aria-hidden="true"></i>Editar
               </a>
               {% if not wf.ativo %}
                 <button class="btn btn-outline-success btn-sm btn-ativar"
                         data-pk="{{ wf.pk }}"
                         data-nome="{{ wf.nome|escapejs }}"
                         data-url="{% url 'core:ia_workflow_ativar' pk=wf.pk %}">
-                  <i class="fas fa-play me-1"></i>Ativar
+                  <i class="fas fa-play me-1" aria-hidden="true"></i>Ativar
                 </button>
                 <button class="btn btn-outline-danger btn-sm btn-excluir"
                         data-pk="{{ wf.pk }}"
                         data-nome="{{ wf.nome|escapejs }}"
                         data-url="{% url 'core:ia_workflow_excluir' pk=wf.pk %}">
-                  <i class="fas fa-trash me-1"></i>Excluir
+                  <i class="fas fa-trash me-1" aria-hidden="true"></i>Excluir
                 </button>
               {% else %}
                 <button class="btn btn-outline-secondary btn-sm btn-desativar"
                         data-pk="{{ wf.pk }}"
                         data-url="{% url 'core:ia_workflow_desativar' pk=wf.pk %}">
-                  <i class="fas fa-stop me-1"></i>Desativar
+                  <i class="fas fa-stop me-1" aria-hidden="true"></i>Desativar
                 </button>
               {% endif %}
             </div>
@@ -100,7 +100,7 @@
     </div>
 
     <div class="alert alert-info mt-4 small">
-      <i class="fas fa-info-circle me-1"></i>
+      <i class="fas fa-info-circle me-1" aria-hidden="true"></i>
       <strong>Nota:</strong> O Gemini 2.0 Flash (gratuito) é sempre tentado primeiro como Tier 0,
       independente da configuração de workflow. O workflow configura apenas os tiers Claude.
     </div>

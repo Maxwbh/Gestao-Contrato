@@ -42,7 +42,7 @@
 <div class="container-fluid py-4">
     <div class="row mb-4">
         <div class="col">
-            <h2><i class="fas fa-file-invoice-dollar me-2"></i>Parcelas</h2>
+            <h2><i class="fas fa-file-invoice-dollar me-2" aria-hidden="true"></i>Parcelas</h2>
             <p class="text-muted">Gerenciamento de parcelas dos contratos</p>
         </div>
     </div>
@@ -84,10 +84,10 @@
     <!-- Filtros Unificados -->
     <div class="card mb-3">
         <div class="card-header d-flex justify-content-between align-items-center py-2">
-            <h6 class="mb-0"><i class="fas fa-filter me-2"></i>Filtros</h6>
+            <h6 class="mb-0"><i class="fas fa-filter me-2" aria-hidden="true"></i>Filtros</h6>
             <button type="button" class="btn btn-outline-info btn-sm" data-bs-toggle="collapse"
                     data-bs-target="#legendaStatus" aria-expanded="false">
-                <i class="fas fa-info-circle me-1"></i> Legenda de Status
+                <i class="fas fa-info-circle me-1" aria-hidden="true"></i> Legenda de Status
             </button>
         </div>
         <!-- Legenda colapsível -->
@@ -187,14 +187,14 @@
                             onclick="setDateRange('90days')">Próx. 90 dias</button>
                     <button type="button" class="btn btn-outline-secondary btn-date-shortcut"
                             onclick="clearDateRange()">
-                        <i class="fas fa-times"></i> Limpar data
+                        <i class="fas fa-times" aria-hidden="true"></i> Limpar data
                     </button>
                     <div class="ms-auto d-flex gap-2">
                         <button type="submit" class="btn btn-primary btn-sm">
-                            <i class="fas fa-search me-1"></i> Filtrar
+                            <i class="fas fa-search me-1" aria-hidden="true"></i> Filtrar
                         </button>
                         <a href="{% url 'financeiro:listar_parcelas' %}" class="btn btn-outline-secondary btn-sm">
-                            <i class="fas fa-times me-1"></i> Limpar
+                            <i class="fas fa-times me-1" aria-hidden="true"></i> Limpar
                         </a>
                     </div>
                 </div>
@@ -206,9 +206,9 @@
     {% if filtro_status_boleto == 'GERADO' %}
     <div class="card mb-4 border-primary">
         <div class="card-header bg-primary text-white d-flex justify-content-between align-items-center">
-            <span><i class="fas fa-shield-alt me-2"></i>Re-validar Boletos Gerados</span>
+            <span><i class="fas fa-shield-alt me-2" aria-hidden="true"></i>Re-validar Boletos Gerados</span>
             <button class="btn btn-light btn-sm" id="btn-revalidar" onclick="revalidarBoletos()">
-                <i class="fas fa-sync-alt me-1"></i> Executar Re-validação
+                <i class="fas fa-sync-alt me-1" aria-hidden="true"></i> Executar Re-validação
             </button>
         </div>
         <div class="card-body">
@@ -228,32 +228,32 @@
     <!-- Barra de Ação em Massa (oculta até selecionar) -->
     <div id="barraBulk" class="card mb-3 border-primary d-none">
         <div class="card-body py-2 d-flex align-items-center gap-2 flex-wrap">
-            <span class="fw-bold text-primary me-1"><i class="fas fa-check-square me-1"></i><span id="bulkContador">0</span> selecionada(s)</span>
+            <span class="fw-bold text-primary me-1"><i class="fas fa-check-square me-1" aria-hidden="true"></i><span id="bulkContador">0</span> selecionada(s)</span>
             <div class="vr d-none d-sm-block"></div>
             <!-- Geração de Boletos -->
             <button type="button" class="btn btn-primary btn-sm" onclick="gerarBoletosSelecionados(false)"
                     title="Gera boletos para parcelas sem boleto">
-                <i class="fas fa-barcode me-1"></i> Gerar Boletos
+                <i class="fas fa-barcode me-1" aria-hidden="true"></i> Gerar Boletos
             </button>
             <div class="vr d-none d-sm-block"></div>
             <!-- Carnê -->
             <button type="button" class="btn btn-outline-info btn-sm" onclick="gerarCarneSelecionados()"
                     title="Gera carnê para parcelas selecionadas — mesmo contrato, máximo de 60 parcelas por carnê">
-                <i class="fas fa-book me-1"></i> Gerar Carnê
+                <i class="fas fa-book me-1" aria-hidden="true"></i> Gerar Carnê
             </button>
             <!-- Remessa CNAB -->
             <button type="button" class="btn btn-outline-dark btn-sm" onclick="abrirModalCnab()"
                     title="Inclui boletos selecionados em arquivo de remessa CNAB">
-                <i class="fas fa-file-code me-1"></i> Gerar Remessa CNAB
+                <i class="fas fa-file-code me-1" aria-hidden="true"></i> Gerar Remessa CNAB
             </button>
             <div class="vr d-none d-sm-block"></div>
             <!-- Pagamento em Massa -->
             <button type="button" class="btn btn-outline-success btn-sm" onclick="abrirModalPagamentoMassa()"
                     title="Registra pagamento para múltiplas parcelas de uma vez">
-                <i class="fas fa-dollar-sign me-1"></i> Pagamento em Massa
+                <i class="fas fa-dollar-sign me-1" aria-hidden="true"></i> Pagamento em Massa
             </button>
             <button type="button" class="btn btn-outline-secondary btn-sm ms-auto" onclick="limparSelecao()">
-                <i class="fas fa-times me-1"></i> Desmarcar
+                <i class="fas fa-times me-1" aria-hidden="true"></i> Desmarcar
             </button>
         </div>
     </div>
@@ -294,16 +294,16 @@
             {% if filtro_status_boleto == 'NAO_GERADO' and total_parcelas > 0 %}
             <button type="button" class="btn btn-outline-primary btn-sm" onclick="selecionarTodosGrid()"
                     title="Seleciona todas as {{ total_parcelas }} parcelas para geração em lote">
-                <i class="fas fa-check-double me-1"></i> Selecionar Todos ({{ total_parcelas }})
+                <i class="fas fa-check-double me-1" aria-hidden="true"></i> Selecionar Todos ({{ total_parcelas }})
             </button>
             {% endif %}
-                <i class="fas fa-search text-muted"></i>
+                <i class="fas fa-search text-muted" aria-hidden="true"></i>
                 <input type="text" id="gridQuickFilter" class="form-control form-control-sm"
                        placeholder="Busca rápida na página..." style="width: 220px;"
                        oninput="if(window.parcelasGridApi) window.parcelasGridApi.setGridOption('quickFilterText', this.value)">
                 <button type="button" class="btn btn-sm btn-outline-success" title="Exportar CSV"
                         onclick="window.parcelasGridApi && window.parcelasGridApi.exportDataAsCsv({fileName:'parcelas.csv', processCellCallback: cleanCsvCell})">
-                    <i class="fas fa-file-csv me-1"></i>CSV
+                    <i class="fas fa-file-csv me-1" aria-hidden="true"></i>CSV
                 </button>
             </div>
         </div>
@@ -322,7 +322,7 @@
     <div class="modal-dialog">
         <div class="modal-content">
             <div class="modal-header bg-primary text-white">
-                <h5 class="modal-title"><i class="fas fa-barcode me-2"></i>Gerar Boleto</h5>
+                <h5 class="modal-title"><i class="fas fa-barcode me-2" aria-hidden="true"></i>Gerar Boleto</h5>
                 <button type="button" class="btn-close btn-close-white modal-close"></button>
             </div>
             <div class="modal-body">
@@ -343,7 +343,7 @@
             <div class="modal-footer" id="modalBoletoFooter">
                 <button type="button" class="btn btn-secondary modal-close">Fechar</button>
                 <button type="button" class="btn btn-primary" id="btnConfirmarBoleto" onclick="confirmarGerarBoleto()">
-                    <i class="fas fa-barcode me-1"></i> Gerar Boleto
+                    <i class="fas fa-barcode me-1" aria-hidden="true"></i> Gerar Boleto
                 </button>
             </div>
         </div>
@@ -355,7 +355,7 @@
     <div class="modal-dialog">
         <div class="modal-content">
             <div class="modal-header bg-success text-white">
-                <h5 class="modal-title"><i class="fas fa-dollar-sign me-2"></i>Registrar Pagamento</h5>
+                <h5 class="modal-title"><i class="fas fa-dollar-sign me-2" aria-hidden="true"></i>Registrar Pagamento</h5>
                 <button type="button" class="btn-close btn-close-white modal-close"></button>
             </div>
             <div class="modal-body">
@@ -439,7 +439,7 @@
             <div class="modal-footer">
                 <button type="button" class="btn btn-secondary modal-close">Cancelar</button>
                 <button type="button" class="btn btn-success" id="btnConfirmarPagar" onclick="confirmarPagar()">
-                    <i class="fas fa-check me-1"></i> Confirmar Pagamento
+                    <i class="fas fa-check me-1" aria-hidden="true"></i> Confirmar Pagamento
                 </button>
             </div>
         </div>
@@ -451,12 +451,12 @@
     <div class="modal-dialog">
         <div class="modal-content">
             <div class="modal-header bg-dark text-white">
-                <h5 class="modal-title"><i class="fas fa-file-code me-2"></i>Gerar Remessa CNAB</h5>
+                <h5 class="modal-title"><i class="fas fa-file-code me-2" aria-hidden="true"></i>Gerar Remessa CNAB</h5>
                 <button type="button" class="btn-close btn-close-white modal-close"></button>
             </div>
             <div class="modal-body">
                 <p class="mb-3">
-                    <i class="fas fa-info-circle text-info me-1"></i>
+                    <i class="fas fa-info-circle text-info me-1" aria-hidden="true"></i>
                     Serão incluídas apenas parcelas com status <strong>Boleto Gerado</strong> e não pagas.
                     <span id="cnabContador" class="badge bg-dark ms-1">0 selecionada(s)</span>
                 </p>
@@ -481,7 +481,7 @@
             <div class="modal-footer">
                 <button type="button" class="btn btn-secondary modal-close">Cancelar</button>
                 <button type="button" class="btn btn-dark" id="btnConfirmarCnab" onclick="confirmarGerarCnab()">
-                    <i class="fas fa-file-code me-1"></i> Gerar Remessa
+                    <i class="fas fa-file-code me-1" aria-hidden="true"></i> Gerar Remessa
                 </button>
             </div>
         </div>
@@ -493,7 +493,7 @@
     <div class="modal-dialog modal-lg">
         <div class="modal-content">
             <div class="modal-header bg-success text-white">
-                <h5 class="modal-title"><i class="fas fa-dollar-sign me-2"></i>Pagamento em Massa</h5>
+                <h5 class="modal-title"><i class="fas fa-dollar-sign me-2" aria-hidden="true"></i>Pagamento em Massa</h5>
                 <button type="button" class="btn-close btn-close-white modal-close"></button>
             </div>
             <div class="modal-body">
@@ -545,7 +545,7 @@
             <div class="modal-footer">
                 <button type="button" class="btn btn-secondary modal-close">Cancelar</button>
                 <button type="button" class="btn btn-success" id="btnConfirmarMassa" onclick="confirmarPagamentoMassa()">
-                    <i class="fas fa-check me-1"></i> Confirmar Pagamentos
+                    <i class="fas fa-check me-1" aria-hidden="true"></i> Confirmar Pagamentos
                 </button>
             </div>
         </div>
@@ -558,7 +558,7 @@
     <div class="modal-content">
       <div class="modal-header bg-dark text-white py-2">
         <h6 class="modal-title mb-0" id="modalQuickviewLabel">
-          <i class="fas fa-eye me-2"></i>Quick-view da Parcela
+          <i class="fas fa-eye me-2" aria-hidden="true"></i>Quick-view da Parcela
         </h6>
         <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Fechar"></button>
       </div>
@@ -727,8 +727,8 @@ function acoesRenderer(params) {
     html += `<a href="/contratos/${d.contrato_hid}/" class="btn btn-sm btn-outline-info" title="Ver contrato" aria-label="Ver contrato" onclick="${sp}"><i class="fas fa-file-contract" aria-hidden="true"></i></a>`;
     if (!d.pago) {
         const tituloBoleto = d.bloqueio_ciclo ? `Boleto bloqueado: reajuste do ciclo ${d.bloqueio_ciclo} pendente` : 'Gerar boleto';
-        html += `<button class="btn btn-sm btn-outline-primary" title="${tituloBoleto}" aria-label="${tituloBoleto}" onclick="${sp}abrirModalBoleto('${d.hid}', '${d.contrato.replace(/'/g,"\\'")}', ${d.numero_parcela})"><i class="fas fa-barcode"></i></button>`;
-        html += `<button class="btn btn-sm btn-outline-success" title="Registrar pagamento" onclick="${sp}abrirModalPagar('${d.hid}', '${d.contrato.replace(/'/g,"\\'")}', ${d.numero_parcela}, '${d.vencimento_fmt}', ${d.valor_original})"><i class="fas fa-dollar-sign"></i></button>`;
+        html += `<button class="btn btn-sm btn-outline-primary" title="${tituloBoleto}" aria-label="${tituloBoleto}" onclick="${sp}abrirModalBoleto('${d.hid}', '${d.contrato.replace(/'/g,"\\'")}', ${d.numero_parcela})"><i class="fas fa-barcode" aria-hidden="true"></i></button>`;
+        html += `<button class="btn btn-sm btn-outline-success" title="Registrar pagamento" onclick="${sp}abrirModalPagar('${d.hid}', '${d.contrato.replace(/'/g,"\\'")}', ${d.numero_parcela}, '${d.vencimento_fmt}', ${d.valor_original})"><i class="fas fa-dollar-sign" aria-hidden="true"></i></button>`;
     }
     html += '</div>';
     return html;
@@ -938,7 +938,7 @@ async function gerarBoletosSelecionados(force) {
     try {
         await GestaoContratos.BrcobrancaQueue.prepararApi(btn);
 
-        resultado.innerHTML = '<i class="fas fa-spinner fa-spin me-1"></i> Gerando ' + ids.length + ' boleto(s)...';
+        resultado.innerHTML = '<i class="spinner-border spinner-border-sm me-1"></i> Gerando ' + ids.length + ' boleto(s)...';
         if (btn) MsProcessamento.atualizar(btn, 'Gerando ' + ids.length + ' boleto(s)…');
 
         const timeoutMs = Math.min(300000, 60000 + ids.length * 10000);
@@ -956,7 +956,7 @@ async function gerarBoletosSelecionados(force) {
 
         restoreBtn(!(data.gerados === 0 && data.erros > 0));
         let cls = data.erros > 0 ? 'alert-warning' : 'alert-success';
-        let msg = `<strong><i class="fas fa-check-circle me-1"></i>${data.gerados} gerado(s)</strong>`;
+        let msg = `<strong><i class="fas fa-check-circle me-1" aria-hidden="true"></i>${data.gerados} gerado(s)</strong>`;
         // HU-06: bloqueio por reajuste — a orientação (ciclo, quem libera) está no aviso da página
         if (data.bloqueados) msg += ` &nbsp; <span class="text-warning">${data.bloqueados} bloqueado(s) por reajuste</span>` +
             ' — O aviso acima da lista indica o ciclo pendente e quem pode liberá-lo (recarregue a página se ele não aparecer).';
@@ -969,8 +969,8 @@ async function gerarBoletosSelecionados(force) {
         restoreBtn(false);
         resultado.className = 'alert alert-danger';
         resultado.innerHTML = err.name === 'AbortError'
-            ? '<i class="fas fa-clock me-1"></i> Tempo esgotado. Tente novamente.'
-            : '<i class="fas fa-exclamation-triangle me-1"></i> Erro: ' + err.message;
+            ? '<i class="fas fa-clock me-1" aria-hidden="true"></i> Tempo esgotado. Tente novamente.'
+            : '<i class="fas fa-exclamation-triangle me-1" aria-hidden="true"></i> Erro: ' + err.message;
     }
 }
 
@@ -1011,23 +1011,23 @@ async function confirmarGerarBoleto() {
         res.classList.remove('d-none');
         if (data.sucesso) {
             res.className = 'alert alert-success';
-            res.innerHTML = '<i class="fas fa-check-circle me-1"></i> Boleto gerado com sucesso!' +
+            res.innerHTML = '<i class="fas fa-check-circle me-1" aria-hidden="true"></i> Boleto gerado com sucesso!' +
                 (data.nosso_numero ? '<br><small>Nosso número: <strong>' + data.nosso_numero + '</strong></small>' : '');
             document.getElementById('modalBoletoForm').classList.add('d-none');
             btn.classList.add('d-none');
         } else if (data.bloqueado_reajuste) {
             // HU-06: bloqueio por reajuste — a orientação (ciclo, quem libera) está no aviso da página
             res.className = 'alert alert-warning';
-            res.innerHTML = '<i class="fas fa-lock me-1"></i> ' + (data.erro || 'Boleto bloqueado por reajuste pendente.') +
+            res.innerHTML = '<i class="fas fa-lock me-1" aria-hidden="true"></i> ' + (data.erro || 'Boleto bloqueado por reajuste pendente.') +
                 '<br>O aviso acima da lista indica o ciclo pendente e quem pode liberá-lo (recarregue a página se ele não aparecer).';
         } else {
             res.className = 'alert alert-danger';
-            res.innerHTML = '<i class="fas fa-exclamation-triangle me-1"></i> ' + (data.erro || 'Erro ao gerar boleto.');
+            res.innerHTML = '<i class="fas fa-exclamation-triangle me-1" aria-hidden="true"></i> ' + (data.erro || 'Erro ao gerar boleto.');
         }
     } catch (err) {
         MsProcessamento.concluir(btn, false);
         res.className = 'alert alert-danger';
-        res.innerHTML = '<i class="fas fa-exclamation-triangle me-1"></i> Erro: ' + err.message;
+        res.innerHTML = '<i class="fas fa-exclamation-triangle me-1" aria-hidden="true"></i> Erro: ' + err.message;
         res.classList.remove('d-none');
     }
 }
@@ -1051,7 +1051,7 @@ function abrirModalPagar(parcelaId, contrato, numParcela, vencimentoFmt, valorOr
     document.getElementById('pagarForma').value = 'DINHEIRO';
     document.getElementById('pagarObs').value = '';
     document.getElementById('btnConfirmarPagar').disabled = false;
-    document.getElementById('btnConfirmarPagar').innerHTML = '<i class="fas fa-check me-1"></i> Confirmar Pagamento';
+    document.getElementById('btnConfirmarPagar').innerHTML = '<i class="fas fa-check me-1" aria-hidden="true"></i> Confirmar Pagamento';
     getMModal('modalPagar').open();
     // Calcular encargos para hoje
     recalcularEncargos();
@@ -1147,7 +1147,7 @@ function gerarCarneSelecionados() {
 
     function avisoCarne(msg) {
         resultadoAviso.className = 'alert alert-warning';
-        resultadoAviso.innerHTML = '<i class="fas fa-circle-info me-1"></i> ' + msg;
+        resultadoAviso.innerHTML = '<i class="fas fa-info-circle me-1" aria-hidden="true"></i> ' + msg;
         resultadoAviso.classList.remove('d-none');
     }
 
@@ -1176,7 +1176,7 @@ function gerarCarneSelecionados() {
 
     // HU-07: antes de gerar, a prévia do servidor mostra intervalo, quantidade e valor
     resultado.className = 'alert alert-info';
-    resultado.innerHTML = '<i class="fas fa-spinner fa-spin me-1"></i> Calculando a prévia do carnê (' + ids.length + ' parcela(s))...';
+    resultado.innerHTML = '<i class="spinner-border spinner-border-sm me-1"></i> Calculando a prévia do carnê (' + ids.length + ' parcela(s))...';
     resultado.classList.remove('d-none');
 
     GCCarne.previa(contratoId, ids, CSRF_TOKEN).then(prev => {
@@ -1195,14 +1195,14 @@ function gerarCarneSelecionados() {
         if (conf) conf.onclick = () => executarCarne(contratoId, ids);
     }).catch(err => {
         resultado.className = 'alert alert-danger';
-        resultado.innerHTML = '<i class="fas fa-exclamation-triangle me-1"></i> Erro: ' + GCCarne.esc(err.message);
+        resultado.innerHTML = '<i class="fas fa-exclamation-triangle me-1" aria-hidden="true"></i> Erro: ' + GCCarne.esc(err.message);
     });
 }
 
 function executarCarne(contratoId, ids) {
     const resultado = document.getElementById('bulkResultado');
     resultado.className = 'alert alert-info';
-    resultado.innerHTML = '<i class="fas fa-spinner fa-spin me-1"></i> Gerando carnê (' + ids.length + ' parcela(s))...';
+    resultado.innerHTML = '<i class="spinner-border spinner-border-sm me-1"></i> Gerando carnê (' + ids.length + ' parcela(s))...';
     resultado.classList.remove('d-none');
 
     GCCarne.gerar(contratoId, ids, CSRF_TOKEN).then(data => {
@@ -1217,7 +1217,7 @@ function executarCarne(contratoId, ids) {
         if (window.parcelasGridApi) window.parcelasGridApi.deselectAll();
     }).catch(err => {
         resultado.className = 'alert alert-danger';
-        resultado.innerHTML = '<i class="fas fa-exclamation-triangle me-1"></i> Erro: ' + GCCarne.esc(err.message);
+        resultado.innerHTML = '<i class="fas fa-exclamation-triangle me-1" aria-hidden="true"></i> Erro: ' + GCCarne.esc(err.message);
     });
 }
 
@@ -1251,13 +1251,13 @@ function baixarCarnePdf(contratoId, parcela_ids, formato) {
     .catch(function(err) {
         var resultado = document.getElementById('bulkResultado');
         resultado.className = 'alert alert-danger';
-        resultado.innerHTML = '<i class="fas fa-exclamation-triangle me-1"></i> '
+        resultado.innerHTML = '<i class="fas fa-exclamation-triangle me-1" aria-hidden="true"></i> '
             + (formato === 'zip' ? 'Erro ao baixar os boletos em ZIP: ' : 'Erro ao baixar carnê PDF: ');
         resultado.appendChild(document.createTextNode(err.message));
         if (err.contingenciaZip && formato !== 'zip') {
             var btn = document.createElement('button');
             btn.className = 'btn btn-sm btn-outline-primary ms-2';
-            btn.innerHTML = '<i class="fas fa-file-archive me-1"></i>Baixar PDFs individuais (ZIP)';
+            btn.innerHTML = '<i class="fas fa-file-archive me-1" aria-hidden="true"></i>Baixar PDFs individuais (ZIP)';
             btn.onclick = function() { baixarCarnePdf(contratoId, parcela_ids, 'zip'); };
             resultado.appendChild(btn);
         }
@@ -1273,7 +1273,7 @@ function abrirModalCnab() {
     document.getElementById('cnabResultado').innerHTML = '';
     const btn = document.getElementById('btnConfirmarCnab');
     btn.disabled = false;
-    btn.innerHTML = '<i class="fas fa-file-code me-1"></i> Gerar Remessa';
+    btn.innerHTML = '<i class="fas fa-file-code me-1" aria-hidden="true"></i> Gerar Remessa';
     getMModal('modalGerarCnab').open();
 }
 
@@ -1305,19 +1305,19 @@ function confirmarGerarCnab() {
         res.classList.remove('d-none');
         if (data.sucesso) {
             res.className = 'alert alert-success';
-            res.innerHTML = '<i class="fas fa-check-circle me-1"></i> Remessa gerada com sucesso!' +
+            res.innerHTML = '<i class="fas fa-check-circle me-1" aria-hidden="true"></i> Remessa gerada com sucesso!' +
                 (data.arquivo ? '<br><small>Arquivo: <strong>' + data.arquivo + '</strong></small>' : '') +
                 (data.total_titulos ? '<br><small>' + data.total_titulos + ' título(s) incluído(s)</small>' : '');
         } else {
             res.className = 'alert alert-danger';
-            res.innerHTML = '<i class="fas fa-exclamation-triangle me-1"></i> ' + (data.erro || 'Erro ao gerar remessa.');
+            res.innerHTML = '<i class="fas fa-exclamation-triangle me-1" aria-hidden="true"></i> ' + (data.erro || 'Erro ao gerar remessa.');
         }
     })
     .catch(err => {
         MsProcessamento.concluir(btn, false);
         const res = document.getElementById('cnabResultado');
         res.className = 'alert alert-danger';
-        res.innerHTML = '<i class="fas fa-exclamation-triangle me-1"></i> Erro: ' + err.message;
+        res.innerHTML = '<i class="fas fa-exclamation-triangle me-1" aria-hidden="true"></i> Erro: ' + err.message;
         res.classList.remove('d-none');
     });
 }
@@ -1341,7 +1341,7 @@ function abrirModalPagamentoMassa() {
     document.getElementById('massaResultado').innerHTML = '';
     const btn = document.getElementById('btnConfirmarMassa');
     btn.disabled = false;
-    btn.innerHTML = '<i class="fas fa-check me-1"></i> Confirmar Pagamentos';
+    btn.innerHTML = '<i class="fas fa-check me-1" aria-hidden="true"></i> Confirmar Pagamentos';
     getMModal('modalPagamentoMassa').open();
 }
 
@@ -1390,7 +1390,7 @@ function confirmarPagamentoMassa() {
         res.classList.remove('d-none');
         if (falhas.length === 0) {
             res.className = 'alert alert-success';
-            res.innerHTML = '<i class="fas fa-check-circle me-1"></i> ' + ok + ' pagamento(s) registrado(s) com sucesso!';
+            res.innerHTML = '<i class="fas fa-check-circle me-1" aria-hidden="true"></i> ' + ok + ' pagamento(s) registrado(s) com sucesso!';
         } else {
             res.className = 'alert alert-warning';
             res.innerHTML = '<strong>' + ok + ' registrado(s), ' + falhas.length + ' erro(s):</strong><ul class="mb-0 mt-1">' +

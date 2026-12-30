@@ -5,14 +5,14 @@
 {% block content %}
 <div class="container-fluid">
     <div class="d-flex justify-content-between align-items-center mb-4">
-        <h2><i class="fas fa-user-circle"></i> Meu Perfil</h2>
+        <h2><i class="fas fa-user-circle" aria-hidden="true"></i> Meu Perfil</h2>
     </div>
 
     <div class="row justify-content-center">
         <div class="col-md-8">
             <div class="card">
                 <div class="card-header bg-primary text-white">
-                    <h5 class="mb-0"><i class="fas fa-user-edit"></i> Informacoes do Perfil</h5>
+                    <h5 class="mb-0"><i class="fas fa-edit" aria-hidden="true"></i> Informacoes do Perfil</h5>
                 </div>
                 <div class="card-body">
                     <form method="post">
@@ -42,10 +42,10 @@
                         </div>
                         <div class="d-flex justify-content-between">
                             <a href="{% url 'accounts:alterar_senha' %}" class="btn btn-outline-warning">
-                                <i class="fas fa-key"></i> Alterar Senha
+                                <i class="fas fa-key" aria-hidden="true"></i> Alterar Senha
                             </a>
                             <button type="submit" class="btn btn-primary">
-                                <i class="fas fa-save"></i> Salvar Alteracoes
+                                <i class="fas fa-save" aria-hidden="true"></i> Salvar Alteracoes
                             </button>
                         </div>
                     </form>

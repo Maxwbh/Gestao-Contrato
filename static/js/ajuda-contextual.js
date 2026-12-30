@@ -133,7 +133,7 @@
         btn.className = 'ajuda-btn';
         btn.setAttribute('aria-label', 'Ajuda: ' + (textoDoLabel(label) || 'campo'));
         btn.setAttribute('aria-expanded', 'false');
-        btn.innerHTML = '<i class="fas fa-circle-info" aria-hidden="true"></i>';
+        btn.innerHTML = '<i class="fas fa-info-circle" aria-hidden="true"></i>';
         raiz.appendChild(btn);
 
         // O próprio elemento (com o id do aria-describedby) vira o balão.

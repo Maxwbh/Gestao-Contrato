@@ -94,7 +94,7 @@
                        oninput="if(window.retornosGridApi) window.retornosGridApi.setGridOption('quickFilterText', this.value)">
                 <button type="button" class="btn btn-sm btn-outline-success" title="Exportar CSV"
                         onclick="window.retornosGridApi && window.retornosGridApi.exportDataAsCsv({fileName:'respostas_do_banco.csv', processCellCallback: p => (p.column.getColId() === 'pk' ? '' : (p.column.getColId() === 'status' ? statusRotulo(p.value) : p.value))})">
-                    <i class="fas fa-file-csv me-1"></i>CSV
+                    <i class="fas fa-file-csv me-1" aria-hidden="true"></i>CSV
                 </button>
             </div>
         </div>

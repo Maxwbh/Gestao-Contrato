@@ -63,14 +63,14 @@
   </div>
 
   {% if competencia_erro %}
-  <div class="alert alert-danger d-flex align-items-center" role="alert"><i class="fas fa-triangle-exclamation fa-lg me-2" aria-hidden="true"></i>
+  <div class="alert alert-danger d-flex align-items-center" role="alert"><i class="fas fa-exclamation-triangle fa-lg me-2" aria-hidden="true"></i>
     <div><strong>Competência inválida.</strong> {{ competencia_erro }} Corrija o mês e o ano no filtro acima.</div>
   </div>
   {% else %}
 
   <!-- Nota: recebimentos do mês × títulos da competência -->
   <div class="alert alert-info small d-flex gap-2" role="note" id="notaCompetencia">
-    <i class="fas fa-circle-info mt-1" aria-hidden="true"></i>
+    <i class="fas fa-info-circle mt-1" aria-hidden="true"></i>
     <div><strong>Recebimentos do mês não são o mesmo que títulos da competência.</strong>
       Os <strong>títulos da competência</strong> ({{ competencia_txt }}) são as parcelas que <em>vencem</em> no mês; o fechamento mensal mostra quanto delas já foi pago.
       Os <strong>recebimentos do mês</strong> são os pagamentos com <em>data de pagamento</em> no mês, de qualquer vencimento — incluem atrasados de meses anteriores e antecipações de meses futuros.
@@ -104,7 +104,7 @@
         {% endfor %}
       </div></div></div>
       <div class="col-lg-4"><div class="card h-100"><div class="card-body">
-        <h4 class="h6 fw-bold mb-3"><i class="fas fa-circle-check text-success me-1" aria-hidden="true"></i>Últimos pagamentos recebidos</h4>
+        <h4 class="h6 fw-bold mb-3"><i class="fas fa-check-circle text-success me-1" aria-hidden="true"></i>Últimos pagamentos recebidos</h4>
         <table class="table table-sm align-middle mb-0">
           <tbody>
             {% for h in recem %}
@@ -234,7 +234,7 @@
 
   <!-- Rejeitados -->
   <div class="card" style="border-color:rgba(245,158,11,.3)"><div class="card-body">
-    <h4 class="h6 fw-bold mb-3"><i class="fas fa-triangle-exclamation text-warning me-1" aria-hidden="true"></i>Boletos rejeitados pelo banco ({{ rejeitados_qtd }})</h4>
+    <h4 class="h6 fw-bold mb-3"><i class="fas fa-exclamation-triangle text-warning me-1" aria-hidden="true"></i>Boletos rejeitados pelo banco ({{ rejeitados_qtd }})</h4>
     {% for it in rejeitados %}
     <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 p-2 mb-2 rounded" style="background:rgba(245,158,11,.06)">
       <div><div class="fw-semibold small"><span class="mono">{{ it.parcela.contrato.numero_contrato }}</span> · {{ it.parcela.contrato.comprador.nome }}</div>

@@ -2,11 +2,11 @@
 {% block title %}Definir senha — Gestão de Contratos{% endblock %}
 {% block content %}
 <div class="container py-5" style="max-width:480px">
-  <h4 class="mb-3"><i class="fas fa-key me-2 text-primary"></i>Definir sua senha</h4>
+  <h4 class="mb-3"><i class="fas fa-key me-2 text-primary" aria-hidden="true"></i>Definir sua senha</h4>
 
   {% if situacao == 'PENDENTE' and form %}
   <div class="alert alert-info small">
-    <i class="fas fa-clock me-1"></i>Este convite pode ser usado uma única vez e vale até
+    <i class="fas fa-clock me-1" aria-hidden="true"></i>Este convite pode ser usado uma única vez e vale até
     <strong>{{ expira_em_txt }}</strong>.
   </div>
   <form method="post">{% csrf_token %}

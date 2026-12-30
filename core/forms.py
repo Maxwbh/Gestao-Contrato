@@ -593,7 +593,7 @@ class ImovelForm(forms.ModelForm):
                                         <i class="fas fa-search"></i> Buscar
                                     </button>
                                     <button type="button" id="btn-usar-endereco" class="btn btn-primary" title="Usar o endereço preenchido acima">
-                                        <i class="fas fa-map-pin"></i> Usar endereço do formulário
+                                        <i class="fas fa-map-marker-alt" aria-hidden="true"></i> Usar endereço do formulário
                                     </button>
                                 </div>
                             </div>

@@ -66,14 +66,14 @@
                                                     </span>
                                                 {% else %}
                                                     <span class="badge bg-warning text-dark" title="Cadastre latitude e longitude para o imóvel aparecer no mapa">
-                                                        <i class="fas fa-map-pin" aria-hidden="true"></i> Sem localização no mapa
+                                                        <i class="fas fa-map-marker-alt" aria-hidden="true"></i> Sem localização no mapa
                                                     </span>
                                                 {% endif %}
                                             </div>
                                             <div class="card-footer bg-transparent">
                                                 <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
                                                     <small class="text-muted">
-                                                        <i class="fas fa-calendar" aria-hidden="true"></i>
+                                                        <i class="fas fa-calendar-alt" aria-hidden="true"></i>
                                                         {{ imovel.criado_em|date:"d/m/Y" }}
                                                     </small>
                                                     <div class="acoes-lista imovel-acoes" role="group" aria-label="Ações do imóvel {{ imovel.identificacao }}">

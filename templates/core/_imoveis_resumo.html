@@ -5,7 +5,7 @@
                         <span class="badge bg-danger"><i class="fas fa-times" aria-hidden="true"></i> {{ imoveis_vendidos }} vendido{{ imoveis_vendidos|pluralize }}</span>
                         <span class="badge bg-primary"><i class="fas fa-map-marker-alt" aria-hidden="true"></i> {{ imoveis_com_coordenadas }} no mapa</span>
                         {% if imoveis_sem_coordenadas %}
-                        <span class="badge bg-warning text-dark"><i class="fas fa-map-pin" aria-hidden="true"></i> {{ imoveis_sem_coordenadas }} sem localização</span>
+                        <span class="badge bg-warning text-dark"><i class="fas fa-map-marker-alt" aria-hidden="true"></i> {{ imoveis_sem_coordenadas }} sem localização</span>
                         {% endif %}
                     </div>
                     {% if filtros_ativos %}

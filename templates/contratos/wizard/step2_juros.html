@@ -38,7 +38,7 @@
       </div>
       <div class="card-body">
         <details class="ajuda-faixas mb-3">
-          <summary><i class="fas fa-circle-info me-1" aria-hidden="true"></i>Como funcionam as faixas de juros</summary>
+          <summary><i class="fas fa-info-circle me-1" aria-hidden="true"></i>Como funcionam as faixas de juros</summary>
           <div class="info-tip mt-2">
           <p class="mb-2 mt-1">
             Em contratos longos, a taxa de juros mensal pode variar por <em>ciclo de reajuste</em>.
@@ -54,7 +54,7 @@
             </ul>
           </div>
           <p class="mb-0 mt-2 small text-muted">
-            <i class="fas fa-info-circle me-1"></i>
+            <i class="fas fa-info-circle me-1" aria-hidden="true"></i>
             A cada ciclo, o sistema recalcula a prestação mensal usando o saldo devedor atualizado pelo índice de correção (IPCA etc.) e a nova taxa de juros da faixa.
             Deixe <strong>Até o ciclo</strong> vazio na última faixa para valer até o fim do contrato.
           </p>
@@ -170,19 +170,19 @@
 
           <div class="mb-4">
             <button type="button" class="btn btn-outline-success btn-sm" id="add-row">
-              <i class="fas fa-plus me-1"></i>Adicionar faixa
+              <i class="fas fa-plus me-1" aria-hidden="true"></i>Adicionar faixa
             </button>
           </div>
 
           <!-- Preview visual das faixas -->
           <div id="preview-faixas" class="mb-4" style="display:none;">
-            <h6 class="text-muted"><i class="fas fa-eye me-1"></i>Linha do tempo das taxas</h6>
+            <h6 class="text-muted"><i class="fas fa-eye me-1" aria-hidden="true"></i>Linha do tempo das taxas</h6>
             <div id="timeline-faixas" class="d-flex flex-wrap gap-2 p-2 bg-light rounded"></div>
           </div>
 
           <div class="d-flex justify-content-between mt-3">
             <a href="{% url 'contratos:wizard' step='basico' %}" class="btn btn-outline-secondary">
-              <i class="fas fa-arrow-left me-2"></i>Voltar
+              <i class="fas fa-arrow-left me-2" aria-hidden="true"></i>Voltar
             </a>
             <button type="submit" class="btn btn-primary px-4">
               Próximo: Parcelas adicionais <i class="fas fa-arrow-right ms-2" aria-hidden="true"></i>

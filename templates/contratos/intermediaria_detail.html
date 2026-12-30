@@ -13,14 +13,14 @@
             {% if not intermediaria.paga %}
             <a href="{% url 'contratos:intermediarias_listar' contrato.pk|hashid %}" class="btn btn-warning btn-sm"
                title="Editar, registrar pagamento, excluir ou gerar boleto na lista de parcelas adicionais">
-                <i class="fas fa-pen me-1" aria-hidden="true"></i> Gerenciar
+                <i class="fas fa-edit me-1" aria-hidden="true"></i> Gerenciar
             </a>
             {% endif %}
             <a href="{% url 'contratos:detalhe' contrato.pk|hashid %}" class="btn btn-outline-secondary btn-sm">
                 <i class="fas fa-file-contract me-1" aria-hidden="true"></i> Ver contrato
             </a>
             <a href="{% url 'contratos:intermediarias_listar' contrato.pk|hashid %}" class="btn btn-secondary btn-sm">
-                <i class="fas fa-arrow-left"></i> Voltar
+                <i class="fas fa-arrow-left" aria-hidden="true"></i> Voltar
             </a>
         </div>
     </div>

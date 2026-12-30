@@ -21,12 +21,12 @@
     <div class="d-flex justify-content-between align-items-center mb-4">
         <div>
             <h2 class="mb-1">
-                <i class="fas fa-envelope text-primary me-2"></i>Configurações de E-mail
+                <i class="fas fa-envelope text-primary me-2" aria-hidden="true"></i>Configurações de E-mail
             </h2>
             <p class="text-muted mb-0">Gerencie os servidores SMTP para envio de notificações</p>
         </div>
         <a href="{% url 'notificacoes:criar_config_email' %}" class="btn btn-primary">
-            <i class="fas fa-plus me-1"></i> Nova Configuração
+            <i class="fas fa-plus me-1" aria-hidden="true"></i> Nova Configuração
         </a>
     </div>
 
@@ -38,7 +38,7 @@
                 <span class="badge bg-secondary ms-2">{{ total_configuracoes }} registro(s)</span>
             </div>
             <div class="d-flex align-items-center gap-2">
-                <i class="fas fa-search text-muted"></i>
+                <i class="fas fa-search text-muted" aria-hidden="true"></i>
                 <input type="text" id="gridQuickFilter" class="form-control form-control-sm"
                        placeholder="Busca rápida..." style="width: 220px;"
                        oninput="if(window.smtpGridApi) window.smtpGridApi.setGridOption('quickFilterText', this.value)">
@@ -58,7 +58,7 @@
     <div class="modal-dialog">
         <div class="modal-content">
             <div class="modal-header">
-                <h5 class="modal-title"><i class="fas fa-vial me-2"></i>Resultado do Teste</h5>
+                <h5 class="modal-title"><i class="fas fa-vial me-2" aria-hidden="true"></i>Resultado do Teste</h5>
                 <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
             </div>
             <div class="modal-body" id="modalTesteBody">
@@ -160,13 +160,13 @@ document.addEventListener('DOMContentLoaded', function() {
             .then(r => r.json())
             .then(data => {
                 if (data.status === 'success') {
-                    modalBody.innerHTML = '<div class="text-center py-4"><i class="fas fa-check-circle fa-3x text-success mb-3"></i><p class="text-success fw-bold">' + data.message + '</p></div>';
+                    modalBody.innerHTML = '<div class="text-center py-4"><i class="fas fa-check-circle fa-3x text-success mb-3" aria-hidden="true"></i><p class="text-success fw-bold">' + data.message + '</p></div>';
                 } else {
-                    modalBody.innerHTML = '<div class="text-center py-4"><i class="fas fa-times-circle fa-3x text-danger mb-3"></i><p class="text-danger fw-bold">' + data.message + '</p></div>';
+                    modalBody.innerHTML = '<div class="text-center py-4"><i class="fas fa-times-circle fa-3x text-danger mb-3" aria-hidden="true"></i><p class="text-danger fw-bold">' + data.message + '</p></div>';
                 }
             })
             .catch(err => {
-                modalBody.innerHTML = '<div class="text-center py-4"><i class="fas fa-exclamation-triangle fa-3x text-warning mb-3"></i><p class="text-warning fw-bold">Erro ao testar: ' + err.message + '</p></div>';
+                modalBody.innerHTML = '<div class="text-center py-4"><i class="fas fa-exclamation-triangle fa-3x text-warning mb-3" aria-hidden="true"></i><p class="text-warning fw-bold">Erro ao testar: ' + err.message + '</p></div>';
             });
     });
 });

@@ -298,7 +298,7 @@ def situacao_publica(parcela, hoje=None) -> dict:
 
     if parcela_esta_paga(parcela):
         return {
-            'codigo': PAGO, 'rotulo': 'Pago', 'cor': 'success', 'icone': 'fa-circle-check',
+            'codigo': PAGO, 'rotulo': 'Pago', 'cor': 'success', 'icone': 'fa-check-circle',
             'titulo': 'Esta parcela já está paga',
             'mensagem': 'Não é necessário pagar novamente. Guarde o seu comprovante.',
             'pode_pagar': False,
@@ -334,7 +334,7 @@ def situacao_publica(parcela, hoje=None) -> dict:
     if not parcela.tem_boleto:
         return {
             'codigo': NAO_EMITIDO, 'rotulo': 'Aguardando emissão', 'cor': 'warning',
-            'icone': 'fa-hourglass-half',
+            'icone': 'fa-clock',
             'titulo': 'O boleto desta parcela ainda não foi emitido',
             'mensagem': ('Quando a imobiliária emitir o boleto, as opções de pagamento '
                          'aparecem nesta página. Em caso de dúvida, fale com a imobiliária.'),
@@ -343,7 +343,7 @@ def situacao_publica(parcela, hoje=None) -> dict:
     if parcela.data_vencimento < hoje:
         return {
             'codigo': VENCIDO, 'rotulo': 'Vencido', 'cor': 'danger',
-            'icone': 'fa-triangle-exclamation',
+            'icone': 'fa-exclamation-triangle',
             'titulo': 'Boleto vencido',
             'mensagem': 'O valor para pagamento hoje inclui juros e multa pelo atraso.',
             'pode_pagar': True,

@@ -8,20 +8,20 @@
   <!-- Título + botões de exportação -->
   <div class="row mb-3 align-items-center">
     <div class="col">
-      <h4 class="mb-0"><i class="fas fa-file-invoice-dollar me-2 text-primary"></i>Prestações a Pagar</h4>
+      <h4 class="mb-0"><i class="fas fa-file-invoice-dollar me-2 text-primary" aria-hidden="true"></i>Prestações a Pagar</h4>
       <small class="text-muted">Parcelas em aberto nos filtros selecionados</small>
       {% if relatorio.data_geracao %}<small class="d-block text-muted" id="relatorio-gerado-em"><i class="fas fa-clock" aria-hidden="true"></i> Gerado em {{ relatorio.data_geracao|date:"d/m/Y" }} às {{ relatorio.data_geracao|date:"H:i" }}. A exportação usa os mesmos filtros desta tela.</small>{% endif %}
     </div>
     <div class="col-auto">
       <div class="btn-group" id="export-btns">
         <a href="{% url 'financeiro:exportar_relatorio' 'prestacoes_a_pagar' %}?formato=csv{% if filtros_qs %}&{{ filtros_qs }}{% endif %}"
-           class="btn btn-sm btn-outline-secondary"><i class="fas fa-file-csv me-1"></i>CSV</a>
+           class="btn btn-sm btn-outline-secondary"><i class="fas fa-file-csv me-1" aria-hidden="true"></i>CSV</a>
         <a href="{% url 'financeiro:exportar_relatorio' 'prestacoes_a_pagar' %}?formato=xlsx{% if filtros_qs %}&{{ filtros_qs }}{% endif %}"
-           class="btn btn-sm btn-outline-success"><i class="fas fa-file-excel me-1"></i>Excel</a>
+           class="btn btn-sm btn-outline-success"><i class="fas fa-file-excel me-1" aria-hidden="true"></i>Excel</a>
         <a href="{% url 'financeiro:exportar_relatorio' 'prestacoes_a_pagar' %}?formato=pdf{% if filtros_qs %}&{{ filtros_qs }}{% endif %}"
-           class="btn btn-sm btn-outline-danger"><i class="fas fa-file-pdf me-1"></i>PDF</a>
+           class="btn btn-sm btn-outline-danger"><i class="fas fa-file-pdf me-1" aria-hidden="true"></i>PDF</a>
         <a href="{% url 'financeiro:exportar_relatorio_consolidado' %}?formato=xlsx{% if filtros.imobiliaria_id %}&imobiliaria={{ filtros.imobiliaria_id }}{% endif %}"
-           class="btn btn-sm btn-outline-primary" title="Baixar Excel consolidado com todas as abas"><i class="fas fa-layer-group me-1"></i>Consolidado</a>
+           class="btn btn-sm btn-outline-primary" title="Baixar Excel consolidado com todas as abas"><i class="fas fa-layer-group me-1" aria-hidden="true"></i>Consolidado</a>
       </div>
     </div>
   </div>
@@ -65,7 +65,7 @@
           <input type="date" name="data_fim" class="form-control form-control-sm" value="{{ filtros.data_fim|default:'' }}">
         </div>
         <div class="col-md-2">
-          <button type="submit" class="btn btn-sm btn-primary w-100"><i class="fas fa-filter me-1"></i>Filtrar</button>
+          <button type="submit" class="btn btn-sm btn-primary w-100"><i class="fas fa-filter me-1" aria-hidden="true"></i>Filtrar</button>
         </div>
       </form>
     </div>

@@ -28,22 +28,22 @@
     <div class="d-flex justify-content-between align-items-center mb-4">
         <div>
             <h2 class="mb-0">
-                <i class="fas fa-building me-2"></i>{{ imobiliaria.nome }}
+                <i class="fas fa-building me-2" aria-hidden="true"></i>{{ imobiliaria.nome }}
             </h2>
             <small class="text-muted">Dashboard Financeiro - {{ mes_atual }}</small>
         </div>
         <div>
             <a href="{% url 'financeiro:parcelas_mes' %}?imobiliaria={{ imobiliaria.id }}" class="btn btn-outline-primary">
-                <i class="fas fa-calendar-alt me-1"></i> Parcelas do Mes
+                <i class="fas fa-calendar-alt me-1" aria-hidden="true"></i> Parcelas do Mes
             </a>
             <a href="{% url 'financeiro:listar_parcelas' %}?imobiliaria={{ imobiliaria.id }}" class="btn btn-outline-secondary">
-                <i class="fas fa-list me-1"></i> Todas Parcelas
+                <i class="fas fa-list me-1" aria-hidden="true"></i> Todas Parcelas
             </a>
         </div>
     </div>
 
     <!-- Estatisticas Gerais -->
-    <h5 class="section-title"><i class="fas fa-chart-pie me-2"></i>Visao Geral</h5>
+    <h5 class="section-title"><i class="fas fa-chart-pie me-2" aria-hidden="true"></i>Visao Geral</h5>
     <div class="row mb-4">
         <div class="col-md-3">
             <div class="card card-stats primary">
@@ -83,7 +83,7 @@
     </div>
 
     <!-- Estatisticas do Mes -->
-    <h5 class="section-title"><i class="fas fa-calendar me-2"></i>Mes Atual ({{ mes_atual }})</h5>
+    <h5 class="section-title"><i class="fas fa-calendar-alt me-2" aria-hidden="true"></i>Mes Atual ({{ mes_atual }})</h5>
     <div class="row mb-4">
         <div class="col-md-3">
             <div class="card card-stats info">
@@ -127,7 +127,7 @@
         <div class="col-md-6 mb-4">
             <div class="card h-100">
                 <div class="card-header bg-danger text-white">
-                    <h6 class="mb-0"><i class="fas fa-exclamation-triangle me-2"></i>Parcelas Vencidas</h6>
+                    <h6 class="mb-0"><i class="fas fa-exclamation-triangle me-2" aria-hidden="true"></i>Parcelas Vencidas</h6>
                 </div>
                 <div class="card-body p-0">
                     <div class="table-responsive" style="max-height: 350px; overflow-y: auto;">
@@ -158,7 +158,7 @@
                                 {% empty %}
                                 <tr>
                                     <td colspan="4" class="text-center py-3 text-success">
-                                        <i class="fas fa-check-circle me-1"></i> Nenhuma parcela vencida!
+                                        <i class="fas fa-check-circle me-1" aria-hidden="true"></i> Nenhuma parcela vencida!
                                     </td>
                                 </tr>
                                 {% endfor %}
@@ -173,7 +173,7 @@
         <div class="col-md-6 mb-4">
             <div class="card h-100">
                 <div class="card-header bg-warning text-dark">
-                    <h6 class="mb-0"><i class="fas fa-clock me-2"></i>Proximas a Vencer (30 dias)</h6>
+                    <h6 class="mb-0"><i class="fas fa-clock me-2" aria-hidden="true"></i>Proximas a Vencer (30 dias)</h6>
                 </div>
                 <div class="card-body p-0">
                     <div class="table-responsive" style="max-height: 350px; overflow-y: auto;">
@@ -217,7 +217,7 @@
     {% if compradores_atraso %}
     <div class="card mb-4">
         <div class="card-header">
-            <h6 class="mb-0"><i class="fas fa-users me-2"></i>Compradores com Maior Atraso</h6>
+            <h6 class="mb-0"><i class="fas fa-users me-2" aria-hidden="true"></i>Compradores com Maior Atraso</h6>
         </div>
         <div class="card-body p-0">
             <div class="table-responsive">
@@ -271,7 +271,7 @@
     <!-- 3.10 Fluxo de Caixa Previsto vs Realizado -->
     <div class="card mb-4">
         <div class="card-header d-flex justify-content-between align-items-center">
-            <h6 class="mb-0"><i class="fas fa-chart-bar me-2 text-primary"></i>Fluxo de Caixa — Previsto vs Realizado</h6>
+            <h6 class="mb-0"><i class="fas fa-chart-bar me-2 text-primary" aria-hidden="true"></i>Fluxo de Caixa — Previsto vs Realizado</h6>
             <span class="text-muted small" id="fluxoCaixaStatus">Carregando…</span>
         </div>
         <div class="card-body">
@@ -282,7 +282,7 @@
     <!-- Resumo de Contratos -->
     <div class="card">
         <div class="card-header">
-            <h6 class="mb-0"><i class="fas fa-file-contract me-2"></i>Resumo de Contratos</h6>
+            <h6 class="mb-0"><i class="fas fa-file-contract me-2" aria-hidden="true"></i>Resumo de Contratos</h6>
         </div>
         <div class="card-body">
             <div class="row text-center">

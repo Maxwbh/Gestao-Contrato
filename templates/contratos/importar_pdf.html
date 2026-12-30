@@ -63,7 +63,7 @@
       <i class="fas fa-arrow-left" aria-hidden="true"></i>
     </a>
     <div>
-      <h4 class="mb-0"><i class="fas fa-file-import text-primary me-2"></i>Importar Contrato via IA</h4>
+      <h4 class="mb-0"><i class="fas fa-file-import text-primary me-2" aria-hidden="true"></i>Importar Contrato via IA</h4>
       <small class="text-muted">Envie o PDF ou fotos do contrato — a IA extrai os dados automaticamente</small>
     </div>
   </div>
@@ -85,7 +85,7 @@
         <label class="form-label fw-semibold">Documento do Contrato</label>
 
         <div class="upload-zone p-4" id="upload-zone" onclick="document.getElementById('arquivo-input').click()">
-          <i class="fas fa-cloud-upload-alt fa-3x text-secondary mb-3" id="upload-icon"></i>
+          <i class="fas fa-file-import fa-3x text-secondary mb-3" id="upload-icon" aria-hidden="true"></i>
           <p class="text-secondary mb-1" id="upload-label">Clique ou arraste os arquivos aqui</p>
           <small class="text-muted">PDF ou imagens JPG/PNG (máx 20 MB por arquivo)<br>
             Para contratos com múltiplas páginas, selecione todas as imagens de uma vez</small>
@@ -102,23 +102,23 @@
     <!-- Como funciona -->
     <div class="card border-0 bg-light mb-4">
       <div class="card-body">
-        <h6 class="fw-semibold mb-3"><i class="fas fa-info-circle text-primary me-2"></i>Como funciona</h6>
+        <h6 class="fw-semibold mb-3"><i class="fas fa-info-circle text-primary me-2" aria-hidden="true"></i>Como funciona</h6>
         <div class="row g-2 text-center">
           <div class="col-4">
             <div class="p-2">
-              <i class="fas fa-upload fa-2x text-primary mb-2"></i>
+              <i class="fas fa-upload fa-2x text-primary mb-2" aria-hidden="true"></i>
               <p class="small mb-0"><strong>1. Upload</strong><br>PDF ou fotos do contrato</p>
             </div>
           </div>
           <div class="col-4">
             <div class="p-2">
-              <i class="fas fa-robot fa-2x text-warning mb-2"></i>
+              <i class="fas fa-robot fa-2x text-warning mb-2" aria-hidden="true"></i>
               <p class="small mb-0"><strong>2. Extração IA</strong><br>Claude lê e estrutura os dados</p>
             </div>
           </div>
           <div class="col-4">
             <div class="p-2">
-              <i class="fas fa-check-circle fa-2x text-success mb-2"></i>
+              <i class="fas fa-check-circle fa-2x text-success mb-2" aria-hidden="true"></i>
               <p class="small mb-0"><strong>3. Revisão</strong><br>Você confere e confirma</p>
             </div>
           </div>
@@ -129,7 +129,7 @@
     <div class="d-grid">
       <button type="submit" class="btn btn-primary btn-lg" id="btn-submit" disabled
               data-processando="Lendo o contrato…" data-processando-longo>
-        <i class="fas fa-magic me-2"></i>Extrair dados com IA
+        <i class="fas fa-robot me-2" aria-hidden="true"></i>Extrair dados com IA
       </button>
     </div>
   </form>
@@ -159,7 +159,7 @@ function renderFiles() {
         const chip = document.createElement('span');
         chip.className = 'file-chip';
         const icon = f.type === 'application/pdf' ? 'fa-file-pdf text-danger' : 'fa-file-image text-primary';
-        chip.innerHTML = `<i class="fas ${icon}"></i>${f.name}
+        chip.innerHTML = `<i class="fas ${icon}" aria-hidden="true"></i>${f.name}
             <span class="remove-file" data-idx="${i}">&times;</span>`;
         fileList.appendChild(chip);
     });

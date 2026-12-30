@@ -40,7 +40,7 @@
                     <li class="breadcrumb-item active">{{ nome_loteamento }}</li>
                 </ol>
             </nav>
-            <h2 class="mb-0"><i class="fas fa-map-marked-alt text-primary me-2"></i>{{ nome_loteamento }}</h2>
+            <h2 class="mb-0"><i class="fas fa-map-marked-alt text-primary me-2" aria-hidden="true"></i>{{ nome_loteamento }}</h2>
         </div>
         <div class="d-flex flex-wrap gap-2">
             <a href="{% url 'core:listar_imoveis' %}?loteamento={{ nome_loteamento|urlencode }}{% if filtro_disp %}&amp;disponivel={{ filtro_disp }}{% endif %}&amp;visao=mapa" class="btn btn-outline-primary">
@@ -112,7 +112,7 @@
 
     {% if sem_coordenadas %}
     <div class="alert alert-warning py-2 d-flex flex-wrap align-items-center gap-2" role="status">
-        <i class="fas fa-map-pin" aria-hidden="true"></i>
+        <i class="fas fa-map-marker-alt" aria-hidden="true"></i>
         <span>{{ sem_coordenadas }} de {{ total_filtrado }} lote{{ total_filtrado|pluralize }} da lista não aparece{{ sem_coordenadas|pluralize:",m" }} no mapa por estar{{ sem_coordenadas|pluralize:",em" }} sem localização (marcados como “Sem localização” na lista).</span>
     </div>
     {% endif %}
@@ -167,7 +167,7 @@
                                 <td class="fw-semibold text-break">
                                     {{ imovel.descricao_lote }}
                                     {% if not imovel.tem_coordenadas %}
-                                    <br><span class="badge bg-warning text-dark fw-normal"><i class="fas fa-map-pin" aria-hidden="true"></i> Sem localização</span>
+                                    <br><span class="badge bg-warning text-dark fw-normal"><i class="fas fa-map-marker-alt" aria-hidden="true"></i> Sem localização</span>
                                     {% endif %}
                                 </td>
                                 <td class="d-none d-sm-table-cell"><span class="badge bg-secondary">{{ imovel.get_tipo_display }}</span></td>
@@ -188,14 +188,14 @@
                                         <a href="{% url 'contratos:detalhe' contrato.pk|hashid %}"
                                            class="btn btn-xs btn-outline-primary" style="font-size:.75rem;padding:2px 6px;"
                                            title="Ver contrato" aria-label="Ver contrato de {{ imovel.identificacao }}">
-                                            <i class="fas fa-file-contract"></i>
+                                            <i class="fas fa-file-contract" aria-hidden="true"></i>
                                         </a>
                                         {% endfor %}
                                     {% endif %}
                                     <a href="{% url 'core:editar_imovel' imovel.pk %}"
                                        class="btn btn-xs btn-outline-secondary" style="font-size:.75rem;padding:2px 6px;"
                                        title="Editar" aria-label="Editar {{ imovel.identificacao }}">
-                                        <i class="fas fa-edit"></i>
+                                        <i class="fas fa-edit" aria-hidden="true"></i>
                                     </a>
                                 </td>
                             </tr>

@@ -26,15 +26,15 @@
     <!-- Header -->
     <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
         <div>
-            <h2 class="mb-0"><i class="fas fa-balance-scale me-2"></i>Conciliação Bancária</h2>
+            <h2 class="mb-0"><i class="fas fa-balance-scale me-2" aria-hidden="true"></i>Conciliação Bancária</h2>
             <small class="text-muted">3 métodos: Retorno CNAB · Extrato OFX · Baixa Manual</small>
         </div>
         <div class="d-flex flex-wrap gap-2">
             <a href="{% url 'financeiro:upload_retorno' %}" class="btn btn-outline-primary btn-sm">
-                <i class="fas fa-file-import me-1"></i>Importar Retorno CNAB
+                <i class="fas fa-file-import me-1" aria-hidden="true"></i>Importar Retorno CNAB
             </a>
             <a href="{% url 'financeiro:upload_ofx' %}" class="btn btn-outline-info btn-sm">
-                <i class="fas fa-file-alt me-1"></i>Importar OFX
+                <i class="fas fa-file-alt me-1" aria-hidden="true"></i>Importar OFX
             </a>
         </div>
     </div>
@@ -64,7 +64,7 @@
                 </div>
                 <div class="col-auto">
                     <button type="submit" class="btn btn-sm btn-outline-secondary">
-                        <i class="fas fa-search me-1"></i>Filtrar
+                        <i class="fas fa-search me-1" aria-hidden="true"></i>Filtrar
                     </button>
                 </div>
             </div>
@@ -76,7 +76,7 @@
         <div class="col-md-3">
             <div class="card kpi-card pendente h-100">
                 <div class="card-body py-3">
-                    <div class="text-muted small mb-1"><i class="fas fa-clock me-1"></i>Aguardando Conciliação</div>
+                    <div class="text-muted small mb-1"><i class="fas fa-clock me-1" aria-hidden="true"></i>Aguardando Conciliação</div>
                     <div class="fs-3 fw-bold text-danger">{{ total_pendentes }}</div>
                     <div class="text-muted small">{{ valor_pendente|moeda }}</div>
                 </div>
@@ -85,7 +85,7 @@
         <div class="col-md-3">
             <div class="card kpi-card cnab h-100">
                 <div class="card-body py-3">
-                    <div class="text-muted small mb-1"><i class="fas fa-file-import me-1"></i>Retorno CNAB <span class="badge bg-secondary ms-1">{{ periodo }}d</span></div>
+                    <div class="text-muted small mb-1"><i class="fas fa-file-import me-1" aria-hidden="true"></i>Retorno CNAB <span class="badge bg-secondary ms-1">{{ periodo }}d</span></div>
                     <div class="fs-3 fw-bold text-primary">{{ origem_stats.CNAB.total }}</div>
                     <div class="text-muted small">{{ origem_stats.CNAB.valor|moeda }}</div>
                 </div>
@@ -94,7 +94,7 @@
         <div class="col-md-3">
             <div class="card kpi-card ofx h-100">
                 <div class="card-body py-3">
-                    <div class="text-muted small mb-1"><i class="fas fa-file-alt me-1"></i>Extrato OFX <span class="badge bg-secondary ms-1">{{ periodo }}d</span></div>
+                    <div class="text-muted small mb-1"><i class="fas fa-file-alt me-1" aria-hidden="true"></i>Extrato OFX <span class="badge bg-secondary ms-1">{{ periodo }}d</span></div>
                     <div class="fs-3 fw-bold" style="color:#06B6D4;">{{ origem_stats.OFX.total }}</div>
                     <div class="text-muted small">{{ origem_stats.OFX.valor|moeda }}</div>
                 </div>
@@ -103,7 +103,7 @@
         <div class="col-md-3">
             <div class="card kpi-card manual h-100">
                 <div class="card-body py-3">
-                    <div class="text-muted small mb-1"><i class="fas fa-hand-paper me-1"></i>Baixa Manual <span class="badge bg-secondary ms-1">{{ periodo }}d</span></div>
+                    <div class="text-muted small mb-1"><i class="fas fa-hand-paper me-1" aria-hidden="true"></i>Baixa Manual <span class="badge bg-secondary ms-1">{{ periodo }}d</span></div>
                     <div class="fs-3 fw-bold text-secondary">{{ origem_stats.MANUAL.total }}</div>
                     <div class="text-muted small">{{ origem_stats.MANUAL.valor|moeda }}</div>
                 </div>
@@ -117,7 +117,7 @@
         <div class="col-lg-7" style="min-width:0">
             <div class="card h-100">
                 <div class="card-header d-flex justify-content-between align-items-center">
-                    <strong><i class="fas fa-exclamation-circle text-danger me-2"></i>Boletos Pendentes de Conciliação</strong>
+                    <strong><i class="fas fa-exclamation-circle text-danger me-2" aria-hidden="true"></i>Boletos Pendentes de Conciliação</strong>
                     <span class="badge bg-danger">{{ total_pendentes }}</span>
                 </div>
                 <div class="card-body p-0">
@@ -165,7 +165,7 @@
                                 </tr>
                                 {% empty %}
                                 <tr><td colspan="7" class="text-center py-4 text-muted">
-                                    <i class="fas fa-check-circle text-success fa-2x mb-2 d-block"></i>
+                                    <i class="fas fa-check-circle text-success fa-2x mb-2 d-block" aria-hidden="true"></i>
                                     Nenhum boleto pendente de conciliação.
                                 </td></tr>
                                 {% endfor %}
@@ -187,7 +187,7 @@
             <!-- Histórico recente -->
             <div class="card">
                 <div class="card-header d-flex justify-content-between align-items-center">
-                    <strong><i class="fas fa-history me-2"></i>Histórico Recente</strong>
+                    <strong><i class="fas fa-history me-2" aria-hidden="true"></i>Histórico Recente</strong>
                     <span class="badge bg-secondary">{{ historico_recente|length }}</span>
                 </div>
                 <div class="card-body p-0">
@@ -225,7 +225,7 @@
             <!-- Arquivos de Retorno CNAB recentes -->
             <div class="card">
                 <div class="card-header d-flex justify-content-between align-items-center">
-                    <strong><i class="fas fa-file-import me-2"></i>Retornos CNAB Recentes</strong>
+                    <strong><i class="fas fa-file-import me-2" aria-hidden="true"></i>Retornos CNAB Recentes</strong>
                     <a href="{% url 'financeiro:listar_retornos' %}" class="btn btn-sm btn-outline-primary">Ver todos</a>
                 </div>
                 <div class="card-body p-0">
@@ -260,7 +260,7 @@
             {% if itens_erro %}
             <div class="card border-danger">
                 <div class="card-header bg-danger text-white d-flex justify-content-between">
-                    <strong><i class="fas fa-exclamation-triangle me-2"></i>Erros de Processamento</strong>
+                    <strong><i class="fas fa-exclamation-triangle me-2" aria-hidden="true"></i>Erros de Processamento</strong>
                     <span class="badge bg-white text-danger">{{ itens_erro|length }}</span>
                 </div>
                 <div class="card-body p-0">
@@ -288,12 +288,12 @@
 
     <!-- Métodos explicados -->
     <div class="card mt-4">
-        <div class="card-header"><strong><i class="fas fa-info-circle me-2"></i>Como Conciliar</strong></div>
+        <div class="card-header"><strong><i class="fas fa-info-circle me-2" aria-hidden="true"></i>Como Conciliar</strong></div>
         <div class="card-body">
             <div class="row g-3">
                 <div class="col-md-4">
                     <div class="d-flex gap-3">
-                        <div class="fs-2 text-primary"><i class="fas fa-file-import"></i></div>
+                        <div class="fs-2 text-primary"><i class="fas fa-file-import" aria-hidden="true"></i></div>
                         <div>
                             <strong>1. Retorno CNAB</strong>
                             <p class="small text-muted mb-0">
@@ -306,7 +306,7 @@
                 </div>
                 <div class="col-md-4">
                     <div class="d-flex gap-3">
-                        <div class="fs-2 text-info"><i class="fas fa-file-alt"></i></div>
+                        <div class="fs-2 text-info"><i class="fas fa-file-alt" aria-hidden="true"></i></div>
                         <div>
                             <strong>2. Extrato OFX</strong>
                             <p class="small text-muted mb-0">
@@ -319,7 +319,7 @@
                 </div>
                 <div class="col-md-4">
                     <div class="d-flex gap-3">
-                        <div class="fs-2 text-secondary"><i class="fas fa-hand-paper"></i></div>
+                        <div class="fs-2 text-secondary"><i class="fas fa-hand-paper" aria-hidden="true"></i></div>
                         <div>
                             <strong>3. Baixa Manual</strong>
                             <p class="small text-muted mb-0">

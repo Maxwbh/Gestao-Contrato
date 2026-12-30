@@ -69,21 +69,21 @@
             <form method="post">
                 {% csrf_token %}
                 <div class="mb-3">
-                    <label class="form-label"><i class="fas fa-user me-2"></i>Usuário</label>
+                    <label class="form-label"><i class="fas fa-user me-2" aria-hidden="true"></i>Usuário</label>
                     {{ form.username }}
                     {% if form.username.errors %}
                         <div class="text-danger small">{{ form.username.errors.0 }}</div>
                     {% endif %}
                 </div>
                 <div class="mb-3">
-                    <label class="form-label"><i class="fas fa-lock me-2"></i>Senha</label>
+                    <label class="form-label"><i class="fas fa-lock me-2" aria-hidden="true"></i>Senha</label>
                     {{ form.password }}
                     {% if form.password.errors %}
                         <div class="text-danger small">{{ form.password.errors.0 }}</div>
                     {% endif %}
                 </div>
                 <button type="submit" class="btn btn-primary btn-login w-100">
-                    <i class="fas fa-sign-in-alt me-2"></i> Entrar
+                    <i class="fas fa-sign-in-alt me-2" aria-hidden="true"></i> Entrar
                 </button>
             </form>
 

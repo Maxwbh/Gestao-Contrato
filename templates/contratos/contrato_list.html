@@ -106,7 +106,7 @@
         <div class="card">
             <div class="card-header d-flex justify-content-between align-items-center">
                 <h4 class="mb-0">
-                    <i class="fas fa-file-contract"></i> Gerenciar Contratos
+                    <i class="fas fa-file-contract" aria-hidden="true"></i> Gerenciar Contratos
                 </h4>
                 <div class="d-flex align-items-center gap-2">
                     <!-- Controle global de colunas — visível apenas no modo card -->
@@ -122,17 +122,17 @@
                         <i class="fas fa-th-large" aria-hidden="true"></i>
                     </button>
                     <button type="button" class="btn btn-success me-2" id="btnGerarLote" style="display: none;" onclick="abrirModalGerarLote()">
-                        <i class="fas fa-barcode"></i> Gerar Boletos (<span id="qtdSelecionados">0</span>)
+                        <i class="fas fa-barcode" aria-hidden="true"></i> Gerar Boletos (<span id="qtdSelecionados">0</span>)
                     </button>
                     {% if pode_cadastrar %}
                     <a href="{% url 'contratos:wizard' %}" class="btn btn-primary me-2">
-                        <i class="fas fa-magic"></i> Novo Contrato (Wizard)
+                        <i class="fas fa-plus" aria-hidden="true"></i> Novo Contrato (Wizard)
                     </a>
                     <a href="{% url 'contratos:upload_importacao' %}" class="btn btn-outline-success me-2" title="Importar contrato a partir de PDF ou foto">
-                        <i class="fas fa-file-import"></i> Importar PDF (IA)
+                        <i class="fas fa-file-import" aria-hidden="true"></i> Importar PDF (IA)
                     </a>
                     <a href="{% url 'contratos:criar' %}" class="btn btn-light">
-                        <i class="fas fa-plus"></i> Novo Contrato (Simples)
+                        <i class="fas fa-plus" aria-hidden="true"></i> Novo Contrato (Simples)
                     </a>
                     {% endif %}
                 </div>
@@ -177,13 +177,13 @@
                     </div>
                     <div class="col-md-3 text-end d-flex align-items-center justify-content-end gap-2 flex-wrap">
                         <div class="badge bg-info text-dark fs-6">
-                            <i class="fas fa-file-contract"></i> {{ total_contratos }}
+                            <i class="fas fa-file-contract" aria-hidden="true"></i> {{ total_contratos }}
                         </div>
                         <div class="badge bg-success fs-6">
-                            <i class="fas fa-check-circle"></i> {{ contratos_ativos }}
+                            <i class="fas fa-check-circle" aria-hidden="true"></i> {{ contratos_ativos }}
                         </div>
                         <div class="badge bg-primary fs-6">
-                            <i class="fas fa-flag-checkered"></i> {{ contratos_quitados }}
+                            <i class="fas fa-flag-checkered" aria-hidden="true"></i> {{ contratos_quitados }}
                         </div>
                         {% if contratos_reajuste %}
                         <button type="button"
@@ -191,7 +191,7 @@
                                 class="btn btn-sm btn-warning fw-bold"
                                 onclick="toggleFiltroReajuste(this)"
                                 title="Filtrar contratos com reajuste pendente">
-                            <i class="fas fa-sync-alt me-1"></i>Reajuste ({{ contratos_reajuste|length }})
+                            <i class="fas fa-sync-alt me-1" aria-hidden="true"></i>Reajuste ({{ contratos_reajuste|length }})
                         </button>
                         {% endif %}
                     </div>
@@ -209,7 +209,7 @@
                             <div class="card border {% if contrato.status == 'ATIVO' %}border-success{% elif contrato.status == 'CANCELADO' %}border-danger{% else %}border-primary{% endif %} h-100">
                                 <div class="card-header d-flex align-items-center py-1 px-2" style="gap:4px;">
                                     <span class="card-drag-handle" title="Arrastar para reposicionar">
-                                        <i class="fas fa-grip-vertical"></i>
+                                        <i class="fas fa-grip-vertical" aria-hidden="true"></i>
                                     </span>
                                     <strong class="flex-grow-1 text-truncate" style="font-size:0.9rem;">
                                         {{ contrato.numero_contrato }}
@@ -220,13 +220,13 @@
                                 </div>
                                 <div class="card-body py-2 px-3" style="font-size:0.85rem;">
                                     <div class="d-flex gap-2 mb-1 flex-wrap">
-                                        <span><i class="fas fa-user text-primary me-1"></i>{{ contrato.comprador.nome|truncatechars:25 }}</span>
+                                        <span><i class="fas fa-user text-primary me-1" aria-hidden="true"></i>{{ contrato.comprador.nome|truncatechars:25 }}</span>
                                     </div>
                                     <div class="d-flex gap-2 mb-1 flex-wrap">
-                                        <span><i class="fas fa-home text-success me-1"></i>{{ contrato.imovel.descricao_lote }}</span>
+                                        <span><i class="fas fa-home text-success me-1" aria-hidden="true"></i>{{ contrato.imovel.descricao_lote }}</span>
                                     </div>
                                     <div class="d-flex gap-3 mb-2 flex-wrap">
-                                        <span class="text-muted"><i class="fas fa-calendar me-1"></i>{{ contrato.data_contrato|date:"d/m/Y" }}</span>
+                                        <span class="text-muted"><i class="fas fa-calendar-alt me-1" aria-hidden="true"></i>{{ contrato.data_contrato|date:"d/m/Y" }}</span>
                                         <strong>{{ contrato.valor_total|moeda }}</strong>
                                         <span class="badge bg-secondary">{{ contrato.numero_parcelas }}x</span>
                                     </div>
@@ -258,13 +258,13 @@
                 <!-- ===== TABLE VIEW (AG Grid) ===== -->
                 <div id="table-view-container">
                     <div class="px-3 pt-3 pb-2 border-bottom bg-light d-flex align-items-center gap-2">
-                        <i class="fas fa-search text-muted"></i>
+                        <i class="fas fa-search text-muted" aria-hidden="true"></i>
                         <input type="text" id="contratosQuickFilter" class="form-control form-control-sm"
                                placeholder="Busca rápida na página..." style="width: 220px;"
                                oninput="if(window.contratosGridApi) window.contratosGridApi.setGridOption('quickFilterText', this.value)">
                         <button type="button" class="btn btn-sm btn-outline-success" title="Exportar CSV"
                                 onclick="window.contratosGridApi && window.contratosGridApi.exportDataAsCsv({fileName:'contratos.csv', processCellCallback: cleanCsvCellContratos})">
-                            <i class="fas fa-file-csv me-1"></i>CSV
+                            <i class="fas fa-file-csv me-1" aria-hidden="true"></i>CSV
                         </button>
                     </div>
                     <!-- Dados para AG Grid -->
@@ -306,7 +306,7 @@
                     </div>
                     {% if not contratos %}
                     <div class="alert alert-info text-center m-3">
-                        <i class="fas fa-info-circle fa-3x mb-3"></i>
+                        <i class="fas fa-info-circle fa-3x mb-3" aria-hidden="true"></i>
                         <h5>Nenhum contrato encontrado</h5>
                         <p>
                             {% if search %}
@@ -317,7 +317,7 @@
                         </p>
                         {% if pode_cadastrar %}
                         <a href="{% url 'contratos:criar' %}" class="btn btn-primary">
-                            <i class="fas fa-plus"></i> Cadastrar Primeiro Contrato
+                            <i class="fas fa-plus" aria-hidden="true"></i> Cadastrar Primeiro Contrato
                         </a>
                         {% endif %}
                     </div>
@@ -334,17 +334,17 @@
         <div class="modal-content">
             <div class="modal-header bg-danger text-white">
                 <h5 class="modal-title">
-                    <i class="fas fa-exclamation-triangle"></i> Confirmar Cancelamento
+                    <i class="fas fa-exclamation-triangle" aria-hidden="true"></i> Confirmar Cancelamento
                 </h5>
                 <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
             </div>
             <div class="modal-body">
                 <p>Tem certeza que deseja cancelar o contrato <strong id="nomeContrato"></strong>?</p>
                 <p class="text-warning">
-                    <i class="fas fa-info-circle"></i> O cancelamento nao pode ser desfeito e o imovel sera liberado para novas vendas.
+                    <i class="fas fa-info-circle" aria-hidden="true"></i> O cancelamento nao pode ser desfeito e o imovel sera liberado para novas vendas.
                 </p>
                 <p class="text-danger">
-                    <i class="fas fa-exclamation-circle"></i> Se houver parcelas pagas, o cancelamento nao sera permitido.
+                    <i class="fas fa-exclamation-circle" aria-hidden="true"></i> Se houver parcelas pagas, o cancelamento nao sera permitido.
                 </p>
             </div>
             <div class="modal-footer">
@@ -354,7 +354,7 @@
                 <form id="formCancelamento" method="post" style="display: inline;">
                     {% csrf_token %}
                     <button type="submit" class="btn btn-danger">
-                        <i class="fas fa-ban"></i> Cancelar Contrato
+                        <i class="fas fa-ban" aria-hidden="true"></i> Cancelar Contrato
                     </button>
                 </form>
             </div>
@@ -368,13 +368,13 @@
         <div class="modal-content">
             <div class="modal-header bg-success text-white">
                 <h5 class="modal-title">
-                    <i class="fas fa-barcode"></i> Gerar Boletos em Lote
+                    <i class="fas fa-barcode" aria-hidden="true"></i> Gerar Boletos em Lote
                 </h5>
                 <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
             </div>
             <div class="modal-body">
                 <div class="alert alert-info">
-                    <i class="fas fa-info-circle"></i>
+                    <i class="fas fa-info-circle" aria-hidden="true"></i>
                     <strong>Regras de geracao:</strong>
                     <ul class="mb-0 mt-2">
                         <li>Contratos com indice <strong>FIXO</strong>: Todas as parcelas podem ser geradas</li>
@@ -409,7 +409,7 @@
             <div class="modal-footer">
                 <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Fechar</button>
                 <button type="button" class="btn btn-success" id="btnConfirmarGerarLote" onclick="confirmarGerarLote()">
-                    <i class="fas fa-barcode"></i> Gerar Boletos
+                    <i class="fas fa-barcode" aria-hidden="true"></i> Gerar Boletos
                 </button>
             </div>
         </div>
@@ -489,7 +489,7 @@
         if (d.status !== 'CANCELADO') {
             html += `<button class="btn btn-sm btn-outline-danger" title="Cancelar"
                 onclick="confirmarCancelamento('${d.numero.replace(/'/g,"\\'")}', '${d.cancelar_url}')">
-                <i class="fas fa-ban"></i></button>`;
+                <i class="fas fa-ban" aria-hidden="true"></i></button>`;
         }
         html += '</div>';
         return html;
@@ -523,7 +523,7 @@
             filter: 'agTextColumnFilter',
            
             minWidth: 160,
-            cellRenderer: params => `<i class="fas fa-user text-primary me-1"></i>${params.value}`,
+            cellRenderer: params => `<i class="fas fa-user text-primary me-1" aria-hidden="true"></i>${params.value}`,
         },
         {
             headerName: 'Imóvel',
@@ -531,7 +531,7 @@
             filter: 'agTextColumnFilter',
            
             minWidth: 150,
-            cellRenderer: params => `<i class="fas fa-home text-success me-1"></i>${params.value}<br><small class="text-muted">${params.data.loteamento}</small>`,
+            cellRenderer: params => `<i class="fas fa-home text-success me-1" aria-hidden="true"></i>${params.value}<br><small class="text-muted">${params.data.loteamento}</small>`,
         },
         {
             headerName: 'Valor Total',
@@ -576,7 +576,7 @@
                 var m = params.data.meses_atraso;
                 var cls = m === 0 ? 'bg-warning text-dark' : 'bg-danger';
                 var txt = m === 0 ? 'Este mês' : m + ' mês' + (m > 1 ? 'es' : '');
-                return '<span class="badge ' + cls + '"><i class="fas fa-sync-alt me-1"></i>' + txt + '</span>';
+                return '<span class="badge ' + cls + '"><i class="fas fa-sync-alt me-1" aria-hidden="true"></i>' + txt + '</span>';
             },
         },
         {
@@ -630,7 +630,7 @@
                     document.getElementById('qtdSelecionados').textContent = qtd;
                     document.getElementById('btnGerarLote').style.display = qtd > 0 ? 'inline-block' : 'none';
                 },
-                overlayNoRowsTemplate: '<div class="text-center py-4 text-muted"><i class="fas fa-inbox fa-2x mb-2 d-block"></i>Nenhum contrato encontrado</div>',
+                overlayNoRowsTemplate: '<div class="text-center py-4 text-muted"><i class="fas fa-inbox fa-2x mb-2 d-block" aria-hidden="true"></i>Nenhum contrato encontrado</div>',
             }
         );
     });
@@ -658,7 +658,7 @@
 
         document.getElementById('resultadoGeracaoLote').classList.add('d-none');
         document.getElementById('btnConfirmarGerarLote').disabled = false;
-        document.getElementById('btnConfirmarGerarLote').innerHTML = '<i class="fas fa-barcode"></i> Gerar Boletos';
+        document.getElementById('btnConfirmarGerarLote').innerHTML = '<i class="fas fa-barcode" aria-hidden="true"></i> Gerar Boletos';
 
         new bootstrap.Modal(document.getElementById('modalGerarLote')).show();
     }

@@ -27,7 +27,7 @@
     <div class="d-flex flex-wrap justify-content-between align-items-end mb-4 gap-2">
         <div>
             <div class="small text-muted mb-1">Financeiro / <a href="{% url 'financeiro:cobranca_hub' %}?imobiliaria={{ filtro_imobiliaria|default:''|urlencode }}&mes={{ filtro_mes|urlencode }}&ano={{ filtro_ano|urlencode }}">Cobrança do Mês</a> / <span class="fw-bold text-dark">Geração de Boletos</span></div>
-            <h2 class="h4 fw-bold mb-0"><i class="fas fa-file-invoice-dollar me-2"></i>Geração de Boletos do Mês</h2>
+            <h2 class="h4 fw-bold mb-0"><i class="fas fa-file-invoice-dollar me-2" aria-hidden="true"></i>Geração de Boletos do Mês</h2>
             <p class="text-muted small mb-0 mt-1">Gere os boletos do período por escopo — parcelas e intermediárias.{% if not competencia_erro %} Competência: <strong>{{ filtro_mes|stringformat:'02d' }}/{{ filtro_ano }}</strong>.{% endif %}</p>
         </div>
         <div class="d-flex gap-2">
@@ -75,7 +75,7 @@
 
     {% if competencia_erro %}
     <div class="alert alert-danger d-flex align-items-center" role="alert">
-        <i class="fas fa-triangle-exclamation fa-lg me-2"></i>
+        <i class="fas fa-exclamation-triangle fa-lg me-2" aria-hidden="true"></i>
         <div><strong>Competência inválida.</strong> {{ competencia_erro }} Corrija o mês e o ano no filtro acima para ver os boletos a gerar.</div>
     </div>
     {% else %}
@@ -117,7 +117,7 @@
     <!-- Boleto-API: contas com cobrança registrada (registro online, sem remessa CNAB) -->
     {% if contas_boleto_api %}
     <div class="alert alert-info d-flex align-items-start py-2" role="alert">
-        <i class="fas fa-cloud-arrow-up me-2 mt-1"></i>
+        <i class="fas fa-info-circle me-2 mt-1" aria-hidden="true"></i>
         <div class="small">
             <strong>Cobrança registrada via Boleto-API:</strong>
             {% for cb in contas_boleto_api %}{{ cb.get_banco_display }} ({{ cb.imobiliaria.nome }}){% if not forloop.last %}, {% endif %}{% endfor %}.
@@ -137,7 +137,7 @@
                 <span class="badge bg-primary text-white ms-1">{{ grupo.total_ativos }} contratos ativos</span>
             </div>
             <button class="btn btn-sm btn-outline-primary btn-gerar-imob" data-imob="{{ grupo.imobiliaria.pk }}">
-                <i class="fas fa-bolt me-1"></i> Gerar desta imobiliária
+                <i class="fas fa-bolt me-1" aria-hidden="true"></i> Gerar desta imobiliária
             </button>
         </div>
         <div class="table-responsive">
@@ -191,7 +191,7 @@
     </div>
     {% empty %}
     <div class="card card-body text-center text-muted py-5">
-        <i class="fas fa-check-circle fa-2x mb-2 text-success" style="line-height:1.5"></i>
+        <i class="fas fa-check-circle fa-2x mb-2 text-success" style="line-height:1.5" aria-hidden="true"></i>
         Nenhum boleto pendente de geração para o período/filtro selecionado.
     </div>
     {% endfor %}
@@ -216,7 +216,7 @@
                 <!-- Painel de progresso (geração em andamento) -->
                 <div id="progressoGerar" class="d-none text-center py-2">
                     <div class="mb-2">
-                        <i class="fas fa-file-invoice-dollar fa-2x text-primary"></i>
+                        <i class="fas fa-file-invoice-dollar fa-2x text-primary" aria-hidden="true"></i>
                     </div>
                     <h6 class="fw-bold mb-1" id="progTitulo">Gerando boletos…</h6>
                     <p class="text-muted small mb-3" id="progSub">
@@ -309,7 +309,7 @@
                     <i class="fas fa-paper-plane me-1" aria-hidden="true"></i> Arquivo para enviar ao banco
                 </a>
                 <button type="button" class="btn btn-success btn-sm d-none" id="btnConcluirGerar" data-bs-dismiss="modal">
-                    <i class="fas fa-check me-1"></i> Concluir
+                    <i class="fas fa-check me-1" aria-hidden="true"></i> Concluir
                 </button>
             </div>
         </div>

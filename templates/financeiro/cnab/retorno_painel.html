@@ -57,10 +57,10 @@
                     <option value="12" {% if filtro_mes == 12 %}selected{% endif %}>Dezembro</option>
                 </select>
                 <input type="number" name="ano" value="{{ filtro_ano }}" class="form-control form-control-sm" style="width:80px" aria-label="Ano">
-                <button type="submit" class="btn btn-sm btn-outline-secondary"><i class="fas fa-filter me-1"></i>Filtrar</button>
+                <button type="submit" class="btn btn-sm btn-outline-secondary"><i class="fas fa-filter me-1" aria-hidden="true"></i>Filtrar</button>
             </form>
             <a href="{% url 'financeiro:listar_retornos' %}" class="btn btn-outline-secondary btn-sm">
-                <i class="fas fa-list me-1"></i> Histórico completo
+                <i class="fas fa-list me-1" aria-hidden="true"></i> Histórico completo
             </a>
         </div>
     </div>
@@ -71,7 +71,7 @@
             <div class="kpi-card p-3 h-100">
                 <div class="d-flex justify-content-between align-items-start mb-2">
                     <span class="kpi-label">Arquivos importados</span>
-                    <div class="kpi-ic kpi-ic-primary"><i class="fas fa-folder-open"></i></div>
+                    <div class="kpi-ic kpi-ic-primary"><i class="fas fa-folder-open" aria-hidden="true"></i></div>
                 </div>
                 <div class="kpi-value">{{ kpi_total_processados }}</div>
                 <div class="small text-muted mt-1">arquivos no mês</div>
@@ -94,7 +94,7 @@
             <div class="kpi-card p-3 h-100">
                 <div class="d-flex justify-content-between align-items-start mb-2">
                     <span class="kpi-label">Valor recebido</span>
-                    <div class="kpi-ic kpi-ic-info"><i class="fas fa-wallet"></i></div>
+                    <div class="kpi-ic kpi-ic-info"><i class="fas fa-wallet" aria-hidden="true"></i></div>
                 </div>
                 <div class="kpi-value">R$ {{ kpi_valor_total_pago|floatformat:2 }}</div>
                 <div class="small text-muted mt-1">confirmado pelo banco</div>
@@ -104,7 +104,7 @@
             <div class="kpi-card kpi-card-danger p-3 h-100">
                 <div class="d-flex justify-content-between align-items-start mb-2">
                     <span class="kpi-label text-danger fw-bold">Recusados pelo banco</span>
-                    <div class="kpi-ic kpi-ic-danger"><i class="fas fa-triangle-exclamation"></i></div>
+                    <div class="kpi-ic kpi-ic-danger"><i class="fas fa-exclamation-triangle" aria-hidden="true"></i></div>
                 </div>
                 <div class="kpi-value text-danger">{{ kpi_rejeicoes }}</div>
                 {% if kpi_rejeicoes > 0 %}
@@ -128,7 +128,7 @@
     <!-- Cards de upload por banco -->
     <div class="card mb-4">
         <div class="card-header">
-            <strong><i class="fas fa-cloud-arrow-up me-2 text-success" aria-hidden="true"></i>Importar resposta do banco</strong>
+            <strong><i class="fas fa-file-import me-2 text-success" aria-hidden="true"></i>Importar resposta do banco</strong>
             <span class="text-muted small ms-2">(escolha a conta que recebeu o arquivo)</span>
         </div>
         <div class="card-body">
@@ -150,7 +150,7 @@
                         <button class="btn btn-outline-primary w-100 btn-upload-retorno"
                                 data-conta="{{ conta.pk }}"
                                 data-banco="{{ conta.banco_nome }}">
-                            <i class="fas fa-cloud-arrow-up me-2" aria-hidden="true"></i>Importar resposta (.ret)
+                            <i class="fas fa-file-import me-2" aria-hidden="true"></i>Importar resposta (.ret)
                         </button>
                     </div>
                 </div>
@@ -158,7 +158,7 @@
             </div>
             {% else %}
             <div class="alert alert-info mb-0">
-                <i class="fas fa-info-circle me-1"></i>
+                <i class="fas fa-info-circle me-1" aria-hidden="true"></i>
                 Nenhuma conta com arquivo <strong>enviado ao banco</strong> aguardando resposta.
                 <a href="{% url 'financeiro:remessa_painel' %}" class="alert-link ms-1">Ir para arquivos para enviar ao banco →</a>
             </div>
@@ -242,7 +242,7 @@
         <div class="modal-content">
             <div class="modal-header">
                 <h5 class="modal-title fs-6">
-                    <i class="fas fa-cloud-arrow-up me-2 text-success"></i>
+                    <i class="fas fa-file-import me-2 text-success" aria-hidden="true"></i>
                     Importar resposta do banco — <span id="modalBancoNome"></span>
                 </h5>
                 <button type="button" class="btn-close" data-bs-dismiss="modal"></button>

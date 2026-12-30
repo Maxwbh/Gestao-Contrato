@@ -319,7 +319,7 @@
                 <div class="ct-title">
                     <div>
                         <h3 class="mb-1">
-                            <i class="fas fa-file-contract text-primary"></i>
+                            <i class="fas fa-file-contract text-primary" aria-hidden="true"></i>
                             Contrato {{ contrato.numero_contrato }}
                         </h3>
                         <p class="text-muted mb-0">
@@ -397,7 +397,7 @@
         <!-- Alerta: Intermediárias Vencidas sem Boleto (HU-13) -->
         {% if intermediarias_vencidas_sem_boleto %}
         <div class="alert alert-warning d-flex align-items-center py-2 mb-2" role="alert">
-            <i class="fas fa-exclamation-triangle me-2 fs-5"></i>
+            <i class="fas fa-exclamation-triangle me-2 fs-5" aria-hidden="true"></i>
             <div>
                 <strong>{{ intermediarias_vencidas_sem_boleto|length }} prestação(ões) intermediária(s) vencida(s)</strong> sem boleto gerado.
                 <a href="{% url 'contratos:intermediarias_listar' contrato.pk|hashid %}" class="alert-link ms-2">
@@ -507,7 +507,7 @@
         {% if parcelas %}
         <div data-ct-aba="geral reajustes" class="card mb-3">
             <div class="card-header d-flex justify-content-between align-items-center py-2">
-                <span><i class="fas fa-stream me-2"></i><strong>Ciclos de reajuste</strong></span>
+                <span><i class="fas fa-stream me-2" aria-hidden="true"></i><strong>Ciclos de reajuste</strong></span>
                 <small class="text-muted">
                     {{ prazo_reajuste }} meses / ciclo
                     {% if contrato.tipo_correcao != 'FIXO' %} · {{ contrato.get_tipo_correcao_display }}{% endif %}
@@ -526,7 +526,7 @@
         <!-- Comprador -->
         <div data-ct-aba="geral dados" class="card info-card primary mb-3">
             <div class="card-header bg-primary text-white">
-                <i class="fas fa-user"></i> Comprador
+                <i class="fas fa-user" aria-hidden="true"></i> Comprador
             </div>
             <div class="card-body">
                 <div class="info-item">
@@ -555,7 +555,7 @@
         <!-- Imovel -->
         <div data-ct-aba="geral dados" class="card info-card success mb-3">
             <div class="card-header bg-success text-white">
-                <i class="fas fa-home"></i> Imovel
+                <i class="fas fa-home" aria-hidden="true"></i> Imovel
             </div>
             <div class="card-body">
                 <div class="info-item">
@@ -584,7 +584,7 @@
         <!-- Valores -->
         <div data-ct-aba="dados" class="card info-card warning mb-3">
             <div class="card-header bg-warning text-white">
-                <i class="fas fa-dollar-sign"></i> Valores
+                <i class="fas fa-dollar-sign" aria-hidden="true"></i> Valores
             </div>
             <div class="card-body">
                 <div class="info-item">
@@ -619,7 +619,7 @@
         <!-- Configuracoes -->
         <div data-ct-aba="dados" class="card info-card info mb-3">
             <div class="card-header bg-info text-white">
-                <i class="fas fa-cog"></i> Configuracoes
+                <i class="fas fa-cog" aria-hidden="true"></i> Configuracoes
             </div>
             <div class="card-body">
                 <div class="info-item">
@@ -680,7 +680,7 @@
         <!-- Cláusulas Contratuais -->
         <div data-ct-aba="dados" class="card info-card mb-3" style="border-left:4px solid #6f42c1;">
             <div class="card-header text-white" style="background-color:#6f42c1;">
-                <i class="fas fa-file-alt"></i> Cláusulas Contratuais
+                <i class="fas fa-file-alt" aria-hidden="true"></i> Cláusulas Contratuais
             </div>
             <div class="card-body">
                 <div class="info-item">
@@ -706,7 +706,7 @@
         {% if total_intermediarias > 0 or contrato.intermediarias_reduzem_pmt or contrato.intermediarias_reajustadas %}
         <div data-ct-aba="dados" class="card info-card mb-3" style="border-left:4px solid #fd7e14;">
             <div class="card-header text-white" style="background-color:#fd7e14;">
-                <i class="fas fa-sliders-h"></i> Parâmetros de Intermediárias
+                <i class="fas fa-sliders-h" aria-hidden="true"></i> Parâmetros de Intermediárias
             </div>
             <div class="card-body">
                 <div class="info-item">
@@ -736,7 +736,7 @@
         <!-- Configuração de Boleto -->
         <div data-ct-aba="dados boletos" class="card info-card mb-3" style="border-left:4px solid #047857;">
             <div class="card-header text-white" style="background-color:#047857;">
-                <i class="fas fa-barcode"></i> Configuração de Boleto
+                <i class="fas fa-barcode" aria-hidden="true"></i> Configuração de Boleto
             </div>
             <div class="card-body">
                 <div class="info-item">
@@ -809,7 +809,7 @@
         <!-- Conta Bancaria da Imobiliaria -->
         <div data-ct-aba="dados boletos" class="card info-card success mb-3">
             <div class="card-header bg-success text-white">
-                <i class="fas fa-university"></i> Conta Bancaria
+                <i class="fas fa-university" aria-hidden="true"></i> Conta Bancaria
             </div>
             <div class="card-body">
                 {% if conta_bancaria %}
@@ -837,7 +837,7 @@
                 </div>
                 {% else %}
                 <div class="text-muted text-center py-2">
-                    <i class="fas fa-exclamation-circle"></i> Nenhuma conta bancaria configurada
+                    <i class="fas fa-exclamation-circle" aria-hidden="true"></i> Nenhuma conta bancaria configurada
                 </div>
                 {% endif %}
             </div>
@@ -848,7 +848,7 @@
 
         <div id="ct-parcelas" tabindex="-1" data-ct-aba="parcelas" class="card">
             <div class="card-header bg-dark text-white d-flex justify-content-between align-items-center">
-                <span><i class="fas fa-list"></i> Parcelas</span>
+                <span><i class="fas fa-list" aria-hidden="true"></i> Parcelas</span>
                 <div class="ct-tools">
                     {% if proxima_parcela %}
                     <span class="badge bg-warning text-dark">
@@ -860,16 +860,16 @@
                             id="btn-toggle-amort"
                             onclick="toggleColunaAmort()"
                             title="Exibir/ocultar breakdown de amortização e juros">
-                        <i class="fas fa-calculator"></i> Amortização e juros
+                        <i class="fas fa-calculator" aria-hidden="true"></i> Amortização e juros
                     </button>
                     {% endif %}
                     <button type="button" class="btn btn-sm btn-success" onclick="abrirModalCarne()">
-                        <i class="fas fa-file-invoice-dollar"></i> Gerar carnê
+                        <i class="fas fa-file-invoice-dollar" aria-hidden="true"></i> Gerar carnê
                     </button>
                     <form method="post" data-download action="{% url 'financeiro:download_zip_boletos' contrato.pk %}" style="display:inline;">
                         {% csrf_token %}
                         <button type="submit" class="btn btn-sm btn-outline-secondary" title="Baixar todos os boletos em ZIP">
-                            <i class="fas fa-file-archive"></i> Baixar boletos (ZIP)
+                            <i class="fas fa-file-archive" aria-hidden="true"></i> Baixar boletos (ZIP)
                         </button>
                     </form>
                 </div>
@@ -927,7 +927,7 @@
                                 </td>
                                 <td class="text-center">
                                     {% if parcela.tem_boleto %}
-                                        <span class="badge bg-success" title="Boleto gerado"><i class="fas fa-barcode"></i></span>
+                                        <span class="badge bg-success" title="Boleto gerado"><i class="fas fa-barcode" aria-hidden="true"></i></span>
                                         {% if parcela.linha_digitavel %}
                                         <div class="mt-1 d-flex align-items-center justify-content-center gap-1">
                                             <span class="font-monospace text-muted" style="font-size:0.65rem;max-width:120px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="{{ parcela.linha_digitavel }}">{{ parcela.linha_digitavel }}</span>
@@ -940,31 +940,31 @@
                                         {% endif %}
                                     {% else %}
                                         <span class="badge bg-secondary" title="Sem boleto">
-                                            <i class="fas fa-minus"></i>
+                                            <i class="fas fa-minus" aria-hidden="true"></i>
                                         </span>
                                     {% endif %}
                                 </td>
                                 <td class="text-center">
                                     {% if parcela.pago %}
                                         <span class="badge bg-success">
-                                            <i class="fas fa-check"></i> Pago
+                                            <i class="fas fa-check" aria-hidden="true"></i> Pago
                                         </span>
                                         <br><small>{{ parcela.data_pagamento|date:"d/m/Y" }}</small>
                                     {% elif parcela.esta_vencida %}
                                         <span class="badge bg-danger">
-                                            <i class="fas fa-exclamation-triangle"></i> Vencida {{ parcela.dias_atraso }}d
+                                            <i class="fas fa-exclamation-triangle" aria-hidden="true"></i> Vencida {{ parcela.dias_atraso }}d
                                         </span>
                                     {% elif parcela == proxima_parcela %}
                                         <span class="badge bg-warning text-dark">
-                                            <i class="fas fa-clock"></i> Próxima
+                                            <i class="fas fa-clock" aria-hidden="true"></i> Próxima
                                         </span>
                                     {% elif reajuste_pendente_desde_parcela and parcela.numero_parcela >= reajuste_pendente_desde_parcela %}
                                         <span class="badge bg-secondary">
-                                            <i class="fas fa-sync-alt"></i> Ag. Reajuste
+                                            <i class="fas fa-sync-alt" aria-hidden="true"></i> Ag. Reajuste
                                         </span>
                                     {% else %}
                                         <span class="badge bg-primary">
-                                            <i class="fas fa-calendar"></i> A Vencer
+                                            <i class="fas fa-calendar-alt" aria-hidden="true"></i> A Vencer
                                         </span>
                                     {% endif %}
                                 </td>
@@ -985,7 +985,7 @@
                                                 </button>
                                                 <button type="button" class="btn btn-outline-warning"
                                                         onclick="regenerarBoleto('{{ parcela.pk|hashid }}', this)" title="Atualizar Boleto" aria-label="Atualizar Boleto">
-                                                    <i class="fas fa-sync" aria-hidden="true"></i>
+                                                    <i class="fas fa-sync-alt" aria-hidden="true"></i>
                                                 </button>
                                             {% else %}
                                                 <button type="button" class="btn btn-outline-success"
@@ -1000,7 +1000,7 @@
                                             </button>
                                         {% else %}
                                             <span class="text-success" title="Parcela quitada">
-                                                <i class="fas fa-check-circle"></i>
+                                                <i class="fas fa-check-circle" aria-hidden="true"></i>
                                             </span>
                                         {% endif %}
                                     </div>
@@ -1009,7 +1009,7 @@
                             {% empty %}
                             <tr>
                                 <td colspan="9" class="text-center text-muted py-4">
-                                    <i class="fas fa-info-circle"></i> Nenhuma parcela gerada
+                                    <i class="fas fa-info-circle" aria-hidden="true"></i> Nenhuma parcela gerada
                                 </td>
                             </tr>
                             {% endfor %}
@@ -1024,7 +1024,7 @@
         {% if total_intermediarias > 0 %}
         <div id="ct-intermediarias" tabindex="-1" data-ct-aba="parcelas" class="card mt-3">
             <div class="card-header bg-warning text-white d-flex justify-content-between align-items-center">
-                <span><i class="fas fa-hand-holding-usd"></i> Prestações Intermediárias</span>
+                <span><i class="fas fa-hand-holding-usd" aria-hidden="true"></i> Prestações Intermediárias</span>
                 <div>
                     <span class="badge bg-success me-1">{{ intermediarias_pagas }} pagas</span>
                     <span class="badge bg-secondary me-1">{{ intermediarias_pendentes }} pendentes</span>
@@ -1032,7 +1032,7 @@
                     <span class="badge bg-danger">{{ intermediarias_vencidas_sem_boleto|length }} vencidas</span>
                     {% endif %}
                     <a href="{% url 'contratos:intermediarias_listar' contrato.pk|hashid %}" class="btn btn-sm btn-outline-dark ms-2">
-                        <i class="fas fa-list"></i> Ver todas
+                        <i class="fas fa-list" aria-hidden="true"></i> Ver todas
                     </a>
                 </div>
             </div>
@@ -1092,7 +1092,7 @@
         {% if contrato.observacoes %}
         <div data-ct-aba="geral dados" class="card mt-3">
             <div class="card-header bg-light">
-                <i class="fas fa-sticky-note"></i> Observacoes
+                <i class="fas fa-sticky-note" aria-hidden="true"></i> Observacoes
             </div>
             <div class="card-body">
                 <p class="mb-0">{{ contrato.observacoes|linebreaks }}</p>
@@ -1107,9 +1107,9 @@
                 <!-- Historico de Reajustes -->
                 <div class="card mb-3">
                     <div class="card-header bg-secondary text-white d-flex justify-content-between align-items-center">
-                        <span><i class="fas fa-chart-line"></i> Reajustes</span>
+                        <span><i class="fas fa-chart-line" aria-hidden="true"></i> Reajustes</span>
                         <button type="button" class="btn btn-sm btn-light" onclick="abrirModalReajuste({{ contrato.pk }})">
-                            <i class="fas fa-plus"></i> Aplicar Reajuste
+                            <i class="fas fa-plus" aria-hidden="true"></i> Aplicar Reajuste
                         </button>
                     </div>
                     <div class="card-body p-0">
@@ -1161,10 +1161,10 @@
                                             <br><small class="text-danger fw-normal">− {{ reajuste.desconto_valor|moeda }}</small>
                                             {% endif %}
                                             {% if reajuste.teto_aplicado and reajuste.percentual_bruto and reajuste.percentual < reajuste.percentual_bruto %}
-                                            <br><small class="text-warning fw-normal" title="Teto de {{ reajuste.teto_aplicado }}% aplicado"><i class="fas fa-arrow-down"></i> teto</small>
+                                            <br><small class="text-warning fw-normal" title="Teto de {{ reajuste.teto_aplicado }}% aplicado"><i class="fas fa-arrow-down" aria-hidden="true"></i> teto</small>
                                             {% endif %}
                                             {% if reajuste.piso_aplicado and reajuste.percentual_bruto and reajuste.percentual > reajuste.percentual_bruto %}
-                                            <br><small class="text-info fw-normal" title="Piso de {{ reajuste.piso_aplicado }}% aplicado"><i class="fas fa-arrow-up"></i> piso</small>
+                                            <br><small class="text-info fw-normal" title="Piso de {{ reajuste.piso_aplicado }}% aplicado"><i class="fas fa-arrow-up" aria-hidden="true"></i> piso</small>
                                             {% endif %}
                                         </td>
                                         <td class="font-monospace small">{{ reajuste.parcela_inicial }}–{{ reajuste.parcela_final }}</td>
@@ -1186,7 +1186,7 @@
                         </div>
                         {% else %}
                         <div class="p-3 text-center text-muted">
-                            <i class="fas fa-info-circle"></i> Nenhum reajuste aplicado
+                            <i class="fas fa-info-circle" aria-hidden="true"></i> Nenhum reajuste aplicado
                         </div>
                         {% endif %}
                     </div>
@@ -1196,9 +1196,9 @@
                 <!-- Q-04: Tabela de Juros Escalantes -->
                 <div class="card mb-3" style="border-left:4px solid #06B6D4;">
                     <div class="card-header bg-dark text-white d-flex justify-content-between align-items-center">
-                        <span><i class="fas fa-percentage"></i> Juros Escalantes</span>
+                        <span><i class="fas fa-percentage" aria-hidden="true"></i> Juros Escalantes</span>
                         <button type="button" class="btn btn-sm btn-light" data-bs-toggle="collapse" data-bs-target="#formAddJuros">
-                            <i class="fas fa-plus"></i> Adicionar Faixa
+                            <i class="fas fa-plus" aria-hidden="true"></i> Adicionar Faixa
                         </button>
                     </div>
                     <!-- Formulário inline (colapsável) -->
@@ -1223,7 +1223,7 @@
                                 </div>
                                 <div class="col-auto">
                                     <button type="button" class="btn btn-sm btn-primary" onclick="salvarFaixaJuros()">
-                                        <i class="fas fa-save"></i> Salvar
+                                        <i class="fas fa-save" aria-hidden="true"></i> Salvar
                                     </button>
                                 </div>
                             </div>
@@ -1263,7 +1263,7 @@
                             </table>
                             {% else %}
                             <div class="p-3 text-center text-muted" id="juros-vazio">
-                                <i class="fas fa-info-circle"></i> Nenhuma faixa de juros configurada (usa juros padrão do contrato)
+                                <i class="fas fa-info-circle" aria-hidden="true"></i> Nenhuma faixa de juros configurada (usa juros padrão do contrato)
                             </div>
                             {% endif %}
                         </div>
@@ -1276,7 +1276,7 @@
             <!-- F3-03: Resumo Financeiro por Mês (Chart.js) -->
             <div data-ct-aba="relatorios" class="card mb-3" id="card-resumo-financeiro">
                 <div class="card-header py-2 d-flex justify-content-between align-items-center">
-                    <span><i class="fas fa-chart-bar me-2 text-info"></i><strong>Resumo Financeiro</strong></span>
+                    <span><i class="fas fa-chart-bar me-2 text-info" aria-hidden="true"></i><strong>Resumo Financeiro</strong></span>
                     <small class="text-muted">últimos 12 meses</small>
                 </div>
                 <div class="card-body p-2">
@@ -1289,7 +1289,7 @@
         {% if parcelas %}
         <div id="ct-boletos" tabindex="-1" data-ct-aba="boletos" class="card mt-4">
             <div class="card-header bg-success text-white d-flex justify-content-between align-items-center">
-                <span><i class="fas fa-barcode"></i> Boletos Gerados</span>
+                <span><i class="fas fa-barcode" aria-hidden="true"></i> Boletos Gerados</span>
                 <span class="badge bg-light text-dark" id="badgeTotalBoletos">—</span>
             </div>
             <div class="card-body p-0">
@@ -1373,7 +1373,7 @@
                     </table>
                 </div>
                 <div id="semBoletos" class="p-3 text-center text-muted d-none">
-                    <i class="fas fa-info-circle"></i> Nenhum boleto gerado para este contrato.
+                    <i class="fas fa-info-circle" aria-hidden="true"></i> Nenhum boleto gerado para este contrato.
                 </div>
             </div>
         </div>
@@ -1384,7 +1384,7 @@
         {% if historico_pagamentos %}
         <div id="ct-pagamentos" tabindex="-1" data-ct-aba="parcelas" class="card mt-4">
             <div class="card-header bg-dark text-white d-flex justify-content-between align-items-center">
-                <span><i class="fas fa-history me-1"></i> Histórico de Pagamentos</span>
+                <span><i class="fas fa-history me-1" aria-hidden="true"></i> Histórico de Pagamentos</span>
                 <span class="badge bg-light text-dark">{{ historico_pagamentos|length }} registro(s)</span>
             </div>
             <div class="card-body p-0">
@@ -1455,9 +1455,9 @@
             <div class="card-header d-flex justify-content-between align-items-center"
                  style="background:linear-gradient(135deg,#1D4ED8,#1D4ED8);color:#fff;cursor:pointer;"
                  data-bs-toggle="collapse" data-bs-target="#relatorios-body" aria-expanded="false">
-                <span><i class="fas fa-chart-bar me-2"></i> Relatórios &amp; Exportações</span>
+                <span><i class="fas fa-chart-bar me-2" aria-hidden="true"></i> Relatórios &amp; Exportações</span>
                 <i class="fas fa-chevron-down" id="relatorios-chevron"
-                   style="transition:transform var(--mov-media);"></i>
+                   style="transition:transform var(--mov-media);" aria-hidden="true"></i>
             </div>
             <div class="collapse" id="relatorios-body">
                 <div class="card-body">
@@ -1502,34 +1502,34 @@
                     <div class="row g-2">
                         <div class="col-12">
                             <p class="text-muted small mb-2">
-                                <i class="fas fa-info-circle me-1"></i>
+                                <i class="fas fa-info-circle me-1" aria-hidden="true"></i>
                                 Exportações filtradas por este contrato ({{ contrato.numero_contrato }})
                             </p>
                         </div>
                         <div class="col-auto">
                             <a href="{% url 'financeiro:exportar_relatorio' 'prestacoes_a_pagar' %}?contrato={{ contrato.pk }}&formato=csv"
                                class="btn btn-sm btn-outline-primary">
-                                <i class="fas fa-file-csv me-1"></i>
+                                <i class="fas fa-file-csv me-1" aria-hidden="true"></i>
                                 Parcelas a Pagar (CSV)
                             </a>
                         </div>
                         <div class="col-auto">
                             <a href="{% url 'financeiro:exportar_relatorio' 'prestacoes_pagas' %}?contrato={{ contrato.pk }}&formato=csv"
                                class="btn btn-sm btn-outline-success">
-                                <i class="fas fa-file-csv me-1"></i>
+                                <i class="fas fa-file-csv me-1" aria-hidden="true"></i>
                                 Parcelas Pagas (CSV)
                             </a>
                         </div>
                         <div class="col-auto">
                             <a href="{% url 'financeiro:exportar_relatorio' 'posicao_contratos' %}?contrato={{ contrato.pk }}&formato=csv"
                                class="btn btn-sm btn-outline-secondary">
-                                <i class="fas fa-file-csv me-1"></i>
+                                <i class="fas fa-file-csv me-1" aria-hidden="true"></i>
                                 Posição do Contrato (CSV)
                             </a>
                         </div>
                         <div class="col-auto">
                             <button type="button" class="btn btn-sm btn-outline-dark" onclick="window.print()">
-                                <i class="fas fa-print me-1"></i>
+                                <i class="fas fa-print me-1" aria-hidden="true"></i>
                                 Imprimir Página
                             </button>
                         </div>
@@ -1543,10 +1543,10 @@
         <!-- Rodapé: só a volta (as ações do contrato ficam na toolbar do topo) -->
         <div class="ct-back d-flex justify-content-between align-items-center mt-4">
             <a href="{{ voltar_url }}" class="btn btn-secondary">
-                <i class="fas fa-arrow-left"></i> Voltar
+                <i class="fas fa-arrow-left" aria-hidden="true"></i> Voltar
             </a>
             <a href="#" class="btn btn-outline-secondary btn-sm" onclick="window.scrollTo({top:0,behavior: (matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth')});return false;">
-                <i class="fas fa-arrow-up me-1"></i> Topo (ações do contrato)
+                <i class="fas fa-arrow-up me-1" aria-hidden="true"></i> Topo (ações do contrato)
             </a>
         </div>
     </div>
@@ -1558,7 +1558,7 @@
         <div class="modal-content">
             <div class="modal-header bg-info text-white">
                 <h5 class="modal-title">
-                    <i class="fas fa-share-alt me-2"></i>Compartilhar Boleto
+                    <i class="fas fa-share-alt me-2" aria-hidden="true"></i>Compartilhar Boleto
                 </h5>
                 <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
             </div>
@@ -1569,7 +1569,7 @@
                     <div class="input-group">
                         <input type="text" class="form-control font-monospace" id="compartilharLinhaDigitavel" readonly>
                         <button class="btn btn-outline-secondary" type="button" onclick="copiarCampo('compartilharLinhaDigitavel', this)">
-                            <i class="fas fa-copy"></i> Copiar
+                            <i class="fas fa-copy" aria-hidden="true"></i> Copiar
                         </button>
                     </div>
                 </div>
@@ -1580,11 +1580,11 @@
                     <div class="d-flex gap-2 flex-wrap">
                         <a id="btnWhatsAppComprador" href="#" target="_blank" rel="noopener"
                            class="btn btn-success flex-fill">
-                            <i class="fab fa-whatsapp me-2"></i>Enviar ao Comprador
+                            <i class="fab fa-whatsapp me-2" aria-hidden="true"></i>Enviar ao Comprador
                         </a>
                         <a id="btnWhatsAppLink" href="#" target="_blank" rel="noopener"
                            class="btn btn-outline-success flex-fill">
-                            <i class="fab fa-whatsapp me-2"></i>Outro número
+                            <i class="fab fa-whatsapp me-2" aria-hidden="true"></i>Outro número
                         </a>
                     </div>
                     <small class="text-muted mt-1 d-block" id="infoWhatsApp"></small>
@@ -1597,10 +1597,10 @@
                         <button type="button" id="btnEmailComprador"
                                 class="btn btn-primary flex-fill"
                                 onclick="enviarBoletoEmailServidor(this)">
-                            <i class="fas fa-envelope me-2"></i>Enviar ao Comprador
+                            <i class="fas fa-envelope me-2" aria-hidden="true"></i>Enviar ao Comprador
                         </button>
                         <a id="btnEmailManual" href="#" class="btn btn-outline-primary flex-fill">
-                            <i class="fas fa-pen me-2"></i>Escrever manualmente
+                            <i class="fas fa-edit me-2" aria-hidden="true"></i>Escrever manualmente
                         </a>
                     </div>
                     <small class="text-muted mt-1 d-block" id="infoEmail"></small>
@@ -1614,7 +1614,7 @@
                     </p>
                     <button type="button" class="btn btn-warning w-100" id="btnGerarNovoLink"
                             style="min-height:44px" onclick="gerarNovoLinkCompartilhar(this)">
-                        <i class="fas fa-link me-2"></i>Gerar novo link
+                        <i class="fas fa-link me-2" aria-hidden="true"></i>Gerar novo link
                     </button>
                     <small class="d-block mt-1" id="infoNovoLink" role="status" aria-live="polite"></small>
                 </div>
@@ -1653,7 +1653,7 @@
         <div class="modal-content">
             <div class="modal-header bg-danger text-white">
                 <h5 class="modal-title">
-                    <i class="fas fa-exclamation-triangle"></i> Confirmar Cancelamento
+                    <i class="fas fa-exclamation-triangle" aria-hidden="true"></i> Confirmar Cancelamento
                 </h5>
                 <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
             </div>
@@ -1661,13 +1661,13 @@
                 <p>Tem certeza que deseja cancelar o contrato <strong>{{ contrato.numero_contrato }}</strong>?</p>
                 {% if parcelas_pagas > 0 %}
                 <div class="alert alert-danger">
-                    <i class="fas fa-exclamation-circle"></i>
+                    <i class="fas fa-exclamation-circle" aria-hidden="true"></i>
                     <strong>Atencao:</strong> Este contrato possui {{ parcelas_pagas }} parcela(s) paga(s).
                     O cancelamento NAO sera permitido.
                 </div>
                 {% else %}
                 <p class="text-warning">
-                    <i class="fas fa-info-circle"></i> O imovel sera liberado para novas vendas.
+                    <i class="fas fa-info-circle" aria-hidden="true"></i> O imovel sera liberado para novas vendas.
                 </p>
                 {% endif %}
             </div>
@@ -1679,7 +1679,7 @@
                 <form action="{% url 'contratos:excluir' contrato.pk|hashid %}" method="post" style="display: inline;">
                     {% csrf_token %}
                     <button type="submit" class="btn btn-danger">
-                        <i class="fas fa-ban"></i> Confirmar Cancelamento
+                        <i class="fas fa-ban" aria-hidden="true"></i> Confirmar Cancelamento
                     </button>
                 </form>
                 {% endif %}
@@ -1694,7 +1694,7 @@
         <div class="modal-content">
             <div class="modal-header bg-success text-white">
                 <h5 class="modal-title">
-                    <i class="fas fa-dollar-sign"></i> Registrar Pagamento
+                    <i class="fas fa-dollar-sign" aria-hidden="true"></i> Registrar Pagamento
                 </h5>
                 <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
             </div>
@@ -1790,14 +1790,14 @@
                         </div>
                     </div>
                     <div id="alertaAtraso" class="alert alert-warning d-none">
-                        <i class="fas fa-exclamation-triangle"></i>
+                        <i class="fas fa-exclamation-triangle" aria-hidden="true"></i>
                         <span id="alertaAtrasoTexto"></span>
                     </div>
                 </div>
                 <div class="modal-footer">
                     <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
                     <button type="submit" class="btn btn-success">
-                        <i class="fas fa-check"></i> Confirmar Pagamento
+                        <i class="fas fa-check" aria-hidden="true"></i> Confirmar Pagamento
                     </button>
                 </div>
             </form>
@@ -1811,7 +1811,7 @@
         <div class="modal-content">
             <div class="modal-header bg-primary text-white">
                 <h5 class="modal-title">
-                    <i class="fas fa-file-invoice-dollar"></i> Gerar Boletos
+                    <i class="fas fa-file-invoice-dollar" aria-hidden="true"></i> Gerar Boletos
                 </h5>
                 <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
             </div>
@@ -1847,7 +1847,7 @@
                     <!-- Alerta de Reajuste Necessario -->
                     <div id="alertaReajusteInfo" class="alert alert-warning d-none">
                         <div class="d-flex align-items-center">
-                            <i class="fas fa-sync-alt fa-2x me-3"></i>
+                            <i class="fas fa-sync-alt fa-2x me-3" aria-hidden="true"></i>
                             <div>
                                 <strong>Reajuste Necessario</strong>
                                 <p class="mb-0" id="alertaReajusteInfoTexto"></p>
@@ -1895,14 +1895,14 @@
                         <label class="form-label">Parcelas que serao geradas:</label>
                         <div id="preview_parcelas" class="border rounded" style="max-height: 250px; overflow-y: auto;">
                             <div class="text-center py-3 text-muted">
-                                <i class="fas fa-spinner fa-spin"></i> Carregando...
+                                <i class="spinner-border spinner-border-sm"></i> Carregando...
                             </div>
                         </div>
                     </div>
 
                     <!-- Alerta de Bloqueio -->
                     <div id="alertaReajuste" class="alert alert-danger d-none">
-                        <i class="fas fa-exclamation-triangle"></i>
+                        <i class="fas fa-exclamation-triangle" aria-hidden="true"></i>
                         <span id="alertaReajusteTexto"></span>
                     </div>
 
@@ -1914,7 +1914,7 @@
                 <div class="modal-footer">
                     <button type="button" class="btn btn-secondary" data-bs-dismiss="modal" id="btnFecharCarne">Cancelar</button>
                     <button type="submit" class="btn btn-primary" id="btnGerarCarne" disabled>
-                        <i class="fas fa-barcode"></i> Gerar <span id="btnGerarQtd">0</span> Boleto(s)
+                        <i class="fas fa-barcode" aria-hidden="true"></i> Gerar <span id="btnGerarQtd">0</span> Boleto(s)
                     </button>
                 </div>
             </form>
@@ -1928,7 +1928,7 @@
         <div class="modal-content">
             <div class="modal-header bg-primary text-white">
                 <h5 class="modal-title">
-                    <i class="fas fa-barcode"></i> Dados do Boleto
+                    <i class="fas fa-barcode" aria-hidden="true"></i> Dados do Boleto
                 </h5>
                 <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
             </div>
@@ -1937,7 +1937,7 @@
             </div>
             <div class="modal-footer">
                 <a id="btnDownloadBoleto" href="#" class="btn btn-primary" target="_blank">
-                    <i class="fas fa-download"></i> Download PDF
+                    <i class="fas fa-download" aria-hidden="true"></i> Download PDF
                 </a>
                 <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Fechar</button>
             </div>
@@ -2304,7 +2304,7 @@ function compartilharNativo() {
         navigator.clipboard.writeText(url).then(function() {
             var btn = document.getElementById('btnNativeShare');
             var orig = btn.innerHTML;
-            btn.innerHTML = '<i class="fas fa-check"></i>';
+            btn.innerHTML = '<i class="fas fa-check" aria-hidden="true"></i>';
             btn.classList.replace('btn-outline-info', 'btn-info');
             setTimeout(function() {
                 btn.innerHTML = orig;
@@ -2335,7 +2335,7 @@ function copiarCampo(elementId, btn) {
     navigator.clipboard.writeText(el.value).then(function() {
         if (btn) {
             var orig = btn.innerHTML;
-            btn.innerHTML = '<i class="fas fa-check"></i> Copiado!';
+            btn.innerHTML = '<i class="fas fa-check" aria-hidden="true"></i> Copiado!';
             btn.classList.add('btn-success');
             btn.classList.remove('btn-outline-secondary');
             setTimeout(function() {
@@ -2387,7 +2387,7 @@ async function gerarBoleto(parcelaId, btn) {
                 row.classList.add('boleto-gerado');
                 var boletoCol = row.querySelector('td:nth-child(4)');
                 if (boletoCol) {
-                    boletoCol.innerHTML = '<span class="badge bg-success" title="Boleto gerado"><i class="fas fa-barcode"></i></span>';
+                    boletoCol.innerHTML = '<span class="badge bg-success" title="Boleto gerado"><i class="fas fa-barcode" aria-hidden="true"></i></span>';
                 }
                 var acoesCol = row.querySelector('td:last-child .btn-group');
                 if (acoesCol) {
@@ -2396,7 +2396,7 @@ async function gerarBoleto(parcelaId, btn) {
                     acoesCol.innerHTML =
                         '<button type="button" class="btn btn-outline-primary" onclick="abrirModalBoleto(\'' + parcelaId + '\')" title="Ver Boleto" aria-label="Ver Boleto"><i class="fas fa-eye" aria-hidden="true"></i></button>' +
                         '<button type="button" class="btn btn-outline-info" onclick="abrirModalCompartilhar(\'' + parcelaId + '\', \'' + linhaDigResp + '\', \'\', \'\', \'\', \'' + tokenResp + '\')" title="Compartilhar Boleto" aria-label="Compartilhar Boleto"><i class="fas fa-share-alt" aria-hidden="true"></i></button>' +
-                        '<button type="button" class="btn btn-outline-warning" onclick="regenerarBoleto(\'' + parcelaId + '\', this)" title="Atualizar Boleto" aria-label="Atualizar Boleto"><i class="fas fa-sync" aria-hidden="true"></i></button>' +
+                        '<button type="button" class="btn btn-outline-warning" onclick="regenerarBoleto(\'' + parcelaId + '\', this)" title="Atualizar Boleto" aria-label="Atualizar Boleto"><i class="fas fa-sync-alt" aria-hidden="true"></i></button>' +
                         '<button type="button" class="btn btn-outline-success" onclick="abrirModalPagamento(\'' + parcelaId + '\')" title="Registrar Pagamento" aria-label="Registrar Pagamento"><i class="fas fa-dollar-sign" aria-hidden="true"></i></button>';
                 }
             }
@@ -2594,7 +2594,7 @@ function agendarPreviaCarne(ids) {
     clearTimeout(carnePreviaTimer);
     btn.disabled = true;
     if (!ids.length) { resumo.innerHTML = ''; return; }
-    resumo.innerHTML = '<div class="small text-muted"><i class="fas fa-spinner fa-spin me-1" aria-hidden="true"></i>Calculando a prévia...</div>';
+    resumo.innerHTML = '<div class="small text-muted"><i class="spinner-border spinner-border-sm me-1" aria-hidden="true"></i>Calculando a prévia...</div>';
     var seq = ++carnePreviaSeq;
     carnePreviaTimer = setTimeout(function() {
         GCCarne.previa({{ contrato.pk }}, ids, '{{ csrf_token }}').then(function(data) {
@@ -2645,7 +2645,7 @@ function abrirModalCarne() {
     carneEtapaSelecao(true);
     document.getElementById('carneResumoPrevia').innerHTML = '';
     document.getElementById('carne_quantidade').value = 1;
-    document.getElementById('preview_parcelas').innerHTML = '<div class="text-center py-3 text-muted"><i class="fas fa-spinner fa-spin"></i> Carregando...</div>';
+    document.getElementById('preview_parcelas').innerHTML = '<div class="text-center py-3 text-muted"><i class="spinner-border spinner-border-sm"></i> Carregando...</div>';
     document.getElementById('btnGerarCarne').disabled = true;
 
     // Abrir modal
@@ -2670,12 +2670,12 @@ function carregarElegibilidade() {
             atualizarPreviewCarne();
         } else {
             document.getElementById('preview_parcelas').innerHTML =
-                '<div class="text-center py-3 text-danger"><i class="fas fa-exclamation-circle me-1"></i> Erro: ' + (data.erro || 'desconhecido') + '</div>';
+                '<div class="text-center py-3 text-danger"><i class="fas fa-exclamation-circle me-1" aria-hidden="true"></i> Erro: ' + (data.erro || 'desconhecido') + '</div>';
         }
     })
     .catch(error => {
         document.getElementById('preview_parcelas').innerHTML =
-            '<div class="text-center py-3 text-danger"><i class="fas fa-exclamation-circle me-1"></i> Falha ao carregar parcelas (' + error.message + ')</div>';
+            '<div class="text-center py-3 text-danger"><i class="fas fa-exclamation-circle me-1" aria-hidden="true"></i> Falha ao carregar parcelas (' + error.message + ')</div>';
     });
 }
 
@@ -2748,7 +2748,7 @@ function atualizarPreviewCarne() {
     });
 
     if (qtd < 1 || parcelasDisponiveis.length === 0) {
-        previewDiv.innerHTML = '<div class="text-center py-3 text-muted"><i class="fas fa-info-circle"></i> Nenhuma parcela disponivel para geracao</div>';
+        previewDiv.innerHTML = '<div class="text-center py-3 text-muted"><i class="fas fa-info-circle" aria-hidden="true"></i> Nenhuma parcela disponivel para geracao</div>';
         btnGerar.disabled = true;
         btnGerarQtd.textContent = '0';
         agendarPreviaCarne([]);
@@ -2769,13 +2769,13 @@ function atualizarPreviewCarne() {
         html += '<td>' + p.data_vencimento + '</td>';
         html += '<td class="text-end">R$ ' + p.valor_atual.toFixed(2) + '</td>';
         html += '<td><span class="badge bg-info">' + p.ciclo + '</span></td>';
-        html += '<td><i class="fas fa-check text-success"></i> Sera gerado</td>';
+        html += '<td><i class="fas fa-check text-success" aria-hidden="true"></i> Sera gerado</td>';
         html += '</tr>';
     }
 
     // Mostrar algumas bloqueadas (se houver)
     if (parcelasBloqueadas.length > 0) {
-        html += '<tr class="table-secondary"><td colspan="5" class="text-center fw-bold py-2"><i class="fas fa-lock"></i> Bloqueadas (aguardando reajuste)</td></tr>';
+        html += '<tr class="table-secondary"><td colspan="5" class="text-center fw-bold py-2"><i class="fas fa-lock" aria-hidden="true"></i> Bloqueadas (aguardando reajuste)</td></tr>';
         for (var j = 0; j < Math.min(3, parcelasBloqueadas.length); j++) {
             var pb = parcelasBloqueadas[j];
             html += '<tr class="text-muted">';
@@ -3108,7 +3108,7 @@ function _bindReajusteModal(contratoId) {
     if (btnRodape) {
         btnRodape.style.display = formApl ? '' : 'none';
         btnRodape.disabled = false;
-        btnRodape.innerHTML = '<i class="fas fa-check me-1"></i>' + rotuloAplicar;
+        btnRodape.innerHTML = '<i class="fas fa-check me-1" aria-hidden="true"></i>' + rotuloAplicar;
     }
     if (formApl) {
         formApl.addEventListener('submit', function(e) {
@@ -3155,7 +3155,7 @@ function _bindReajusteModal(contratoId) {
 <div id="modalReajuste" class="modal modal-fixed-footer" style="width:min(96vw,900px); max-height:90vh;">
     <div class="modal-content" style="padding:1.25rem;">
         <h5 style="margin-bottom:1rem;">
-            <i class="fas fa-chart-line me-2 text-secondary"></i>
+            <i class="fas fa-chart-line me-2 text-secondary" aria-hidden="true"></i>
             Aplicar Reajuste — Contrato {{ contrato.numero_contrato }}
         </h5>
         <div id="modalReajusteBody">
@@ -3165,14 +3165,14 @@ function _bindReajusteModal(contratoId) {
     <div class="modal-footer d-flex justify-content-between align-items-center px-3 py-2" style="gap:8px;">
         <a href="{% url 'financeiro:aplicar_reajuste' contrato_id=contrato.pk %}" target="_blank"
            class="btn btn-sm btn-outline-secondary">
-            <i class="fas fa-external-link-alt me-1"></i>Página completa
+            <i class="fas fa-external-link-alt me-1" aria-hidden="true"></i>Página completa
         </a>
         <div class="d-flex gap-2">
             <a href="#!" id="btnFecharReajuste" class="modal-action modal-close btn btn-sm btn-outline-danger">
-                <i class="fas fa-times me-1"></i>Cancelar e manter valores
+                <i class="fas fa-times me-1" aria-hidden="true"></i>Cancelar e manter valores
             </a>
             <button type="button" id="btnConfirmarReajuste" class="btn btn-sm btn-success" onclick="_submeterReajuste()">
-                <i class="fas fa-check me-1"></i>Aplicar reajuste
+                <i class="fas fa-check me-1" aria-hidden="true"></i>Aplicar reajuste
             </button>
         </div>
     </div>
