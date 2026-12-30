@@ -19,6 +19,9 @@
  *       resumo: [['Boletos', '12'], ['Total', 'R$ 8.400,00']],
  *   }))) return;
  *
+ * Campo de texto opcional (ex.: motivo): passe `campo: {rotulo: 'Motivo (opcional)'}`;
+ * depois do sim, o texto digitado fica em `opcoes.campo.valor`.
+ *
  * Regras: o botão de confirmar diz a ação; nas destrutivas é vermelho e o foco
  * começa em "Cancelar"; Esc cancela; Enter só confirma com o foco no botão.
  */
@@ -27,6 +30,7 @@
 
   var dialogo = null;
   var pendente = null;
+  var campoAtual = null;
   var seq = 0;
 
   function el(tag, classe, texto) {
@@ -49,6 +53,12 @@
     var mensagem = el('p', 'ms-confirmar__mensagem');
     mensagem.id = id + 'Mensagem';
     var resumo = el('dl', 'ms-confirmar__resumo');
+    var campo = el('label', 'ms-confirmar__campo');
+    campo.appendChild(el('span', 'ms-confirmar__campo-rotulo'));
+    var texto = el('textarea', 'form-control');
+    texto.rows = 3;
+    texto.maxLength = 500;
+    campo.appendChild(texto);
     var rodape = el('div', 'ms-confirmar__rodape');
     var cancelar = el('button', 'btn btn-secondary ms-confirmar__cancelar');
     cancelar.value = 'nao';
@@ -59,6 +69,7 @@
     form.appendChild(titulo);
     form.appendChild(mensagem);
     form.appendChild(resumo);
+    form.appendChild(campo);
     form.appendChild(rodape);
     dialogo.appendChild(form);
     // Clique fora do quadro cancela, como o Esc
@@ -68,7 +79,10 @@
     dialogo.addEventListener('close', function () {
       var r = pendente;
       pendente = null;
-      if (r) r(dialogo.returnValue === 'sim');
+      var sim = dialogo.returnValue === 'sim';
+      if (sim && campoAtual) campoAtual.valor = dialogo.querySelector('.ms-confirmar__campo textarea').value.trim();
+      campoAtual = null;
+      if (r) r(sim);
     });
     document.body.appendChild(dialogo);
     return dialogo;
@@ -90,6 +104,11 @@
       resumo.appendChild(el('dd', null, par[1]));
     });
     resumo.hidden = !resumo.children.length;
+    var campo = d.querySelector('.ms-confirmar__campo');
+    campoAtual = opcoes.campo || null;
+    campo.hidden = !campoAtual;
+    campo.querySelector('.ms-confirmar__campo-rotulo').textContent = campoAtual ? (campoAtual.rotulo || '') : '';
+    campo.querySelector('textarea').value = campoAtual ? (campoAtual.valor || '') : '';
     var destrutivo = !!opcoes.destrutivo;
     d.classList.toggle('ms-confirmar--destrutivo', destrutivo);
     var cancelar = d.querySelector('.ms-confirmar__cancelar');

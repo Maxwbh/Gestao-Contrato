@@ -67,39 +67,21 @@
                  class="btn btn-outline-secondary btn-sm" title="Editar" aria-label="Editar"{% somente_leitura minuta 'editar' %}>
                 <i class="fas fa-edit" aria-hidden="true"></i>
               </a>
-              <button type="button"
-                      class="btn btn-outline-danger btn-sm"
-                      data-bs-toggle="modal"
-                      data-bs-target="#modalExcluir{{ minuta.pk }}"
-                      title="Excluir" aria-label="Excluir"{% somente_leitura minuta 'excluir' %}>
-                <i class="fas fa-trash" aria-hidden="true"></i>
-              </button>
+              <form method="post" action="{% url 'contratos:minutas_excluir' minuta.pk|hashid %}" class="d-inline"
+                    data-confirmar-titulo="Excluir a minuta {{ minuta.versao }}?"
+                    data-confirmar="{{ minuta.titulo }} — não dá para desfazer."
+                    data-confirmar-botao="Excluir minuta" data-confirmar-destrutivo>
+                {% csrf_token %}
+                <button type="submit"
+                        class="btn btn-outline-danger btn-sm"
+                        title="Excluir" aria-label="Excluir"{% somente_leitura minuta 'excluir' %}>
+                  <i class="fas fa-trash" aria-hidden="true"></i>
+                </button>
+              </form>
             </div>
           </div>
         </div>
 
-        <!-- Modal Excluir -->
-        <div class="modal fade" id="modalExcluir{{ minuta.pk }}" tabindex="-1">
-          <div class="modal-dialog modal-dialog-centered">
-            <div class="modal-content">
-              <div class="modal-header bg-danger text-white">
-                <h5 class="modal-title"><i class="fas fa-trash me-2" aria-hidden="true"></i>Excluir Minuta</h5>
-                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
-              </div>
-              <div class="modal-body">
-                Deseja excluir a minuta <strong>{{ minuta.versao }} — {{ minuta.titulo }}</strong>?
-                Esta ação não pode ser desfeita.
-              </div>
-              <div class="modal-footer">
-                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
-                <form method="post" action="{% url 'contratos:minutas_excluir' minuta.pk|hashid %}">
-                  {% csrf_token %}
-                  <button type="submit" class="btn btn-danger">Excluir</button>
-                </form>
-              </div>
-            </div>
-          </div>
-        </div>
         {% endfor %}
       </div>
     </div>

@@ -69,19 +69,21 @@ Nunca `confirm()` do navegador.
 
 Implementação: `static/js/ms-confirmar.js` (diálogo `<dialog>` nativo) e o estilo em
 `static/css/componentes.css`, carregados em `base.html`, `portal_comprador/portal_base.html`
-e `core/setup.html`.
+`core/setup.html` e `financeiro/visualizar_boleto.html` (tela avulsa também carrega
+`css/ms-tokens.css`, senão o diálogo fica sem fundo).
 
 | Uso | Como |
 |---|---|
 | Formulário | `data-confirmar="mensagem"` + `data-confirmar-titulo`, `data-confirmar-botao` e, se destrutivo, `data-confirmar-destrutivo` no `<form>` ou no botão de envio (o do botão vale primeiro). No sim, o formulário é reenviado pelo mesmo botão |
 | Link | Os mesmos atributos no `<a>`; com `data-confirmar-metodo="post"` vira um POST com o token CSRF |
 | Código | `if (!(await MsConfirmar.perguntar({titulo, mensagem, confirmar, destrutivo, resumo}))) return;` — `resumo` é uma lista de pares (`[['Boletos', '12'], ['Total', 'R$ 8.400,00']]`) |
+| Campo de texto | `campo: {rotulo: 'Motivo (opcional)'}` em `perguntar`; depois do sim, o texto digitado fica em `opcoes.campo.valor` (ex.: motivo do cancelamento do boleto) |
 | Exclusão em lista | `MsConfirmar.excluir({nome, url, tipo: 'imóvel'})` → "Excluir imóvel "…"?" e botão "Excluir imóvel" (o nome antigo `confirmarExclusao(nome, url)` continua valendo) |
 
 - Esc e clique fora cancelam. Só um diálogo por vez: abrir outro cancela o anterior.
 - Função que pergunta fica `async`; leia `event` antes do `await` (depois ele não existe mais).
-- Proibido: `confirm()`, `onclick="return confirm(...)"`, modal de exclusão próprio por tela
-  e confirmação genérica ("Tem certeza?"). O teste `tests/unit/test_confirmar.py` falha se voltarem.
+- Proibido: `confirm()`, `onclick="return confirm(...)"`, modal de confirmação próprio por
+  tela e confirmação genérica ("Tem certeza?"). O teste `tests/unit/test_confirmar.py` falha se voltarem.
 - Tela ou modal que já é a confirmação (ex.: `*_confirm_delete.html`) não pergunta de novo.
 
 ## 3. Avisos (alertas e toasts)
