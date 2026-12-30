@@ -159,6 +159,9 @@ class TestDetalheEdicaoExclusao:
         assert de_b.ativo is True
 
     def test_excluir_no_escopo_desativa(self, client_a, cenario):
+        # Grupo C: desativar exige pode_excluir na imobiliária do comprador.
+        from core.models import AcessoUsuario
+        AcessoUsuario.objects.filter(usuario=cenario['user']).update(pode_excluir=True)
         alvo = cenario['so_cadastro']
         resp = client_a.post(reverse('core:excluir_comprador', args=[alvo.pk]))
         assert resp.status_code == 302
@@ -222,8 +225,9 @@ class TestCadastroVinculo:
 
     def test_usuario_sem_imobiliaria_nao_cadastra(self, client, db):
         client.force_login(UserFactory(is_staff=False))
-        resp = client.post(reverse('core:criar_comprador'), _dados_comprador())
-        assert resp.status_code == 200
+        resp = client.post(reverse('core:criar_comprador'), _dados_comprador(), follow=True)
+        # Grupo C: sem imobiliária editável a tela de cadastro nem abre.
+        assert resp.redirect_chain and resp.redirect_chain[-1][0] == reverse('core:listar_compradores')
         assert not Comprador.objects.filter(nome='Novo Comprador D17').exists()
         assert 'nenhuma imobiliária' in resp.content.decode()
 

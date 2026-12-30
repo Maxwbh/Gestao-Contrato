@@ -65,9 +65,11 @@
                 <h4 class="mb-0">
                     <i class="fas fa-home" aria-hidden="true"></i> Gerenciar Imóveis
                 </h4>
+                {% if pode_cadastrar %}
                 <a href="{% url 'core:criar_imovel' %}" class="btn btn-light">
                     <i class="fas fa-plus" aria-hidden="true"></i> Novo Imóvel
                 </a>
+                {% endif %}
             </div>
             <div class="card-body">
                 <!-- Filtros (HU-22): os mesmos para a lista e para o mapa, aplicados no servidor -->
@@ -390,9 +392,9 @@ function popupHtml(d) {
         <div><strong>Local:</strong> ${local}</div>
         <div class="mt-2 d-flex align-items-center flex-wrap gap-1">
             <span class="badge ${statusClass}">${statusText}</span>
-            <a href="${d.editUrl}" class="btn btn-sm btn-outline-primary py-0 px-2">
+            ${d.editUrl ? `<a href="${d.editUrl}" class="btn btn-sm btn-outline-primary py-0 px-2">
                 <i class="fas fa-edit"></i> Editar
-            </a>
+            </a>` : ''}
             ${temCoord ? `
             <a href="${mapsUrl}" target="_blank" rel="noopener" class="btn btn-sm btn-outline-success py-0 px-2" title="Ver no Google Maps">
                 <i class="fas fa-map me-1"></i>Maps

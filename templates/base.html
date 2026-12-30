@@ -82,7 +82,7 @@
             <summary><i class="fas fa-file-contract" aria-hidden="true"></i>Contratos</summary>
             <ul>
                 <li><a href="{% url 'contratos:listar' %}"><i class="fas fa-list" aria-hidden="true"></i> Todos os contratos</a></li>
-                <li><a href="{% url 'contratos:criar' %}"><i class="fas fa-plus-circle" aria-hidden="true"></i> Novo contrato</a></li>
+                {% if pode_cadastrar %}<li><a href="{% url 'contratos:criar' %}"><i class="fas fa-plus-circle" aria-hidden="true"></i> Novo contrato</a></li>{% endif %}
                 <li><span class="dropdown-header-item">Reajustes</span></li>
                 <li><a href="{% url 'financeiro:reajustes_pendentes' %}"><i class="fas fa-exclamation-triangle" aria-hidden="true"></i> Reajustes pendentes</a></li>
                 <li><a href="{% url 'financeiro:listar_reajustes' %}"><i class="fas fa-history" aria-hidden="true"></i> Histórico de reajustes</a></li>
@@ -291,7 +291,7 @@
 
     <ul id="dd-contratos" class="dropdown-content app-dropdown">
         <li><a href="{% url 'contratos:listar' %}"><i class="fas fa-list" aria-hidden="true"></i> Todos os contratos</a></li>
-        <li><a href="{% url 'contratos:criar' %}"><i class="fas fa-plus-circle" aria-hidden="true"></i> Novo contrato</a></li>
+        {% if pode_cadastrar %}<li><a href="{% url 'contratos:criar' %}"><i class="fas fa-plus-circle" aria-hidden="true"></i> Novo contrato</a></li>{% endif %}
         <li><span class="dropdown-header-item">Reajustes</span></li>
         <li><a href="{% url 'financeiro:reajustes_pendentes' %}"><i class="fas fa-exclamation-triangle" aria-hidden="true"></i> Reajustes pendentes</a></li>
         <li><a href="{% url 'financeiro:listar_reajustes' %}"><i class="fas fa-history" aria-hidden="true"></i> Histórico de reajustes</a></li>

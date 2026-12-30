@@ -2176,6 +2176,10 @@ def compradores_visiveis(user, queryset=None):
     if usuario_tem_permissao_total(user):
         return qs
     imob_ids = list(get_imobiliarias_usuario(user).values_list('id', flat=True))
+    return _compradores_das_imobiliarias(qs, imob_ids)
+
+
+def _compradores_das_imobiliarias(qs, imob_ids):
     if not imob_ids:
         return qs.none()
     ids = Comprador.objects.filter(
@@ -2183,6 +2187,22 @@ def compradores_visiveis(user, queryset=None):
         | Q(contratos__imobiliaria_id__in=imob_ids)
     ).values('pk')
     return qs.filter(pk__in=ids)
+
+
+def compradores_alteraveis(user, queryset=None, acao='editar'):
+    """Grupo C: compradores que o usuário pode alterar (acao='editar') ou
+    desativar (acao='excluir') — os do escopo D17 calculado só com as
+    imobiliárias em que ele tem `pode_editar` / `pode_excluir`."""
+    qs = Comprador.objects.all() if queryset is None else queryset
+    if user is None or not getattr(user, 'is_authenticated', False):
+        return qs.none()
+    if usuario_tem_permissao_total(user):
+        return qs
+    flag = 'pode_excluir' if acao == 'excluir' else 'pode_editar'
+    imob_ids = list(AcessoUsuario.objects.filter(
+        usuario=user, ativo=True, imobiliaria__ativo=True, **{flag: True},
+    ).values_list('imobiliaria_id', flat=True))
+    return _compradores_das_imobiliarias(qs, imob_ids)
 
 
 def overlays_visiveis(user, queryset=None):

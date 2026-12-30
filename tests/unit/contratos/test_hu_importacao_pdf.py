@@ -588,8 +588,12 @@ class TestRevisaoImportacao:
     def test_outro_usuario_nao_acessa(self, db, usuario_logado, dados_extraidos_exemplo):
         from contratos.models import ContratoImportacao
         from tests.fixtures.factories import UserFactory
-        user, _, _, _ = usuario_logado
+        user, _, imobiliaria, contabilidade = usuario_logado
         outro_user = UserFactory()
+        # Grupo C: o outro usuário pode importar (pode_editar); ainda assim não vê a importação alheia.
+        from core.models import AcessoUsuario
+        AcessoUsuario.objects.create(usuario=outro_user, contabilidade=contabilidade,
+                                     imobiliaria=imobiliaria, pode_editar=True, ativo=True)
         imp = ContratoImportacao.objects.create(
             arquivo_nome='fake.pdf',
             status='REVISAO',

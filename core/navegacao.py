@@ -28,6 +28,8 @@ TODOS = 'todos'
 GESTOR_USUARIOS = 'gestor_usuarios'
 PERMISSAO_TOTAL = 'permissao_total'
 ATENDENTE_WHATSAPP = 'atendente_whatsapp'
+# Grupo C: telas de cadastro só para quem pode editar em alguma imobiliária.
+CADASTRO = 'cadastro'
 
 
 @dataclass(frozen=True)
@@ -93,7 +95,7 @@ TELAS = (
     Tela('contratos', 'Todos os contratos', 'contratos:listar', 'Contratos',
          'contratos lista', icone='fa-list'),
     Tela('novo_contrato', 'Novo contrato', 'contratos:criar', 'Contratos',
-         'novo contrato cadastrar criar', icone='fa-plus-circle'),
+         'novo contrato cadastrar criar', visibilidade=CADASTRO, icone='fa-plus-circle'),
     Tela('indices', 'Índices de reajuste', 'contratos:indices_listar', 'Contratos',
          'indices reajuste ipca igpm incc', icone='fa-chart-bar'),
     # Cadastros
@@ -169,6 +171,9 @@ def pode_ver(user, tela: Tela) -> bool:
     if tela.visibilidade == ATENDENTE_WHATSAPP:
         from notificacoes.atendimento_whatsapp import pode_ver_atendimentos
         return pode_ver_atendimentos(user)
+    if tela.visibilidade == CADASTRO:
+        from core.permissions import tem_imobiliaria_editavel
+        return tem_imobiliaria_editavel(user)
     return True
 
 

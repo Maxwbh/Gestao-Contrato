@@ -272,9 +272,13 @@ class TestWizardBloqueioStep1:
 
     def test_usuario_comum_bloqueado_nao_passa(self):
         from tests.fixtures.factories import ImovelFactory
+        from tests.fixtures.factories import AcessoUsuarioFactory
         user = UserFactory()
         comprador = CompradorFactory(bloqueio_credito=True)
         imovel = ImovelFactory()
+        # Grupo C: o assistente exige pode_editar na imobiliária.
+        AcessoUsuarioFactory(usuario=user, contabilidade=imovel.imobiliaria.contabilidade,
+                             imobiliaria=imovel.imobiliaria, pode_editar=True)
         resp = self._client(user).post(
             reverse('contratos:wizard', kwargs={'step': 'basico'}),
             data=self._payload_basico(comprador, imovel),

@@ -351,9 +351,10 @@ class ProcessadorImportacao:
     """Tenta casar entidades extraídas com registros existentes no banco."""
 
     def processar(self, dados: dict, user) -> dict:
-        from core.models import get_imobiliarias_usuario
+        from core.models import get_imobiliarias_editaveis
 
-        imobiliarias_qs = get_imobiliarias_usuario(user)
+        # Grupo C: a sugestão só aponta imobiliária em que a confirmação vai aceitar.
+        imobiliarias_qs = get_imobiliarias_editaveis(user)
         imob_match = None
         if dados.get('imobiliaria'):
             imob_match = _match_imobiliaria(dados['imobiliaria'], imobiliarias_qs)
@@ -430,8 +431,9 @@ def confirmar_importacao(importacao, post, user):
     Retorna o Contrato criado.
     """
     from core.models import (
-        Imobiliaria, Comprador, Imovel, TipoImovel,
-        get_contabilidades_usuario, get_imobiliarias_usuario, compradores_visiveis,
+        AcessoUsuario, Imobiliaria, Comprador, Imovel, TipoImovel,
+        get_contabilidades_usuario, get_imobiliarias_editaveis, compradores_visiveis,
+        usuario_tem_permissao_total,
     )
     from contratos.models import Contrato, PrestacaoIntermediaria, TipoCorrecao
 
@@ -439,9 +441,9 @@ def confirmar_importacao(importacao, post, user):
         # ── Imobiliária ───────────────────────────────────────────────────────
         imob_id = post.get('imobiliaria_match_id')
         if imob_id:
-            # Tenant check: only allow imobiliarias the user can access
+            # Grupo C: só imobiliária em que o usuário pode editar.
             try:
-                imobiliaria = get_imobiliarias_usuario(user).get(pk=_int(imob_id))
+                imobiliaria = get_imobiliarias_editaveis(user).get(pk=_int(imob_id))
             except Imobiliaria.DoesNotExist:
                 raise ValueError(f'Imobiliária #{imob_id} não encontrada ou sem permissão de acesso.')
         else:
@@ -466,6 +468,12 @@ def confirmar_importacao(importacao, post, user):
                 cnpj=imob_cnpj,
                 cpf=imob_cpf,
             )
+            # Igual à tela de imobiliária: quem cria (sem ser superusuário)
+            # ganha acesso de edição — senão o contrato importado fica invisível.
+            if not usuario_tem_permissao_total(user):
+                AcessoUsuario.objects.get_or_create(
+                    usuario=user, contabilidade=contabilidade, imobiliaria=imobiliaria,
+                    defaults={'pode_editar': True, 'pode_excluir': False})
 
         # ── Comprador ─────────────────────────────────────────────────────────
         comp_id = post.get('comprador_match_id')
@@ -496,8 +504,8 @@ def confirmar_importacao(importacao, post, user):
         # ── Imóvel ────────────────────────────────────────────────────────────
         imov_id = post.get('imovel_match_id')
         if imov_id:
-            # Tenant check: only allow imoveis linked to accessible imobiliarias
-            accessible_imobs = get_imobiliarias_usuario(user).values_list('pk', flat=True)
+            # Grupo C: só imóvel de imobiliária em que o usuário pode editar.
+            accessible_imobs = get_imobiliarias_editaveis(user).values_list('pk', flat=True)
             try:
                 imovel = Imovel.objects.get(pk=_int(imov_id), imobiliaria__in=accessible_imobs)
             except Imovel.DoesNotExist:

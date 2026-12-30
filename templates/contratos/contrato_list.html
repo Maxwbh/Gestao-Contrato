@@ -165,6 +165,7 @@
                     <button type="button" class="btn btn-success me-2" id="btnGerarLote" style="display: none;" onclick="abrirModalGerarLote()">
                         <i class="fas fa-barcode"></i> Gerar Boletos (<span id="qtdSelecionados">0</span>)
                     </button>
+                    {% if pode_cadastrar %}
                     <a href="{% url 'contratos:wizard' %}" class="btn btn-primary me-2">
                         <i class="fas fa-magic"></i> Novo Contrato (Wizard)
                     </a>
@@ -174,6 +175,7 @@
                     <a href="{% url 'contratos:criar' %}" class="btn btn-light">
                         <i class="fas fa-plus"></i> Novo Contrato (Simples)
                     </a>
+                    {% endif %}
                 </div>
             </div>
             <div class="card-body">
@@ -354,9 +356,11 @@
                                 Comece cadastrando um novo contrato.
                             {% endif %}
                         </p>
+                        {% if pode_cadastrar %}
                         <a href="{% url 'contratos:criar' %}" class="btn btn-primary">
                             <i class="fas fa-plus"></i> Cadastrar Primeiro Contrato
                         </a>
+                        {% endif %}
                     </div>
                     {% endif %}
                 </div><!-- /table-view-container -->

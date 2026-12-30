@@ -275,8 +275,9 @@ class ContratoForm(forms.ModelForm):
         if user is not None:
             # HU-01: isolamento — só imobiliárias (e seus imóveis e contas) do
             # usuário; escolha fora do escopo vira erro de validação do campo.
-            from core.models import get_imobiliarias_usuario
-            imobiliarias = get_imobiliarias_usuario(user)
+            # Grupo C: só as imobiliárias em que ele pode editar (criar/alterar contrato).
+            from core.models import get_imobiliarias_editaveis
+            imobiliarias = get_imobiliarias_editaveis(user)
             imoveis = imoveis.filter(imobiliaria__in=imobiliarias)
             contas = contas.filter(imobiliaria__in=imobiliarias)
 
@@ -798,8 +799,9 @@ class ContratoWizardBasicoForm(forms.ModelForm):
         if user is not None:
             # HU-01: isolamento — só imobiliárias (e seus imóveis) do usuário;
             # escolha fora do escopo vira erro de validação do campo.
-            from core.models import get_imobiliarias_usuario
-            imobiliarias = get_imobiliarias_usuario(user)
+            # Grupo C: só as imobiliárias em que ele pode editar.
+            from core.models import get_imobiliarias_editaveis
+            imobiliarias = get_imobiliarias_editaveis(user)
             imoveis = imoveis.filter(imobiliaria__in=imobiliarias)
         self.fields['imovel'].queryset = imoveis
         self.fields['comprador'].queryset = _compradores_do_form(user, self.instance)

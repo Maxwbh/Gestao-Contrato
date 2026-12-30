@@ -20,16 +20,17 @@ from django.contrib import messages
 from datetime import datetime, timedelta
 from django.utils import timezone
 from .mixins import PaginacaoMixin
-from .permissions import requer_permissao_total
+from .permissions import requer_permissao_total, ExigeImobiliariaEditavelMixin
 from .models import (
     Contabilidade, Imobiliaria, Imovel, Comprador,
     ContaBancaria, BancoBrasil, LayoutCNAB, AcessoUsuario, VerticePoligono, LoteamentoOverlay,
     get_contabilidades_usuario, get_imobiliarias_usuario,
     usuario_tem_acesso_imobiliaria, usuario_tem_acesso_contabilidade,
     usuario_tem_permissao_total, registrar_auditoria, LogAuditoria,
+    usuario_pode_editar, usuario_pode_excluir,
     PerfilUsuario, pode_gerenciar_usuarios, ProviderBoleto, normalizar_provider,
     ConviteUsuario, usuarios_elegiveis_para_acesso,
-    compradores_visiveis, CompradorImobiliaria, vincular_comprador_imobiliaria,
+    compradores_visiveis, compradores_alteraveis, CompradorImobiliaria, vincular_comprador_imobiliaria,
 )
 from .forms import (ContabilidadeForm, CompradorForm, ImovelForm, ImobiliariaForm,
                     AcessoUsuarioForm, NovoUsuarioForm, ImovelFiltroForm)
@@ -1229,8 +1230,18 @@ class CompradorListView(LoginRequiredMixin, PaginacaoMixin, ListView):
         return context
 
 
-class CompradorCreateView(LoginRequiredMixin, CreateView):
-    """Cria um novo comprador"""
+def _negar_alteracao_comprador(request, comprador, acao):
+    """Grupo C: alteração/exclusão de comprador sem pode_editar/pode_excluir."""
+    logger.warning('Comprador: %s negado (usuario=%s comprador=%s)', acao, request.user.pk, comprador.pk)
+    msg = ('Você não tem permissão para excluir este comprador.' if acao == 'excluir'
+           else 'Você não tem permissão para alterar este comprador.')
+    messages.error(request, msg)
+    return redirect('core:listar_compradores')
+
+
+class CompradorCreateView(LoginRequiredMixin, ExigeImobiliariaEditavelMixin, CreateView):
+    """Cria um novo comprador (grupo C: só quem pode editar em alguma imobiliária)"""
+    url_sem_edicao = 'core:listar_compradores'
     model = Comprador
     form_class = CompradorForm
     template_name = 'core/comprador_form.html'
@@ -1296,6 +1307,13 @@ class CompradorUpdateView(LoginRequiredMixin, UpdateView):
         )
         return context
 
+    def post(self, request, *args, **kwargs):
+        # Grupo C: alterar exige pode_editar numa imobiliária do comprador.
+        obj = self.get_object()
+        if not compradores_alteraveis(request.user, Comprador.objects.filter(pk=obj.pk)).exists():
+            return _negar_alteracao_comprador(request, obj, 'alterar')
+        return super().post(request, *args, **kwargs)
+
     def form_valid(self, form):
         messages.success(self.request, f'Comprador {form.instance.nome} atualizado com sucesso!')
         return super().form_valid(form)
@@ -1316,6 +1334,10 @@ class CompradorDeleteView(LoginRequiredMixin, DeleteView):
 
     def form_valid(self, form):
         self.object = self.get_object()
+        # Grupo C: desativar exige pode_excluir numa imobiliária do comprador.
+        if not compradores_alteraveis(self.request.user, Comprador.objects.filter(pk=self.object.pk),
+                                      acao='excluir').exists():
+            return _negar_alteracao_comprador(self.request, self.object, 'excluir')
         self.object.ativo = False
         self.object.save()
         messages.success(self.request, f'Comprador {self.object.nome} removido com sucesso!')
@@ -1339,8 +1361,18 @@ def _limitar_imobiliarias_form_imovel(form, user):
     """HU-22: no cadastro/edição de imóvel, o campo imobiliária só oferece (e só
     aceita) as imobiliárias do usuário — escolha fora do escopo vira erro do campo."""
     if not usuario_tem_permissao_total(user) and 'imobiliaria' in form.fields:
-        form.fields['imobiliaria'].queryset = get_imobiliarias_usuario(user)
+        # Grupo C: só imobiliárias em que o usuário pode editar.
+        from core.models import get_imobiliarias_editaveis
+        form.fields['imobiliaria'].queryset = get_imobiliarias_editaveis(user)
     return form
+
+
+def _negar_imovel(request, imovel, acao):
+    """Grupo C: alterar imóvel exige pode_editar; desativar exige pode_excluir."""
+    logger.warning('Imóvel: %s negado (usuario=%s imovel=%s)', acao, request.user.pk, imovel.pk)
+    messages.error(request, 'Você não tem permissão para excluir este imóvel.' if acao == 'excluir'
+                   else 'Você não tem permissão para alterar este imóvel.')
+    return redirect('core:listar_imoveis')
 
 
 class ImovelListView(LoginRequiredMixin, PaginacaoMixin, ListView):
@@ -1408,7 +1440,11 @@ class ImovelListView(LoginRequiredMixin, PaginacaoMixin, ListView):
         context['imoveis_com_coordenadas'] = len(todos_mapa)
         # D28: os mesmos dados servem à carga inicial (json_script) e à
         # atualização sem recarregar a página (formato=json).
-        context['imoveis_mapa_dados'] = [_imovel_para_mapa(im) for im in todos_mapa]
+        # Grupo C: editar/excluir só aparecem onde o usuário tem pode_editar/pode_excluir.
+        editaveis, excluiveis = _imob_ids_escrita(self.request.user)
+        context['imob_editaveis'] = editaveis
+        context['imob_excluiveis'] = excluiveis
+        context['imoveis_mapa_dados'] = [_imovel_para_mapa(im, editaveis) for im in todos_mapa]
 
         # M-13: dados de polígonos serializados para o mapa
         poligonos = {}
@@ -1489,8 +1525,19 @@ class ImovelListView(LoginRequiredMixin, PaginacaoMixin, ListView):
         }
 
 
-def _imovel_para_mapa(im):
-    """Dados de um imóvel para o marcador do mapa (HU-22/D28)."""
+def _imob_ids_escrita(user):
+    """Grupo C: (ids com pode_editar, ids com pode_excluir); (None, None) = sem restrição."""
+    if usuario_tem_permissao_total(user):
+        return None, None
+    acessos = AcessoUsuario.objects.filter(usuario=user, ativo=True)
+    return (set(acessos.filter(pode_editar=True).values_list('imobiliaria_id', flat=True)),
+            set(acessos.filter(pode_excluir=True).values_list('imobiliaria_id', flat=True)))
+
+
+def _imovel_para_mapa(im, editaveis=None):
+    """Dados de um imóvel para o marcador do mapa (HU-22/D28). `editaveis`:
+    ids das imobiliárias em que o usuário edita (None = todas); fora delas o
+    marcador não leva o link de edição."""
     return {
         'id': im.pk,
         'lat': float(im.latitude),
@@ -1503,13 +1550,15 @@ def _imovel_para_mapa(im):
         'disponivel': bool(im.disponivel),
         'cidade': im.cidade or '',
         'estado': im.estado or '',
-        'editUrl': reverse('core:editar_imovel', args=[im.pk]),
+        'editUrl': (reverse('core:editar_imovel', args=[im.pk])
+                    if editaveis is None or im.imobiliaria_id in editaveis else ''),
         'poligonoUrl': reverse('core:api_poligono_imovel', args=[im.pk]),
     }
 
 
-class ImovelCreateView(LoginRequiredMixin, CreateView):
-    """Cria um novo imóvel"""
+class ImovelCreateView(LoginRequiredMixin, ExigeImobiliariaEditavelMixin, CreateView):
+    """Cria um novo imóvel (grupo C: só quem pode editar em alguma imobiliária)"""
+    url_sem_edicao = 'core:listar_imoveis'
     model = Imovel
     form_class = ImovelForm
     template_name = 'core/imovel_form.html'
@@ -1551,6 +1600,12 @@ class ImovelUpdateView(LoginRequiredMixin, UpdateView):
     def get_form(self, form_class=None):
         return _limitar_imobiliarias_form_imovel(super().get_form(form_class), self.request.user)
 
+    def post(self, request, *args, **kwargs):
+        obj = self.get_object()
+        if not usuario_pode_editar(request.user, obj.imobiliaria):
+            return _negar_imovel(request, obj, 'alterar')
+        return super().post(request, *args, **kwargs)
+
     def get_context_data(self, **kwargs):
         from core.breadcrumbs import bc, bc_dashboard
         context = super().get_context_data(**kwargs)
@@ -1581,6 +1636,8 @@ class ImovelDeleteView(LoginRequiredMixin, DeleteView):
 
     def form_valid(self, form):
         self.object = self.get_object()
+        if not usuario_pode_excluir(self.request.user, self.object.imobiliaria):
+            return _negar_imovel(self.request, self.object, 'excluir')
         self.object.ativo = False
         self.object.save()
         messages.success(self.request, f'Imóvel {self.object.identificacao} removido com sucesso!')
@@ -3495,7 +3552,9 @@ def api_poligono_imovel(request, pk):
 
     # POST — substitui vértices. D30: exige a permissão de alterar imóvel
     # (superusuário tem todas); o imóvel já está restrito ao escopo acima.
-    if not request.user.has_perm('core.change_imovel'):
+    # Grupo C: além da permissão do modelo, pode_editar na imobiliária do imóvel.
+    if not request.user.has_perm('core.change_imovel') or \
+            not usuario_pode_editar(request.user, imovel.imobiliaria):
         return JsonResponse({'erro': 'Sem permissão para editar polígonos.'}, status=403)
 
     try:
@@ -4517,7 +4576,9 @@ def _imobiliarias_vinculo_api(user, data):
     do usuário. Sem informar: automático se o usuário tem uma só; obrigatório
     se tem várias. Só o superusuário pode cadastrar sem vínculo (D30).
     """
-    escopo = get_imobiliarias_usuario(user)
+    # Grupo C: o vínculo (e o cadastro) só em imobiliária com pode_editar.
+    from core.models import get_imobiliarias_editaveis
+    escopo = get_imobiliarias_editaveis(user)
     ids = data.get('imobiliarias')
     if ids is None and data.get('imobiliaria_id') not in (None, ''):
         ids = [data.get('imobiliaria_id')]
@@ -4538,9 +4599,17 @@ def _imobiliarias_vinculo_api(user, data):
     if len(imobs) == 1:
         return imobs, None
     if not imobs:
-        return [], ('Seu usuário não tem acesso a nenhuma imobiliária. Peça ao '
-                    'administrador o acesso antes de cadastrar compradores.')
+        return [], ('Seu usuário não pode cadastrar em nenhuma imobiliária (sem acesso '
+                    'ou só leitura). Peça ao administrador permissão de edição antes de '
+                    'cadastrar compradores.')
     return [], 'Informe a imobiliária do comprador (campo "imobiliarias").'
+
+
+def _negar_comprador_json(request, comprador):
+    logger.warning('API comprador: escrita negada (usuario=%s comprador=%s %s)',
+                   request.user.pk, comprador.pk, request.method)
+    return JsonResponse({'status': 'error',
+                         'message': 'Você não tem permissão para alterar este comprador.'}, status=403)
 
 
 def _criar_comprador_api(data):
@@ -4598,6 +4667,12 @@ def api_comprador_atualizar(request, pk):
     comprador = get_object_or_404(compradores_visiveis(request.user), pk=pk)
     try:
         data = json.loads(request.body)
+        # Grupo C: alterar exige pode_editar; desativar (ativo=false) exige pode_excluir.
+        mesmo = Comprador.objects.filter(pk=comprador.pk)
+        if not compradores_alteraveis(request.user, mesmo).exists() or (
+                'ativo' in data and not data['ativo']
+                and not compradores_alteraveis(request.user, mesmo, acao='excluir').exists()):
+            return _negar_comprador_json(request, comprador)
         campos = [
             'tipo_pessoa', 'nome', 'rg', 'data_nascimento', 'estado_civil', 'profissao',
             'nome_fantasia', 'inscricao_estadual', 'inscricao_municipal',
@@ -4628,6 +4703,9 @@ def api_comprador_atualizar(request, pk):
 def api_comprador_excluir(request, pk):
     """Desativa (soft delete) um comprador."""
     comprador = get_object_or_404(compradores_visiveis(request.user), pk=pk)
+    if not compradores_alteraveis(request.user, Comprador.objects.filter(pk=comprador.pk),
+                                  acao='excluir').exists():
+        return _negar_comprador_json(request, comprador)
     try:
         comprador.ativo = False
         comprador.save(update_fields=['ativo'])
