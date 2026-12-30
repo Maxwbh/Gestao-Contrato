@@ -427,6 +427,21 @@ O Gemini é chamado via REST puro (sem SDK). Se a chave estiver ausente ou a cha
 
 Após a extração, `ProcessadorImportacao.processar()` faz match das entidades extraídas (imobiliária, comprador, imóvel) por CNPJ, CPF ou matrícula antes de apresentar a tela de revisão. A confirmação chama `confirmar_importacao()` dentro de `transaction.atomic()`.
 
+**Imobiliária do documento × cadastro:**
+
+- **Busca:** só entre as imobiliárias em que o usuário pode editar.
+  1. CNPJ/CPF do vendedor, comparando apenas dígitos e letras (a pontuação não conta).
+  2. Nome ou razão social iguais.
+  3. Nome parecido, só quando há um único candidato.
+  - Com CNPJ/CPF no documento, o nome nunca casa com uma imobiliária que tenha outro documento.
+  - Com mais de um candidato, nada é escolhido.
+- **Revisão:** a pessoa escolhe a imobiliária numa lista, com a encontrada já selecionada, ou "Cadastrar nova com os dados do documento".
+  - Aviso amarelo quando o CNPJ/CPF da escolhida difere do vendedor do documento.
+  - Aviso vermelho, com o botão "Usar …", quando o imóvel encontrado está em outra imobiliária.
+- **Confirmação:** recusa com mensagem e volta à revisão, sem gravar nada, quando:
+  - o imóvel é de outra imobiliária;
+  - o CNPJ da imobiliária nova já existe. Se a pessoa pode editar nela, a mensagem dá o nome e pede para escolhê-la na lista; se não pode, só diz que não tem permissão, sem revelar o nome.
+
 ---
 
 ### 12.2 Chatbot WhatsApp com IA

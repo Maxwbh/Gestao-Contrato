@@ -371,18 +371,56 @@ class ProcessadorImportacao:
             'imobiliaria_match': imob_match,
             'comprador_match': comp_match,
             'imovel_match': imov_match,
+            # Lista para a escolha na revisão (a encontrada vem selecionada).
+            'imobiliarias_editaveis': list(imobiliarias_qs.order_by('nome')),
+            'documento_vendedor': documento_vendedor(dados.get('imobiliaria')),
         }
 
 
+def _so_codigo(valor) -> str:
+    """CNPJ/CPF sem pontuação (o CNPJ pode ser alfanumérico)."""
+    return re.sub(r'[^0-9A-Za-z]', '', valor or '').upper()
+
+
+def documento_vendedor(dados) -> str:
+    """CNPJ ou CPF do vendedor lido do documento, sem pontuação."""
+    dados = dados or {}
+    return _so_codigo(dados.get('cnpj')) or _so_codigo(dados.get('cpf'))
+
+
+def documento_imobiliaria(imob) -> str:
+    return _so_codigo(imob.cnpj) or _so_codigo(imob.cpf)
+
+
 def _match_imobiliaria(dados, qs):
-    cnpj = (dados.get('cnpj') or '').strip()
-    if cnpj:
-        m = qs.filter(cnpj=cnpj).first()
-        if m:
-            return m
+    """Imobiliária do vendedor do documento entre as editáveis.
+
+    1. CNPJ/CPF iguais (comparando só os dígitos e letras);
+    2. nome ou razão social iguais (sem diferenciar maiúsculas);
+    3. nome parecido, só quando há um único candidato.
+    Nunca escolhe entre várias parecidas: na dúvida, a pessoa escolhe na revisão.
+    """
+    doc = documento_vendedor(dados)
+    if doc:
+        for imob in qs.only('pk', 'cnpj', 'cpf'):
+            if documento_imobiliaria(imob) == doc:
+                return qs.get(pk=imob.pk)
     nome = (dados.get('nome') or '').strip()
-    if nome:
-        return qs.filter(nome__icontains=nome).first()
+    if not nome:
+        return None
+    from django.db.models import Q
+    exatas = qs.filter(Q(nome__iexact=nome) | Q(razao_social__iexact=nome))
+    parecidas = qs.filter(Q(nome__icontains=nome) | Q(razao_social__icontains=nome))
+    for candidatas in (exatas, parecidas):
+        if doc:
+            # Com documento no PDF, o nome não casa com quem tem outro documento.
+            candidatas = [i for i in candidatas if not documento_imobiliaria(i)]
+        else:
+            candidatas = list(candidatas[:2])
+        if len(candidatas) == 1:
+            return candidatas[0]
+        if len(candidatas) > 1:
+            return None
     return None
 
 
@@ -467,6 +505,18 @@ def confirmar_importacao(importacao, post, user):
                 raise ValueError('CPF é obrigatório para vendedor/imobiliária Pessoa Física.')
             if imob_tipo == 'PJ' and not imob_cnpj:
                 raise ValueError('CNPJ é obrigatório para vendedor/imobiliária Pessoa Jurídica.')
+            if imob_tipo == 'PJ' and imob_cnpj:
+                alvo = _so_codigo(imob_cnpj)
+                existente = next((i for i in Imobiliaria.objects.exclude(cnpj__isnull=True).exclude(cnpj='')
+                                  .only('pk', 'nome', 'cnpj').iterator() if _so_codigo(i.cnpj) == alvo), None)
+                if existente:
+                    if get_imobiliarias_editaveis(user).filter(pk=existente.pk).exists():
+                        raise ValueError(
+                            f'Já existe a imobiliária "{existente.nome}" com esse CNPJ. '
+                            'Escolha-a na lista em vez de cadastrar uma nova.')
+                    raise ValueError(
+                        'Já existe uma imobiliária com esse CNPJ, e você não tem permissão de edição nela. '
+                        'Peça acesso ao administrador ou escolha outra imobiliária.')
             imobiliaria = Imobiliaria.objects.create(
                 contabilidade=contabilidade,
                 tipo_pessoa=imob_tipo,
@@ -514,9 +564,16 @@ def confirmar_importacao(importacao, post, user):
             # Grupo C: só imóvel de imobiliária em que o usuário pode editar.
             accessible_imobs = get_imobiliarias_editaveis(user).values_list('pk', flat=True)
             try:
-                imovel = Imovel.objects.get(pk=_int(imov_id), imobiliaria__in=accessible_imobs)
+                imovel = Imovel.objects.select_related('imobiliaria').get(
+                    pk=_int(imov_id), imobiliaria__in=accessible_imobs)
             except Imovel.DoesNotExist:
                 raise ValueError(f'Imóvel #{imov_id} não encontrado ou sem permissão de acesso.')
+            # O contrato e o imóvel precisam ser da mesma imobiliária.
+            if imovel.imobiliaria_id != imobiliaria.pk:
+                raise ValueError(
+                    f'O imóvel "{imovel.identificacao}" é da imobiliária "{imovel.imobiliaria.nome}", '
+                    f'e o contrato está indo para "{imobiliaria.nome}". Escolha "{imovel.imobiliaria.nome}" '
+                    'como imobiliária ou cadastre o imóvel na revisão.')
         else:
             imovel = Imovel.objects.create(
                 imobiliaria=imobiliaria,

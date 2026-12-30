@@ -3971,6 +3971,7 @@ def revisao_importacao(request, pk):
 def confirmar_importacao(request, pk):
     from contratos.models import ContratoImportacao
     from contratos.services.importacao_ia import confirmar_importacao as _confirmar
+    from django.core.exceptions import ValidationError
 
     importacao = get_object_or_404(ContratoImportacao, pk=pk, criado_por=request.user)
     if importacao.status == 'CONCLUIDO':
@@ -3981,6 +3982,13 @@ def confirmar_importacao(request, pk):
         contrato = _confirmar(importacao, request.POST, request.user)
         messages.success(request, f'Contrato {contrato.numero_contrato} importado com sucesso!')
         return redirect('contratos:detalhe', hid=encode_id(contrato.pk))
+    except ValueError as exc:
+        # Recusa prevista (imobiliária, imóvel, documento): mensagem como está.
+        messages.error(request, str(exc))
+        return redirect('contratos:revisao_importacao', pk=pk)
+    except ValidationError as exc:
+        messages.error(request, 'Não foi possível criar o contrato: ' + ' '.join(exc.messages))
+        return redirect('contratos:revisao_importacao', pk=pk)
     except Exception as exc:
         logger.exception('Erro ao confirmar importacao #%s', pk)
         messages.error(request, f'Erro ao criar contrato: {exc}')
