@@ -1,6 +1,6 @@
 {% extends 'base.html' %}
 {% load static %}
-{% load format_filters hashid_tags %}
+{% load format_filters hashid_tags permissoes_tags %}
 
 {% block title %}Histórico de Reajustes{% endblock %}
 
@@ -197,6 +197,7 @@ const reajustesRowData = [
 {
     pk: {{ r.pk }},
     hid: "{{ r.pk|hashid }}",
+    pode_editar: {% permite r 'editar' %},
     contrato: "{{ r.contrato.numero_contrato|escapejs }}",
     contrato_pk: {{ r.contrato.pk }},
     contrato_hid: "{{ r.contrato.pk|hashid }}",
@@ -236,7 +237,7 @@ function acoesRenderer(params) {
         <button class="btn btn-sm btn-outline-info" onclick="abrirVisualizar('${hid}')" title="Visualizar detalhes" aria-label="Visualizar detalhes">
             <i class="fas fa-eye" aria-hidden="true"></i>
         </button>
-        <button class="btn btn-sm btn-outline-warning ms-1" onclick="abrirAlterar('${hid}')" title="Alterar índice" aria-label="Alterar índice">
+        <button class="btn btn-sm btn-outline-warning ms-1" onclick="abrirAlterar('${hid}')" title="Alterar índice" aria-label="Alterar índice"${MsPermissao.attrs(params.data.pode_editar)}>
             <i class="fas fa-edit" aria-hidden="true"></i>
         </button>
     </div>`;

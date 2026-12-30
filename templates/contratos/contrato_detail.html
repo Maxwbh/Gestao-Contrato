@@ -2,6 +2,7 @@
 {% load static %}
 {% load format_filters %}
 {% load hashid_tags %}
+{% load permissoes_tags %}
 
 {% block title %}Contrato {{ contrato.numero_contrato }} - Gestao de Contratos{% endblock %}
 
@@ -337,7 +338,7 @@
                     <a href="{{ voltar_url }}" class="btn btn-sm btn-secondary">
                         <i class="fas fa-arrow-left" aria-hidden="true"></i> Voltar
                     </a>
-                    <a href="{% url 'contratos:editar' contrato.pk|hashid %}" class="btn btn-sm btn-primary">
+                    <a href="{% url 'contratos:editar' contrato.pk|hashid %}" class="btn btn-sm btn-primary"{% somente_leitura contrato 'editar' %}>
                         <i class="fas fa-edit" aria-hidden="true"></i> Editar contrato
                     </a>
                     {% if contrato.status != 'CANCELADO' %}
@@ -348,7 +349,7 @@
                                 <i class="fas fa-hand-holding-usd" aria-hidden="true"></i>
                                 <span>Registrar pagamento<small>Escolha a parcela em aberto</small></span>
                             </a>
-                            <button type="button" onclick="abrirModalCarne()">
+                            <button type="button" onclick="abrirModalCarne()"{% somente_leitura contrato 'editar' %}>
                                 <i class="fas fa-file-invoice-dollar" aria-hidden="true"></i>
                                 <span>Gerar carnê<small>Boletos das próximas parcelas</small></span>
                             </button>
@@ -356,7 +357,7 @@
                                 <i class="fas fa-forward" aria-hidden="true"></i>
                                 <span>Simular antecipação</span>
                             </a>
-                            <a href="{% url 'financeiro:renegociar_parcelas' contrato.pk %}">
+                            <a href="{% url 'financeiro:renegociar_parcelas' contrato.pk %}"{% somente_leitura contrato 'editar' %}>
                                 <i class="fas fa-handshake" aria-hidden="true"></i>
                                 <span>Renegociar<small>Parcelas em atraso</small></span>
                             </a>
@@ -384,7 +385,7 @@
                                 <span>Simular rescisão<small>Não altera o contrato</small></span>
                             </a>
                             <hr>
-                            <button type="button" class="ct-menu-perigo" onclick="confirmarCancelamento()">
+                            <button type="button" class="ct-menu-perigo" onclick="confirmarCancelamento()"{% somente_leitura contrato 'excluir' %}>
                                 <i class="fas fa-ban" aria-hidden="true"></i><span>Cancelar contrato</span>
                             </button>
                         </div>
@@ -863,7 +864,7 @@
                         <i class="fas fa-calculator" aria-hidden="true"></i> Amortização e juros
                     </button>
                     {% endif %}
-                    <button type="button" class="btn btn-sm btn-success" onclick="abrirModalCarne()">
+                    <button type="button" class="btn btn-sm btn-success" onclick="abrirModalCarne()"{% somente_leitura contrato 'editar' %}>
                         <i class="fas fa-file-invoice-dollar" aria-hidden="true"></i> Gerar carnê
                     </button>
                     <form method="post" data-download action="{% url 'financeiro:download_zip_boletos' contrato.pk %}" style="display:inline;">
@@ -984,18 +985,18 @@
                                                     <i class="fas fa-share-alt" aria-hidden="true"></i>
                                                 </button>
                                                 <button type="button" class="btn btn-outline-warning"
-                                                        onclick="regenerarBoleto('{{ parcela.pk|hashid }}', this)" title="Atualizar Boleto" aria-label="Atualizar Boleto">
+                                                        onclick="regenerarBoleto('{{ parcela.pk|hashid }}', this)" title="Atualizar Boleto" aria-label="Atualizar Boleto"{% somente_leitura contrato 'editar' %}>
                                                     <i class="fas fa-sync-alt" aria-hidden="true"></i>
                                                 </button>
                                             {% else %}
                                                 <button type="button" class="btn btn-outline-success"
-                                                        onclick="gerarBoleto('{{ parcela.pk|hashid }}', this)" title="Gerar Boleto" aria-label="Gerar Boleto">
+                                                        onclick="gerarBoleto('{{ parcela.pk|hashid }}', this)" title="Gerar Boleto" aria-label="Gerar Boleto"{% somente_leitura contrato 'editar' %}>
                                                     <i class="fas fa-barcode" aria-hidden="true"></i>
                                                 </button>
                                             {% endif %}
                                             <button type="button" class="btn btn-outline-success"
                                                     onclick="abrirModalPagamento('{{ parcela.pk|hashid }}', '{{ parcela.data_vencimento|date:"Y-m-d" }}', '{{ parcela.valor_atual|stringformat:"f" }}', '{{ contrato.percentual_juros_mora|stringformat:"f" }}', '{{ contrato.percentual_multa|stringformat:"f" }}')"
-                                                    title="Registrar Pagamento" aria-label="Registrar Pagamento">
+                                                    title="Registrar Pagamento" aria-label="Registrar Pagamento"{% somente_leitura contrato 'editar' %}>
                                                 <i class="fas fa-dollar-sign" aria-hidden="true"></i>
                                             </button>
                                         {% else %}
@@ -1066,7 +1067,7 @@
                                 {% if not inter.paga and not inter.parcela_vinculada %}
                                 <button class="btn btn-xs btn-outline-primary btn-gerar-boleto-inter"
                                         data-inter-id="{{ inter.pk|hashid }}"
-                                        title="Gerar boleto" aria-label="Gerar boleto">
+                                        title="Gerar boleto" aria-label="Gerar boleto"{% somente_leitura contrato 'editar' %}>
                                     <i class="fas fa-barcode" aria-hidden="true"></i>
                                 </button>
                                 {% endif %}
@@ -1173,7 +1174,7 @@
                                             {% if reajuste.usuario %}{{ reajuste.usuario.get_short_name|default:reajuste.usuario.username }}{% else %}—{% endif %}
                                         </td>
                                         <td>
-                                            <button type="button" class="btn btn-sm btn-outline-danger"
+                                            <button type="button" class="btn btn-sm btn-outline-danger"{% somente_leitura contrato 'excluir' %}
                                                     onclick="excluirReajuste('{{ reajuste.pk|hashid }}', '{{ reajuste.ciclo }}', '{{ reajuste.percentual|floatformat:2 }}')"
                                                     title="Desfazer reajuste e reverter parcelas" aria-label="Desfazer reajuste e reverter parcelas">
                                                 <i class="fas fa-undo" aria-hidden="true"></i>
@@ -1197,7 +1198,7 @@
                 <div class="card mb-3" style="border-left:4px solid #06B6D4;">
                     <div class="card-header bg-dark text-white d-flex justify-content-between align-items-center">
                         <span><i class="fas fa-percentage" aria-hidden="true"></i> Juros Escalantes</span>
-                        <button type="button" class="btn btn-sm btn-light" data-bs-toggle="collapse" data-bs-target="#formAddJuros">
+                        <button type="button" class="btn btn-sm btn-light" data-bs-toggle="collapse" data-bs-target="#formAddJuros"{% somente_leitura contrato 'editar' %}>
                             <i class="fas fa-plus" aria-hidden="true"></i> Adicionar Faixa
                         </button>
                     </div>
@@ -1222,7 +1223,7 @@
                                     <input type="text" id="juros_observacoes" class="form-control form-control-sm" maxlength="200" placeholder="Opcional">
                                 </div>
                                 <div class="col-auto">
-                                    <button type="button" class="btn btn-sm btn-primary" onclick="salvarFaixaJuros()">
+                                    <button type="button" class="btn btn-sm btn-primary" onclick="salvarFaixaJuros()"{% somente_leitura contrato 'editar' %}>
                                         <i class="fas fa-save" aria-hidden="true"></i> Salvar
                                     </button>
                                 </div>
@@ -1252,7 +1253,7 @@
                                         <td class="text-muted small">{{ faixa.observacoes|default:"—" }}</td>
                                         <td class="text-center">
                                             <button type="button" class="btn btn-xs btn-outline-danger"
-                                                    onclick="excluirFaixaJuros('{{ faixa.pk|hashid }}')"
+                                                    onclick="excluirFaixaJuros('{{ faixa.pk|hashid }}')"{% somente_leitura contrato 'excluir' %}
                                                     title="Remover faixa" aria-label="Remover faixa">
                                                 <i class="fas fa-trash" aria-hidden="true"></i>
                                             </button>
@@ -1359,7 +1360,7 @@
                                         </a>
                                         {% if parcela.status_boleto != 'CANCELADO' and parcela.status_boleto != 'PAGO' %}
                                         <button type="button" class="btn btn-outline-danger"
-                                                onclick="cancelarBoleto('{{ parcela.pk|hashid }}')" title="Cancelar Boleto" aria-label="Cancelar Boleto">
+                                                onclick="cancelarBoleto('{{ parcela.pk|hashid }}')" title="Cancelar Boleto" aria-label="Cancelar Boleto"{% somente_leitura contrato 'editar' %}>
                                             <i class="fas fa-times" aria-hidden="true"></i>
                                         </button>
                                         {% endif %}
@@ -1596,7 +1597,7 @@
                     <div class="d-flex gap-2 flex-wrap">
                         <button type="button" id="btnEmailComprador"
                                 class="btn btn-primary flex-fill"
-                                onclick="enviarBoletoEmailServidor(this)">
+                                onclick="enviarBoletoEmailServidor(this)"{% somente_leitura contrato 'editar' %}>
                             <i class="fas fa-envelope me-2" aria-hidden="true"></i>Enviar ao Comprador
                         </button>
                         <a id="btnEmailManual" href="#" class="btn btn-outline-primary flex-fill">
@@ -1613,7 +1614,7 @@
                         O link anterior deste boleto venceu e não abre mais. Gere um link novo para enviar ao comprador.
                     </p>
                     <button type="button" class="btn btn-warning w-100" id="btnGerarNovoLink"
-                            style="min-height:44px" onclick="gerarNovoLinkCompartilhar(this)">
+                            style="min-height:44px" onclick="gerarNovoLinkCompartilhar(this)"{% somente_leitura contrato 'editar' %}>
                         <i class="fas fa-link me-2" aria-hidden="true"></i>Gerar novo link
                     </button>
                     <small class="d-block mt-1" id="infoNovoLink" role="status" aria-live="polite"></small>

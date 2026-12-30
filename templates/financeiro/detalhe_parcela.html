@@ -2,6 +2,7 @@
 {% load static %}
 {% load hashid_tags %}
 {% load financeiro_tags %}
+{% load permissoes_tags %}
 
 {% block title %}Parcela {{ parcela.numero_parcela }} - {{ parcela.contrato.numero_contrato }}{% endblock %}
 
@@ -283,7 +284,7 @@
             {% if not parcela.pago %}
                 {% if not parcela.tem_boleto and situacao_boleto.pode_gerar %}
                 <button type="button" class="btn btn-outline-primary" id="btnGerarBoleto" onclick="gerarBoletoDetalhe()"
-                        {% if bloqueado_reajuste %}title="Bloqueado: {{ motivo_bloqueio }}"{% endif %}>
+                        {% if bloqueado_reajuste %}title="Bloqueado: {{ motivo_bloqueio }}"{% endif %}{% somente_leitura parcela 'editar' %}>
                     {% if bloqueado_reajuste %}<i class="fas fa-lock me-2" aria-hidden="true"></i>{% else %}<i class="fas fa-barcode me-2" aria-hidden="true"></i>{% endif %}Gerar Boleto
                 </button>
                 {% elif parcela.tem_boleto %}
@@ -296,7 +297,7 @@
                 <i class="fas fa-file-invoice me-2" aria-hidden="true"></i>Segunda Via
             </a>
             {% endif %}
-            <a href="{% url 'financeiro:registrar_pagamento' parcela.pk|hashid %}" class="btn btn-success">
+            <a href="{% url 'financeiro:registrar_pagamento' parcela.pk|hashid %}" class="btn btn-success"{% somente_leitura parcela 'editar' %}>
                 <i class="fas fa-dollar-sign me-2" aria-hidden="true"></i>Registrar Pagamento
             </a>
             {% endif %}
@@ -309,7 +310,7 @@
                 <i class="fas fa-file-contract me-2" aria-hidden="true"></i>Ver Contrato
             </a>
             {% if not parcela.pago and parcela.esta_vencida %}
-            <button type="button" class="btn btn-outline-danger" id="btnNotificar" onclick="notificarInadimplente()">
+            <button type="button" class="btn btn-outline-danger" id="btnNotificar" onclick="notificarInadimplente()"{% somente_leitura parcela 'editar' %}>
                 <i class="fas fa-bell me-2" aria-hidden="true"></i>Notificar Comprador
             </button>
             {% endif %}

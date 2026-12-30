@@ -1,6 +1,7 @@
 {% extends 'base.html' %}
 {% load static hashid_tags %}
 {% load format_filters %}
+{% load permissoes_tags %}
 
 {% block title %}Parcelas{% endblock %}
 
@@ -231,7 +232,7 @@
             <span class="fw-bold text-primary me-1"><i class="fas fa-check-square me-1" aria-hidden="true"></i><span id="bulkContador">0</span> selecionada(s)</span>
             <div class="vr d-none d-sm-block"></div>
             <!-- Geração de Boletos -->
-            <button type="button" class="btn btn-primary btn-sm" onclick="gerarBoletosSelecionados(false)"
+            <button type="button" class="btn btn-primary btn-sm" data-ms-gravacao onclick="gerarBoletosSelecionados(false)"
                     title="Gera boletos para parcelas sem boleto">
                 <i class="fas fa-barcode me-1" aria-hidden="true"></i> Gerar Boletos
             </button>
@@ -242,13 +243,13 @@
                 <i class="fas fa-book me-1" aria-hidden="true"></i> Gerar Carnê
             </button>
             <!-- Remessa CNAB -->
-            <button type="button" class="btn btn-outline-dark btn-sm" onclick="abrirModalCnab()"
+            <button type="button" class="btn btn-outline-dark btn-sm" data-ms-gravacao onclick="abrirModalCnab()"
                     title="Inclui boletos selecionados em arquivo de remessa CNAB">
                 <i class="fas fa-file-code me-1" aria-hidden="true"></i> Gerar Remessa CNAB
             </button>
             <div class="vr d-none d-sm-block"></div>
             <!-- Pagamento em Massa -->
-            <button type="button" class="btn btn-outline-success btn-sm" onclick="abrirModalPagamentoMassa()"
+            <button type="button" class="btn btn-outline-success btn-sm" data-ms-gravacao onclick="abrirModalPagamentoMassa()"
                     title="Registra pagamento para múltiplas parcelas de uma vez">
                 <i class="fas fa-dollar-sign me-1" aria-hidden="true"></i> Pagamento em Massa
             </button>
@@ -665,6 +666,7 @@ const parcelasRowData = [
 {
     pk: {{ parcela.pk }},
     hid: "{{ parcela.pk|hashid }}",
+    pode_editar: {% permite parcela 'editar' %},
     contrato: "{{ parcela.contrato.numero_contrato|escapejs }}",
     contrato_pk: {{ parcela.contrato.pk }},
     contrato_hid: "{{ parcela.contrato.pk|hashid }}",
@@ -727,8 +729,8 @@ function acoesRenderer(params) {
     html += `<a href="/contratos/${d.contrato_hid}/" class="btn btn-sm btn-outline-info" title="Ver contrato" aria-label="Ver contrato" onclick="${sp}"><i class="fas fa-file-contract" aria-hidden="true"></i></a>`;
     if (!d.pago) {
         const tituloBoleto = d.bloqueio_ciclo ? `Boleto bloqueado: reajuste do ciclo ${d.bloqueio_ciclo} pendente` : 'Gerar boleto';
-        html += `<button class="btn btn-sm btn-outline-primary" title="${tituloBoleto}" aria-label="${tituloBoleto}" onclick="${sp}abrirModalBoleto('${d.hid}', '${d.contrato.replace(/'/g,"\\'")}', ${d.numero_parcela})"><i class="fas fa-barcode" aria-hidden="true"></i></button>`;
-        html += `<button class="btn btn-sm btn-outline-success" title="Registrar pagamento" onclick="${sp}abrirModalPagar('${d.hid}', '${d.contrato.replace(/'/g,"\\'")}', ${d.numero_parcela}, '${d.vencimento_fmt}', ${d.valor_original})"><i class="fas fa-dollar-sign" aria-hidden="true"></i></button>`;
+        html += `<button class="btn btn-sm btn-outline-primary" title="${tituloBoleto}" aria-label="${tituloBoleto}"${MsPermissao.attrs(d.pode_editar)} onclick="${sp}abrirModalBoleto('${d.hid}', '${d.contrato.replace(/'/g,"\\'")}', ${d.numero_parcela})"><i class="fas fa-barcode" aria-hidden="true"></i></button>`;
+        html += `<button class="btn btn-sm btn-outline-success" title="Registrar pagamento" aria-label="Registrar pagamento"${MsPermissao.attrs(d.pode_editar)} onclick="${sp}abrirModalPagar('${d.hid}', '${d.contrato.replace(/'/g,"\\'")}', ${d.numero_parcela}, '${d.vencimento_fmt}', ${d.valor_original})"><i class="fas fa-dollar-sign" aria-hidden="true"></i></button>`;
     }
     html += '</div>';
     return html;
@@ -902,6 +904,9 @@ document.addEventListener('DOMContentLoaded', function() {
                 if (selecionados.length > 0) {
                     barra.classList.remove('d-none');
                     contador.textContent = selecionados.length;
+                    // Somente leitura: gravação em massa só se todas as marcadas permitirem
+                    MsPermissao.aplicar(barra.querySelectorAll('[data-ms-gravacao]'),
+                        selecionados.every(r => r.pode_editar));
                 } else {
                     barra.classList.add('d-none');
                 }

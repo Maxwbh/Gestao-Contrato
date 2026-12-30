@@ -1,5 +1,6 @@
 {% extends 'base.html' %}
 {% load crispy_forms_tags %}
+{% load permissoes_tags %}
 
 {% block title %}Imobiliárias - Gestão de Contratos{% endblock %}
 
@@ -140,16 +141,14 @@
                                                    aria-label="{% if imobiliaria.pode_editar %}Editar{% else %}Ver{% endif %} {{ imobiliaria.nome }}">
                                                     <i class="fas {% if imobiliaria.pode_editar %}fa-edit{% else %}fa-eye{% endif %}" aria-hidden="true"></i>
                                                 </a>
-                                                {% if imobiliaria.pode_excluir %}
                                                 <button type="button"
                                                         class="btn btn-outline-danger btn-excluir-imobiliaria"
                                                         title="Excluir"
-                                                        aria-label="Excluir {{ imobiliaria.nome }}"
+                                                        aria-label="Excluir {{ imobiliaria.nome }}"{% somente_leitura imobiliaria 'excluir' %}
                                                         data-nome="{{ imobiliaria.nome }}"
                                                         data-url="{% url 'core:excluir_imobiliaria' imobiliaria.pk %}">
                                                     <i class="fas fa-trash" aria-hidden="true"></i>
                                                 </button>
-                                                {% endif %}
                                             </div>
                                         </div>
                                     </div>

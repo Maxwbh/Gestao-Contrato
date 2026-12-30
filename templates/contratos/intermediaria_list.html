@@ -2,6 +2,7 @@
 {% load humanize %}
 {% load hashid_tags %}
 {% load financeiro_tags %}
+{% load permissoes_tags %}
 
 {% block title %}Parcelas adicionais — {{ contrato.numero_contrato }}{% endblock %}
 
@@ -30,7 +31,7 @@
             </p>
         </div>
         <div class="d-flex flex-wrap gap-2">
-            <button class="btn btn-warning" id="btnNovaIntermediaria">
+            <button class="btn btn-warning" id="btnNovaIntermediaria"{% somente_leitura contrato 'editar' %}>
                 <i class="fas fa-plus me-1" aria-hidden="true"></i> Incluir parcela adicional
             </button>
             <a href="{% url 'contratos:detalhe' contrato.pk|hashid %}" class="btn btn-outline-secondary">
@@ -137,7 +138,7 @@
                             {% if not inter.parcela_vinculada %}
                             <button class="btn btn-sm btn-outline-primary btn-gerar-boleto-inter"
                                     data-inter-id="{{ inter.pk|hashid }}"
-                                    title="Gerar boleto" aria-label="Gerar boleto">
+                                    title="Gerar boleto" aria-label="Gerar boleto"{% somente_leitura inter 'editar' %}>
                                 <i class="fas fa-barcode" aria-hidden="true"></i>
                             </button>
                             {% endif %}
@@ -145,7 +146,7 @@
                                     data-inter-id="{{ inter.pk|hashid }}"
                                     data-seq="{{ inter.numero_sequencial }}"
                                     data-valor="{{ inter.valor_atual|default:inter.valor|floatformat:2 }}"
-                                    title="Registrar pagamento" aria-label="Registrar pagamento">
+                                    title="Registrar pagamento" aria-label="Registrar pagamento"{% somente_leitura inter 'editar' %}>
                                 <i class="fas fa-dollar-sign" aria-hidden="true"></i>
                             </button>
                             <button class="btn btn-sm btn-outline-secondary btn-editar-inter"
@@ -154,13 +155,13 @@
                                     data-mes="{{ inter.mes_vencimento }}"
                                     data-valor="{{ inter.valor|floatformat:2 }}"
                                     data-obs="{{ inter.observacoes|default:'' }}"
-                                    title="Editar" aria-label="Editar">
+                                    title="Editar" aria-label="Editar"{% somente_leitura inter 'editar' %}>
                                 <i class="fas fa-edit" aria-hidden="true"></i>
                             </button>
                             <button class="btn btn-sm btn-outline-danger btn-excluir-inter"
                                     data-inter-id="{{ inter.pk|hashid }}"
                                     data-seq="{{ inter.numero_sequencial }}"
-                                    title="Excluir" aria-label="Excluir">
+                                    title="Excluir" aria-label="Excluir"{% somente_leitura inter 'excluir' %}>
                                 <i class="fas fa-trash" aria-hidden="true"></i>
                             </button>
                             {% else %}

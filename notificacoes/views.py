@@ -1536,9 +1536,10 @@ def webhook_bsp(request):
       GET  ?hub.mode=subscribe&hub.verify_token=<token>&hub.challenge=<n>  → challenge
       POST corpo JSON Meta Cloud API (statuses + messages)
 
-    Autenticação: verifica X-Hub-Signature-256 usando config.api_key do BSP ativo,
-    ou aceita sem validação de assinatura se nenhuma config BSP estiver registrada
-    (ambiente de teste).
+    Autenticação: todo POST precisa de X-Hub-Signature-256 (HMAC-SHA256 do corpo)
+    feita com a api_key de uma configuração BSP ativa. Sem o cabeçalho, sem chave
+    configurada ou com assinatura que não confere, responde 403 e não altera nada.
+    O chatbot só atende a configuração cuja chave assinou o pedido.
     """
     if request.method == 'GET':
         # Verificação de webhook (Meta hub protocol)
@@ -1555,23 +1556,39 @@ def webhook_bsp(request):
     if request.method != 'POST':
         return HttpResponseNotAllowed(['GET', 'POST'])
 
+    # Assinatura obrigatória: antes ela só era conferida quando vinha, e um POST
+    # anônimo sem o cabeçalho alterava status de entrega e acionava o chatbot.
+    import hmac as _hmac
+    import hashlib as _hashlib
+    ip = request.META.get('REMOTE_ADDR')
+    sig_header = request.META.get('HTTP_X_HUB_SIGNATURE_256', '')
+    if not sig_header:
+        logger.warning('[Webhook BSP] Recusado: POST sem X-Hub-Signature-256 — ip=%s', ip)
+        return HttpResponse('Forbidden', status=403)
+    configs_bsp = [
+        c for c in ConfiguracaoWhatsApp.objects.filter(provedor='BSP', ativo=True) if c.api_key
+    ]
+    if not configs_bsp:
+        logger.warning(
+            '[Webhook BSP] Recusado: nenhuma configuração BSP ativa com chave para validar '
+            'a assinatura — ip=%s', ip)
+        return HttpResponse('Forbidden', status=403)
+    assinantes = [
+        c for c in configs_bsp
+        if _hmac.compare_digest(
+            sig_header,
+            'sha256=' + _hmac.new(c.api_key.encode(), request.body, _hashlib.sha256).hexdigest(),
+        )
+    ]
+    if not assinantes:
+        logger.warning('[Webhook BSP] Assinatura inválida — ip=%s', ip)
+        return HttpResponse('Forbidden', status=403)
+
     import json as _json
     try:
         body = _json.loads(request.body)
     except (ValueError, _json.JSONDecodeError):
         return HttpResponse('Bad Request', status=400)
-
-    # Validar assinatura X-Hub-Signature-256 se presente
-    sig_header = request.META.get('HTTP_X_HUB_SIGNATURE_256', '')
-    if sig_header:
-        import hmac as _hmac
-        import hashlib as _hashlib
-        config = ConfiguracaoWhatsApp.objects.filter(provedor='BSP', ativo=True).first()
-        secret = (config.api_key if config else '').encode()
-        digest = 'sha256=' + _hmac.new(secret, request.body, _hashlib.sha256).hexdigest()
-        if not _hmac.compare_digest(sig_header, digest):
-            logger.warning('[Webhook BSP] Assinatura inválida — ip=%s', request.META.get('REMOTE_ADDR'))
-            return HttpResponse('Forbidden', status=403)
 
     updated_total = 0
     # Reutiliza o mesmo parser do formato Meta Cloud API
@@ -1590,13 +1607,13 @@ def webhook_bsp(request):
                     )
                     updated_total += updated
 
-            # Inbound messages → chatbot
+            # Inbound messages → chatbot, só na configuração que assinou o pedido
             phone_number_id_val = value.get('metadata', {}).get('phone_number_id', '')
             config_chatbot = None
             if phone_number_id_val:
-                config_chatbot = ConfiguracaoWhatsApp.objects.filter(
-                    provedor='BSP', phone_number_id=phone_number_id_val, ativo=True,
-                ).first()
+                config_chatbot = next(
+                    (c for c in assinantes if c.phone_number_id == phone_number_id_val), None
+                )
             for msg in value.get('messages', []):
                 telefone = msg.get('from', '').strip()
                 if not telefone or not config_chatbot:

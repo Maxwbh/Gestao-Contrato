@@ -281,3 +281,38 @@ Regras gerais:
 
 Ícones fora destas tabelas podem ser usados quando representam algo que
 nenhuma linha cobre; ao repetir um deles em uma segunda tela, ele entra aqui.
+
+## 6. Somente leitura (permissão de escrita)
+
+Quem só tem leitura numa imobiliária **vê** os botões de toda ação de gravação
+(editar, excluir, gerar e cancelar boleto, registrar pagamento, enviar boleto,
+gerar carnê, renegociar, remessa e retorno CNAB, OFX…), em cinza e desativados.
+O botão não some, porque sumir parece erro ou falta. Ficam ativas as ações que o
+servidor libera para leitura: consultar, simular (antecipação, cessão,
+rescisão), reimprimir carnê, baixar arquivos e aplicar reajuste (HU-06).
+São duas barreiras, com a mesma regra (`AcessoUsuario.pode_editar` /
+`pode_excluir`; superusuário sempre pode, D30):
+
+1. **Tela.** A tag `{% somente_leitura obj 'editar' %}` (ou `'excluir'`), em
+   `core/templatetags/permissoes_tags.py`, põe `aria-disabled="true"` e
+   `data-somente-leitura="<motivo>"` no botão. Nas grades montadas em JS, os
+   dados da linha levam `pode_editar: {% permite obj 'editar' %}` e o desenho
+   usa `${MsPermissao.attrs(d.pode_editar)}` (`'excluir'` como 2º argumento).
+   O `ms-permissao.js` bloqueia o clique, o Enter/Espaço e o envio, e mostra o
+   motivo num aviso; a dica (R4) mostra o mesmo motivo. O cinza vem do CSS
+   `[data-somente-leitura]` em `componentes.css`.
+   Outras formas, conforme o caso:
+   - formulário cujo botão vem do crispy: `<form …{% area_somente_leitura object 'editar' %}>`
+     desativa os botões de envio da área (cadastro novo não é marcado);
+   - ações em massa: `MsPermissao.aplicar(botoes, linhas.every(l => l.pode_editar))`
+     liga e desliga o cinza conforme as linhas marcadas;
+   - painel sem um registro (gerar boletos, remessa, retorno, OFX):
+     `{% include "includes/_sem_edicao.html" %}` no botão de confirmar, cinza quando
+     o usuário não edita em nenhuma imobiliária.
+2. **Servidor.** A ação continua recusada (403 ou volta para a tela) pelo
+   `IsolamentoAcessoMiddleware` e pelas views de imóvel e comprador, mesmo que
+   alguém contorne a tela.
+
+Vale para ação sobre um registro existente. "Novo cadastro" sem nenhuma
+imobiliária editável continua escondido (`pode_cadastrar`). Aceite:
+`tests/unit/test_somente_leitura.py`, que confere as duas barreiras de cada ação.

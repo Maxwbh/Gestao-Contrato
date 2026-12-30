@@ -1698,7 +1698,7 @@ FALLBACK (se VPS ficar fora)
 | W-04 | **Webhook Evolution modo Cloud API** — payload diferente do Baileys; atualizar `webhook_evolution()` | P2 | Evolution | ✅ `_EVOLUTION_STATUS_MAP` + `_webhook_evolution_meta_format()` |
 | W-05 | **Teste de conexão** para modo Cloud API (`GET /<instancia>/instance/connectionState`) | P2 | Evolution | ✅ `testar_conexao_whatsapp()` verifica Meta Graph API quando `modo_evolution=CLOUD_API` |
 | W-06 | **Templates interativos** — `corpo_whatsapp_interativo` (JSON) com botões para Evolution Cloud API e Meta | P3 | Evolution / Meta | ✅ JSONField em `TemplateNotificacao`; `renderizar_interativo()`; `ServicoWhatsApp.enviar_interativo()` + `_enviar_evolution_interativo()` → `/message/sendButtons/{instancia}`; fallback automático para texto em Cloud API/Meta/Twilio |
-| W-07 | **BSP brasileiro** — suporte a Hablla / Poli Digital / Digisac como provedor `BSP` | P3 | Meta via BSP | ✅ `_enviar_bsp()` (Meta Cloud API compatível); `webhook_bsp()` (hub verification + X-Hub-Signature-256 + inbound chatbot); fieldset no admin; 17 testes |
+| W-07 | **BSP brasileiro** — suporte a Hablla / Poli Digital / Digisac como provedor `BSP` | P3 | Meta via BSP | ✅ `_enviar_bsp()` (Meta Cloud API compatível); `webhook_bsp()` (hub verification + X-Hub-Signature-256 obrigatória desde 30/12/2026: POST sem assinatura, sem chave configurada ou com assinatura errada → 403; chatbot só na configuração que assinou + inbound chatbot); fieldset no admin; 17 testes |
 | W-08 | **Status de entrega unificado** — normalizar `DELIVERED/READ` entre provedores | P3 | Todos | ✅ `_TWILIO_STATUS_MAP` + `webhook_twilio` normaliza para conjunto canônico `queued/sent/delivered/read/failed`; `_STATUS_ENTREGA_LABELS` e `_STATUS_ENTREGA_CHOICES` unificados |
 
 ---
@@ -3464,9 +3464,10 @@ Após gatilho:
 | R0 | Tokens de movimento e redução de movimento | P2 | ✅ Concluído (`static/css/movimento.css`) |
 | R1 | Botões de processamento | P2 | ✅ Concluído (`static/js/ms-processamento.js`) |
 | R2 | Confirmação | P2 | ✅ Concluído (`static/js/ms-confirmar.js`) |
-| R3 | Avisos (toast, modal de erro, erro de campo) | P3 | ⬜ Pendente |
-| R4 | Dicas (tooltips) e nome acessível | P3 | ⬜ Pendente |
-| R5 | Ícones conforme a tabela | P3 | ⬜ Pendente |
+| R3 | Avisos (toast, modal de erro, erro de campo) | P3 | ✅ Concluído (`static/js/ms-avisos.js`) |
+| R4 | Dicas (tooltips) e nome acessível | P3 | ✅ Concluído (`static/js/ms-dicas.js`) |
+| R5 | Ícones conforme a tabela | P3 | ✅ Concluído (`tests/unit/test_icones.py`) |
+| R6 | Somente leitura: ações de gravação em cinza + recusa no servidor | P2 | ✅ Concluído (`static/js/ms-permissao.js`) |
 
 ### 37.1 R1 — Botões de processamento (P2)
 
@@ -3554,6 +3555,28 @@ remessa em duplicidade.
   próprio ganharam `role="img"` e `aria-label`
 - [x] Aceite: `tests/unit/test_icones.py` (sinônimo, `fa-spin`, ícone sem `aria-hidden`/
   `aria-label`, ícones do menu); prints antes/depois do menu e da lista de contratos
+
+### 37.5a R6 — Somente leitura (P2) — concluído em 30/12/2026
+
+Decisão de 30/12/2026: para quem só tem leitura, os ícones de editar e excluir
+ficam visíveis em cinza (read-only), porque invisíveis dão a impressão de falta
+ou erro; e são duas barreiras, a visual e a de execução no servidor.
+
+- [x] Tag `somente_leitura` / `permite` (`core/templatetags/permissoes_tags.py`) com a mesma
+  regra do servidor, calculada uma vez por requisição; `ms-permissao.js` bloqueia clique,
+  teclado e envio e mostra o motivo; a dica mostra o mesmo texto
+- [x] Telas: lista e detalhe de contrato (editar, cancelar, desfazer reajuste, remover faixa
+  de juros), intermediárias, compradores, imóveis (lista, mapa, loteamento), imobiliárias
+  (o excluir deixou de ser escondido), reajustes (alterar índice) e minutas
+- [x] Extensão (decisão de 30/12/2026): todas as ações de gravação — boleto (gerar, atualizar,
+  cancelar, enviar por e-mail, novo link), pagamento (parcela, intermediária, em massa,
+  antecipação), carnê, renegociação, faixa de juros, minuta e intermediária novas, contas
+  bancárias, Boleto-API, notificar inadimplente, remessa/retorno CNAB, OFX e o "Salvar" dos
+  formulários de edição; ficam ativas as que o servidor libera (simular, reimprimir, baixar,
+  aplicar reajuste — HU-06)
+- [x] Aceite: `tests/unit/test_somente_leitura.py` (marca na tela e recusa no servidor, ação por
+  ação, 12 rotas de gravação); prints antes/depois do contrato, parcelas, ações em massa,
+  imóveis, reajustes, minutas e intermediárias
 
 ### 37.6 Ordem de execução
 

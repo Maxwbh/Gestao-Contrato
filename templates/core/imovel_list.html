@@ -362,7 +362,7 @@ function popupHtml(d) {
         <div><strong>Local:</strong> ${local}</div>
         <div class="mt-2 d-flex align-items-center flex-wrap gap-1">
             <span class="badge ${statusClass}">${statusText}</span>
-            ${d.editUrl ? `<a href="${d.editUrl}" class="btn btn-sm btn-outline-primary py-0 px-2">
+            ${d.editUrl ? `<a href="${d.editUrl}" class="btn btn-sm btn-outline-primary py-0 px-2"${MsPermissao.attrs(d.podeEditar)}>
                 <i class="fas fa-edit" aria-hidden="true"></i> Editar
             </a>` : ''}
             ${temCoord ? `

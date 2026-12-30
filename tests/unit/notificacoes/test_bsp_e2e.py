@@ -7,7 +7,7 @@ Cobre:
   - webhook_bsp() GET verificação hub.challenge
   - webhook_bsp() POST status update (delivery tracking)
   - webhook_bsp() POST inbound message → chatbot dispatch
-  - webhook_bsp() assinatura X-Hub-Signature-256 inválida → 403
+  - webhook_bsp() assinatura X-Hub-Signature-256 ausente, inválida ou sem chave → 403
   - webhook_bsp() GET verify_token incorreto → 403
   - Campos obrigatórios ausentes → ValueError
 
@@ -207,13 +207,19 @@ class TestWebhookBSPPost:
             }],
         }
 
+    def _post(self, client, body, secret='tok-hablla-123'):
+        """POST assinado com a chave da configuração (como o BSP faz)."""
+        extra = {'HTTP_X_HUB_SIGNATURE_256': _hub_signature(body, secret)} if secret else {}
+        return client.post(
+            reverse('notificacoes:webhook_bsp'), data=body, content_type='application/json', **extra
+        )
+
     def test_atualiza_status_entrega_delivered(self, client, config_bsp, db):
         from tests.fixtures.factories import NotificacaoFactory
         notif = NotificacaoFactory(external_id='wamid.bsp-delivery', status_entrega='')
 
         body = json.dumps(self._make_status_payload('wamid.bsp-delivery', 'delivered')).encode()
-        url = reverse('notificacoes:webhook_bsp')
-        resp = client.post(url, data=body, content_type='application/json')
+        resp = self._post(client, body)
 
         assert resp.status_code == 200
         notif.refresh_from_db()
@@ -224,8 +230,7 @@ class TestWebhookBSPPost:
         notif = NotificacaoFactory(external_id='wamid.bsp-read', status_entrega='')
 
         body = json.dumps(self._make_status_payload('wamid.bsp-read', 'read')).encode()
-        url = reverse('notificacoes:webhook_bsp')
-        resp = client.post(url, data=body, content_type='application/json')
+        resp = self._post(client, body)
 
         assert resp.status_code == 200
         notif.refresh_from_db()
@@ -233,14 +238,65 @@ class TestWebhookBSPPost:
 
     def test_retorna_200_sem_registros_correspondentes(self, client, config_bsp):
         body = json.dumps(self._make_status_payload('wamid.nao-existe', 'delivered')).encode()
-        url = reverse('notificacoes:webhook_bsp')
-        resp = client.post(url, data=body, content_type='application/json')
-        assert resp.status_code == 200
+        assert self._post(client, body).status_code == 200
 
     def test_400_para_payload_invalido(self, client, config_bsp):
-        url = reverse('notificacoes:webhook_bsp')
-        resp = client.post(url, data=b'nao-e-json{{{', content_type='application/json')
-        assert resp.status_code == 400
+        assert self._post(client, b'nao-e-json{{{').status_code == 400
+
+    def test_sem_assinatura_retorna_403_e_nao_altera(self, client, config_bsp, db):
+        """Antes, POST sem o cabeçalho passava sem validar nada."""
+        from tests.fixtures.factories import NotificacaoFactory
+        notif = NotificacaoFactory(external_id='wamid.anonimo', status_entrega='')
+        body = json.dumps(self._make_status_payload('wamid.anonimo', 'read')).encode()
+
+        assert self._post(client, body, secret=None).status_code == 403
+        notif.refresh_from_db()
+        assert notif.status_entrega == ''
+
+    def test_sem_configuracao_bsp_retorna_403(self, client, db):
+        body = json.dumps(self._make_status_payload('id', 'sent')).encode()
+        assert self._post(client, body, secret='qualquer-chave').status_code == 403
+
+    def test_configuracao_sem_chave_nao_valida(self, client, db):
+        ConfiguracaoWhatsApp.objects.create(
+            nome='BSP sem chave', provedor='BSP', api_url='https://app.hablla.com',
+            api_key='', phone_number_id='1', ativo=True,
+        )
+        body = json.dumps(self._make_status_payload('id', 'sent')).encode()
+        # HMAC com chave vazia também não serve
+        assert self._post(client, body, secret='').status_code == 403
+        assert client.post(
+            reverse('notificacoes:webhook_bsp'), data=body, content_type='application/json',
+            HTTP_X_HUB_SIGNATURE_256=_hub_signature(body, ''),
+        ).status_code == 403
+
+    def test_configuracao_inativa_nao_valida(self, client, config_bsp):
+        config_bsp.ativo = False
+        config_bsp.save()
+        body = json.dumps(self._make_status_payload('id', 'sent')).encode()
+        assert self._post(client, body).status_code == 403
+
+    def test_chatbot_so_na_configuracao_que_assinou(self, client, config_bsp, db):
+        """A chave de um BSP não aciona o chatbot do número de outro."""
+        ConfiguracaoWhatsApp.objects.create(
+            nome='Outro BSP', provedor='BSP', api_url='https://app.hablla.com',
+            api_key='tok-outro-456', phone_number_id='11112222333344', ativo=True,
+        )
+        payload = {
+            'object': 'whatsapp_business_account',
+            'entry': [{'changes': [{'value': {
+                'metadata': {'phone_number_id': '99887766554433'},
+                'messages': [{'from': '5511888887777', 'type': 'text', 'text': {'body': 'oi'}}],
+            }, 'field': 'messages'}]}],
+        }
+        body = json.dumps(payload).encode()
+        with patch('notificacoes.whatsapp_bot.WhatsAppBotService.processar') as mock_proc:
+            assert self._post(client, body, secret='tok-outro-456').status_code == 200
+        mock_proc.assert_not_called()
+        with patch('notificacoes.whatsapp_bot.WhatsAppBotService.processar') as mock_proc:
+            assert self._post(client, body).status_code == 200
+        mock_proc.assert_called_once()
+        assert mock_proc.call_args[1]['config_wa'].pk == config_bsp.pk
 
     def test_assinatura_invalida_retorna_403(self, client, config_bsp):
         body = json.dumps(self._make_status_payload('id', 'sent')).encode()
@@ -287,8 +343,7 @@ class TestWebhookBSPPost:
         }
         with patch('notificacoes.whatsapp_bot.WhatsAppBotService.processar') as mock_proc:
             body = json.dumps(payload).encode()
-            url = reverse('notificacoes:webhook_bsp')
-            resp = client.post(url, data=body, content_type='application/json')
+            resp = self._post(client, body)
 
         assert resp.status_code == 200
         mock_proc.assert_called_once()

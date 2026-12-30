@@ -1,5 +1,5 @@
 {% extends 'base.html' %}
-{% load static hashid_tags %}
+{% load static hashid_tags permissoes_tags %}
 
 {% block title %}Arquivo para enviar ao banco{% endblock %}
 
@@ -40,7 +40,7 @@
             <a href="{% url 'financeiro:listar_remessas' %}" class="btn btn-outline-secondary">
                 <i class="fas fa-history me-1" aria-hidden="true"></i> Histórico completo
             </a>
-            <button class="btn btn-primary" id="btnGerarTodos" {% if not grupos %}disabled{% endif %}>
+            <button class="btn btn-primary" id="btnGerarTodos" {% if not grupos %}disabled{% endif %}{% include "includes/_sem_edicao.html" %}>
                 <i class="fas fa-bolt me-1" aria-hidden="true"></i>
                 {% if grupos %}Gerar {{ grupos|length }} arquivo{{ grupos|length|pluralize }} ({{ kpi_total_pendente }} boleto{{ kpi_total_pendente|pluralize }}){% else %}Nenhum arquivo a gerar{% endif %}
             </button>
@@ -322,11 +322,11 @@
                             <a href="{% url 'financeiro:download_remessa' hid=arq.id|hashid %}" class="btn btn-sm btn-outline-secondary" title="Baixar" aria-label="Baixar o arquivo {{ arq.nome_arquivo }}"><i class="fas fa-download" aria-hidden="true"></i></a>
                             <a href="{% url 'financeiro:detalhe_remessa' hid=arq.id|hashid %}" class="btn btn-sm btn-outline-secondary" title="Detalhes" aria-label="Detalhes do arquivo {{ arq.nome_arquivo }}"><i class="fas fa-eye" aria-hidden="true"></i></a>
                             {% if arq.estado_ui == 'BAIXADO' %}
-                            <button class="btn btn-sm btn-outline-success btn-marcar-enviada btn-com-texto" data-hid="{{ arq.id|hashid }}" data-nome="{{ arq.nome_arquivo }}"><i class="fas fa-paper-plane me-1" aria-hidden="true"></i>Marquei como enviado ao banco</button>
+                            <button class="btn btn-sm btn-outline-success btn-marcar-enviada btn-com-texto" data-hid="{{ arq.id|hashid }}"{% somente_leitura arq 'editar' %} data-nome="{{ arq.nome_arquivo }}"><i class="fas fa-paper-plane me-1" aria-hidden="true"></i>Marquei como enviado ao banco</button>
                             {% endif %}
                             {% if arq.pode_reenviar %}
-                            <button class="btn btn-sm btn-outline-secondary btn-regenerar" data-hid="{{ arq.id|hashid }}" title="Regenerar arquivo" aria-label="Regenerar o arquivo {{ arq.nome_arquivo }}"><i class="fas fa-sync-alt" aria-hidden="true"></i></button>
-                            <button class="btn btn-sm btn-outline-danger btn-excluir" data-hid="{{ arq.id|hashid }}" title="Excluir arquivo" aria-label="Excluir o arquivo {{ arq.nome_arquivo }}"><i class="fas fa-trash" aria-hidden="true"></i></button>
+                            <button class="btn btn-sm btn-outline-secondary btn-regenerar" data-hid="{{ arq.id|hashid }}"{% somente_leitura arq 'editar' %} title="Regenerar arquivo" aria-label="Regenerar o arquivo {{ arq.nome_arquivo }}"><i class="fas fa-sync-alt" aria-hidden="true"></i></button>
+                            <button class="btn btn-sm btn-outline-danger btn-excluir" data-hid="{{ arq.id|hashid }}"{% somente_leitura arq 'excluir' %} title="Excluir arquivo" aria-label="Excluir o arquivo {{ arq.nome_arquivo }}"><i class="fas fa-trash" aria-hidden="true"></i></button>
                             {% endif %}
                         </div></td>
                     </tr>

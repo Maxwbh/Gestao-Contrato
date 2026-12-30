@@ -1,5 +1,6 @@
 {% extends 'base.html' %}
 {% load hashid_tags %}
+{% load permissoes_tags %}
 
 {% block title %}{% if minuta %}Editar Minuta{% else %}Nova Minuta{% endif %} — {{ contrato.numero_contrato }}{% endblock %}
 
@@ -20,7 +21,7 @@
 
     <div class="card">
       <div class="card-body">
-        <form method="post" novalidate>
+        <form method="post" novalidate{% area_somente_leitura contrato 'editar' %}>
           {% csrf_token %}
 
           <div class="mb-3">

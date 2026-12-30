@@ -1,6 +1,7 @@
 {% extends 'base.html' %}
 {% load hashid_tags %}
 {% load format_filters %}
+{% load permissoes_tags %}
 {% block title %}Renegociação — {{ contrato.numero_contrato }}{% endblock %}
 
 {% block content %}
@@ -135,7 +136,7 @@
     {% endif %}{% endfor %}
     <div class="d-flex flex-wrap gap-2">
       <button type="submit" name="acao" value="confirmar" class="btn btn-warning" id="btn-confirmar"
-              data-processando="Aplicando renegociação…">
+              data-processando="Aplicando renegociação…"{% somente_leitura contrato 'editar' %}>
         <i class="fas fa-handshake me-1" aria-hidden="true"></i>Renegociar {{ resumo.qtd }} parcela(s) e dispensar {{ resumo.dispensado|moeda }}
       </button>
       <button type="submit" name="acao" value="editar" class="btn btn-outline-primary" formnovalidate>
@@ -249,7 +250,7 @@
     </div>
 
     <div class="d-flex flex-wrap gap-2 mt-3">
-      <button type="submit" name="acao" value="previa" class="btn btn-warning" id="btn-previa">
+      <button type="submit" name="acao" value="previa" class="btn btn-warning" id="btn-previa"{% somente_leitura contrato 'editar' %}>
         <i class="fas fa-eye me-1" aria-hidden="true"></i>Ver prévia da renegociação
       </button>
       <a href="{% url 'contratos:detalhe' contrato.pk|hashid %}" class="btn btn-outline-secondary">

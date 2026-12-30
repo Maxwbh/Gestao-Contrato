@@ -1,5 +1,6 @@
 {% load format_filters %}
 {% load hashid_tags %}
+{% load permissoes_tags %}
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
@@ -238,7 +239,7 @@
                         <button type="button" class="btn btn-outline-warning" id="btnNovoLink"
                                 data-url="{% url 'financeiro:gerar_novo_link_publico' parcela.pk|hashid %}"
                                 onclick="gerarNovoLink(this)"
-                                title="O link anterior venceu. Gera um link novo, válido por mais 90 dias">
+                                title="O link anterior venceu. Gera um link novo, válido por mais 90 dias"{% somente_leitura parcela 'editar' %}>
                             <i class="fas fa-link me-1" aria-hidden="true"></i>Gerar novo link
                         </button>
                         {% else %}
@@ -254,7 +255,7 @@
                         </button>
                         {% if not parcela.pago and parcela.status_boleto != 'CANCELADO' %}
                         <button type="button" class="btn btn-outline-danger"
-                                data-bs-toggle="modal" data-bs-target="#modalCancelar">
+                                data-bs-toggle="modal" data-bs-target="#modalCancelar"{% somente_leitura parcela 'editar' %}>
                             <i class="fas fa-times-circle me-1" aria-hidden="true"></i>Cancelar Boleto
                         </button>
                         {% endif %}
@@ -359,6 +360,7 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/materialize/1.0.0/js/materialize.min.js"></script>
 <script src="{% static 'js/ms-avisos.js' %}"></script>
 <script src="{% static 'js/ms-dicas.js' %}"></script>
+<script src="{% static 'js/ms-permissao.js' %}"></script>
 <script src="{% static 'js/ms-processamento.js' %}"></script>
 <script>
 document.addEventListener('DOMContentLoaded', function() {

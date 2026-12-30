@@ -2,6 +2,7 @@
 {% load crispy_forms_tags %}
 {% load hashid_tags %}
 {% load format_filters %}
+{% load permissoes_tags %}
 
 {% block title %}Contratos - Gestao de Contratos{% endblock %}
 
@@ -242,7 +243,7 @@
                                     <a href="{% url 'contratos:detalhe' contrato.pk|hashid %}" class="btn btn-sm btn-outline-info" title="Ver detalhes" aria-label="Ver detalhes">
                                         <i class="fas fa-eye" aria-hidden="true"></i>
                                     </a>
-                                    <a href="{% url 'contratos:editar' contrato.pk|hashid %}" class="btn btn-sm btn-outline-primary" title="Editar" aria-label="Editar">
+                                    <a href="{% url 'contratos:editar' contrato.pk|hashid %}" class="btn btn-sm btn-outline-primary" title="Editar" aria-label="Editar"{% somente_leitura contrato 'editar' %}>
                                         <i class="fas fa-edit" aria-hidden="true"></i>
                                     </a>
                                 </div>
@@ -296,6 +297,8 @@
                         detalhe_url: "{% url 'contratos:detalhe' contrato.pk|hashid %}",
                         editar_url: "{% url 'contratos:editar' contrato.pk|hashid %}",
                         cancelar_url: "{% url 'contratos:excluir' contrato.pk|hashid %}",
+                        pode_editar: {% permite contrato 'editar' %},
+                        pode_excluir: {% permite contrato 'excluir' %},
                     },
                     {% endfor %}
                     ];
@@ -485,9 +488,9 @@
         const d = params.data;
         let html = `<div class="ag-grid-actions">
             <a href="${d.detalhe_url}" class="btn btn-sm btn-outline-info" title="Ver Detalhes" aria-label="Ver Detalhes"><i class="fas fa-eye" aria-hidden="true"></i></a>
-            <a href="${d.editar_url}" class="btn btn-sm btn-outline-primary" title="Editar" aria-label="Editar"><i class="fas fa-edit" aria-hidden="true"></i></a>`;
+            <a href="${d.editar_url}" class="btn btn-sm btn-outline-primary" title="Editar" aria-label="Editar"${MsPermissao.attrs(d.pode_editar)}><i class="fas fa-edit" aria-hidden="true"></i></a>`;
         if (d.status !== 'CANCELADO') {
-            html += `<button class="btn btn-sm btn-outline-danger" title="Cancelar"
+            html += `<button class="btn btn-sm btn-outline-danger" title="Cancelar contrato" aria-label="Cancelar contrato"${MsPermissao.attrs(d.pode_excluir, 'excluir')}
                 onclick="confirmarCancelamento('${d.numero.replace(/'/g,"\\'")}', '${d.cancelar_url}')">
                 <i class="fas fa-ban" aria-hidden="true"></i></button>`;
         }

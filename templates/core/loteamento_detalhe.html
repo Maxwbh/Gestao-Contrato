@@ -2,6 +2,7 @@
 {% load l10n %}
 {% load static %}
 {% load hashid_tags %}
+{% load permissoes_tags %}
 
 {% block title %}{{ nome_loteamento }} — Gestão de Contratos{% endblock %}
 
@@ -194,7 +195,7 @@
                                     {% endif %}
                                     <a href="{% url 'core:editar_imovel' imovel.pk %}"
                                        class="btn btn-xs btn-outline-secondary" style="font-size:.75rem;padding:2px 6px;"
-                                       title="Editar" aria-label="Editar {{ imovel.identificacao }}">
+                                       title="Editar" aria-label="Editar {{ imovel.identificacao }}"{% somente_leitura imovel 'editar' %}>
                                         <i class="fas fa-edit" aria-hidden="true"></i>
                                     </a>
                                 </td>

@@ -2,6 +2,7 @@
 {% load static %}
 {% load hashid_tags %}
 {% load format_filters %}
+{% load permissoes_tags %}
 
 {% block title %}Resposta do banco {{ arquivo.nome_arquivo }}{% endblock %}
 
@@ -95,11 +96,11 @@
                 <div class="card-body d-grid gap-2">
                     {% if arquivo.pode_reprocessar %}
                         {% if arquivo.status == 'PENDENTE' %}
-                        <button type="button" class="btn btn-primary" onclick="processarRetorno(false)" id="btnProcessar">
+                        <button type="button" class="btn btn-primary" onclick="processarRetorno(false)" id="btnProcessar"{% somente_leitura arquivo 'editar' %}>
                             <i class="fas fa-play" aria-hidden="true"></i> Aplicar os registros aos boletos
                         </button>
                         {% elif contagem.para_repetir or not itens %}
-                        <button type="button" class="btn btn-primary" onclick="processarRetorno(true)" id="btnProcessar">
+                        <button type="button" class="btn btn-primary" onclick="processarRetorno(true)" id="btnProcessar"{% somente_leitura arquivo 'editar' %}>
                             <i class="fas fa-redo" aria-hidden="true"></i>
                             {% if itens %}Repetir {{ contagem.para_repetir }} registro{{ contagem.para_repetir|pluralize }} não aplicado{{ contagem.para_repetir|pluralize }}{% else %}Processar o arquivo de novo{% endif %}
                         </button>
@@ -211,7 +212,7 @@
                                         </td>
                                         <td class="text-end">
                                             <button type="button" class="btn btn-sm btn-primary"
-                                                    onclick="conciliarItem({{ item.pk }}, {{ p.pk }}, this)">
+                                                    onclick="conciliarItem({{ item.pk }}, {{ p.pk }}, this)"{% somente_leitura arquivo 'editar' %}>
                                                 <i class="fas fa-check" aria-hidden="true"></i> Este é o boleto
                                             </button>
                                         </td>

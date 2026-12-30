@@ -47,11 +47,12 @@ class TestTelas:
     def test_lista_botoes_conforme_permissao(self, client, cenario):
         _logar(client, cenario)
         html = client.get(reverse('core:listar_imobiliarias')).content.decode()
-        assert 'class="btn btn-outline-danger btn-excluir-imobiliaria"' not in html
+        # Decisão de 30/12/2026: o excluir aparece em cinza, desativado
+        assert 'aria-label="Excluir Imobiliária Minha Fictícia" aria-disabled="true" data-somente-leitura=' in html
         assert 'aria-label="Ver Imobiliária Minha Fictícia"' in html
         _logar(client, cenario, editar=True, excluir=True)
         html = client.get(reverse('core:listar_imobiliarias')).content.decode()
-        assert 'class="btn btn-outline-danger btn-excluir-imobiliaria"' in html
+        assert 'aria-label="Excluir Imobiliária Minha Fictícia"\n' in html
         assert 'aria-label="Editar Imobiliária Minha Fictícia"' in html
 
     def test_nome_com_apostrofo_nao_entra_em_onclick(self, client, cenario):

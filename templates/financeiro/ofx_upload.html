@@ -136,7 +136,7 @@
                         <strong>Isto foi uma simulação.</strong> Nenhuma parcela foi baixada e nada foi gravado.
                         Para baixar de fato, importe o mesmo arquivo.
                     </p>
-                    <button type="button" class="btn btn-primary" id="btnImportarDeVerdade">
+                    <button type="button" class="btn btn-primary" id="btnImportarDeVerdade"{% include "includes/_sem_edicao.html" %}>
                         <i class="fas fa-file-import" aria-hidden="true"></i> <span id="rotuloImportarDeVerdade">Importar e baixar</span>
                     </button>
                 </div>
@@ -198,7 +198,7 @@
             </div>
             <div class="modal-footer">
                 <button type="button" class="btn btn-secondary modal-close" data-bs-dismiss="modal">Cancelar — não baixar</button>
-                <button type="button" class="btn btn-success" id="btnEscolhaConfirmar" disabled>
+                <button type="button" class="btn btn-success" id="btnEscolhaConfirmar" disabled{% include "includes/_sem_edicao.html" %}>
                     <i class="fas fa-check" aria-hidden="true"></i> <span id="rotuloEscolhaConfirmar">Selecione uma parcela</span>
                 </button>
             </div>
