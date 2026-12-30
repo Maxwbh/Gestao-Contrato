@@ -3464,9 +3464,9 @@ Após gatilho:
 | R0 | Tokens de movimento e redução de movimento | P2 | ✅ Concluído (`static/css/movimento.css`) |
 | R1 | Botões de processamento | P2 | ✅ Concluído (`static/js/ms-processamento.js`) |
 | R2 | Confirmação | P2 | ✅ Concluído (`static/js/ms-confirmar.js`) |
-| R3 | Avisos (toast, modal de erro, erro de campo) | P3 | ⬜ Pendente |
-| R4 | Dicas (tooltips) e nome acessível | P3 | ⬜ Pendente |
-| R5 | Ícones conforme a tabela | P3 | ⬜ Pendente |
+| R3 | Avisos (toast, modal de erro, erro de campo) | P3 | ✅ Concluído (`static/js/ms-avisos.js`) |
+| R4 | Dicas (tooltips) e nome acessível | P3 | ✅ Concluído (`static/js/ms-dicas.js`) |
+| R5 | Ícones conforme a tabela | P3 | ✅ Concluído (`tests/unit/test_icones.py`) |
 
 ### 37.1 R1 — Botões de processamento (P2)
 
