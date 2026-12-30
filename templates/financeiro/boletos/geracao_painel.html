@@ -1,5 +1,5 @@
 {% extends 'base.html' %}
-{% load static hashid_tags l10n %}
+{% load static hashid_tags l10n permissoes_tags %}
 
 {% block title %}Geração de Boletos do Mês{% endblock %}
 
@@ -34,7 +34,7 @@
             <a href="{% url 'financeiro:remessa_painel' %}?imobiliaria={{ filtro_imobiliaria|default:''|urlencode }}&mes={{ filtro_mes|urlencode }}&ano={{ filtro_ano|urlencode }}" class="btn btn-outline-secondary">
                 <i class="fas fa-paper-plane me-1" aria-hidden="true"></i> Arquivo para enviar ao banco
             </a>
-            <button class="btn btn-primary" id="btnAbrirModal" {% if not kpis.a_gerar and not kpis.intermediarias %}disabled{% endif %}>
+            <button class="btn btn-primary" id="btnAbrirModal" {% if not kpis.a_gerar and not kpis.intermediarias %}disabled{% endif %}{% if todos_so_leitura %} aria-disabled="true" data-somente-leitura="Somente leitura: os boletos listados são de imobiliárias em que seu acesso não permite gravar."{% endif %}>
                 <i class="fas fa-bolt me-1" aria-hidden="true"></i> Revisar e gerar boletos do mês
             </button>
         </div>
@@ -113,6 +113,7 @@
     {% load financeiro_tags %}
     {% orientacoes_bloqueio_lote grupos as orientacoes_bloqueio %}
     {% include "financeiro/boletos/_bloqueios_reajuste_lote.html" %}
+    {% include "includes/_fora_da_edicao.html" with fora=fora_da_edicao unidade="boleto" acao="da geração" %}
 
     <!-- Boleto-API: contas com cobrança registrada (registro online, sem remessa CNAB) -->
     {% if contas_boleto_api %}
@@ -135,8 +136,9 @@
                 <span class="imob-avatar">{{ grupo.imobiliaria.nome|slice:":2"|upper }}</span>
                 <strong>{{ grupo.imobiliaria.nome }}</strong>
                 <span class="badge bg-primary text-white ms-1">{{ grupo.total_ativos }} contratos ativos</span>
+                {% if grupo.somente_leitura %}<span class="badge bg-secondary text-white"><i class="fas fa-lock me-1" aria-hidden="true"></i>Somente leitura</span>{% endif %}
             </div>
-            <button class="btn btn-sm btn-outline-primary btn-gerar-imob" data-imob="{{ grupo.imobiliaria.pk }}">
+            <button class="btn btn-sm btn-outline-primary btn-gerar-imob" data-imob="{{ grupo.imobiliaria.pk }}"{% somente_leitura grupo.imobiliaria 'editar' %}>
                 <i class="fas fa-bolt me-1" aria-hidden="true"></i> Gerar desta imobiliária
             </button>
         </div>
@@ -174,7 +176,7 @@
                         <td class="text-end text-nowrap">
                             <span class="acoes-lista"><a href="{% url 'contratos:detalhe' hid=row.contrato.pk|hashid %}" class="btn btn-sm btn-outline-secondary" title="Ver detalhes" aria-label="Ver detalhes"><i class="fas fa-eye" aria-hidden="true"></i></a></span>
                             {% if row.elegiveis or row.intermediarias %}
-                            <button class="btn btn-sm btn-primary btn-gerar-contrato" data-contrato="{{ row.contrato.pk }}">
+                            <button class="btn btn-sm btn-primary btn-gerar-contrato" data-contrato="{{ row.contrato.pk }}"{% somente_leitura row.contrato 'editar' %}>
                                 {% if row.status == 'PARCIAL' %}Gerar Pendente{% else %}Gerar{% endif %}
                             </button>
                             {% elif row.orientacao_bloqueio.pode_liberar %}
@@ -234,6 +236,7 @@
                 </div>
 
                 <div id="formGerar">
+                    <div id="pvForaDaEdicao" class="d-none">{% include "includes/_fora_da_edicao.html" with fora=fora_da_edicao unidade="boleto" acao="deste lote" %}</div>
                     <!-- HU-24: imobiliária, competência e conta em destaque -->
                     <dl class="row small mb-2">
                         <dt class="col-5 text-muted">Imobiliária</dt><dd class="col-7 mb-1 fw-semibold" id="pvImobiliaria">—</dd>
@@ -484,6 +487,8 @@
         document.getElementById('btnConcluirGerar').classList.add('d-none');
         document.getElementById('btnIrRemessa').classList.add('d-none');
         document.getElementById('previaDiferenca').classList.add('d-none');
+        // P2: no lote geral, lembra o que fica de fora por ser só leitura
+        document.getElementById('pvForaDaEdicao').classList.toggle('d-none', escopo !== 'todos');
         if (bsModal) bsModal.show();
         carregarPrevia();
     }

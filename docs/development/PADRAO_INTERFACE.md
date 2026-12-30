@@ -310,7 +310,17 @@ São duas barreiras, com a mesma regra (`AcessoUsuario.pode_editar` /
      liga e desliga o cinza conforme as linhas marcadas;
    - painel sem um registro (gerar boletos, remessa, retorno, OFX):
      `{% include "includes/_sem_edicao.html" %}` no botão de confirmar, cinza quando
-     o usuário não edita em nenhuma imobiliária.
+     o usuário não edita em nenhuma imobiliária;
+   - **permissão mista** nesses painéis (edita numa imobiliária e só lê em outra):
+     - **por item:** os grupos, contas e contratos da imobiliária só de leitura
+       ficam em cinza, com o selo "Somente leitura" (`_imob_ids_so_leitura`
+       na view, tag `somente_leitura` no botão);
+     - **o que fica de fora:** `{% include "includes/_fora_da_edicao.html" %}`
+       mostra quantidade, valor e imobiliárias (`_resumo_fora`);
+     - **lote geral:** o botão conta só os itens graváveis e fica em cinza quando
+       todos os itens listados são só de leitura;
+     - **OFX:** imobiliária só de leitura deixa simular e bloqueia importar e
+       conciliar.
 2. **Servidor.** A ação continua recusada (403 ou volta para a tela) pelo
    `IsolamentoAcessoMiddleware` e pelas views de imóvel e comprador, mesmo que
    alguém contorne a tela.

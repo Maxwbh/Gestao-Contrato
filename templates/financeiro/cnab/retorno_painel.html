@@ -1,5 +1,5 @@
 {% extends 'base.html' %}
-{% load static hashid_tags %}
+{% load static hashid_tags permissoes_tags %}
 
 {% block title %}Resposta do banco{% endblock %}
 
@@ -133,6 +133,7 @@
         </div>
         <div class="card-body">
             {% if contas_com_enviado %}
+            {% include "includes/_fora_da_edicao.html" with fora=fora_da_edicao unidade="conta" acao="da importação" %}
             <div class="row g-3">
                 {% for conta in contas_com_enviado %}
                 <div class="col-12 col-md-4">
@@ -145,11 +146,12 @@
                                 <div class="fw-bold">{{ conta.banco_nome }}</div>
                                 <div class="small text-muted">{{ conta.layout_cnab }}</div>
                                 <div class="small text-muted">{{ conta.imobiliaria.nome }}</div>
+                                {% if conta.imobiliaria_id in contas_so_leitura %}<span class="badge bg-secondary text-white mt-1"><i class="fas fa-lock me-1" aria-hidden="true"></i>Somente leitura</span>{% endif %}
                             </div>
                         </div>
                         <button class="btn btn-outline-primary w-100 btn-upload-retorno"
                                 data-conta="{{ conta.pk }}"
-                                data-banco="{{ conta.banco_nome }}">
+                                data-banco="{{ conta.banco_nome }}"{% somente_leitura conta 'editar' %}>
                             <i class="fas fa-file-import me-2" aria-hidden="true"></i>Importar resposta (.ret)
                         </button>
                     </div>

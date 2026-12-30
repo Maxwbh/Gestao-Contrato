@@ -40,9 +40,9 @@
             <a href="{% url 'financeiro:listar_remessas' %}" class="btn btn-outline-secondary">
                 <i class="fas fa-history me-1" aria-hidden="true"></i> Histórico completo
             </a>
-            <button class="btn btn-primary" id="btnGerarTodos" {% if not grupos %}disabled{% endif %}{% include "includes/_sem_edicao.html" %}>
+            <button class="btn btn-primary" id="btnGerarTodos" {% if not grupos %}disabled{% endif %}{% if grupos and not gerar_arquivos %} aria-disabled="true" data-somente-leitura="Somente leitura: as contas listadas são de imobiliárias em que seu acesso não permite gravar."{% else %}{% include "includes/_sem_edicao.html" %}{% endif %}>
                 <i class="fas fa-bolt me-1" aria-hidden="true"></i>
-                {% if grupos %}Gerar {{ grupos|length }} arquivo{{ grupos|length|pluralize }} ({{ kpi_total_pendente }} boleto{{ kpi_total_pendente|pluralize }}){% else %}Nenhum arquivo a gerar{% endif %}
+                {% if gerar_arquivos %}Gerar {{ gerar_arquivos }} arquivo{{ gerar_arquivos|pluralize }} ({{ gerar_boletos }} boleto{{ gerar_boletos|pluralize }}){% elif grupos %}Gerar {{ grupos|length }} arquivo{{ grupos|length|pluralize }} ({{ kpi_total_pendente }} boleto{{ kpi_total_pendente|pluralize }}){% else %}Nenhum arquivo a gerar{% endif %}
             </button>
         </div>
     </div>
@@ -171,6 +171,8 @@
     </div>
     {% endif %}
 
+    {% include "includes/_fora_da_edicao.html" with fora=fora_da_edicao unidade="boleto" acao="da remessa" %}
+
     <!-- Boleto-API: cobrança registrada não entra no CNAB (informativo, não é erro) -->
     {% if boleto_api_count %}
     <div class="alert alert-info d-flex align-items-start py-2" role="alert">
@@ -248,6 +250,7 @@
                         <div class="fw-bold">{{ g.banco_nome }} <span class="small text-muted fw-normal">(banco {{ g.banco }})</span></div>
                         <div class="small text-muted">ag. {{ g.conta.agencia }} · c/c {{ g.conta.conta }} · {{ g.conta.descricao }}</div>
                         <div class="small text-muted text-uppercase">{{ g.imobiliaria.nome }} · <span class="badge bg-secondary badge-layout">{{ g.layout }}</span></div>
+                        {% if g.somente_leitura %}<div class="mt-1"><span class="badge bg-secondary text-white"><i class="fas fa-lock me-1" aria-hidden="true"></i>Somente leitura</span></div>{% endif %}
                     </div>
                     <span class="badge bg-primary rounded-pill">{{ g.quantidade }} boleto{{ g.quantidade|pluralize }}</span>
                 </div>
@@ -257,7 +260,7 @@
                         <div class="h5 mb-0">R$ {{ g.valor_total|floatformat:2 }}</div>
                         {% if g.vencimento_proximo %}<div class="small text-danger"><i class="fas fa-exclamation-triangle me-1" aria-hidden="true"></i>{{ g.vencimento_proximo }} com vencimento muito próximo</div>{% endif %}
                     </div>
-                    <button class="btn btn-primary btn-gerar-conta" data-conta="{{ g.conta.id }}">
+                    <button class="btn btn-primary btn-gerar-conta" data-conta="{{ g.conta.id }}"{% somente_leitura g.conta 'editar' %}>
                         <i class="fas fa-download me-1" aria-hidden="true"></i> Gerar e baixar o arquivo
                     </button>
                 </div>

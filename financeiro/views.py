@@ -72,6 +72,32 @@ def _imob_ids_editaveis(user):
     return list(get_imobiliarias_editaveis(user).values_list('id', flat=True))
 
 
+def _imob_ids_so_leitura(user, imobs):
+    """P2 (permissão mista): ids das imobiliárias visíveis em que o usuário só lê.
+
+    Os painéis de lote (gerar boletos, remessa, retorno, OFX) mostram esses
+    itens em cinza e dizem o que fica de fora; o servidor já os recusa ou
+    deixa de fora com a mesma regra (`_imob_ids_editaveis`).
+    """
+    ids = _imob_ids_editaveis(user)
+    if ids is None:
+        return set()
+    return set(imobs.exclude(pk__in=ids).values_list('pk', flat=True))
+
+
+def _resumo_fora(itens):
+    """Texto do aviso: [(nome_imobiliaria, quantidade, valor)] → dict para o template."""
+    itens = [i for i in itens if i[1]]
+    if not itens:
+        return None
+    nomes = sorted({i[0] for i in itens})
+    return {
+        'quantidade': sum(i[1] for i in itens),
+        'valor': sum((i[2] for i in itens), Decimal('0.00')),
+        'imobiliarias': nomes,
+    }
+
+
 def _parcelas_fora_da_edicao(user, parcela_ids) -> bool:
     """True se alguma das parcelas é de imobiliária em que o usuário não pode editar."""
     ids = _imob_ids_editaveis(user)
@@ -2832,6 +2858,15 @@ def remessa_painel(request):
         })
     grupos.sort(key=lambda g: (g['imobiliaria'].nome, g['banco_nome']))
 
+    # P2: contas de imobiliária só de leitura ficam em cinza e fora do "Gerar todos"
+    # (o servidor as deixa de fora no escopo "todos" e recusa o alvo direto).
+    _so_leitura = _imob_ids_so_leitura(request.user, imobs)
+    for g in grupos:
+        g['somente_leitura'] = g['imobiliaria'].pk in _so_leitura
+    grupos_gravaveis = [g for g in grupos if not g['somente_leitura']]
+    fora_da_edicao = _resumo_fora(
+        [(g['imobiliaria'].nome, g['quantidade'], g['valor_total']) for g in grupos if g['somente_leitura']])
+
     # CT-21 / RN-15: validação determinística pré-geração (resumo p/ banner)
     validacao = service.validar_boletos_para_remessa(elegiveis, hoje=hoje)
 
@@ -2934,6 +2969,10 @@ def remessa_painel(request):
         'boleto_api_count': boleto_api_count,
         # RN-01: gerados com vencimento no passado — fora da remessa (explicar!)
         'boletos_vencidos_fora': boletos_vencidos_fora,
+        # P2: permissão mista
+        'fora_da_edicao': fora_da_edicao,
+        'gerar_arquivos': len(grupos_gravaveis),
+        'gerar_boletos': sum(g['quantidade'] for g in grupos_gravaveis),
     }
     return render(request, 'financeiro/cnab/remessa_painel.html', context)
 
@@ -3163,6 +3202,11 @@ def retorno_painel(request):
     contas_com_enviado = ContaBancaria.objects.filter(
         pk__in=contas_enviadas_ids
     ).select_related('imobiliaria').order_by('imobiliaria__nome', 'banco')
+    # P2: contas de imobiliária só de leitura: importar em cinza e aviso do que fica de fora
+    _so_leitura = _imob_ids_so_leitura(request.user, imobs)
+    contas_com_enviado = list(contas_com_enviado)
+    fora_da_edicao = _resumo_fora(
+        [(c.imobiliaria.nome, 1, Decimal('0.00')) for c in contas_com_enviado if c.imobiliaria_id in _so_leitura])
 
     # Histórico de retornos
     historico = anotar_contadores(retornos_qs.select_related(
@@ -3179,6 +3223,8 @@ def retorno_painel(request):
         'kpi_pendencias': kpi_pendencias,
         'kpi_total_registros': contagem['total'],
         'contas_com_enviado': contas_com_enviado,
+        'contas_so_leitura': _so_leitura,
+        'fora_da_edicao': fora_da_edicao,
         'historico': historico,
         'imobiliarias': imobs.order_by('nome'),
         'filtro_imobiliaria': imobiliaria_id,
@@ -3314,7 +3360,24 @@ def boletos_painel(request):
     if imobiliaria_id:
         contas_geracao = contas_geracao.filter(imobiliaria_id=imobiliaria_id)
 
+    # P2: imobiliárias só de leitura em cinza e fora da geração (o servidor gera só
+    # nas editáveis e a prévia já as exclui); o aviso diz quanto fica de fora.
+    _so_leitura = _imob_ids_so_leitura(request.user, imobs)
+    fora = []
+    for g in conf['grupos']:
+        g['somente_leitura'] = g['imobiliaria'].pk in _so_leitura
+        if g['somente_leitura']:
+            fora.append((
+                g['imobiliaria'].nome,
+                sum((r.get('elegiveis') or 0) + (r.get('intermediarias') or 0) for r in g['contratos']),
+                sum((r.get('valor') or Decimal('0.00') for r in g['contratos']), Decimal('0.00')),
+            ))
+    fora_da_edicao = _resumo_fora(fora)
+    todos_so_leitura = bool(conf['grupos']) and all(g['somente_leitura'] for g in conf['grupos'])
+
     context = {
+        'fora_da_edicao': fora_da_edicao,
+        'todos_so_leitura': todos_so_leitura,
         'contas_geracao': list(contas_geracao),
         'grupos': conf['grupos'],
         'kpis': conf['kpis'],
@@ -10302,9 +10365,12 @@ def upload_ofx(request):
 
     if request.method == 'GET':
         # Só as imobiliárias do usuário (multi-tenant)
-        imobiliarias = _imobs_para_usuario(request.user).order_by('razao_social')
+        imobs = _imobs_para_usuario(request.user)
+        imobiliarias = imobs.order_by('razao_social')
         return render(request, 'financeiro/ofx_upload.html', {
             'imobiliarias': imobiliarias,
+            # P2: nessas, só simular (o servidor recusa importar e conciliar)
+            'imobs_so_leitura': _imob_ids_so_leitura(request.user, imobs),
         })
 
     # POST — processa arquivo
