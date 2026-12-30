@@ -193,9 +193,9 @@ function acoesNotifRenderer(params) {
     return '';
 }
 
-function reenviarNotif(evt, pk) {
+async function reenviarNotif(evt, pk) {
     evt.stopPropagation();
-    if (!confirm('Reenviar esta notificação agora?')) return;
+    if (!(await MsConfirmar.perguntar({titulo: 'Reenviar esta notificação agora?', mensagem: 'A mensagem é enviada de novo ao comprador.', confirmar: 'Reenviar'}))) return;
     const csrf = document.cookie.match(/csrftoken=([^;]+)/)?.[1] || '';
     fetch(`/notificacoes/${pk}/reenviar/`, {
         method: 'POST',

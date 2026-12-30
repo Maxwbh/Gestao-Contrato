@@ -481,9 +481,10 @@
     }
 
     document.querySelectorAll('.btn-marcar-enviada').forEach(btn => {
-        btn.addEventListener('click', () => {
-            if (!confirm('Confirmar que o arquivo ' + (btn.dataset.nome || '') + ' já foi enviado ao banco?\n' +
-                         'A marcação fica registrada em seu nome e libera a etapa de resposta do banco.')) return;
+        btn.addEventListener('click', async () => {
+            if (!(await MsConfirmar.perguntar({ titulo: 'O arquivo ' + (btn.dataset.nome || '') + ' já foi enviado ao banco?',
+                mensagem: 'A marcação fica registrada em seu nome e libera a etapa de resposta do banco.',
+                confirmar: 'Marcar como enviado' }))) return;
             if (!lockBtn(btn, '')) return;
             post(URL_MARCAR_BASE + btn.dataset.hid + '/marcar-enviada/', {}).then(({ ok, data }) => {
                 if (ok && data.sucesso) {
@@ -502,8 +503,8 @@
     });
 
     document.querySelectorAll('.btn-regenerar').forEach(btn => {
-        btn.addEventListener('click', () => {
-            if (!confirm('Regenerar este arquivo de remessa? O conteúdo será refeito.')) return;
+        btn.addEventListener('click', async () => {
+            if (!(await MsConfirmar.perguntar({ titulo: 'Regenerar este arquivo de remessa?', mensagem: 'O conteúdo do arquivo é refeito.', confirmar: 'Regenerar arquivo' }))) return;
             if (!lockBtn(btn, '')) return;
             post(URL_MARCAR_BASE + btn.dataset.hid + '/regenerar/', {}).then(({ ok, data }) => {
                 if (ok && data.sucesso) {
@@ -516,8 +517,8 @@
     });
 
     document.querySelectorAll('.btn-excluir').forEach(btn => {
-        btn.addEventListener('click', () => {
-            if (!confirm('Excluir esta remessa? Os boletos voltam a ficar disponíveis.')) return;
+        btn.addEventListener('click', async () => {
+            if (!(await MsConfirmar.perguntar({ titulo: 'Excluir esta remessa?', mensagem: 'Os boletos voltam a ficar disponíveis para nova remessa. Não dá para desfazer.', confirmar: 'Excluir remessa', destrutivo: true }))) return;
             if (!lockBtn(btn, '')) return;
             post(URL_MARCAR_BASE + btn.dataset.hid + '/excluir/', {}).then(({ ok, data }) => {
                 if (ok && data.sucesso) {

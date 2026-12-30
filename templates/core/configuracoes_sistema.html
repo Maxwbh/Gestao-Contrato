@@ -684,8 +684,8 @@ function exportarConfig() {
 }
 
 // ── Confirmar exclusão ───────────────────────────────────────────────────
-function excluirConfig(url, nome) {
-    if (!confirm('Excluir "' + nome + '"?')) return;
+async function excluirConfig(url, nome) {
+    if (!(await MsConfirmar.perguntar({titulo: 'Excluir "' + nome + '"?', mensagem: 'Não dá para desfazer.', confirmar: 'Excluir', destrutivo: true}))) return;
     const form = document.createElement('form');
     form.method = 'post'; form.action = url;
     const csrf = document.createElement('input');

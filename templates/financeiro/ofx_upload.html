@@ -550,12 +550,12 @@ document.getElementById('ofxForm').addEventListener('submit', function(e) {
     e.preventDefault();
     enviarArquivo(modoSimulacao());
 });
-document.getElementById('btnImportarDeVerdade').addEventListener('click', function() {
+document.getElementById('btnImportarDeVerdade').addEventListener('click', async function() {
     const n = ultimoResultado ? (contarGrupos(ultimoResultado)['IDENTIFICADO'] || 0) : 0;
-    const msg = n
-        ? `Importar o arquivo e baixar ${n} parcela(s) identificada(s)? Esta ação grava os pagamentos.`
-        : 'Importar o arquivo? Nenhuma parcela será baixada automaticamente; depois você poderá escolher as parcelas.';
-    if (!confirm(msg)) return;
+    const sim = await MsConfirmar.perguntar(n
+        ? {titulo: `Importar o arquivo e baixar ${n} parcela(s)?`, mensagem: 'Os pagamentos das parcelas identificadas são gravados.', confirmar: `Baixar ${n} parcela(s)`}
+        : {titulo: 'Importar o arquivo?', mensagem: 'Nenhuma parcela é baixada automaticamente; depois você escolhe as parcelas.', confirmar: 'Importar arquivo'});
+    if (!sim) return;
     enviarArquivo(false);
 });
 </script>

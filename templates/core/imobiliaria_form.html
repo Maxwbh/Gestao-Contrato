@@ -1402,8 +1402,8 @@ function editarContaLocal(index) {
     _getModalContaBancaria()?.open();
 }
 
-function excluirContaLocal(index) {
-    if (confirm('Tem certeza que deseja remover esta conta?')) {
+async function excluirContaLocal(index) {
+    if (await MsConfirmar.perguntar({titulo: 'Remover esta conta da lista?', mensagem: 'A conta ainda não foi salva; ela sai do cadastro.', confirmar: 'Remover conta', destrutivo: true})) {
         contasLocais.splice(index, 1);
         atualizarTabelaLocal();
     }
@@ -1697,7 +1697,7 @@ async function salvarConta() {
 }
 
 async function excluirConta(contaId) {
-    if (!confirm('Tem certeza que deseja excluir esta conta bancária?')) {
+    if (!(await MsConfirmar.perguntar({titulo: 'Excluir esta conta bancária?', mensagem: 'Os boletos e remessas já emitidos continuam como estão. Não dá para desfazer.', confirmar: 'Excluir conta', destrutivo: true}))) {
         return;
     }
 

@@ -561,8 +561,8 @@ function notify(msg, type, dur) {
 }
 
 /* ---- aprovar único ---- */
-function aprovarUnico(contratoId, numero, ciclo) {
-    if (!confirm('Aprovar reajuste calculado para ' + numero + ' (Ciclo ' + ciclo + ')?\nO índice calculado será aplicado automaticamente.')) return;
+async function aprovarUnico(contratoId, numero, ciclo) {
+    if (!(await MsConfirmar.perguntar({titulo: 'Aplicar o reajuste do contrato ' + numero + ' (ciclo ' + ciclo + ')?', mensagem: 'O índice calculado é aplicado às parcelas do ciclo.', confirmar: 'Aplicar reajuste'}))) return;
 
     fetch('/financeiro/reajustes/aplicar-lote/', {
         method: 'POST',

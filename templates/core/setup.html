@@ -688,6 +688,7 @@
     </div>
 
     <script src="{% static 'vendor/materialize/js/materialize.min.js' %}"></script>
+    <script src="{% static 'js/ms-confirmar.js' %}"></script>
     <script src="{% static 'js/ms-processamento.js' %}"></script>
     <script>
     // Bootstrap Modal shim para Materialize
@@ -743,8 +744,8 @@
             localStorage.setItem(HISTORY_KEY, JSON.stringify(h));
         }
 
-        function limparHistorico() {
-            if (!confirm('Limpar histórico de execuções?')) return;
+        async function limparHistorico() {
+            if (!(await MsConfirmar.perguntar({titulo: 'Limpar o histórico de execuções?', confirmar: 'Limpar histórico', destrutivo: true}))) return;
             localStorage.removeItem(HISTORY_KEY);
             renderHistory();
             atualizarEstimativa();
@@ -917,7 +918,7 @@
         async function iniciarGeracaoDados() {
             const limpar = document.getElementById('limparAntes').checked;
             const banco = document.getElementById('bancoBoletos').value || null;
-            if (limpar && !confirm('⚠️ Isso irá LIMPAR todos os dados existentes e gerar novos.\n\nDeseja continuar?')) return;
+            if (limpar && !(await MsConfirmar.perguntar({titulo: 'Apagar os dados e gerar novos?', mensagem: 'Todos os dados existentes são apagados antes da geração. Não dá para desfazer.', confirmar: 'Apagar e gerar', destrutivo: true}))) return;
 
             resetModal();
             window._etapaServidor = null;
@@ -1251,7 +1252,7 @@
         async function executarPasso3(tipo) {
             const cfg = passo3Config[tipo];
             if (!cfg) return;
-            if (!confirm(cfg.confirmMsg)) return;
+            if (!(await MsConfirmar.perguntar({titulo: cfg.confirmMsg, confirmar: 'Executar'}))) return;
 
             const btn = document.getElementById(cfg.btnId);
             const box = document.getElementById(cfg.boxId);
@@ -1285,16 +1286,16 @@
             }
         }
 
-        function executarAcao(action) {
+        async function executarAcao(action) {
             const actions = {
                 'migrations': 'Executar Migrations?',
                 'superuser': 'Criar Superusuário admin/admin123?',
             };
 
-            if (!confirm(actions[action])) return;
-
-            // O clique pode cair no ícone: o alvo é sempre o botão
+            // O clique pode cair no ícone: o alvo é sempre o botão. Lido antes da
+            // pergunta: depois do await, window.event já não existe.
             const btn = event.target.closest('button') || event.target;
+            if (!(await MsConfirmar.perguntar({titulo: actions[action], confirmar: 'Executar'}))) return;
             if (!MsProcessamento.iniciar(btn, {texto: 'Processando…', longo: true})) return;
 
             const formData = new FormData();
@@ -1318,10 +1319,8 @@
         }
 
         async function limparDadosAPI() {
-            if (!confirm('⚠️ ATENÇÃO: Isso irá EXCLUIR PERMANENTEMENTE todos os dados!\n\nTem certeza?')) return;
-            if (!confirm('🔴 ÚLTIMA CONFIRMAÇÃO: Todos os dados serão perdidos!')) return;
-
             const btn = event.target.closest('button') || event.target;
+            if (!(await MsConfirmar.perguntar({titulo: 'Excluir todos os dados?', mensagem: 'Todos os dados são apagados de vez. Não dá para desfazer.', confirmar: 'Excluir todos os dados', destrutivo: true}))) return;
             if (!MsProcessamento.iniciar(btn, {texto: 'Excluindo…', longo: true})) return;
 
             try {

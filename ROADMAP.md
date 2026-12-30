@@ -3463,7 +3463,7 @@ Após gatilho:
 |---|---|---|---|
 | R0 | Tokens de movimento e redução de movimento | P2 | ✅ Concluído (`static/css/movimento.css`) |
 | R1 | Botões de processamento | P2 | ✅ Concluído (`static/js/ms-processamento.js`) |
-| R2 | Confirmação | P2 | ⬜ Pendente |
+| R2 | Confirmação | P2 | ✅ Concluído (`static/js/ms-confirmar.js`) |
 | R3 | Avisos (toast, modal de erro, erro de campo) | P3 | ⬜ Pendente |
 | R4 | Dicas (tooltips) e nome acessível | P3 | ⬜ Pendente |
 | R5 | Ícones conforme a tabela | P3 | ⬜ Pendente |
@@ -3493,15 +3493,25 @@ remessa em duplicidade.
 
 ### 37.2 R2 — Confirmação (P2)
 
-- [ ] Evoluir `components/confirm_modal.html` para o componente único (atributo no
-  botão/link/formulário e função que devolve sim/não), incluído em `base.html`
-- [ ] Botão com o verbo da ação; foco inicial em "Cancelar" nas destrutivas; Esc cancela
-- [ ] Ações em massa mostram quantidade e total
-- [ ] Trocar os 41 `confirm()` (9 deles em `onclick`/`onsubmit`) e as 4 cópias de `confirmarExclusao`
+- [x] Componente único `static/js/ms-confirmar.js` (atributo no botão/link/formulário e função
+  que devolve sim/não), carregado em `base.html`, no portal e no setup. O
+  `components/confirm_modal.html`, que nenhuma tela incluía, foi removido
+- [x] Botão com o verbo da ação; foco inicial em "Cancelar" nas destrutivas; Esc cancela
+- [x] Ações em massa mostram quantidade e total (opção `resumo` e botão com a quantidade,
+  ex.: "Baixar 5 parcela(s)", "Recalcular 8 parcela(s)")
+- [x] Trocados os 41 `confirm()` (9 em `onsubmit`/`onclick`) e as 5 cópias do modal de exclusão
+  (índices, compradores, imobiliárias, imóveis, contabilidades)
+- [x] Removida a confirmação genérica do `custom.js` ("Tem certeza que deseja executar esta
+  ação?" em todo botão vermelho de envio): esses botões já ficam numa tela ou modal de
+  confirmação, e a pessoa confirmava duas vezes
+- Fica para a R3: os modais de confirmação próprios que não usam `confirm()` (cancelar
+  contrato, excluir minuta, cancelar boleto na tela do boleto) seguem como estão
 - **Decisão (2026-12-30):** nas ações em massa irreversíveis (cancelar boletos em lote,
   excluir remessa, aplicar reajuste em lote) basta o botão com o nome da ação e a
   quantidade ("Cancelar 12 boletos"); não se exige digitar para confirmar.
-- **Aceite:** nenhum `confirm(` em templates/JS (teste); prints antes/depois
+- **Aceite (atendido):** nenhum `confirm(` em templates/JS (teste estático em
+  `tests/unit/test_confirmar.py`, com teste de navegador para Esc, foco e envio único);
+  prints antes/depois da exclusão de um imóvel fictício
 
 ### 37.3 R3 — Avisos (P3)
 

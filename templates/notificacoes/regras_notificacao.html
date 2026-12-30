@@ -186,7 +186,9 @@
                                 {% endif %}
                                 {% if pode_excluir_regra %}
                                 <form method="post" action="{% url 'notificacoes:excluir_regra' regra.pk %}" class="d-inline"
-                                      onsubmit="return confirm('Excluir regra \'{{ regra.nome|escapejs }}\'?')">
+                                      data-confirmar-titulo="Excluir a regra &quot;{{ regra.nome }}&quot;?"
+                                      data-confirmar="As notificações dessa regra deixam de ser enviadas. Não dá para desfazer."
+                                      data-confirmar-botao="Excluir regra" data-confirmar-destrutivo>
                                     {% csrf_token %}
                                     <button type="submit" class="btn btn-sm btn-outline-danger" title="Excluir" aria-label="Excluir regra {{ regra.nome }}">
                                         <i class="fas fa-trash" aria-hidden="true"></i>

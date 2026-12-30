@@ -327,7 +327,7 @@
         return 'R$ ' + Number(v).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
     }
     function confirmarRecalculo(url, body) {
-        return postJSON(url, Object.assign({}, body || {}, { previa: true })).then(d => {
+        return postJSON(url, Object.assign({}, body || {}, { previa: true })).then(async d => {
             if (!d.sucesso) return d;  // erro de validação: devolve para quem chamou
             const r = d.recalculo;
             if (!d.recalcula || !r || !r.qtd_alteradas) return null;
@@ -345,8 +345,9 @@
                     + `(${r.parcelas_atualizacao_bancaria.join(', ')}). O boleto não é alterado no banco automaticamente: `
                     + 'atualize ou reemita depois.';
             }
-            msg += '\n\nConfirmar?';
-            return confirm(msg) ? null : { cancelado: true };
+            const sim = await MsConfirmar.perguntar({ titulo: 'Recalcular as parcelas do contrato?', mensagem: msg,
+                confirmar: `Recalcular ${r.qtd_alteradas} parcela(s)` });
+            return sim ? null : { cancelado: true };
         });
     }
 
@@ -563,8 +564,10 @@
 
     // ── Excluir ───────────────────────────────────────────────────────────
     document.querySelectorAll('.btn-excluir-inter').forEach(btn => {
-        btn.addEventListener('click', () => {
-            if (!confirm('Excluir a parcela adicional #' + btn.dataset.seq + '? Se o contrato abate os reforços do saldo, as prestações em aberto serão recalculadas (você verá a mudança antes de confirmar).')) return;
+        btn.addEventListener('click', async () => {
+            if (!(await MsConfirmar.perguntar({ titulo: 'Excluir a parcela adicional #' + btn.dataset.seq + '?',
+                mensagem: 'Se o contrato abate os reforços do saldo, as prestações em aberto são recalculadas (você vê a mudança antes de confirmar).',
+                confirmar: 'Excluir parcela', destrutivo: true }))) return;
             if (!lock(btn, '')) return;
             const urlExcluir = `/contratos/intermediarias/${btn.dataset.interId}/excluir/`;
             confirmarRecalculo(urlExcluir)
@@ -586,8 +589,8 @@
 
     // ── Gerar boleto (existente, agora com toast) ─────────────────────────
     document.querySelectorAll('.btn-gerar-boleto-inter').forEach(btn => {
-        btn.addEventListener('click', function () {
-            if (!confirm('Gerar boleto para esta intermediária?')) return;
+        btn.addEventListener('click', async function () {
+            if (!(await MsConfirmar.perguntar({ titulo: 'Gerar o boleto desta intermediária?', mensagem: 'O boleto é registrado no banco.', confirmar: 'Gerar boleto' }))) return;
             if (!lock(this, '')) return;
             fetch(`/contratos/intermediarias/${this.dataset.interId}/gerar-boleto/`, {
                 method: 'POST',

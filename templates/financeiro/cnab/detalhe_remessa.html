@@ -200,8 +200,8 @@
 
 {% block extra_js %}
 <script>
-function marcarEnviada() {
-    if (!confirm('Deseja marcar esta remessa como enviada ao banco?')) return;
+async function marcarEnviada() {
+    if (!(await MsConfirmar.perguntar({titulo: 'Marcar a remessa como enviada ao banco?', mensagem: 'A marcação fica registrada em seu nome e libera a etapa de resposta do banco.', confirmar: 'Marcar como enviada'}))) return;
 
     fetch('{% url "financeiro:marcar_remessa_enviada" arquivo.pk|hashid %}', {
         method: 'POST',
@@ -221,8 +221,8 @@ function marcarEnviada() {
     });
 }
 
-function regenerarRemessa() {
-    if (!confirm('Deseja regenerar este arquivo de remessa?\n\nO registro atual será atualizado com o novo arquivo.')) return;
+async function regenerarRemessa() {
+    if (!(await MsConfirmar.perguntar({titulo: 'Regenerar este arquivo de remessa?', mensagem: 'O registro atual passa a usar o novo arquivo.', confirmar: 'Regenerar arquivo'}))) return;
 
     fetch('{% url "financeiro:regenerar_remessa" arquivo.pk|hashid %}', {
         method: 'POST',
@@ -242,8 +242,8 @@ function regenerarRemessa() {
     });
 }
 
-function excluirRemessa() {
-    if (!confirm('ATENÇÃO: Excluir esta remessa irá remover o arquivo CNAB.\n\nOs boletos voltarão a ficar disponíveis para nova remessa.\n\nDeseja continuar?')) return;
+async function excluirRemessa() {
+    if (!(await MsConfirmar.perguntar({titulo: 'Excluir esta remessa?', mensagem: 'O arquivo CNAB é removido e os boletos voltam a ficar disponíveis para nova remessa. Não dá para desfazer.', confirmar: 'Excluir remessa', destrutivo: true}))) return;
 
     fetch('{% url "financeiro:excluir_remessa" arquivo.pk|hashid %}', {
         method: 'POST',

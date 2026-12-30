@@ -742,19 +742,9 @@
             }, 5000);
         });
 
-        // ====================================================================
-        // CONFIRM DELETIONS
-        // Targets only btn-danger submit buttons WITHOUT the no-confirm class.
-        // Add class="... no-confirm" to calculation buttons to skip this.
-        // ====================================================================
-        const deleteButtons = document.querySelectorAll('.btn-danger[type="submit"]:not(.no-confirm)');
-        deleteButtons.forEach(button => {
-            button.addEventListener('click', function(e) {
-                if (!confirm('Tem certeza que deseja executar esta ação?')) {
-                    e.preventDefault();
-                }
-            });
-        });
+        // Confirmação: padrão de interface §2 (static/js/ms-confirmar.js). O antigo
+        // confirm() genérico em todo botão vermelho de envio saiu: esses botões já
+        // ficam numa tela ou num modal de confirmação, e a pessoa confirmava duas vezes.
 
         // ====================================================================
         // TABLE ROW CLICK

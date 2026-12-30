@@ -251,7 +251,9 @@
                         <input type="hidden" name="parcelas" value="{{ item.parcela.id|unlocalize }}">
                         {% endfor %}
                         <button type="submit" class="btn btn-success w-100" id="btnRegistrar" data-processando="Registrando…"
-                                data-confirmacao="Registrar pagamento de {{ preview.total_antecipado|moeda }} para {{ preview.qtd }} parcela(s), com {{ preview.desconto_perc }}% de desconto e data de hoje? As parcelas ficam pagas e esta ação não pode ser desfeita por esta tela.">
+                                data-confirmar-titulo="Registrar o pagamento de {{ preview.qtd }} parcela(s)?"
+                                data-confirmar="As parcelas ficam pagas com {{ preview.desconto_perc }}% de desconto e data de hoje. Não dá para desfazer por esta tela."
+                                data-confirmar-botao="Registrar pagamento de {{ preview.total_antecipado|moeda }}">
                             <i class="fas fa-check-circle" aria-hidden="true"></i>
                             Registrar pagamento de {{ preview.total_antecipado|moeda }}
                         </button>
@@ -386,10 +388,9 @@
     var formRegistrar = document.getElementById('formRegistrar');
     if (formRegistrar) {
         formRegistrar.addEventListener('submit', function (e) {
-            if (btnRegistrar.disabled || !window.confirm(btnRegistrar.dataset.confirmacao)) {
-                e.preventDefault();
-            }
-            // Sem preventDefault, a trava do duplo envio é a do data-processando.
+            if (btnRegistrar.disabled) e.preventDefault();
+            // A confirmação é a do data-confirmar (ms-confirmar.js) e a trava do
+            // duplo envio, a do data-processando (ms-processamento.js).
         });
     }
 

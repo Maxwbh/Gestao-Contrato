@@ -332,8 +332,8 @@
 
 {% block extra_js %}
 <script>
-function conciliarItem(itemId, parcelaId, btn) {
-    if (!confirm('Confirmar este boleto?\n\nA ocorrência do retorno será aplicada somente nele.')) return;
+async function conciliarItem(itemId, parcelaId, btn) {
+    if (!(await MsConfirmar.perguntar({titulo: 'Aplicar a ocorrência a este boleto?', mensagem: 'A ocorrência do retorno é aplicada somente nele.', confirmar: 'Aplicar a este boleto'}))) return;
     var botoes = document.querySelectorAll('#conciliar-item-' + itemId + ' button');
     if (btn && !MsProcessamento.iniciar(btn, {texto: 'Confirmando…'})) return;
     botoes.forEach(function (b) { if (b !== btn) b.disabled = true; });
@@ -362,13 +362,13 @@ function conciliarItem(itemId, parcelaId, btn) {
     });
 }
 
-function processarRetorno(repetir) {
-    var aviso = repetir
-        ? 'Repetir os registros não aplicados deste arquivo?\n\nSó os registros que falharam são tentados de novo. ' +
-          'Os já aplicados não geram pagamento novo.'
-        : 'Aplicar os registros deste arquivo aos boletos?\n\nOs pagamentos recebidos serão registrados nas parcelas ' +
-          'e as recusas devolvem o boleto para um novo arquivo para enviar ao banco.';
-    if (!confirm(aviso)) return;
+async function processarRetorno(repetir) {
+    var pergunta = repetir
+        ? {titulo: 'Repetir os registros não aplicados?', confirmar: 'Repetir registros',
+           mensagem: 'Só os registros que falharam são tentados de novo. Os já aplicados não geram pagamento novo.'}
+        : {titulo: 'Aplicar os registros deste arquivo?', confirmar: 'Aplicar registros',
+           mensagem: 'Os pagamentos recebidos são registrados nas parcelas, e as recusas devolvem o boleto para um novo arquivo para enviar ao banco.'};
+    if (!(await MsConfirmar.perguntar(pergunta))) return;
 
     var btn = document.getElementById('btnProcessar');
     if (!MsProcessamento.iniciar(btn, {texto: 'Aplicando registros…', longo: true})) return;

@@ -2512,8 +2512,8 @@ function regenerarBoleto(parcelaId, btn) {
 
 // ============ CANCELAR BOLETO ============
 
-function cancelarBoleto(parcelaId) {
-    if (!confirm('Confirmar cancelamento do boleto da parcela #' + parcelaId + '?\n\nEsta ação não pode ser desfeita.')) return;
+async function cancelarBoleto(parcelaId) {
+    if (!(await MsConfirmar.perguntar({titulo: 'Cancelar o boleto desta parcela?', mensagem: 'O boleto deixa de valer. Não dá para desfazer.', confirmar: 'Cancelar boleto', cancelar: 'Voltar', destrutivo: true}))) return;
 
     var fd = new FormData();
     fd.append('csrfmiddlewaretoken', '{{ csrf_token }}');
@@ -2668,9 +2668,9 @@ function mostrarResultadoCarne(data, ids) {
     carneEtapaSelecao(false);
     GCCarne.renderResultado(document.getElementById('carneResultado'), data, {
         baixar: function(idsComBoleto) {
-            GCCarne.baixar({{ contrato.pk }}, idsComBoleto, '{{ csrf_token }}').catch(function(err) {
+            GCCarne.baixar({{ contrato.pk }}, idsComBoleto, '{{ csrf_token }}').catch(async function(err) {
                 if (err.contingenciaZip) {
-                    if (confirm(err.message + '\n\nBaixar os PDFs individuais (ZIP) dos boletos já emitidos?')) {
+                    if (await MsConfirmar.perguntar({titulo: 'Baixar os PDFs individuais?', mensagem: err.message + '\n\nO arquivo ZIP traz os PDFs dos boletos já emitidos.', confirmar: 'Baixar ZIP'})) {
                         GCCarne.baixar({{ contrato.pk }}, idsComBoleto, '{{ csrf_token }}', 'zip')
                             .catch(function(e2) { showErrorModal('Erro ao baixar o ZIP: ' + e2.message, null, {tecnico: !('contingenciaZip' in e2)}); });
                     }
@@ -2947,10 +2947,10 @@ var todasParcelas = [
 // REAJUSTE — modal AJAX popup (abrirModalReajuste definida abaixo)
 // ──────────────────────────────────────────────────────────────────────────────
 
-function excluirReajuste(reajusteId, ciclo, percentual) {
-    var msg = 'Desfazer reajuste do ciclo ' + ciclo + ' (' + percentual + '%)?\n\n' +
-              'Os valores das parcelas não pagas serão revertidos.';
-    if (!confirm(msg)) { return; }
+async function excluirReajuste(reajusteId, ciclo, percentual) {
+    if (!(await MsConfirmar.perguntar({titulo: 'Desfazer o reajuste do ciclo ' + ciclo + ' (' + percentual + '%)?',
+            mensagem: 'Os valores das parcelas não pagas voltam ao que eram antes do reajuste.',
+            confirmar: 'Desfazer reajuste', destrutivo: true}))) { return; }
 
     fetch('/financeiro/reajuste/' + reajusteId + '/excluir/', {
         method: 'POST',
@@ -3022,8 +3022,8 @@ function salvarFaixaJuros() {
     .catch(() => { erroEl.textContent = 'Erro de conexão.'; erroEl.classList.remove('d-none'); });
 }
 
-function excluirFaixaJuros(entryId) {
-    if (!confirm('Remover esta faixa de juros?')) return;
+async function excluirFaixaJuros(entryId) {
+    if (!(await MsConfirmar.perguntar({titulo: 'Remover esta faixa de juros?', mensagem: 'As parcelas deixam de usar essa faixa.', confirmar: 'Remover faixa', destrutivo: true}))) return;
     fetch(urlTabelaJurosDeleteBase + entryId + '/excluir/', {
         method: 'DELETE',
         headers: { 'X-CSRFToken': '{{ csrf_token }}' }
@@ -3058,9 +3058,9 @@ document.addEventListener('DOMContentLoaded', function() {
 
 // ── Gerar Boleto Intermediária (botões na tabela de preview) ─────────────────
 document.querySelectorAll('.btn-gerar-boleto-inter').forEach(function(btn) {
-    btn.addEventListener('click', function() {
+    btn.addEventListener('click', async function() {
         var interId = this.dataset.interId;
-        if (!confirm('Gerar boleto para esta intermediária?')) return;
+        if (!(await MsConfirmar.perguntar({titulo: 'Gerar o boleto desta intermediária?', mensagem: 'O boleto é registrado no banco.', confirmar: 'Gerar boleto'}))) return;
         var self = this;
         if (!MsProcessamento.iniciar(self, {texto: 'Gerando…'})) return;
         fetch('/contratos/intermediarias/' + interId + '/gerar-boleto/', {

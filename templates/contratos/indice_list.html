@@ -319,30 +319,6 @@
 {% endif %}
 
 <!-- Modal de Exclusao -->
-<div class="modal fade" id="modalExclusao" tabindex="-1">
-    <div class="modal-dialog">
-        <div class="modal-content">
-            <div class="modal-header bg-danger text-white">
-                <h5 class="modal-title">
-                    <i class="fas fa-exclamation-triangle"></i> Confirmar Exclusao
-                </h5>
-                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
-            </div>
-            <div class="modal-body">
-                <p>Tem certeza que deseja excluir o indice <strong id="nomeIndice"></strong>?</p>
-            </div>
-            <div class="modal-footer">
-                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
-                <form id="formExclusao" method="post" style="display: inline;">
-                    {% csrf_token %}
-                    <button type="submit" class="btn btn-danger">
-                        <i class="fas fa-trash"></i> Excluir
-                    </button>
-                </form>
-            </div>
-        </div>
-    </div>
-</div>
 {% endblock %}
 
 {% block extra_js %}
@@ -538,9 +514,8 @@
     }
 
     function confirmarExclusao(nome, url) {
-        document.getElementById('nomeIndice').textContent = nome;
-        document.getElementById('formExclusao').action = url;
-        new bootstrap.Modal(document.getElementById('modalExclusao')).show();
+        // Padrão de interface §2: diálogo único (static/js/ms-confirmar.js)
+        return MsConfirmar.excluir({nome: nome, url: url, tipo: 'índice'});
     }
 
     // Contagem de registros fictícios (teste) por tipo, vinda do servidor.
