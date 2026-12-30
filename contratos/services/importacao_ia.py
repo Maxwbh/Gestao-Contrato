@@ -365,7 +365,7 @@ class ProcessadorImportacao:
 
         imov_match = None
         if dados.get('imovel'):
-            imov_match = _match_imovel(dados['imovel'], imob_match)
+            imov_match = _match_imovel(dados['imovel'], imob_match, imobiliarias_qs)
 
         return {
             'imobiliaria_match': imob_match,
@@ -402,13 +402,20 @@ def _match_comprador(dados, user):
     return None
 
 
-def _match_imovel(dados, imobiliaria=None):
+def _match_imovel(dados, imobiliaria=None, imobiliarias_qs=None):
+    """Grupo D: a matrícula só casa com imóvel da imobiliária encontrada ou,
+    sem ela, das imobiliárias em que o usuário pode editar — nunca com imóvel
+    de outra imobiliária (o nome e o endereço apareceriam na revisão)."""
     from core.models import Imovel
     matricula = (dados.get('matricula') or '').strip()
     if matricula:
         qs = Imovel.objects.filter(matricula=matricula)
         if imobiliaria:
             qs = qs.filter(imobiliaria=imobiliaria)
+        elif imobiliarias_qs is not None:
+            qs = qs.filter(imobiliaria__in=imobiliarias_qs)
+        else:
+            return None
         m = qs.first()
         if m:
             return m

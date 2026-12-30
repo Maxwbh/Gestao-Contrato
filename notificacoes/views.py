@@ -311,8 +311,7 @@ class ConfiguracaoWhatsAppUpdateView(PermissaoTotalMixin, UpdateView):
     success_url = reverse_lazy('notificacoes:listar_config_whatsapp')
 
     def form_valid(self, form):
-        if not form.cleaned_data.get('auth_token'):
-            form.instance.auth_token = ConfiguracaoWhatsApp.objects.get(pk=self.object.pk).auth_token
+        # Chaves em branco já foram mantidas no clean() do formulário.
         messages.success(self.request, f'Configuracao "{form.instance.nome}" atualizada com sucesso!')
         return super().form_valid(form)
 
@@ -1481,25 +1480,31 @@ def webhook_twilio(request):
     if request.method != 'POST':
         return HttpResponseNotAllowed(['POST'])
 
-    # Validar assinatura Twilio
+    # Validar assinatura Twilio. Grupo D: sem auth_token não há como
+    # conferir a origem — recusa em vez de aceitar sem validar.
     auth_token = _get_twilio_auth_token()
-    if auth_token:
-        try:
-            from twilio.request_validator import RequestValidator
-            validator = RequestValidator(auth_token)
-            url = request.build_absolute_uri()
-            signature = request.META.get('HTTP_X_TWILIO_SIGNATURE', '')
-            if not validator.validate(url, request.POST, signature):
-                logger.warning(
-                    '[Webhook Twilio] Assinatura inválida — ip=%s url=%s',
-                    request.META.get('REMOTE_ADDR'), url
-                )
-                return HttpResponse('Forbidden', status=403)
-        except ImportError:
-            logger.warning('[Webhook Twilio] twilio.request_validator não disponível — ignorando validação')
-        except Exception as exc:
-            logger.warning('[Webhook Twilio] Erro na validação de assinatura: %s', exc)
+    if not auth_token:
+        logger.warning(
+            '[Webhook Twilio] Recusado: nenhum auth_token configurado para validar '
+            'a assinatura — ip=%s', request.META.get('REMOTE_ADDR'))
+        return HttpResponse('Forbidden', status=403)
+    try:
+        from twilio.request_validator import RequestValidator
+        validator = RequestValidator(auth_token)
+        url = request.build_absolute_uri()
+        signature = request.META.get('HTTP_X_TWILIO_SIGNATURE', '')
+        if not validator.validate(url, request.POST, signature):
+            logger.warning(
+                '[Webhook Twilio] Assinatura inválida — ip=%s url=%s',
+                request.META.get('REMOTE_ADDR'), url
+            )
             return HttpResponse('Forbidden', status=403)
+    except ImportError:
+        logger.error('[Webhook Twilio] Recusado: twilio.request_validator indisponível')
+        return HttpResponse('Forbidden', status=403)
+    except Exception as exc:
+        logger.warning('[Webhook Twilio] Erro na validação de assinatura: %s', exc)
+        return HttpResponse('Forbidden', status=403)
 
     message_sid = request.POST.get('MessageSid', '').strip()
     raw_status = request.POST.get('MessageStatus', '').strip()
@@ -1542,7 +1547,8 @@ def webhook_bsp(request):
         verify_token = request.GET.get('hub.verify_token', '')
         config = ConfiguracaoWhatsApp.objects.filter(provedor='BSP', ativo=True).first()
         expected_token = config.api_key if config else ''
-        if mode == 'subscribe' and verify_token == expected_token:
+        # Grupo D: sem token configurado, "vazio == vazio" não confirma nada.
+        if mode == 'subscribe' and expected_token and verify_token == expected_token:
             return HttpResponse(challenge, content_type='text/plain')
         return HttpResponse('Forbidden', status=403)
 

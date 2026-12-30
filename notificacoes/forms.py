@@ -161,10 +161,16 @@ class ConfiguracaoWhatsAppForm(forms.ModelForm):
             'auth_token': forms.PasswordInput(attrs={'placeholder': '••••••••', 'autocomplete': 'new-password'}),
             'numero_remetente': forms.TextInput(attrs={'placeholder': 'whatsapp:+5511999999999'}),
             'api_url': forms.URLInput(attrs={'placeholder': 'http://seu-servidor:8080'}),
-            'api_key': forms.TextInput(attrs={'placeholder': 'sua-api-key-ou-token'}),
+            # Grupo D: chaves mascaradas e nunca devolvidas ao navegador.
+            'api_key': forms.PasswordInput(attrs={'placeholder': 'sua-api-key-ou-token',
+                                                  'autocomplete': 'new-password'}),
             'instancia': forms.TextInput(attrs={'placeholder': 'gestao'}),
-            'client_token': forms.TextInput(attrs={'placeholder': 'Client-Token (Z-API)'}),
+            'client_token': forms.PasswordInput(attrs={'placeholder': 'Client-Token (Z-API)',
+                                                       'autocomplete': 'new-password'}),
         }
+
+    # Campos secretos: em branco na edição mantém o valor salvo.
+    CAMPOS_SECRETOS = ('auth_token', 'api_key', 'client_token')
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -178,9 +184,15 @@ class ConfiguracaoWhatsAppForm(forms.ModelForm):
                 else:
                     field.widget.attrs['class'] = 'form-control'
 
+        self._secretos_salvos = {}
         if self.instance and self.instance.pk:
-            self.fields['auth_token'].widget.attrs['placeholder'] = 'Deixe em branco para manter o token atual'
-            self.fields['auth_token'].required = False
+            for nome in self.CAMPOS_SECRETOS:
+                valor = getattr(self.instance, nome, '') or ''
+                self._secretos_salvos[nome] = valor
+                self.fields[nome].required = False
+                if valor:
+                    self.fields[nome].widget.attrs['placeholder'] = (
+                        'Já cadastrado — deixe em branco para manter')
 
         self.helper = FormHelper()
         self.helper.form_method = 'post'
@@ -268,6 +280,10 @@ class ConfiguracaoWhatsAppForm(forms.ModelForm):
 
     def clean(self):
         cleaned_data = super().clean()
+        # Em branco na edição: mantém a chave já salva.
+        for nome, valor in self._secretos_salvos.items():
+            if not cleaned_data.get(nome) and valor:
+                cleaned_data[nome] = valor
         provedor = cleaned_data.get('provedor')
         if provedor in ('TWILIO', 'META'):
             if not cleaned_data.get('account_sid') and provedor == 'TWILIO':
