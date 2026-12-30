@@ -123,6 +123,7 @@ urlpatterns = [
     path('configuracoes/', views.configuracoes_sistema, name='configuracoes_sistema'),
     path('api/parametros/', views.api_parametros_salvar_grupo, name='api_parametros_salvar'),
     path('api/parametros/exportar/', views.api_parametros_exportar, name='api_parametros_exportar'),
+    path('api/parametros/testar-twilio/', views.api_testar_twilio, name='api_testar_twilio'),
     path('api/parametros/<int:parametro_id>/', views.api_parametro_atualizar, name='api_parametro_atualizar'),
 
     # Painel de Custos de IA

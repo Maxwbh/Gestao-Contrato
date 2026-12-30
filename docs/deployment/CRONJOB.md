@@ -274,7 +274,7 @@ do Render.
 
 ```bash
 # Pré-requisito: TASK_TOKEN copiado do painel Render → Environment Variables
-export CRONJOB_API_KEY="DOkj9FGmkpqhjKNsOBc1SzQnaA3io5b/lnbT5wzIMLs="
+export CRONJOB_API_KEY="<sua-chave>"  # nunca grave a chave real neste arquivo
 export TASK_TOKEN="<cole aqui o token do Render>"
 bash docs/deployment/setup_cronjobs.sh
 ```

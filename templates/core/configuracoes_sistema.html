@@ -101,17 +101,17 @@
                 <a class="cfg-nav-item active" data-panel="email" onclick="showPanel('email',this)">
                     <span class="cfg-nav-icon"><i class="fas fa-envelope text-primary" aria-hidden="true"></i></span>
                     E-mail (SMTP)
-                    <span class="ms-auto {% if config_email %}status-ok{% else %}status-err{% endif %}"></span>
+                    <span class="ms-auto {% if config_email.ativo %}status-ok{% else %}status-err{% endif %}"></span>
                 </a>
                 <a class="cfg-nav-item" data-panel="whatsapp" onclick="showPanel('whatsapp',this)">
                     <span class="cfg-nav-icon"><i class="fab fa-whatsapp text-success" aria-hidden="true"></i></span>
                     WhatsApp
-                    <span class="ms-auto {% if config_whatsapp %}status-ok{% else %}status-warn{% endif %}"></span>
+                    <span class="ms-auto {% if config_whatsapp.ativo %}status-ok{% else %}status-warn{% endif %}"></span>
                 </a>
                 <a class="cfg-nav-item" data-panel="sms" onclick="showPanel('sms',this)">
                     <span class="cfg-nav-icon"><i class="fas fa-sms text-info" aria-hidden="true"></i></span>
                     Twilio / SMS
-                    <span class="ms-auto {% if config_sms %}status-ok{% else %}status-warn{% endif %}"></span>
+                    <span class="ms-auto {% if twilio_configurado %}status-ok{% else %}status-warn{% endif %}"></span>
                 </a>
 
                 <div class="cfg-nav-sep mt-2">Financeiro</div>
@@ -136,7 +136,7 @@
                 </a>
                 <a class="cfg-nav-item" data-panel="avancado" onclick="showPanel('avancado',this)">
                     <span class="cfg-nav-icon"><i class="fas fa-tools text-muted" aria-hidden="true"></i></span>
-                    Parâmetros Avançados
+                    Parâmetros
                 </a>
 
             </nav>
@@ -145,16 +145,14 @@
             <div class="cfg-content">
 
                 {# ──────────────── E-mail (SMTP) ──────────────── #}
+                {# Cadastro único: um servidor de e-mail para toda a plataforma. #}
                 <div id="panel-email" class="cfg-panel active">
                     <div class="cfg-section-header">
                         <h4><i class="fas fa-envelope text-primary" aria-hidden="true"></i> E-mail SMTP</h4>
-                        <a href="{% url 'notificacoes:criar_config_email' %}" class="btn btn-sm btn-primary">
-                            <i class="fas fa-plus me-1" aria-hidden="true"></i>Nova Configuração
-                        </a>
                     </div>
 
-                    {% if configs_email %}
-                        {% for cfg in configs_email %}
+                    {% if config_email %}
+                        {% with cfg=config_email %}
                         <div class="cfg-card">
                             <div class="cfg-card-header">
                                 <div>
@@ -177,18 +175,15 @@
                                     <a href="{% url 'notificacoes:editar_config_email' cfg.pk %}" class="btn btn-sm btn-outline-primary">
                                         <i class="fas fa-edit me-1" aria-hidden="true"></i>Editar
                                     </a>
-                                    <button class="btn btn-sm btn-outline-danger" onclick="excluirConfig('{% url 'notificacoes:excluir_config_email' cfg.pk %}', '{{ cfg.nome }}')" aria-label="Excluir configuração {{ cfg.nome }}">
-                                        <i class="fas fa-trash" aria-hidden="true"></i>
-                                    </button>
                                 </div>
                             </div>
                             <div id="test-result-email-{{ cfg.pk }}" class="test-result"></div>
                         </div>
-                        {% endfor %}
+                        {% endwith %}
                     {% else %}
                         <div class="empty-cfg">
                             <i class="fas fa-envelope d-block" aria-hidden="true"></i>
-                            <p class="mb-2">Nenhuma configuração de e-mail cadastrada</p>
+                            <p class="mb-2">O servidor de e-mail ainda não foi configurado</p>
                             <a href="{% url 'notificacoes:criar_config_email' %}" class="btn btn-primary btn-sm">
                                 <i class="fas fa-plus me-1" aria-hidden="true"></i>Configurar E-mail
                             </a>
@@ -197,16 +192,14 @@
                 </div>
 
                 {# ──────────────── WhatsApp ──────────────── #}
+                {# Cadastro único: um provedor de WhatsApp para toda a plataforma. #}
                 <div id="panel-whatsapp" class="cfg-panel">
                     <div class="cfg-section-header">
                         <h4><i class="fab fa-whatsapp text-success" aria-hidden="true"></i> WhatsApp</h4>
-                        <a href="{% url 'notificacoes:criar_config_whatsapp' %}" class="btn btn-sm btn-success">
-                            <i class="fas fa-plus me-1" aria-hidden="true"></i>Nova Configuração
-                        </a>
                     </div>
 
-                    {% if configs_whatsapp %}
-                        {% for cfg in configs_whatsapp %}
+                    {% if config_whatsapp %}
+                        {% with cfg=config_whatsapp %}
                         <div class="cfg-card">
                             <div class="cfg-card-header">
                                 <div>
@@ -231,11 +224,11 @@
                             </div>
                             <div id="test-result-wa-{{ cfg.pk }}" class="test-result"></div>
                         </div>
-                        {% endfor %}
+                        {% endwith %}
                     {% else %}
                         <div class="empty-cfg">
                             <i class="fab fa-whatsapp d-block" aria-hidden="true"></i>
-                            <p class="mb-2">Nenhuma configuração de WhatsApp cadastrada</p>
+                            <p class="mb-2">O WhatsApp ainda não foi configurado</p>
                             <a href="{% url 'notificacoes:criar_config_whatsapp' %}" class="btn btn-success btn-sm">
                                 <i class="fas fa-plus me-1" aria-hidden="true"></i>Configurar WhatsApp
                             </a>
@@ -247,55 +240,12 @@
                 <div id="panel-sms" class="cfg-panel">
                     <div class="cfg-section-header">
                         <h4><i class="fas fa-sms text-info" aria-hidden="true"></i> Twilio / SMS</h4>
-                        <span class="pill-warn"><i class="fas fa-clock" aria-hidden="true"></i>Em desenvolvimento</span>
+                        <button class="btn btn-sm btn-outline-info" onclick="testarTwilio(this)">
+                            <i class="fas fa-vial me-1" aria-hidden="true"></i>Testar conexão
+                        </button>
                     </div>
-
-                    <div class="row g-3">
-                        <div class="col-md-6">
-                            <label class="form-label form-label-sm fw-semibold">Account SID</label>
-                            <input type="text" class="form-control form-control-sm font-monospace"
-                                   value="{{ params_twilio.TWILIO_ACCOUNT_SID|default:'' }}"
-                                   placeholder="ACxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx" data-param="TWILIO_ACCOUNT_SID">
-                        </div>
-                        <div class="col-md-6">
-                            <label class="form-label form-label-sm fw-semibold">Auth Token</label>
-                            <div class="input-group input-group-sm">
-                                <input type="password" class="form-control form-control-sm font-monospace param-input-secret"
-                                       value="{{ params_twilio.TWILIO_AUTH_TOKEN|default:'' }}"
-                                       placeholder="••••••••••••••••••••••••••••••••" data-param="TWILIO_AUTH_TOKEN">
-                                <button class="btn btn-outline-secondary" type="button" onclick="toggleSecret(this)" aria-label="Mostrar valor" aria-pressed="false">
-                                    <i class="fas fa-eye" aria-hidden="true"></i>
-                                </button>
-                            </div>
-                        </div>
-                        <div class="col-md-6">
-                            <label class="form-label form-label-sm fw-semibold">Número SMS (E.164)</label>
-                            <input type="text" class="form-control form-control-sm"
-                                   value="{{ params_twilio.TWILIO_PHONE_NUMBER|default:'' }}"
-                                   placeholder="+15551234567" data-param="TWILIO_PHONE_NUMBER">
-                        </div>
-                        <div class="col-md-6">
-                            <label class="form-label form-label-sm fw-semibold">Número WhatsApp</label>
-                            <input type="text" class="form-control form-control-sm"
-                                   value="{{ params_twilio.TWILIO_WHATSAPP_NUMBER|default:'' }}"
-                                   placeholder="whatsapp:+15551234567" data-param="TWILIO_WHATSAPP_NUMBER">
-                        </div>
-                        <div class="col-12">
-                            <label class="form-label form-label-sm fw-semibold">Status Callback URL</label>
-                            <input type="url" class="form-control form-control-sm"
-                                   value="{{ params_twilio.TWILIO_STATUS_CALLBACK_URL|default:'' }}"
-                                   placeholder="https://seu-app.com/notificacoes/webhook/twilio/"
-                                   data-param="TWILIO_STATUS_CALLBACK_URL">
-                        </div>
-                        <div class="col-12 d-flex gap-2">
-                            <button class="btn btn-sm btn-primary" onclick="salvarParametros('twilio', this)">
-                                <i class="fas fa-save me-1" aria-hidden="true"></i>Salvar
-                            </button>
-                            <button class="btn btn-sm btn-outline-info" onclick="testarTwilio(this)">
-                                <i class="fas fa-vial me-1" aria-hidden="true"></i>Testar SMS
-                            </button>
-                        </div>
-                    </div>
+                    <p class="text-muted small mb-2">Usado no envio de SMS e no WhatsApp quando o provedor é Twilio e o cadastro do WhatsApp não tem credenciais próprias. O teste confere as credenciais na conta Twilio; não envia SMS.</p>
+                    {% include "core/_parametros_tabela.html" with params=params_twilio %}
                     <div id="test-result-sms" class="test-result mt-2"></div>
                 </div>
 
@@ -308,37 +258,7 @@
                         </button>
                     </div>
 
-                    <div class="row g-3">
-                        <div class="col-md-8">
-                            <label class="form-label form-label-sm fw-semibold">URL da API</label>
-                            <input type="url" class="form-control form-control-sm font-monospace"
-                                   value="{{ params_pycobranca.BRCOBRANCA_URL|default:'http://localhost:9292' }}"
-                                   placeholder="http://brcobranca:9292" data-param="BRCOBRANCA_URL">
-                        </div>
-                        <div class="col-md-4">
-                            <label class="form-label form-label-sm fw-semibold">Timeout (s)</label>
-                            <input type="number" class="form-control form-control-sm" min="5" max="300"
-                                   value="{{ params_pycobranca.BRCOBRANCA_TIMEOUT|default:30 }}"
-                                   data-param="BRCOBRANCA_TIMEOUT">
-                        </div>
-                        <div class="col-md-4">
-                            <label class="form-label form-label-sm fw-semibold">Máx. Tentativas</label>
-                            <input type="number" class="form-control form-control-sm" min="1" max="10"
-                                   value="{{ params_pycobranca.BRCOBRANCA_MAX_TENTATIVAS|default:3 }}"
-                                   data-param="BRCOBRANCA_MAX_TENTATIVAS">
-                        </div>
-                        <div class="col-md-4">
-                            <label class="form-label form-label-sm fw-semibold">Delay inicial retry (s)</label>
-                            <input type="number" class="form-control form-control-sm" min="1" max="60"
-                                   value="{{ params_pycobranca.BRCOBRANCA_DELAY_INICIAL|default:2 }}"
-                                   data-param="BRCOBRANCA_DELAY_INICIAL">
-                        </div>
-                        <div class="col-12 d-flex gap-2">
-                            <button class="btn btn-sm btn-primary" onclick="salvarParametros('brcobranca', this)">
-                                <i class="fas fa-save me-1" aria-hidden="true"></i>Salvar
-                            </button>
-                        </div>
-                    </div>
+                    {% include "core/_parametros_tabela.html" with params=params_pycobranca %}
                     <div id="test-result-brcobranca" class="test-result mt-2"></div>
 
                     {# Status atual #}
@@ -365,44 +285,8 @@
                 <div id="panel-portal" class="cfg-panel">
                     <div class="cfg-section-header">
                         <h4><i class="fas fa-globe text-warning" aria-hidden="true"></i> Portal do Comprador</h4>
-                        <button class="btn btn-sm btn-primary" onclick="salvarParametros('portal', this)">
-                            <i class="fas fa-save me-1" aria-hidden="true"></i>Salvar
-                        </button>
                     </div>
-
-                    <div class="row g-3">
-                        <div class="col-md-6">
-                            <label class="form-label form-label-sm fw-semibold">Nome da plataforma</label>
-                            <input type="text" class="form-control form-control-sm"
-                                   value="{{ params_portal.PORTAL_NOME|default:'Portal do Comprador' }}"
-                                   data-param="PORTAL_NOME" placeholder="Portal do Comprador">
-                        </div>
-                        <div class="col-md-6">
-                            <label class="form-label form-label-sm fw-semibold">URL base do portal</label>
-                            <input type="url" class="form-control form-control-sm"
-                                   value="{{ params_portal.PORTAL_URL_BASE|default:'' }}"
-                                   data-param="PORTAL_URL_BASE" placeholder="https://portal.suaempresa.com.br">
-                        </div>
-                        <div class="col-md-6">
-                            <label class="form-label form-label-sm fw-semibold">Dias de validade do token de acesso</label>
-                            <input type="number" class="form-control form-control-sm" min="1" max="365"
-                                   value="{{ params_portal.PORTAL_TOKEN_DIAS|default:30 }}"
-                                   data-param="PORTAL_TOKEN_DIAS">
-                        </div>
-                        <div class="col-md-6">
-                            <label class="form-label form-label-sm fw-semibold">Permitir auto-cadastro</label>
-                            <select class="form-select form-select-sm" data-param="PORTAL_AUTO_CADASTRO">
-                                <option value="1" {% if params_portal.PORTAL_AUTO_CADASTRO == '1' %}selected{% endif %}>Sim</option>
-                                <option value="0" {% if params_portal.PORTAL_AUTO_CADASTRO != '1' %}selected{% endif %}>Não</option>
-                            </select>
-                        </div>
-                        <div class="col-12">
-                            <label class="form-label form-label-sm fw-semibold">Mensagem de boas-vindas</label>
-                            <textarea class="form-control form-control-sm" rows="3"
-                                      data-param="PORTAL_MSG_BOAS_VINDAS"
-                                      placeholder="Bem-vindo ao seu portal...">{{ params_portal.PORTAL_MSG_BOAS_VINDAS|default:'' }}</textarea>
-                        </div>
-                    </div>
+                    {% include "core/_parametros_tabela.html" with params=params_portal %}
                 </div>
 
                 {# ──────────────── Notificações ──────────────── #}
@@ -414,32 +298,7 @@
                         </a>
                     </div>
 
-                    <div class="row g-3 mb-3">
-                        <div class="col-md-4">
-                            <label class="form-label form-label-sm fw-semibold">Dias antecedência alerta vencimento</label>
-                            <input type="number" class="form-control form-control-sm" min="1" max="30"
-                                   value="{{ params_notif.NOTIFICACAO_DIAS_ANTECEDENCIA|default:5 }}"
-                                   data-param="NOTIFICACAO_DIAS_ANTECEDENCIA">
-                        </div>
-                        <div class="col-md-4">
-                            <label class="form-label form-label-sm fw-semibold">Dias para alerta inadimplência</label>
-                            <input type="number" class="form-control form-control-sm" min="1" max="90"
-                                   value="{{ params_notif.NOTIFICACAO_DIAS_INADIMPLENCIA|default:3 }}"
-                                   data-param="NOTIFICACAO_DIAS_INADIMPLENCIA">
-                        </div>
-                        <div class="col-md-4">
-                            <label class="form-label form-label-sm fw-semibold">Enviar boleto por e-mail ao gerar</label>
-                            <select class="form-select form-select-sm" data-param="NOTIFICACAO_EMAIL_AO_GERAR_BOLETO">
-                                <option value="1" {% if params_notif.NOTIFICACAO_EMAIL_AO_GERAR_BOLETO == '1' %}selected{% endif %}>Sim</option>
-                                <option value="0" {% if params_notif.NOTIFICACAO_EMAIL_AO_GERAR_BOLETO != '1' %}selected{% endif %}>Não</option>
-                            </select>
-                        </div>
-                        <div class="col-12 d-flex gap-2">
-                            <button class="btn btn-sm btn-primary" onclick="salvarParametros('notificacao', this)">
-                                <i class="fas fa-save me-1" aria-hidden="true"></i>Salvar
-                            </button>
-                        </div>
-                    </div>
+                    {% include "core/_parametros_tabela.html" with params=params_notif %}
 
                     <hr class="my-3">
                     <div class="d-flex justify-content-between align-items-center mb-2">
@@ -473,68 +332,26 @@
                     {% endif %}
                 </div>
 
-                {# ──────────────── Parâmetros Avançados ──────────────── #}
+                {# ──────────────── Parâmetros (todos) ──────────────── #}
                 <div id="panel-avancado" class="cfg-panel">
                     <div class="cfg-section-header">
-                        <h4><i class="fas fa-tools text-muted" aria-hidden="true"></i> Parâmetros Avançados</h4>
+                        <h4><i class="fas fa-tools text-muted" aria-hidden="true"></i> Parâmetros</h4>
                         <span class="pill-warn"><i class="fas fa-exclamation-triangle" aria-hidden="true"></i>Atenção: afeta toda a plataforma</span>
                     </div>
-
-                    {% if parametros_por_grupo %}
-                        {% for grupo, params in parametros_por_grupo.items %}
-                        <div class="mb-3">
-                            <div class="fw-semibold mb-2" style="font-size:.8rem; color:#5F6C88; text-transform:uppercase; letter-spacing:.04em;">
-                                <i class="fas fa-folder me-1" aria-hidden="true"></i>{{ grupo }}
-                            </div>
-                            <table class="table table-sm param-table border" style="background:#fff;">
-                                <colgroup><col class="key-col"><col><col style="width:80px;"></colgroup>
-                                <tbody>
-                                    {% for p in params %}
-                                    <tr>
-                                        <td class="key-col">
-                                            <code>{{ p.chave }}</code>
-                                            {% if p.modificado_manualmente %}<span class="badge bg-warning text-dark ms-1" style="font-size:.6rem;" title="Alterado manualmente — não será sobrescrito pelo .env">M</span>{% endif %}
-                                        </td>
-                                        <td class="val-col">
-                                            {% if p.tipo == 'secret' %}
-                                            <div class="input-group input-group-sm">
-                                                <input type="password" class="form-control form-control-sm param-input-secret"
-                                                       value="{{ p.valor }}" data-param-id="{{ p.pk }}"
-                                                       title="{{ p.descricao }}">
-                                                <button class="btn btn-outline-secondary btn-sm" type="button" onclick="toggleSecret(this)" aria-label="Mostrar valor" aria-pressed="false"><i class="fas fa-eye" aria-hidden="true"></i></button>
-                                            </div>
-                                            {% elif p.tipo == 'bool' %}
-                                            <select class="form-select form-select-sm" data-param-id="{{ p.pk }}" title="{{ p.descricao }}">
-                                                <option value="True" {% if p.valor == 'True' %}selected{% endif %}>Verdadeiro</option>
-                                                <option value="False" {% if p.valor != 'True' %}selected{% endif %}>Falso</option>
-                                            </select>
-                                            {% else %}
-                                            <input type="{% if p.tipo == 'int' %}number{% else %}text{% endif %}"
-                                                   class="form-control form-control-sm"
-                                                   value="{{ p.valor }}" data-param-id="{{ p.pk }}"
-                                                   title="{{ p.descricao }}">
-                                            {% endif %}
-                                        </td>
-                                        <td>
-                                            <button class="btn btn-xs btn-outline-primary py-0 px-1"
-                                                    style="font-size:.72rem;"
-                                                    onclick="salvarParametroUnico({{ p.pk }}, this)"
-                                                    title="Salvar este parâmetro" aria-label="Salvar este parâmetro">
-                                                <i class="fas fa-save" aria-hidden="true"></i>
-                                            </button>
-                                        </td>
-                                    </tr>
-                                    <tr class="table-secondary" style="font-size:.72rem;">
-                                        <td colspan="3" class="py-0 text-muted ps-2" style="border-top:none;">{{ p.descricao }}</td>
-                                    </tr>
-                                    {% endfor %}
-                                </tbody>
-                            </table>
+                    <p class="text-muted small mb-2">Nome, descrição e domínio são definidos pelo sistema; aqui só se altera o valor. Senhas e tokens ficam cifrados e não são exibidos.</p>
+                    <input type="search" id="filtroParametros" class="form-control form-control-sm mb-3"
+                           placeholder="Buscar por nome ou descrição" aria-label="Buscar parâmetro">
+                    {% for codigo, rotulo, params in grupos_parametros %}
+                    <section class="mb-3 param-grupo" aria-labelledby="grupo-{{ codigo }}">
+                        <div id="grupo-{{ codigo }}" class="fw-semibold mb-2" style="font-size:.8rem; color:#5F6C88; text-transform:uppercase; letter-spacing:.04em;">
+                            <i class="fas fa-folder me-1" aria-hidden="true"></i>{{ rotulo }}
                         </div>
-                        {% endfor %}
-                    {% else %}
-                        <p class="text-muted small">Nenhum parâmetro avançado cadastrado.</p>
-                    {% endif %}
+                        {% include "core/_parametros_tabela.html" %}
+                    </section>
+                    {% empty %}
+                        <p class="text-muted small">Nenhum parâmetro cadastrado.</p>
+                    {% endfor %}
+                    <p id="filtroParametrosVazio" class="text-muted small" hidden>Nenhum parâmetro encontrado.</p>
                 </div>
 
             </div>{# /cfg-content #}
@@ -554,22 +371,6 @@ function showPanel(id, link) {
     document.querySelectorAll('.cfg-nav-item').forEach(a => a.classList.remove('active'));
     document.getElementById('panel-' + id).classList.add('active');
     if (link) link.classList.add('active');
-}
-
-// ── Mostrar/ocultar senha ────────────────────────────────────────────────
-function toggleSecret(btn) {
-    const inp = btn.previousElementSibling;
-    if (inp.type === 'password') {
-        inp.type = 'text';
-        btn.querySelector('i').className = 'fas fa-eye-slash';
-        btn.setAttribute('aria-label', 'Ocultar valor');
-        btn.setAttribute('aria-pressed', 'true');
-    } else {
-        inp.type = 'password';
-        btn.querySelector('i').className = 'fas fa-eye';
-        btn.setAttribute('aria-label', 'Mostrar valor');
-        btn.setAttribute('aria-pressed', 'false');
-    }
 }
 
 // ── Testar conexão Email ─────────────────────────────────────────────────
@@ -636,44 +437,83 @@ function testarBrcobranca(btn) {
     }).finally(() => MsProcessamento.restaurar(btn));
 }
 
-// ── Salvar grupo de parâmetros ───────────────────────────────────────────
-function salvarParametros(grupo, btn) {
-    const panel = btn.closest('.cfg-panel');
-    const params = {};
-    panel.querySelectorAll('[data-param]').forEach(el => {
-        params[el.dataset.param] = el.value;
-    });
+// ── Parâmetros: só o valor é alterado; segredos nunca voltam à tela ────
+function _enviarParametro(linha, corpo, btn) {
     if (!MsProcessamento.iniciar(btn, {texto: 'Salvando…'})) return;
-    fetch('{% url "core:api_parametros_salvar" %}', {
-        method: 'POST',
-        headers: {'X-CSRFToken': CSRF, 'Content-Type': 'application/json'},
-        body: JSON.stringify({grupo: grupo, parametros: params})
+    fetch('{% url "core:api_parametro_atualizar" 0 %}'.replace('/0/', '/' + linha.dataset.paramId + '/'), {
+        method: 'PATCH',
+        headers: {'X-CSRFToken': CSRF, 'Content-Type': 'application/json', 'X-Requested-With': 'XMLHttpRequest'},
+        body: JSON.stringify(corpo)
     })
     .then(r => r.json()).then(data => {
-        if (window.showToast) showToast(data.mensagem || 'Salvo com sucesso!', data.sucesso ? 'success' : 'error');
-    }).catch(() => {
-        if (window.showToast) showToast('Erro ao salvar parâmetros', 'error');
-    }).finally(() => MsProcessamento.restaurar(btn));
+        if (!data.sucesso) { MsAvisos.erro(data.erro || 'Não foi possível salvar.'); return; }
+        MsAvisos.toast(data.mensagem, 'sucesso');
+        // O mesmo parâmetro aparece no painel do assunto e na lista completa.
+        document.querySelectorAll('.param-linha[data-param-id="' + linha.dataset.paramId + '"]').forEach(l => {
+            const campo = l.querySelector('.param-valor');
+            if (l.dataset.tipo !== 'secret') { campo.value = data.valor; return; }
+            const estado = l.querySelector('.param-estado');
+            estado.textContent = data.definido ? 'Definido' : 'Não definido';
+            estado.className = 'param-estado ' + (data.definido ? 'pill-ok' : 'pill-warn');
+            campo.value = '';
+            l.querySelector('.param-apagar').hidden = !data.definido;
+        });
+    }).catch(() => MsAvisos.erro('Erro ao salvar o parâmetro.', {tecnico: true}))
+    .finally(() => MsProcessamento.restaurar(btn));
 }
 
-// ── Salvar parâmetro único ───────────────────────────────────────────────
-function salvarParametroUnico(paramId, btn) {
-    const row = btn.closest('tr');
-    const input = row.querySelector('[data-param-id]');
-    if (!input) return;
-    const valor = input.value;
-    if (!MsProcessamento.iniciar(btn, {texto: 'Salvando…'})) return;
-    fetch('{% url "core:api_parametro_atualizar" 0 %}'.replace('/0/', '/' + paramId + '/'), {
-        method: 'PATCH',
-        headers: {'X-CSRFToken': CSRF, 'Content-Type': 'application/json'},
-        body: JSON.stringify({valor: valor})
+function salvarParametro(btn) {
+    const linha = btn.closest('.param-linha');
+    const campo = linha.querySelector('.param-valor');
+    if (linha.dataset.tipo === 'secret' && !campo.value.trim()) {
+        MsAvisos.toast('Digite o novo valor para trocar.', 'alerta');
+        campo.focus();
+        return;
+    }
+    _enviarParametro(linha, {valor: campo.value}, btn);
+}
+
+async function apagarParametro(btn) {
+    const linha = btn.closest('.param-linha');
+    const nome = linha.querySelector('.param-nome').textContent;
+    if (!(await MsConfirmar.perguntar({titulo: 'Apagar ' + nome + '?', mensagem: 'O valor gravado é apagado. Não dá para desfazer.', confirmar: 'Apagar', destrutivo: true}))) return;
+    _enviarParametro(linha, {apagar: true}, btn);
+}
+
+// ── Testar Twilio (consulta a conta; não envia SMS) ─────────────────────
+function testarTwilio(btn) {
+    const res = document.getElementById('test-result-sms');
+    if (!MsProcessamento.iniciar(btn, {texto: 'Testando…'})) return;
+    fetch('{% url "core:api_testar_twilio" %}', {
+        method: 'POST', headers: {'X-CSRFToken': CSRF, 'X-Requested-With': 'XMLHttpRequest'}
     })
     .then(r => r.json()).then(data => {
-        if (window.showToast) showToast(data.mensagem || 'Salvo!', data.sucesso ? 'success' : 'error');
-    }).catch(() => {
-        if (window.showToast) showToast('Erro ao salvar', 'error');
-    }).finally(() => MsProcessamento.restaurar(btn));
+        res.style.display = 'block';
+        res.style.background = data.sucesso ? '#d4edda' : '#f8d7da';
+        res.style.color = data.sucesso ? '#155724' : '#721c24';
+        res.textContent = data.sucesso ? data.mensagem : (data.erro || 'Falhou');
+    }).catch(() => MsAvisos.erro('Erro ao testar o Twilio.', {tecnico: true}))
+    .finally(() => MsProcessamento.restaurar(btn));
 }
+
+// ── Busca de parâmetros ──────────────────────────────────────────────────
+document.addEventListener('DOMContentLoaded', function () {
+    const filtro = document.getElementById('filtroParametros');
+    if (!filtro) return;
+    filtro.addEventListener('input', function () {
+        const termo = filtro.value.trim().toLowerCase();
+        let algum = false;
+        document.querySelectorAll('#panel-avancado .param-grupo').forEach(grupo => {
+            let visiveis = 0;
+            grupo.querySelectorAll('.param-linha').forEach(l => {
+                const ok = !termo || l.dataset.busca.includes(termo);
+                l.hidden = !ok; if (ok) visiveis++;
+            });
+            grupo.hidden = visiveis === 0; if (visiveis) algum = true;
+        });
+        document.getElementById('filtroParametrosVazio').hidden = algum;
+    });
+});
 
 // ── Exportar configurações ───────────────────────────────────────────────
 function exportarConfig() {
@@ -685,16 +525,6 @@ function exportarConfig() {
         document.body.appendChild(a); a.click();
         document.body.removeChild(a); URL.revokeObjectURL(url);
     }).catch(() => MsAvisos.erro('Erro ao exportar configurações.', {tecnico: true}));
-}
-
-// ── Confirmar exclusão ───────────────────────────────────────────────────
-async function excluirConfig(url, nome) {
-    if (!(await MsConfirmar.perguntar({titulo: 'Excluir "' + nome + '"?', mensagem: 'Não dá para desfazer.', confirmar: 'Excluir', destrutivo: true}))) return;
-    const form = document.createElement('form');
-    form.method = 'post'; form.action = url;
-    const csrf = document.createElement('input');
-    csrf.type = 'hidden'; csrf.name = 'csrfmiddlewaretoken'; csrf.value = CSRF;
-    form.appendChild(csrf); document.body.appendChild(form); form.submit();
 }
 
 // ── Restaurar seção ativa pela URL hash ──────────────────────────────────
