@@ -39,6 +39,7 @@ Desenvolvido por **Maxwell da Silva Oliveira** (maxwbh@gmail.com) — M&S do Bra
 ### Desenvolvimento
 - **[Setup Local](development/SETUP.md)** — Configuração do ambiente de desenvolvimento
 - **[Dados de Teste](development/TEST_DATA.md)** — Como gerar dados de teste
+- **[Padrão de Interface](development/PADRAO_INTERFACE.md)** — Ícones por ação, dicas, avisos, confirmação, botões de processamento e movimento
 - **[Histórias de Usuário](analise/README.md)** — centralizadas em `docs/analise/` 
 - **[Testes](../tests/README.md)** — Estrutura de testes e como executar
 

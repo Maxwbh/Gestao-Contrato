@@ -2,7 +2,7 @@
 
 **Desenvolvedor:** Maxwell da Silva Oliveira (maxwbh@gmail.com)
 **Empresa:** M&S do Brasil LTDA
-**Última atualização:** 2026-05-27 (rev 19)
+**Última atualização:** 2026-12-30 (rev 20)
 
 > Pendentes organizados por prioridade.
 > Para documentação do sistema atual, consulte **[SISTEMA.md](SISTEMA.md)**.
@@ -3438,3 +3438,92 @@ Após gatilho:
 - Testes de regressão completos antes de cada fase entrar em produção
 - `nosso_numero` existente preservado (boletos já emitidos não são afetados pela migração)
 
+
+---
+
+## 37. UX — PADRÃO DE INTERFACE: ÍCONES, DICAS, AVISOS, CONFIRMAÇÃO E PROCESSAMENTO 🆕
+
+> **Padrão:** [docs/development/PADRAO_INTERFACE.md](docs/development/PADRAO_INTERFACE.md) —
+> regras de cada componente e a tabela de ícones por ação, entidade e situação.
+>
+> **Diagnóstico (levantamento 2026-12-30):** cada tela resolve estes pontos do seu jeito.
+> 77 `alert()` e 41 `confirm()` nativos; 3 implementações de toast; 4 cópias locais de
+> `confirmarExclusao` e um modal de confirmação reutilizável usado por 1 template;
+> ~70 botões desabilitados à mão, com `spinner-border` (63), `fa-spinner fa-spin` (48)
+> e ~26 textos soltos ("Gerando…", "Aguarde…"); 254 dicas `title=` nativas (sem toque nem
+> teclado) e 27 botões só com ícone sem nome acessível; 230 ícones distintos com sinônimos
+> para a mesma ação e 1 em cada 3 marcado como decorativo; no menu, o mesmo ícone para
+> Início e Imóveis, Contratos e Parcelas, e três telas com `fa-sliders-h`.
+>
+> **Regra de todas as rodadas:** sem mudar regra de negócio; prints antes/depois só com
+> dados fictícios; tokens de movimento e da marca; cada rodada termina com um teste que
+> impede a volta do padrão antigo.
+
+| Rodada | Tema | Prioridade | Situação |
+|---|---|---|---|
+| R0 | Tokens de movimento e redução de movimento | P2 | ✅ Concluído (`static/css/movimento.css`) |
+| R1 | Botões de processamento | P2 | ⬜ Pendente |
+| R2 | Confirmação | P2 | ⬜ Pendente — 1 decisão aberta |
+| R3 | Avisos (toast, modal de erro, erro de campo) | P3 | ⬜ Pendente |
+| R4 | Dicas (tooltips) e nome acessível | P3 | ⬜ Pendente |
+| R5 | Ícones conforme a tabela | P3 | ⬜ Pendente |
+
+### 37.1 R1 — Botões de processamento (P2)
+
+Motivo da prioridade: o duplo clique hoje depende de cada tela, com risco de boleto e
+remessa em duplicidade.
+
+- [ ] Componente único ativado por atributo (texto no gerúndio): Pronto → Processando →
+  Concluído/Erro, com largura fixa, `aria-busy` e bloqueio do segundo clique
+- [ ] Aviso "pode levar até 1 minuto" nas operações longas (> 5 s)
+- [ ] Proteção contra duplo envio em todo formulário com POST
+- [ ] Migrar primeiro as operações financeiras: gerar boletos (seleção, lote, painel),
+  carnê, remessa, retorno, OFX, reajuste em lote, importação por PDF
+- [ ] Depois os ~70 pontos restantes (`disabled = true` manual)
+- **Aceite:** duplo clique rápido gera uma única requisição (teste E2E); nenhum
+  `btn.disabled = true` com spinner manual em template; prints antes/depois do painel de boletos
+
+### 37.2 R2 — Confirmação (P2)
+
+- [ ] Evoluir `components/confirm_modal.html` para o componente único (atributo no
+  botão/link/formulário e função que devolve sim/não), incluído em `base.html`
+- [ ] Botão com o verbo da ação; foco inicial em "Cancelar" nas destrutivas; Esc cancela
+- [ ] Ações em massa mostram quantidade e total
+- [ ] Trocar os 41 `confirm()` (9 deles em `onclick`/`onsubmit`) e as 4 cópias de `confirmarExclusao`
+- **Decisão pendente:** nas ações em massa irreversíveis (cancelar boletos em lote,
+  excluir remessa, aplicar reajuste em lote), exigir digitar a quantidade para confirmar?
+- **Aceite:** nenhum `confirm(` em templates/JS (teste); prints antes/depois
+
+### 37.3 R3 — Avisos (P3)
+
+- [ ] Toast único (no máximo 3 empilhados, pausa no hover, duração pelo tamanho do texto,
+  `aria-live`), substituindo as 3 implementações
+- [ ] Erro do servidor no modal de erro existente (com "Copiar"); erro de campo junto do campo;
+  impedimento permanente em faixa fixa
+- [ ] Mensagens do Django seguem a mesma tabela
+- [ ] Trocar os 77 `alert()` (prioridade: `listar_parcelas`, `imovel_form`, CNAB, `detalhe_parcela`)
+- **Aceite:** nenhum `alert(` em templates/JS (teste); uma só função de toast
+
+### 37.4 R4 — Dicas e nome acessível (P3)
+
+- [ ] Dica leve no padrão da marca a partir do `title` (mouse e foco, atraso ~300 ms, Esc fecha)
+- [ ] `aria-label` nos 27 botões só com ícone que não têm nome acessível
+- [ ] Remover o `tooltipped` do Materialize (2 usos)
+- **Aceite:** teste que falha em botão/link só com ícone sem `aria-label`; navegação por teclado mostra a dica
+
+### 37.5 R5 — Ícones (P3)
+
+- [ ] Menu (`core/navegacao.py`): um ícone por área conforme a tabela 5.3 (Imóveis,
+  Contratos, Parcelas, Painel de boletos, Reajustes pendentes, Índices, Régua, Contabilidades,
+  Acessos, Perfil, WhatsApp)
+- [ ] Trocar os sinônimos da coluna "Não usar" (≈ 120 ocorrências) e `fa-spinner fa-spin` → spinner padrão
+- [ ] `aria-hidden="true"` em todo ícone decorativo (hoje 641 de 1.916)
+- [ ] Teste que falha em ícone da coluna "Não usar" e em ícone sem `aria-hidden`/`aria-label`
+- **Aceite:** prints antes/depois do menu e de uma lista; nenhum sinônimo no código
+
+### 37.6 Ordem de execução
+
+```
+R1 Processamento  →  R2 Confirmação  →  R3 Avisos  →  R4 Dicas  →  R5 Ícones
+(risco de duplicidade)  (ações destrutivas)  (118 pop-ups nativos)  (troca mecânica, por partes)
+```
