@@ -577,10 +577,10 @@ def gerar_dados_teste(request):
             limpar = request.POST.get('limpar', 'false').lower() == 'true'
             banco = request.POST.get('banco') or None
 
-        if banco and banco not in ('001', '756', '237', '336'):
+        if banco and banco not in ('001', '756', '237', '336', '077'):
             return JsonResponse({
                 'status': 'error',
-                'message': f'Banco inválido: {banco}. Use 001, 756, 237 ou 336.',
+                'message': f'Banco inválido: {banco}. Use 001, 756, 237, 336 ou 077.',
             }, status=400)
 
         estado = _job_dados_teste_get()
@@ -769,7 +769,8 @@ def gerar_boletos_teste(request):
     POST: Inicia geração assíncrona de boletos para dados existentes.
 
     Parâmetros POST (JSON):
-        banco (str): Banco para os boletos (001, 756, 237, 336 ou null para round-robin).
+        banco (str): Banco para os boletos (001, 756, 237, 336, 077 ou null para round-robin).
+            077 (Inter, só On-line) cria a conta Inter de teste e gera boletos fictícios.
     """
     _bloq = _bloqueia_dados_teste(request)
     if _bloq is not None:
@@ -788,10 +789,10 @@ def gerar_boletos_teste(request):
         else:
             banco = request.POST.get('banco') or None
 
-        if banco and banco not in ('001', '756', '237', '336'):
+        if banco and banco not in ('001', '756', '237', '336', '077'):
             return JsonResponse({
                 'status': 'error',
-                'message': f'Banco inválido: {banco}. Use 001, 756, 237 ou 336.',
+                'message': f'Banco inválido: {banco}. Use 001, 756, 237, 336 ou 077.',
             }, status=400)
 
         estado = _job_boletos_get()
@@ -2629,7 +2630,17 @@ def api_listar_bancos(request):
     from django.conf import settings as _s
     from financeiro.services.bancos import descobrir_bancos_fallback
     brcobranca_url = getattr(_s, 'BRCOBRANCA_URL', 'http://localhost:9292')
-    bancos = descobrir_bancos_fallback(brcobranca_url)
+    bancos = list(descobrir_bancos_fallback(brcobranca_url))  # cópia: não altera o cache
+    # Bancos só On-line (ex.: Inter 077) não estão no motor offline, mas a conta
+    # pode ser cadastrada para cobrança registrada pelo provedor on-line.
+    from .models import BANCOS_SO_ONLINE, BancoBrasil
+    _cods = {b.get('codigo') for b in bancos}
+    for _cod in BANCOS_SO_ONLINE:
+        if _cod not in _cods:
+            _nome = dict(BancoBrasil.choices).get(_cod, _cod).split(' - ', 1)[-1]
+            bancos.append({'codigo': _cod, 'nome': _nome,
+                           'suporta_boleto': False, 'so_online': True,
+                           'layouts_cnab': [], 'layouts_retorno': []})
     layouts = [{'codigo': choice[0], 'nome': choice[1]} for choice in LayoutCNAB.choices]
     return JsonResponse({
         'status': 'success',

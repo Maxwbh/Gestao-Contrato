@@ -43,12 +43,14 @@ class Command(BaseCommand):
         parser.add_argument(
             '--banco',
             type=str,
-            choices=['001', '756', '237', '336'],
+            choices=['001', '756', '237', '336', '077'],
             default=None,
             help=(
                 'Concentra 100%% dos boletos no banco informado e o torna a conta '
-                'principal (001=BB, 756=Sicoob, 237=Bradesco, 336=C6). '
-                'Sem este parâmetro, distribui em round-robin entre os 4 bancos.'
+                'principal (001=BB, 756=Sicoob, 237=Bradesco, 336=C6, 077=Inter). '
+                'Sem este parâmetro, distribui em round-robin entre os 4 bancos. '
+                'O Inter (077) só tem cobrança On-line: a conta Inter de teste só é '
+                'criada com --banco 077, e os boletos dela são fictícios (sem banco nem gateway).'
             ),
         )
         parser.add_argument(
@@ -140,7 +142,7 @@ class Command(BaseCommand):
             return
 
         if self.banco_unico:
-            nomes = {'001': 'Banco do Brasil', '756': 'Sicoob', '237': 'Bradesco', '336': 'C6 Bank'}
+            nomes = {'001': 'Banco do Brasil', '756': 'Sicoob', '237': 'Bradesco', '336': 'C6 Bank', '077': 'Banco Inter'}
             self.stdout.write(self.style.WARNING(
                 f'Modo banco único: 100% dos boletos no {nomes[self.banco_unico]} ({self.banco_unico})'
             ))
@@ -464,7 +466,7 @@ class Command(BaseCommand):
 
         return imobiliarias
 
-    def criar_contas_bancarias(self, imobiliarias):
+    def criar_contas_bancarias(self, imobiliarias, so_bancos=None):
         """
         Cria Contas Bancárias para cada imobiliária.
 
@@ -536,6 +538,25 @@ class Command(BaseCommand):
                 'account_config': None,
             },
         ]
+        if self.banco_unico == '077':
+            # Inter: só On-line (o motor offline não o atende). Conta de teste em
+            # homologação, sem credenciais: os boletos dela são fictícios.
+            bancos_config.append({
+                'banco': '077',
+                'descricao': 'Conta Banco Inter',
+                'agencia': '0001',
+                'agencia_dv': '',
+                'conta': '1234567',
+                'conta_dv': '8',
+                'convenio': '',
+                'carteira': '112',
+                'layout_cnab': 'CNAB_400',
+                'nosso_numero_atual': 1,
+                'provider': 'inter',
+                'account_config': {},
+            })
+        if so_bancos:
+            bancos_config = [c for c in bancos_config if c['banco'] in so_bancos]
 
         # Banco principal: o escolhido via --banco, ou BB (primeiro da lista)
         banco_principal = self.banco_unico or bancos_config[0]['banco']
@@ -1090,10 +1111,16 @@ class Command(BaseCommand):
             )
 
         if self.banco_unico:
-            nomes = {'001': 'Banco do Brasil', '756': 'Sicoob', '237': 'Bradesco', '336': 'C6 Bank'}
+            nomes = {'001': 'Banco do Brasil', '756': 'Sicoob', '237': 'Bradesco', '336': 'C6 Bank', '077': 'Banco Inter'}
             self.stdout.write(self.style.WARNING(
                 f'Modo banco único: 100% dos boletos no {nomes[self.banco_unico]} ({self.banco_unico})'
             ))
+        if self.banco_unico == '077':
+            # A conta Inter de teste não vem do Passo 1 (só existe com --banco 077).
+            from core.models import Imobiliaria
+            imobs = Imobiliaria.objects.filter(pk__in={c.imobiliaria_id for c in contratos})
+            self.criar_contas_bancarias(list(imobs), so_bancos={'077'})
+            contas_bancarias = list(ContaBancaria.objects.all())
 
         self.stdout.write(f'Gerando boletos para {len(contratos)} contratos...')
         count = self.simular_boletos_gerados(contratos, contas_bancarias)
@@ -1164,6 +1191,11 @@ class Command(BaseCommand):
         # Offline pyCobrança (BB/Bradesco): usa API real se disponível, fallback simulado.
         pares_cnab = [(p, c) for p, c in pares if getattr(c, 'provider', 'pycobranca') == 'pycobranca']
         pares_api  = [(p, c) for p, c in pares if getattr(c, 'provider', 'pycobranca') != 'pycobranca']
+        # Banco sem motor offline (ex.: Inter 077): não há boleto visual pelo motor,
+        # então vai direto para o boleto fictício completo.
+        from financeiro.services.bancos import BANCOS_SUPORTADOS as _MOTOR
+        pares_fake = [(p, c) for p, c in pares_api if c.banco not in _MOTOR]
+        pares_api = [(p, c) for p, c in pares_api if c.banco in _MOTOR]
 
         from financeiro.services.boleto_service import BoletoService
         service = BoletoService()
@@ -1213,6 +1245,14 @@ class Command(BaseCommand):
                     f'{len(pares_api)} boletos registrados...'
                 )
                 count += self._gerar_boletos_simulados(pares_api)
+
+        if pares_fake:
+            bancos_fake = sorted({c.banco for _, c in pares_fake})
+            self.stdout.write(
+                f'   → Banco só On-line ({", ".join(bancos_fake)}) — simulando '
+                f'{len(pares_fake)} boletos registrados fictícios...'
+            )
+            count += self._gerar_boletos_simulados(pares_fake)
 
         # ── Fase 3: Estatísticas por banco ────────────────────────────────────
         from financeiro.models import Parcela, StatusBoleto as SB

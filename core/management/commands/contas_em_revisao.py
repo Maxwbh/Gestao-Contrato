@@ -8,7 +8,9 @@ Não mostra credenciais, tokens nem segredos.
     python manage.py contas_em_revisao
     python manage.py contas_em_revisao --verificar   # só aponta, sem gravar:
                                                      # contas que a regra D03
-                                                     # sinalizaria hoje
+                                                     # sinalizaria hoje e contas
+                                                     # off-line de banco que o
+                                                     # motor offline não emite
 """
 from django.core.management.base import BaseCommand
 
@@ -40,10 +42,15 @@ class Command(BaseCommand):
             self.stdout.write(f'    {c.revisao_motivo}')
 
         if opts['verificar']:
+            from financeiro.services.bancos import validar_banco_offline
             novas = []
             for c in ContaBancaria.objects.filter(revisao_pendente=False).only(
                     'pk', 'banco', 'provider', 'imobiliaria_id'):
-                _modo, _prov, motivo = classificar(c.banco, c.provider)
+                _modo, prov, motivo = classificar(c.banco, c.provider)
+                if not motivo and validar_banco_offline(c.banco, prov):
+                    # Ex.: Inter (077) no Off-line — o motor não emite boleto desse banco.
+                    motivo = (f'A conta está Off-line, mas o motor off-line não emite boleto '
+                              f'do banco {c.banco}. Mude para On-line ou use outro banco.')
                 if motivo:
                     novas.append((c, motivo))
             self.stdout.write(f'Contas incoerentes ainda não sinalizadas: {len(novas)}')

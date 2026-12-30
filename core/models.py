@@ -187,8 +187,14 @@ def provider_online_do_banco(banco) -> str:
 PROVIDERS_POR_BANCO = {
     '336': {ProviderBoleto.C6, ProviderBoleto.PYCOBRANCA},      # C6 Bank
     '756': {ProviderBoleto.SICOOB, ProviderBoleto.PYCOBRANCA},  # Sicoob / Bancoob
-    '077': {ProviderBoleto.INTER, ProviderBoleto.PYCOBRANCA},   # Banco Inter
+    # Banco Inter: só On-line. O motor offline (pyCobrança) não emite boleto do
+    # Inter (financeiro.services.bancos.BANCOS_SUPORTADOS não tem o 077).
+    '077': {ProviderBoleto.INTER},
 }
+
+# Bancos que só têm cobrança On-line (sem o motor offline): a tela esconde o Off-line.
+BANCOS_SO_ONLINE = tuple(sorted(
+    b for b, provs in PROVIDERS_POR_BANCO.items() if ProviderBoleto.PYCOBRANCA not in provs))
 
 # Métodos de cobrança habilitáveis por provider (dupla Banco/Provider). O
 # método fica DENTRO da conta bancária; só os listados aqui podem ser marcados
@@ -269,6 +275,12 @@ ACCOUNT_CONFIG_SCHEMA = {
     },
     ProviderBoleto.SICOOB: {
         'obrigatorias': ['numeroCliente', 'codigoModalidade', 'numeroContaCorrente'],
+        'opcionais': ['chave_pix'],
+    },
+    # Inter: a conta é identificada pelas credenciais (client_id e certificado);
+    # não há parâmetro obrigatório (decisão de 12/2026).
+    ProviderBoleto.INTER: {
+        'obrigatorias': [],
         'opcionais': ['chave_pix'],
     },
     ProviderBoleto.PYCOBRANCA: {

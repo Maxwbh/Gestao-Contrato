@@ -676,6 +676,7 @@
                                 <option value="offline" selected>Off-line</option>
                                 <option value="online">On-line</option>
                             </select>
+                            <small class="text-muted d-none" id="provider_so_online">Este banco só tem cobrança On-line: o motor off-line não emite boleto dele.</small>
                         </div>
                         <div class="col-md-6 mb-3" id="provider_offline_info" style="display:none;">
                             <label class="form-label">Provedor de Cobrança</label>
@@ -848,6 +849,15 @@
                                 </small>
                             </div>
                         </div>
+                        <!-- Inter: sem parâmetro obrigatório (a conta vem das credenciais) -->
+                        <div class="row acfg-group" data-provider="inter" style="display:none;">
+                            <div class="col-12 mb-2">
+                                <small class="text-muted">
+                                    <i class="fas fa-info-circle me-1" aria-hidden="true"></i>O Banco Inter não pede parâmetros extras:
+                                    a conta é identificada pelas <strong>credenciais</strong> (client_id, client_secret e certificado).
+                                </small>
+                            </div>
+                        </div>
                         <hr class="my-3">
                     </div>
 
@@ -982,6 +992,8 @@ const CAMPOS_BANCO = {
 // Provedor = Off-line/On-line; o banco é o campo Banco. Provedor on-line de
 // cada banco (igual a core.models.PROVIDERS_POR_BANCO).
 const PROVIDER_ONLINE_BANCO = {'336': 'c6', '756': 'sicoob', '077': 'inter'};
+// Bancos só On-line (o motor offline não os atende): igual a core.models.BANCOS_SO_ONLINE.
+const BANCOS_SO_ONLINE = ['077'];
 
 // Provider interno da conta em edição: 'pycobranca' (off-line) ou o on-line do banco.
 function providerAtual() {
@@ -997,7 +1009,14 @@ function filtrarProvidersPorBanco(bancoCodigo) {
     const info = document.getElementById('provider_offline_info');
     if (!sel || !wrap || !info) return;
     const temOnline = !!PROVIDER_ONLINE_BANCO[bancoCodigo];
+    const soOnline = BANCOS_SO_ONLINE.includes(bancoCodigo);
     if (!temOnline) sel.value = 'offline';
+    // Banco só On-line: o Off-line some da lista (o motor offline não emite esse banco).
+    const optOff = sel.querySelector('option[value="offline"]');
+    if (optOff) { optOff.disabled = soOnline; optOff.hidden = soOnline; }
+    if (soOnline) sel.value = 'online';
+    const avisoSoOnline = document.getElementById('provider_so_online');
+    if (avisoSoOnline) avisoSoOnline.classList.toggle('d-none', !soOnline);
     // O provedor on-line muda com o banco: recalcula seções e meios.
     atualizarVisibilidadeProvider();
     regatearMeios(providerAtual());
@@ -1651,10 +1670,12 @@ async function salvarConta() {
     }
 
     // Validação da cobrança registrada
-    if (prov === 'c6' || prov === 'sicoob') {
+    if (prov === 'c6' || prov === 'sicoob' || prov === 'inter') {
         // numeroContaCorrente do Sicoob vem do campo "Conta" (já validado acima).
+        // Inter: nenhum parâmetro obrigatório, só as credenciais.
         const obrig = { c6: ['billing_scheme'],
-                        sicoob: ['numeroCliente', 'codigoModalidade'] }[prov];
+                        sicoob: ['numeroCliente', 'codigoModalidade'],
+                        inter: [] }[prov];
         const faltando = obrig.filter(k => !(formData.account_config || {})[k]);
         if (faltando.length) {
             window.showErrorModal('Preencha os parâmetros da conta: ' + faltando.join(', '));
