@@ -246,13 +246,22 @@ class TestContabilidadeDeleteView:
         assert response.status_code == 302
 
     def test_post_authenticated_soft_deletes(self):
-        user = UserFactory.create()
+        # Excluir contabilidade é administração global (superusuário — D30).
+        user = UserFactory.create(is_superuser=True)
         contabilidade = ContabilidadeFactory.create()
         client = make_client(user)
         response = client.post(reverse('core:excluir_contabilidade', args=[contabilidade.pk]))
         assert response.status_code == 302
         contabilidade.refresh_from_db()
         assert contabilidade.ativo is False
+
+    def test_post_usuario_comum_403(self):
+        acesso = AcessoUsuarioFactory.create(pode_excluir=True)
+        client = make_client(acesso.usuario)
+        response = client.post(reverse('core:excluir_contabilidade', args=[acesso.contabilidade.pk]))
+        assert response.status_code == 403
+        acesso.contabilidade.refresh_from_db()
+        assert acesso.contabilidade.ativo is True
 
 
 # =============================================================================

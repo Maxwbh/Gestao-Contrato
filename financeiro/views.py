@@ -55,6 +55,46 @@ def _contratos_do_usuario(user):
     return qs
 
 
+def _parcelas_do_usuario(user, queryset=None):
+    """Parcelas de contratos das imobiliárias do usuário (todas só para o superusuário)."""
+    qs = Parcela.objects.all() if queryset is None else queryset
+    imob_ids = _imob_ids_restritos(user)
+    if imob_ids is not None:
+        qs = qs.filter(contrato__imobiliaria_id__in=imob_ids)
+    return qs
+
+
+def _imob_ids_editaveis(user):
+    """Ids das imobiliárias em que o usuário pode editar; None = sem restrição (superusuário)."""
+    if usuario_tem_permissao_total(user):
+        return None
+    from core.models import get_imobiliarias_editaveis
+    return list(get_imobiliarias_editaveis(user).values_list('id', flat=True))
+
+
+def _parcelas_fora_da_edicao(user, parcela_ids) -> bool:
+    """True se alguma das parcelas é de imobiliária em que o usuário não pode editar."""
+    ids = _imob_ids_editaveis(user)
+    if ids is None:
+        return False
+    return Parcela.objects.filter(pk__in=parcela_ids).exclude(contrato__imobiliaria_id__in=ids).exists()
+
+
+def _conta_fora_da_edicao(user, conta) -> bool:
+    ids = _imob_ids_editaveis(user)
+    return ids is not None and conta.imobiliaria_id not in ids
+
+
+_MSG_SEM_EDICAO = 'Você não tem permissão para alterar dados desta imobiliária.'
+
+
+def _negar_edicao_json(request, motivo):
+    """403 em JSON para escrita fora das imobiliárias editáveis do usuário (registrado no log)."""
+    logger.warning('Escrita negada: %s (usuário %s, %s %s)', motivo, request.user.pk,
+                   request.method, request.path)
+    return JsonResponse({'sucesso': False, 'erro': _MSG_SEM_EDICAO}, status=403)
+
+
 def _origem_baixa(event):
     """
     Origem da baixa no painel de conciliação Boleto-API, a partir de
@@ -2298,7 +2338,7 @@ def listar_arquivos_remessa(request):
     page_obj = paginator.get_page(request.GET.get('page', 1))
 
     # Contador de boletos disponíveis para nova remessa
-    boletos_pendentes_count = len(CNABService().obter_boletos_sem_remessa())
+    boletos_pendentes_count = len(CNABService().obter_boletos_sem_remessa(imobiliaria_ids=_imob_ids_restritos(request.user)))
 
     context = {
         'arquivos': page_obj,
@@ -2352,9 +2392,12 @@ def gerar_arquivo_remessa(request):
     from .services.cnab_service import CNABService
 
     service = CNABService()
-    imobiliarias = Imobiliaria.objects.filter(ativo=True).order_by('nome')
-    contas = ContaBancaria.objects.filter(ativo=True).select_related('imobiliaria')
-    contratos = Contrato.objects.filter(
+    # Revisão de acesso A2: filtros, opções e boletos só das imobiliárias do usuário.
+    imobs_usuario = _imobs_para_usuario(request.user)
+    imob_ids_escopo = _imob_ids_restritos(request.user)
+    imobiliarias = imobs_usuario.order_by('nome')
+    contas = ContaBancaria.objects.filter(ativo=True, imobiliaria__in=imobs_usuario).select_related('imobiliaria')
+    contratos = _contratos_do_usuario(request.user).filter(
         status=StatusContrato.ATIVO
     ).select_related('comprador', 'imobiliaria').order_by('numero_contrato')
 
@@ -2364,6 +2407,11 @@ def gerar_arquivo_remessa(request):
 
         if not parcela_ids:
             messages.error(request, 'Selecione pelo menos uma parcela.')
+            return redirect('financeiro:gerar_remessa')
+
+        if _parcelas_fora_da_edicao(request.user, parcela_ids):
+            logger.warning('Remessa negada: parcela fora do escopo (usuário %s)', request.user.pk)
+            messages.error(request, _MSG_SEM_EDICAO)
             return redirect('financeiro:gerar_remessa')
 
         # Verificar conflito de layout CNAB entre as contas selecionadas
@@ -2463,13 +2511,14 @@ def gerar_arquivo_remessa(request):
 
     conta_obj = None
     if conta_id:
-        conta_obj = ContaBancaria.objects.filter(pk=conta_id, ativo=True).first()
+        conta_obj = contas.filter(pk=conta_id).first()
 
     # Parcelas disponíveis (sem remessa)
     boletos_disponiveis = service.obter_boletos_sem_remessa(
         conta_bancaria=conta_obj,
         imobiliaria_id=imobiliaria_id,
         contrato_id=contrato_id,
+        imobiliaria_ids=imob_ids_escopo,
     )
 
     # Parcelas em remessa pendente (já em GERADO, não enviada) — para aviso
@@ -2477,6 +2526,7 @@ def gerar_arquivo_remessa(request):
         conta_bancaria=conta_obj,
         imobiliaria_id=imobiliaria_id,
         contrato_id=contrato_id,
+        imobiliaria_ids=imob_ids_escopo,
     )
 
     # Agrupar disponíveis por conta_bancaria para exibição
@@ -7542,24 +7592,20 @@ class DashboardContabilidadeView(LoginRequiredMixin, TemplateView):
         contabilidade_id = self.request.GET.get('contabilidade')
         contabilidade_selecionada = None
 
+        # Revisão de acesso B: só as contabilidades e imobiliárias do usuário.
+        from core.models import get_contabilidades_usuario
+        user = self.request.user
+        contabilidades = get_contabilidades_usuario(user)
         if contabilidade_id:
-            try:
-                contabilidade_selecionada = Contabilidade.objects.get(pk=contabilidade_id)
-            except Contabilidade.DoesNotExist:
-                pass
+            contabilidade_selecionada = contabilidades.filter(pk=contabilidade_id).first()
 
-        # Lista de contabilidades
-        contabilidades = Contabilidade.objects.filter(ativo=True)
         context['contabilidades'] = contabilidades
         context['contabilidade_selecionada'] = contabilidade_selecionada
 
         # Base querysets
+        imobiliarias = _imobs_para_usuario(user)
         if contabilidade_selecionada:
-            imobiliarias = Imobiliaria.objects.filter(
-                contabilidade=contabilidade_selecionada, ativo=True
-            )
-        else:
-            imobiliarias = Imobiliaria.objects.filter(ativo=True)
+            imobiliarias = imobiliarias.filter(contabilidade=contabilidade_selecionada)
 
         imobiliaria_ids = imobiliarias.values_list('id', flat=True)
 
@@ -7759,12 +7805,9 @@ def api_dashboard_contabilidade(request):
 
     # Filtro por contabilidade
     contabilidade_id = request.GET.get('contabilidade')
+    imobiliarias = _imobs_para_usuario(request.user)  # escopo do usuário (revisão B)
     if contabilidade_id:
-        imobiliarias = Imobiliaria.objects.filter(
-            contabilidade_id=contabilidade_id, ativo=True
-        )
-    else:
-        imobiliarias = Imobiliaria.objects.filter(ativo=True)
+        imobiliarias = imobiliarias.filter(contabilidade_id=contabilidade_id)
 
     imobiliaria_ids = imobiliarias.values_list('id', flat=True)
     parcelas_qs = Parcela.objects.filter(contrato__imobiliaria__in=imobiliaria_ids)
@@ -8463,7 +8506,11 @@ def api_imobiliarias_lista(request):
     contabilidade_id = request.GET.get('contabilidade')
     ativo = request.GET.get('ativo', 'true').lower() == 'true'
 
-    queryset = Imobiliaria.objects.all()
+    # Escopo do usuário (revisão de acesso B); só o superusuário vê todas.
+    if usuario_tem_permissao_total(request.user):
+        queryset = Imobiliaria.objects.all()
+    else:
+        queryset = Imobiliaria.objects.filter(pk__in=get_imobiliarias_usuario(request.user).values('pk'))
 
     if contabilidade_id:
         queryset = queryset.filter(contabilidade_id=contabilidade_id)
@@ -8632,7 +8679,7 @@ def api_contratos_lista(request):
     except (ValueError, TypeError):
         page, per_page = 1, 20
 
-    queryset = Contrato.objects.all().select_related(
+    queryset = _contratos_do_usuario(request.user).select_related(
         'imobiliaria', 'comprador', 'imovel'
     )
 
@@ -8914,7 +8961,7 @@ def api_parcelas_lista(request):
         page, per_page = 1, 50
 
     hoje = timezone.now().date()
-    queryset = Parcela.objects.all().select_related(
+    queryset = _parcelas_do_usuario(request.user).select_related(
         'contrato', 'contrato__comprador', 'contrato__imobiliaria'
     )
 
@@ -9298,6 +9345,11 @@ def api_boletos_lote(request):
         if not parcela_ids:
             return JsonResponse({'sucesso': False, 'erro': 'Informe parcelas.'}, status=400)
 
+        # Revisão de acesso A1: parcelas e conta precisam ser de imobiliárias
+        # em que o usuário pode editar, e a conta da mesma imobiliária das parcelas.
+        if _parcelas_fora_da_edicao(request.user, parcela_ids):
+            return _negar_edicao_json(request, 'boletos em lote: parcela fora do escopo')
+
         parcelas = Parcela.objects.filter(pk__in=parcela_ids, pago=False)
         if not parcelas.exists():
             return JsonResponse({'sucesso': False, 'erro': 'Nenhuma parcela válida.'}, status=400)
@@ -9305,6 +9357,11 @@ def api_boletos_lote(request):
         conta_bancaria = None
         if conta_bancaria_id:
             conta_bancaria = get_object_or_404(ContaBancaria, pk=conta_bancaria_id, ativo=True)
+            if _conta_fora_da_edicao(request.user, conta_bancaria):
+                return _negar_edicao_json(request, f'boletos em lote: conta {conta_bancaria.pk} fora do escopo')
+            if parcelas.exclude(contrato__imobiliaria_id=conta_bancaria.imobiliaria_id).exists():
+                return JsonResponse({'sucesso': False, 'erro': (
+                    'A conta bancária escolhida não é da imobiliária destas parcelas.')}, status=400)
 
         resultados = []
         gerados = erros = bloqueados = 0
@@ -9383,9 +9440,9 @@ def api_boletos_revalidar(request):
 
     parcela_ids = data.get('parcela_ids', [])
 
-    qs = Parcela.objects.filter(
+    qs = _parcelas_do_usuario(request.user, Parcela.objects.filter(
         status_boleto=StatusBoleto.GERADO
-    ).select_related(
+    )).select_related(
         'conta_bancaria',
         'contrato',
         'contrato__comprador',
@@ -9480,7 +9537,8 @@ def api_cnab_remessa_listar(request):
     """API para listar remessas CNAB. GET /api/cnab/remessas/"""
     from .models import ArquivoRemessa
 
-    qs = ArquivoRemessa.objects.select_related('conta_bancaria', 'conta_bancaria__imobiliaria').order_by('-data_geracao')
+    qs = ArquivoRemessa.objects.select_related('conta_bancaria', 'conta_bancaria__imobiliaria').filter(
+        conta_bancaria__imobiliaria__in=_imobs_para_usuario(request.user)).order_by('-data_geracao')
 
     if request.GET.get('conta_bancaria_id'):
         qs = qs.filter(conta_bancaria_id=request.GET['conta_bancaria_id'])
@@ -9553,6 +9611,18 @@ def api_cnab_remessa_gerar(request):
 
         conta = get_object_or_404(ContaBancaria, pk=conta_id, ativo=True)
 
+        # Revisão de acesso A2: conta e parcelas de imobiliárias em que o usuário
+        # pode editar; a remessa nunca mistura parcelas de outra imobiliária.
+        if _conta_fora_da_edicao(request.user, conta):
+            return _negar_edicao_json(request, f'remessa: conta {conta.pk} fora do escopo')
+        if _parcelas_fora_da_edicao(request.user, parcela_ids):
+            return _negar_edicao_json(request, 'remessa: parcela fora do escopo')
+        if Parcela.objects.filter(pk__in=parcela_ids).exclude(
+                contrato__imobiliaria_id=conta.imobiliaria_id).exists():
+            return JsonResponse({'sucesso': False, 'erro': (
+                'Há parcelas de outra imobiliária: a remessa só leva parcelas da imobiliária da conta.')},
+                status=400)
+
         # Contar pagas para informar ao chamador
         pagas_count = Parcela.objects.filter(pk__in=parcela_ids, pago=True).count()
 
@@ -9591,7 +9661,7 @@ def api_cnab_boletos_pendentes_count(request):
     """Contagem rápida de boletos disponíveis para nova remessa (badge navbar)."""
     try:
         from .services.cnab_service import CNABService
-        count = len(CNABService().obter_boletos_sem_remessa())
+        count = len(CNABService().obter_boletos_sem_remessa(imobiliaria_ids=_imob_ids_restritos(request.user)))
         return JsonResponse({'count': count})
     except Exception as e:
         logger.exception("Erro em api_cnab_boletos_pendentes_count: %s", e)
@@ -9613,13 +9683,15 @@ def api_cnab_boletos_disponiveis(request):
 
     conta = None
     if conta_id:
-        conta = get_object_or_404(ContaBancaria, pk=conta_id, ativo=True)
+        conta = get_object_or_404(ContaBancaria, pk=conta_id, ativo=True,
+                                  imobiliaria__in=_imobs_para_usuario(request.user))
 
     service = CNABService()
     boletos = service.obter_boletos_sem_remessa(
         conta_bancaria=conta,
         imobiliaria_id=imobiliaria_id,
         contrato_id=contrato_id,
+        imobiliaria_ids=_imob_ids_restritos(request.user),
     )
 
     data = [{
@@ -9796,7 +9868,7 @@ def api_reajustes_pendentes_count(request):
 
         hoje = timezone.localdate()
 
-        contratos_ativos = Contrato.objects.filter(
+        contratos_ativos = _contratos_do_usuario(request.user).filter(
             status=StatusContrato.ATIVO
         ).exclude(tipo_correcao=TipoCorrecao.FIXO).only(
             'pk', 'data_contrato', 'numero_parcelas', 'prazo_reajuste_meses', 'tipo_correcao'
@@ -9845,7 +9917,7 @@ def api_sidebar_pendencias(request):
     # 1+2. Parcelas vencidas e boletos não gerados — 1 aggregate em vez de 2 counts
     try:
         _prazo = hoje + relativedelta(days=30)
-        _p_agg = Parcela.objects.filter(pago=False).aggregate(
+        _p_agg = _parcelas_do_usuario(request.user, Parcela.objects.filter(pago=False)).aggregate(
             vencidas=Count('id', filter=Q(data_vencimento__lt=hoje)),
             sem_boleto=Count('id', filter=Q(boleto_gerado=False, data_vencimento__lte=_prazo)),
         )
@@ -9857,13 +9929,13 @@ def api_sidebar_pendencias(request):
 
     # 3. Boletos aguardando remessa CNAB
     try:
-        boletos_sem_remessa = len(CNABService().obter_boletos_sem_remessa())
+        boletos_sem_remessa = len(CNABService().obter_boletos_sem_remessa(imobiliaria_ids=_imob_ids_restritos(request.user)))
     except Exception:
         boletos_sem_remessa = 0
 
     # 4. Reajustes pendentes
     try:
-        contratos_ativos = Contrato.objects.filter(
+        contratos_ativos = _contratos_do_usuario(request.user).filter(
             status=StatusContrato.ATIVO
         ).exclude(tipo_correcao=TipoCorrecao.FIXO).only(
             'pk', 'data_contrato', 'numero_parcelas', 'prazo_reajuste_meses', 'tipo_correcao'
@@ -9985,7 +10057,7 @@ def api_contabilidade_vencimentos(request):
     """
     hoje = timezone.now().date()
 
-    qs = Parcela.objects.select_related(
+    qs = _parcelas_do_usuario(request.user).select_related(
         'contrato', 'contrato__comprador', 'contrato__imobiliaria'
     )
 
@@ -11268,7 +11340,7 @@ def api_contabilidade_relatorios_vencimentos(request):
     except (ValueError, TypeError):
         meses = 3
 
-    qs = Parcela.objects.filter(pago=False).select_related(
+    qs = _parcelas_do_usuario(request.user, Parcela.objects.filter(pago=False)).select_related(
         'contrato', 'contrato__imobiliaria'
     )
     if imobiliaria_id:

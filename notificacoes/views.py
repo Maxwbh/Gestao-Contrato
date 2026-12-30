@@ -752,16 +752,60 @@ def _webhook_evolution_meta_format(request, body):
 # =============================================================================
 # CRUD VIEWS - TEMPLATE NOTIFICACAO (Mensagens de Email)
 # =============================================================================
+# Escopo (revisão de acesso A3): o template de uma imobiliária é visto por
+# quem tem acesso a ela, editado com pode_editar e excluído com pode_excluir
+# nela. O template global (sem imobiliária) vale para todas: todos o veem,
+# mas só a administração global (superusuário — D30) o altera ou exclui.
+
+def _templates_visiveis(user):
+    from core.models import usuario_tem_permissao_total, get_imobiliarias_usuario
+    qs = TemplateNotificacao.objects.all()
+    if usuario_tem_permissao_total(user):
+        return qs
+    return qs.filter(Q(imobiliaria__isnull=True) | Q(imobiliaria__in=get_imobiliarias_usuario(user)))
+
+
+def imobiliarias_editaveis(user):
+    from core.models import get_imobiliarias_editaveis
+    return get_imobiliarias_editaveis(user)
+
+
+def _pode_criar_template(user):
+    """Superusuário (pode criar global) ou quem edita em alguma imobiliária."""
+    from core.models import usuario_tem_permissao_total
+    return usuario_tem_permissao_total(user) or imobiliarias_editaveis(user).exists()
+
+
+def _pode_editar_template(user, template):
+    from core.models import usuario_tem_permissao_total, usuario_pode_editar
+    if template.imobiliaria_id is None:
+        return usuario_tem_permissao_total(user)
+    return usuario_pode_editar(user, template.imobiliaria)
+
+
+def _pode_excluir_template(user, template):
+    from core.models import usuario_tem_permissao_total, usuario_pode_excluir
+    if template.imobiliaria_id is None:
+        return usuario_tem_permissao_total(user)
+    return usuario_pode_excluir(user, template.imobiliaria)
+
+
+def _negar_template(request, motivo):
+    from django.core.exceptions import PermissionDenied
+    logger.warning('Acesso negado ao template: %s (usuário %s, %s %s)', motivo,
+                   request.user.pk, request.method, request.path)
+    raise PermissionDenied
+
 
 class TemplateNotificacaoListView(LoginRequiredMixin, PaginacaoMixin, ListView):
-    """Lista todos os templates de notificacao"""
+    """Lista os templates de notificacao visíveis ao usuário"""
     model = TemplateNotificacao
     template_name = 'notificacoes/template_list.html'
     context_object_name = 'templates'
     paginate_by = 20
 
     def get_queryset(self):
-        queryset = TemplateNotificacao.objects.select_related('imobiliaria').all().order_by('codigo', 'nome')
+        queryset = _templates_visiveis(self.request.user).select_related('imobiliaria').order_by('codigo', 'nome')
 
         search = self.request.GET.get('search')
         if search:
@@ -779,9 +823,14 @@ class TemplateNotificacaoListView(LoginRequiredMixin, PaginacaoMixin, ListView):
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
-        context['total_templates'] = TemplateNotificacao.objects.count()
+        user = self.request.user
+        context['total_templates'] = _templates_visiveis(user).count()
         context['search'] = self.request.GET.get('search', '')
         context['codigo_selecionado'] = self.request.GET.get('codigo', '')
+        context['pode_criar_template'] = _pode_criar_template(user)
+        for template in context.get('templates') or []:
+            template.pode_editar = _pode_editar_template(user, template)
+            template.pode_excluir = _pode_excluir_template(user, template)
 
         # Para filtros
         from .models import TipoTemplate
@@ -795,6 +844,16 @@ class TemplateNotificacaoCreateView(LoginRequiredMixin, CreateView):
     form_class = TemplateNotificacaoForm
     template_name = 'notificacoes/template_form.html'
     success_url = reverse_lazy('notificacoes:listar_templates')
+
+    def dispatch(self, request, *args, **kwargs):
+        if request.user.is_authenticated and not _pode_criar_template(request.user):
+            _negar_template(request, 'criar sem imobiliária editável')
+        return super().dispatch(request, *args, **kwargs)
+
+    def get_form_kwargs(self):
+        kwargs = super().get_form_kwargs()
+        kwargs['user'] = self.request.user
+        return kwargs
 
     def form_valid(self, form):
         messages.success(self.request, f'Template "{form.instance.nome}" criado com sucesso!')
@@ -812,6 +871,17 @@ class TemplateNotificacaoUpdateView(LoginRequiredMixin, UpdateView):
     template_name = 'notificacoes/template_form.html'
     success_url = reverse_lazy('notificacoes:listar_templates')
 
+    def get_object(self, queryset=None):
+        obj = super().get_object(queryset)
+        if not _pode_editar_template(self.request.user, obj):
+            _negar_template(self.request, f'editar {obj.pk}')
+        return obj
+
+    def get_form_kwargs(self):
+        kwargs = super().get_form_kwargs()
+        kwargs['user'] = self.request.user
+        return kwargs
+
     def form_valid(self, form):
         messages.success(self.request, f'Template "{form.instance.nome}" atualizado com sucesso!')
         return super().form_valid(form)
@@ -827,6 +897,12 @@ class TemplateNotificacaoDeleteView(LoginRequiredMixin, DeleteView):
     success_url = reverse_lazy('notificacoes:listar_templates')
     template_name = 'notificacoes/template_confirm_delete.html'
 
+    def get_object(self, queryset=None):
+        obj = super().get_object(queryset)
+        if not _pode_excluir_template(self.request.user, obj):
+            _negar_template(self.request, f'excluir {obj.pk}')
+        return obj
+
     def form_valid(self, form):
         nome = self.object.nome
         response = super().form_valid(form)
@@ -836,14 +912,36 @@ class TemplateNotificacaoDeleteView(LoginRequiredMixin, DeleteView):
 
 @login_required
 def duplicar_template(request, pk):
-    """Duplica um template existente"""
-    template_original = get_object_or_404(TemplateNotificacao, pk=pk)
+    """Duplica um template existente (POST).
+
+    A cópia nasce inativa. Para o superusuário ela é global, como antes. Os
+    demais recebem a cópia numa imobiliária em que podem editar e que ainda
+    não tenha template desse tipo (um por tipo em cada imobiliária).
+    """
+    from core.models import usuario_tem_permissao_total
+    if request.method != 'POST':
+        return HttpResponseNotAllowed(['POST'])
+    template_original = get_object_or_404(_templates_visiveis(request.user), pk=pk)
+
+    if usuario_tem_permissao_total(request.user):
+        destino = None
+    else:
+        editaveis = imobiliarias_editaveis(request.user)
+        if not editaveis.exists():
+            _negar_template(request, f'duplicar {pk} sem imobiliária editável')
+        ocupadas = TemplateNotificacao.objects.filter(
+            codigo=template_original.codigo, imobiliaria__isnull=False).values('imobiliaria_id')
+        destino = editaveis.exclude(pk__in=ocupadas).order_by('nome').first()
+        if destino is None:
+            messages.error(request, (
+                'Suas imobiliárias já têm um template deste tipo. Edite o existente em vez de duplicar.'))
+            return redirect('notificacoes:listar_templates')
 
     # Criar copia
     template_novo = TemplateNotificacao.objects.create(
         nome=f'{template_original.nome} (Copia)',
         codigo=template_original.codigo,
-        imobiliaria=None,  # Template global por padrao
+        imobiliaria=destino,
         assunto=template_original.assunto,
         corpo=template_original.corpo,
         corpo_html=template_original.corpo_html,
@@ -858,7 +956,7 @@ def duplicar_template(request, pk):
 @login_required
 def preview_template(request, pk):
     """Visualiza preview do template com dados de exemplo"""
-    template = get_object_or_404(TemplateNotificacao, pk=pk)
+    template = get_object_or_404(_templates_visiveis(request.user), pk=pk)
 
     from django.utils import timezone
     from notificacoes.models import TipoTemplate
@@ -984,7 +1082,10 @@ def listar_regras_notificacao(request):
     """Lista e gerencia as regras de notificação (régua de cobrança)."""
     from . import regua
     regras = RegraNotificacao.objects.select_related('template').order_by('tipo_gatilho', 'dias_offset')
-    templates = TemplateNotificacao.objects.all().order_by('nome')
+    # A régua é global: quem a edita escolhe entre todos os templates; os
+    # demais só veem os nomes dos templates a que têm acesso.
+    templates = (TemplateNotificacao.objects.all() if _pode_editar_regua(request.user, 'editar')
+                 else _templates_visiveis(request.user)).order_by('nome')
 
     context = {
         'agenda': _agenda_regua(request.user),
