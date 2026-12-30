@@ -84,7 +84,9 @@ PARAMETROS = [
 
     # ── Tarefas Agendadas ────────────────────────────────────────────────────
     ('TASK_TOKEN', 'tarefa', 'secret', '',
-     'Token Bearer para autenticar chamadas à API /api/tasks/run-all/'),
+     'Token das tarefas agendadas: o cron-job.org envia no cabeçalho X-Task-Token'),
+    ('CRONJOB_API_KEY', 'tarefa', 'secret', '',
+     'Chave da API do cron-job.org (Settings → API). Usada para validar, criar e testar os jobs'),
 
     # ── BRCobrança ───────────────────────────────────────────────────────────
     ('BRCOBRANCA_URL',           'pycobranca', 'str', 'http://localhost:9292',

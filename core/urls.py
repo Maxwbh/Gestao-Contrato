@@ -124,6 +124,9 @@ urlpatterns = [
     path('api/parametros/', views.api_parametros_salvar_grupo, name='api_parametros_salvar'),
     path('api/parametros/exportar/', views.api_parametros_exportar, name='api_parametros_exportar'),
     path('api/parametros/testar-twilio/', views.api_testar_twilio, name='api_testar_twilio'),
+    path('api/agendamento/validar/', views.api_agendamento_validar, name='api_agendamento_validar'),
+    path('api/agendamento/aplicar/', views.api_agendamento_aplicar, name='api_agendamento_aplicar'),
+    path('api/agendamento/testar/', views.api_agendamento_testar, name='api_agendamento_testar'),
     path('api/parametros/<int:parametro_id>/', views.api_parametro_atualizar, name='api_parametro_atualizar'),
 
     # Painel de Custos de IA

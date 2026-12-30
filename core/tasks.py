@@ -20,6 +20,7 @@ Uso:
     POST https://seu-app.onrender.com/api/tasks/run-all/
     Header: X-Task-Token: seu-token-secreto
 """
+import hmac
 import logging
 from datetime import datetime, timedelta
 from functools import wraps
@@ -57,12 +58,17 @@ def task_auth_required(view_func):
                 'message': 'Token de autenticação não fornecido'
             }, status=401)
 
-        if token != task_token:
+        if not hmac.compare_digest(str(token), str(task_token)):
             logger.warning(f"Tentativa de acesso com token inválido: {request.META.get('REMOTE_ADDR')}")
             return JsonResponse({
                 'status': 'error',
                 'message': 'Token inválido'
             }, status=403)
+
+        # Verificação do agendamento (core.agendamento.testar): confere endereço,
+        # método e token sem executar a tarefa.
+        if request.headers.get('X-Task-Verificar') == '1':
+            return JsonResponse({'status': 'ok', 'verificacao': True, 'tarefa': view_func.__name__})
 
         return view_func(request, *args, **kwargs)
     wrapper.csrf_exempt = True

@@ -3707,11 +3707,21 @@ def configuracoes_sistema(request):
         'params_pycobranca': por_grupo.get(ParametroSistema.GRUPO_PYCOBRANCA, []),
         'params_portal': por_grupo.get(ParametroSistema.GRUPO_PORTAL, []),
         'params_notif': por_grupo.get(ParametroSistema.GRUPO_NOTIFICACAO, []),
+        'params_tarefa': por_grupo.get(ParametroSistema.GRUPO_TAREFA, []),
+        'jobs_agendados': _jobs_para_tela(),
         'regras_notificacao': RegraNotificacao.objects.filter(ativo=True).order_by('nome')[:10],
         'brcobranca_url': brcobranca_url,
         'brcobranca_ok': False,
     }
     return render(request, 'core/configuracoes_sistema.html', context)
+
+
+def _jobs_para_tela():
+    """Lista de jobs do sistema (core/agendamento.py) para o painel Agendamento."""
+    from core import agendamento
+    return [{'codigo': j.codigo, 'nome': j.nome, 'descricao': j.descricao, 'metodo': j.metodo,
+             'caminho': j.caminho, 'agenda': agendamento.descrever_agenda(j.agenda),
+             'exige': ', '.join(j.exige)} for j in agendamento.JOBS]
 
 
 def _sem_permissao_parametros(request):
@@ -5043,3 +5053,43 @@ def api_gerar_logos_teste(request):
     except Exception as e:
         logger.exception('api_gerar_logos_teste: %s', e)
         return JsonResponse({'status': 'error', 'message': str(e)}, status=500)
+
+
+# =============================================================================
+# AGENDAMENTO — jobs do cron-job.org (core/agendamento.py)
+# =============================================================================
+
+def _agendamento(request, operacao):
+    negado = _sem_permissao_parametros(request)
+    if negado:
+        return negado
+    from core import agendamento
+    try:
+        return JsonResponse({'sucesso': True, 'itens': operacao(agendamento)})
+    except agendamento.ErroAgendamento as e:
+        return JsonResponse({'sucesso': False, 'erro': str(e)}, status=400)
+    except Exception as e:  # pragma: no cover - rede/terceiros
+        logger.exception('Agendamento: falha inesperada: %s', e)
+        return JsonResponse({'sucesso': False, 'erro': 'Falha inesperada ao falar com o cron-job.org.',
+                             'tecnico': str(e)}, status=500)
+
+
+@login_required
+@require_http_methods(['GET'])
+def api_agendamento_validar(request):
+    """Compara os jobs da conta do cron-job.org com a lista do sistema (só lê)."""
+    return _agendamento(request, lambda a: a.validar())
+
+
+@login_required
+@require_http_methods(['POST'])
+def api_agendamento_aplicar(request):
+    """Cria o que falta, corrige o que diverge e habilita; devolve o que foi feito."""
+    return _agendamento(request, lambda a: a.aplicar())
+
+
+@login_required
+@require_http_methods(['POST'])
+def api_agendamento_testar(request):
+    """Verifica os endpoints sem executar as tarefas e traz a última execução."""
+    return _agendamento(request, lambda a: a.testar())

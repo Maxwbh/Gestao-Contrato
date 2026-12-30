@@ -134,6 +134,10 @@
                     Notificações
                     <span class="ms-auto status-ok"></span>
                 </a>
+                <a class="cfg-nav-item" data-panel="agendamento" onclick="showPanel('agendamento',this)">
+                    <span class="cfg-nav-icon"><i class="fas fa-clock text-primary" aria-hidden="true"></i></span>
+                    Agendamento
+                </a>
                 <a class="cfg-nav-item" data-panel="avancado" onclick="showPanel('avancado',this)">
                     <span class="cfg-nav-icon"><i class="fas fa-tools text-muted" aria-hidden="true"></i></span>
                     Parâmetros
@@ -290,6 +294,49 @@
                 </div>
 
                 {# ──────────────── Notificações ──────────────── #}
+                {# ──────────────── Agendamento (cron-job.org) ──────────────── #}
+                <div id="panel-agendamento" class="cfg-panel">
+                    <div class="cfg-section-header">
+                        <h4><i class="fas fa-clock text-primary" aria-hidden="true"></i> Agendamento</h4>
+                        <div class="d-flex gap-2">
+                            <button type="button" class="btn btn-sm btn-outline-primary" onclick="agendamento('validar', this)"
+                                    data-dica="Compara os jobs do cron-job.org com a lista (só lê)">
+                                <i class="fas fa-clipboard-check me-1" aria-hidden="true"></i>Validar
+                            </button>
+                            <button type="button" class="btn btn-sm btn-primary" onclick="agendamento('aplicar', this)"
+                                    data-dica="Cria o que falta, corrige o que diverge e habilita">
+                                <i class="fas fa-check me-1" aria-hidden="true"></i>Aplicar
+                            </button>
+                            <button type="button" class="btn btn-sm btn-outline-success" onclick="agendamento('testar', this)"
+                                    data-dica="Confere endereço e token de cada tarefa sem executá-la">
+                                <i class="fas fa-vial me-1" aria-hidden="true"></i>Testar
+                            </button>
+                        </div>
+                    </div>
+                    <p class="text-muted small mb-3">As tarefas rodam pelo cron-job.org, que chama o sistema no horário de cada job.</p>
+
+                    <table class="table table-sm border align-middle mb-4" style="background:#fff; table-layout:fixed;" id="tabelaJobs">
+                        <colgroup><col style="width:8%;"><col style="width:40%;"><col style="width:19%;"><col style="width:15%;"><col style="width:18%;"></colgroup>
+                        <thead class="table-light">
+                            <tr><th scope="col">Job</th><th scope="col">Tarefa</th><th scope="col">Horário</th>
+                                <th scope="col">Situação</th><th scope="col">Última execução</th></tr>
+                        </thead>
+                        <tbody>
+                        {% for j in jobs_agendados %}
+                        <tr data-job="{{ j.codigo }}">
+                            <td><code>{{ j.codigo }}</code></td>
+                            <td>{{ j.descricao }}<div class="small text-muted" style="overflow-wrap:anywhere;"><code>{{ j.metodo }} {{ j.caminho }}</code>{% if j.exige %} · liga quando houver {{ j.exige }}{% endif %}</div></td>
+                            <td class="small">{{ j.agenda }}</td>
+                            <td class="job-situacao small text-muted">—</td>
+                            <td class="job-ultima small text-muted">—</td>
+                        </tr>
+                        {% endfor %}
+                        </tbody>
+                    </table>
+
+                    {% include "core/_parametros_tabela.html" with params=params_tarefa %}
+                </div>
+
                 <div id="panel-notificacoes" class="cfg-panel">
                     <div class="cfg-section-header">
                         <h4><i class="fas fa-bell text-danger" aria-hidden="true"></i> Notificações</h4>
@@ -483,6 +530,76 @@ function testarTwilio(btn) {
         res.textContent = data.sucesso ? data.mensagem : (data.erro || 'Falhou');
     }).catch(() => MsAvisos.erro('Erro ao testar o Twilio.', {tecnico: true}))
     .finally(() => MsProcessamento.restaurar(btn));
+}
+
+// ── Agendamento (cron-job.org) ───────────────────────────────────────────
+const URL_AGENDAMENTO = {
+    validar: '{% url "core:api_agendamento_validar" %}',
+    aplicar: '{% url "core:api_agendamento_aplicar" %}',
+    testar: '{% url "core:api_agendamento_testar" %}',
+};
+function _pill(texto, tipo) {
+    const span = document.createElement('span');
+    span.className = 'pill-' + tipo; span.textContent = texto;
+    return span;
+}
+function _celula(linha, classe, conteudo) {
+    const td = linha.querySelector(classe); td.replaceChildren();
+    if (typeof conteudo === 'string') td.textContent = conteudo; else td.appendChild(conteudo);
+    return td;
+}
+function _mostrarValidacao(itens) {
+    itens.forEach(i => {
+        let linha = document.querySelector(`#tabelaJobs tr[data-job="${i.codigo}"]`);
+        if (!linha) return;  // J-02 removido: só aparece no resumo
+        const pill = i.situacao === 'ok' ? _pill('Conforme', 'ok')
+                   : i.situacao === 'falta' ? _pill('Não criado', 'err')
+                   : _pill('Diverge: ' + i.diferencas.join(', '), 'warn');
+        const td = _celula(linha, '.job-situacao', pill);
+        if (i.situacao !== 'falta' && !i.habilitado) td.append(' ', _pill('Desligado', 'warn'));
+        _celula(linha, '.job-ultima', i.ultima_execucao ? `${i.ultima_execucao} — ${i.ultimo_status}` : '—');
+    });
+}
+function _mostrarTeste(itens) {
+    itens.forEach(i => {
+        const linha = document.querySelector(`#tabelaJobs tr[data-job="${i.codigo}"]`);
+        if (!linha) return;
+        _celula(linha, '.job-situacao', _pill(i.ok ? 'Responde' : i.detalhe, i.ok ? 'ok' : 'err'));
+        if (i.ultima_execucao) _celula(linha, '.job-ultima', `${i.ultima_execucao} — ${i.ultimo_status}`);
+    });
+}
+async function agendamento(operacao, btn) {
+    if (operacao === 'aplicar') {
+        const ok = await MsConfirmar.perguntar({
+            titulo: 'Aplicar no cron-job.org',
+            mensagem: 'Cria os jobs que faltam, corrige horário, endereço e token dos que divergem e liga os que devem ficar ligados. O job antigo do BRCobrança é desligado.',
+            confirmar: 'Aplicar'});
+        if (!ok) return;
+    }
+    if (!MsProcessamento.iniciar(btn, {texto: operacao === 'testar' ? 'Testando…' : 'Consultando…'})) return;
+    try {
+        const r = await fetch(URL_AGENDAMENTO[operacao], {
+            method: operacao === 'validar' ? 'GET' : 'POST',
+            headers: {'X-CSRFToken': CSRF, 'X-Requested-With': 'XMLHttpRequest'}});
+        const data = await r.json();
+        if (!data.sucesso) { MsAvisos.erro(data.erro || 'Falhou.', data.tecnico ? {tecnico: data.tecnico} : {}); return; }
+        if (operacao === 'validar') {
+            _mostrarValidacao(data.itens);
+            const pend = data.itens.filter(i => i.situacao !== 'ok').length;
+            MsAvisos.toast(pend ? `${pend} job(s) a acertar: use Aplicar.` : 'Tudo conforme a lista.', pend ? 'alerta' : 'sucesso');
+        } else if (operacao === 'aplicar') {
+            MsAvisos.toast(data.itens.length ? `${data.itens.length} job(s) criados ou corrigidos.` : 'Nada a fazer.', 'sucesso');
+            await agendamento('validar', btn.parentElement.querySelector('button'));
+        } else {
+            _mostrarTeste(data.itens);
+            const falhas = data.itens.filter(i => !i.ok).length;
+            MsAvisos.toast(falhas ? `${falhas} tarefa(s) não responderam.` : 'Todas as tarefas responderam.', falhas ? 'erro' : 'sucesso');
+        }
+    } catch (e) {
+        MsAvisos.erro('Erro ao falar com o servidor.', {tecnico: String(e)});
+    } finally {
+        MsProcessamento.restaurar(btn);
+    }
 }
 
 // ── Busca de parâmetros ──────────────────────────────────────────────────

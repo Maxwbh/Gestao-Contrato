@@ -305,7 +305,7 @@ O Free Tier hiberna serviços após **15 min** sem requisições e o limite de
 manter 3 serviços acordados 24/7 esgota o limite em ~10 dias (o Render
 **suspende tudo** até o próximo ciclo).
 
-Estratégia adotada (aplicável via `configurar_cronjob.py` na raiz do repo):
+Estratégia adotada (aplicada por Configurações → Agendamento ou `python manage.py agendar_jobs --aplicar`):
 
 | Serviço | Keep-alive | Como acorda |
 |---------|-----------|-------------|
