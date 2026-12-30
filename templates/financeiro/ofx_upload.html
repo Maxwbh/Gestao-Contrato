@@ -463,7 +463,7 @@ async function confirmarEscolha() {
     const r = ultimoResultado.resultados[escolhaAtual];
     const btn = document.getElementById('btnEscolhaConfirmar');
     const erro = document.getElementById('escolhaErro');
-    btn.disabled = true;
+    if (!MsProcessamento.iniciar(btn, {texto: 'Baixando parcela…'})) return;
     erro.classList.add('d-none');
     const body = new FormData();
     body.append('token', r.token_escolha);
@@ -477,9 +477,10 @@ async function confirmarEscolha() {
                 ? 'Parcela não encontrada para esta imobiliária.'
                 : 'Não foi possível baixar a parcela.');
             erro.classList.remove('d-none');
-            btn.disabled = false;
+            MsProcessamento.concluir(btn, false);
             return;
         }
+        MsProcessamento.restaurar(btn);
         r.reconciliada = true;
         r.confianca = 'MANUAL';
         r.grupo = 'IDENTIFICADO';
@@ -492,7 +493,7 @@ async function confirmarEscolha() {
     } catch (err) {
         erro.textContent = 'Erro de comunicação: ' + err.message;
         erro.classList.remove('d-none');
-        btn.disabled = false;
+        MsProcessamento.concluir(btn, false);
     }
 }
 
@@ -501,10 +502,9 @@ async function enviarArquivo(simular) {
     if (!form.reportValidity()) return;
     const btn = document.getElementById('btnProcessar');
     const btnReal = document.getElementById('btnImportarDeVerdade');
-    btn.disabled = true;
+    if (!MsProcessamento.iniciar(btn, {texto: simular ? 'Simulando…' : 'Importando e baixando…', longo: true})) return;
     btnReal.disabled = true;
-    btn.innerHTML = '<span class="spinner-border spinner-border-sm" aria-hidden="true"></span> '
-        + (simular ? 'Simulando…' : 'Importando e baixando…');
+    let ok = false;
 
     document.getElementById('resultado').classList.add('d-none');
     document.getElementById('loading').classList.remove('d-none');
@@ -521,16 +521,18 @@ async function enviarArquivo(simular) {
         const data = await resp.json();
         document.getElementById('loading').classList.add('d-none');
         if (!data.sucesso) {
-            alert('Erro: ' + (data.erro || 'Falha desconhecida'));
+            MsAvisos.erro('Erro: ' + (data.erro || 'falha desconhecida.'));
             return;
         }
         if (!simular) document.getElementById('modo_importar').checked = true;
+        ok = true;
         renderResultado(data);
     } catch (err) {
         document.getElementById('loading').classList.add('d-none');
-        alert('Erro de comunicação: ' + err.message);
+        MsAvisos.erro('Erro de comunicação: ' + err.message, {tecnico: true});
     } finally {
-        btn.disabled = false;
+        MsProcessamento.concluir(btn, ok);
+        if (ok) MsProcessamento.restaurar(btn);  // o rótulo muda conforme o modo
         btnReal.disabled = false;
         atualizarBotaoProcessar();
     }
@@ -548,12 +550,12 @@ document.getElementById('ofxForm').addEventListener('submit', function(e) {
     e.preventDefault();
     enviarArquivo(modoSimulacao());
 });
-document.getElementById('btnImportarDeVerdade').addEventListener('click', function() {
+document.getElementById('btnImportarDeVerdade').addEventListener('click', async function() {
     const n = ultimoResultado ? (contarGrupos(ultimoResultado)['IDENTIFICADO'] || 0) : 0;
-    const msg = n
-        ? `Importar o arquivo e baixar ${n} parcela(s) identificada(s)? Esta ação grava os pagamentos.`
-        : 'Importar o arquivo? Nenhuma parcela será baixada automaticamente; depois você poderá escolher as parcelas.';
-    if (!confirm(msg)) return;
+    const sim = await MsConfirmar.perguntar(n
+        ? {titulo: `Importar o arquivo e baixar ${n} parcela(s)?`, mensagem: 'Os pagamentos das parcelas identificadas são gravados.', confirmar: `Baixar ${n} parcela(s)`}
+        : {titulo: 'Importar o arquivo?', mensagem: 'Nenhuma parcela é baixada automaticamente; depois você escolhe as parcelas.', confirmar: 'Importar arquivo'});
+    if (!sim) return;
     enviarArquivo(false);
 });
 </script>

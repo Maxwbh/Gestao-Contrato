@@ -48,9 +48,9 @@ class TestApiGeracaoEscopo:
             r = _post(client, 'api_gerar_boletos_parcelas',
                       {'parcela_ids': [cenario['parcela_b'].pk], 'force': True})
         gerar.assert_not_called()
-        data = r.json()
-        assert data['gerados'] == 0 and data['erros'] == 1
-        assert data['detalhes'][0]['erro'] == 'Parcela não encontrada'
+        # Grupo C: parcela fora das imobiliárias editáveis do usuário → 403.
+        assert r.status_code == 403
+        assert r.json()['sucesso'] is False
 
     def test_contrato_de_outra_imobiliaria_nao_gera(self, client, cenario):
         client.force_login(cenario['user'])
@@ -58,9 +58,9 @@ class TestApiGeracaoEscopo:
             r = _post(client, 'api_gerar_boletos_lote',
                       {'contratos': [cenario['contrato_b'].pk], 'force': True})
         gerar.assert_not_called()
-        data = r.json()
-        assert data.get('total_gerados', 0) == 0
-        assert 'nao encontrado' in json.dumps(data, ensure_ascii=False)
+        # Grupo C: contrato fora das imobiliárias editáveis do usuário → 403.
+        assert r.status_code == 403
+        assert r.json()['sucesso'] is False
 
     def test_superuser_continua_vendo_todas(self, client, cenario):
         # D30: só o superusuário é global.

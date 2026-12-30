@@ -80,9 +80,26 @@ def _parcelas_fora_da_edicao(user, parcela_ids) -> bool:
     return Parcela.objects.filter(pk__in=parcela_ids).exclude(contrato__imobiliaria_id__in=ids).exists()
 
 
-def _conta_fora_da_edicao(user, conta) -> bool:
+def _carne_emitiria(parcelas) -> bool:
+    """True se o carnê emitiria boleto (alguma parcela ainda sem boleto) — isso grava."""
+    return any(not p.tem_boleto for p in parcelas)
+
+
+def _contratos_fora_da_edicao(user, contrato_ids) -> bool:
+    """True se algum dos contratos é de imobiliária em que o usuário não pode editar."""
     ids = _imob_ids_editaveis(user)
-    return ids is not None and conta.imobiliaria_id not in ids
+    if ids is None:
+        return False
+    return Contrato.objects.filter(pk__in=contrato_ids).exclude(imobiliaria_id__in=ids).exists()
+
+
+def _imob_fora_da_edicao(user, imobiliaria_id) -> bool:
+    ids = _imob_ids_editaveis(user)
+    return ids is not None and imobiliaria_id not in ids
+
+
+def _conta_fora_da_edicao(user, conta) -> bool:
+    return _imob_fora_da_edicao(user, conta.imobiliaria_id)
 
 
 _MSG_SEM_EDICAO = 'Você não tem permissão para alterar dados desta imobiliária.'
@@ -2953,6 +2970,14 @@ def remessa_painel_gerar(request):
         return JsonResponse({'sucesso': False, 'erro': resol['erro']}, status=400)
 
     parcela_ids = resol['parcela_ids']
+    # Grupo C: remessa só leva boletos de imobiliárias em que o usuário pode
+    # editar. "Todos" fica com as editáveis; um alvo específico fora delas é 403.
+    if parcela_ids and _parcelas_fora_da_edicao(request.user, parcela_ids):
+        if escopo != 'todos':
+            return _negar_edicao_json(request, 'gerar remessa (painel) sem pode_editar')
+        parcela_ids = list(Parcela.objects.filter(
+            pk__in=parcela_ids, contrato__imobiliaria_id__in=_imob_ids_editaveis(request.user),
+        ).values_list('pk', flat=True))
     if not parcela_ids:
         return JsonResponse(
             {'sucesso': False, 'erro': 'Nenhum boleto elegível para o escopo selecionado.'},
@@ -3184,6 +3209,8 @@ def remessa_painel_retorno_upload(request):
         return JsonResponse({'erro': 'Conta bancária e arquivo são obrigatórios.'}, status=400)
 
     conta = get_object_or_404(ContaBancaria, pk=conta_id, imobiliaria__in=imobs)
+    if _conta_fora_da_edicao(request.user, conta):
+        return _negar_edicao_json(request, 'upload de retorno (painel) sem pode_editar')
 
     try:
         arquivo_retorno = ArquivoRetorno.objects.create(
@@ -3347,6 +3374,18 @@ def boletos_painel_gerar(request):
         return JsonResponse({'sucesso': False, 'erro': str(e)}, status=400)
 
     imobs = _imobs_para_usuario(request.user)
+    # Grupo C: gerar boletos (e a prévia, que precisa bater com a geração) só
+    # nas imobiliárias em que o usuário pode editar. Alvo explícito fora delas → 403.
+    _edit_ids = _imob_ids_editaveis(request.user)
+    if _edit_ids is not None:
+        _imob_alvo = str(data.get('imobiliaria_id') or '')
+        if escopo == 'imobiliaria' and _imob_alvo.isdigit() and int(_imob_alvo) not in _edit_ids \
+                and imobs.filter(pk=int(_imob_alvo)).exists():
+            return _negar_edicao_json(request, 'gerar boletos (painel) sem pode_editar')
+        if escopo == 'contratos' and _contratos_fora_da_edicao(
+                request.user, [c for c in (data.get('contrato_ids') or []) if str(c).isdigit()]):
+            return _negar_edicao_json(request, 'gerar boletos (painel) sem pode_editar')
+        imobs = imobs.filter(pk__in=_edit_ids)
     service = GeracaoBoletosService()
 
     # ----- Resolver alvos por escopo (com validação de acesso — RN-10) -----
@@ -3402,6 +3441,8 @@ def boletos_painel_gerar(request):
                 pk=data.get('parcela_id'),
             )
             verificar_acesso_tenant(request, parcela.contrato.imobiliaria)
+            if _edit_ids is not None and parcela.contrato.imobiliaria_id not in _edit_ids:
+                return _negar_edicao_json(request, 'gerar boleto (painel) sem pode_editar')
             contrato = parcela.contrato
             pode, motivo = contrato.pode_gerar_boleto(parcela.numero_parcela)
             if not pode:
@@ -3419,6 +3460,8 @@ def boletos_painel_gerar(request):
                 pk=data.get('intermediaria_id'),
             )
             verificar_acesso_tenant(request, inter.contrato.imobiliaria)
+            if _edit_ids is not None and inter.contrato.imobiliaria_id not in _edit_ids:
+                return _negar_edicao_json(request, 'gerar boleto (painel) sem pode_editar')
             if inter.paga:
                 return JsonResponse({'sucesso': False, 'erro': 'Intermediária já paga.'}, status=400)
             contratos_alvo.append((inter.contrato,
@@ -5001,6 +5044,8 @@ def conciliar_item_retorno(request, item_id):
         contrato__imobiliaria__in=imobs,
         conta_bancaria_id=item.arquivo_retorno.conta_bancaria_id,
     )
+    if _conta_fora_da_edicao(request.user, item.arquivo_retorno.conta_bancaria):
+        return _negar_edicao_json(request, 'conciliar item de retorno sem pode_editar')
 
     ip = ip_do_cliente(request)
     try:
@@ -5027,9 +5072,11 @@ def upload_arquivo_retorno(request):
     """Upload de arquivo de retorno para processamento"""
     from .models import ArquivoRetorno
 
-    # Só contas das imobiliárias do usuário (multi-tenant)
+    # Só contas das imobiliárias em que o usuário pode editar (grupo C):
+    # o retorno dá baixa em boletos.
+    from core.models import get_imobiliarias_editaveis
     contas = ContaBancaria.objects.filter(
-        ativo=True, imobiliaria__in=_imobs_para_usuario(request.user),
+        ativo=True, imobiliaria__in=get_imobiliarias_editaveis(request.user),
     ).select_related('imobiliaria')
 
     if request.method == 'POST':
@@ -5669,6 +5716,11 @@ def download_carne_pdf(request, contrato_id):
     if not parcelas:
         return JsonResponse({'sucesso': False, 'erro': 'Nenhuma parcela válida encontrada'}, status=400)
 
+    # Grupo C: reimprimir é leitura; emitir boleto de parcela sem boleto exige pode_editar.
+    if body.get('formato') != 'zip' and _carne_emitiria(parcelas) \
+            and _contratos_fora_da_edicao(request.user, [contrato.pk]):
+        return _negar_edicao_json(request, 'carnê com emissão sem pode_editar')
+
     if body.get('formato') == 'zip':
         try:
             conteudo, _, _ = montar_zip_carne(parcelas, contrato)
@@ -5748,6 +5800,12 @@ def download_carne_pdf_multiplos(request):
 
     if not contratos_parcelas:
         return JsonResponse({'sucesso': False, 'erro': 'Nenhum dado válido encontrado'}, status=400)
+
+    # Grupo C: emitir boleto (parcela sem boleto) só em contrato editável.
+    if body.get('formato') != 'zip':
+        emitem = [c['contrato'].pk for c in contratos_parcelas if _carne_emitiria(c['parcelas'])]
+        if emitem and _contratos_fora_da_edicao(request.user, emitem):
+            return _negar_edicao_json(request, 'carnê múltiplo com emissão sem pode_editar')
 
     if body.get('formato') == 'zip':
         try:
@@ -5897,6 +5955,8 @@ def api_gerar_boletos_parcelas(request):
 
     if not parcela_ids:
         return JsonResponse({'sucesso': False, 'erro': 'Nenhuma parcela selecionada'}, status=400)
+    if _parcelas_fora_da_edicao(request.user, parcela_ids):
+        return _negar_edicao_json(request, 'gerar boletos de parcelas sem pode_editar')
 
     gerados, bloqueados, erros = 0, 0, 0
     detalhes = []
@@ -6001,6 +6061,8 @@ def api_gerar_boletos_lote(request):
 
         if quantidade < 1:
             quantidade = 1
+        if _contratos_fora_da_edicao(request.user, [c for c in contrato_ids if str(c).isdigit()]):
+            return _negar_edicao_json(request, 'gerar boletos em lote sem pode_editar')
 
         resultados = []
         total_gerados = 0
@@ -10268,6 +10330,9 @@ def upload_ofx(request):
     imobiliaria = get_object_or_404(_imobs_para_usuario(request.user), pk=int(imobiliaria_id))
 
     dry_run = request.POST.get('dry_run', '').lower() in ('1', 'true', 'yes', 'on')
+    # Grupo C: a simulação (dry_run) é leitura; conciliar de verdade dá baixa → pode_editar.
+    if not dry_run and _imob_fora_da_edicao(request.user, imobiliaria.pk):
+        return _negar_edicao_json(request, 'importar OFX sem pode_editar')
 
     try:
         conteudo = arquivo.read()
@@ -10482,6 +10547,8 @@ def ofx_conciliar_manual(request):
     if dados.get('u') != request.user.pk:
         raise Http404
     imobiliaria = get_object_or_404(_imobs_para_usuario(request.user), pk=dados.get('i'))
+    if _imob_fora_da_edicao(request.user, imobiliaria.pk):
+        return _negar_edicao_json(request, 'conciliar OFX manualmente sem pode_editar')
 
     parcela_id = (request.POST.get('parcela_id') or '').strip()
     if not parcela_id.isdigit():

@@ -9,7 +9,9 @@
     {% load static %}
     <link rel="stylesheet" href="{% static 'vendor/materialize/css/materialize.min.css' %}">
     <link rel="stylesheet" href="{% static 'vendor/fontawesome/css/all.min.css' %}">
+    <link rel="stylesheet" href="{% static 'css/movimento.css' %}">
     <link rel="stylesheet" href="{% static 'css/custom.css' %}">
+    <link rel="stylesheet" href="{% static 'css/componentes.css' %}">
     <style>
     @media print {
         .breadcrumb, .btn, .modal, nav { display: none !important; }
@@ -355,6 +357,9 @@
 </div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/materialize/1.0.0/js/materialize.min.js"></script>
+<script src="{% static 'js/ms-avisos.js' %}"></script>
+<script src="{% static 'js/ms-dicas.js' %}"></script>
+<script src="{% static 'js/ms-processamento.js' %}"></script>
 <script>
 document.addEventListener('DOMContentLoaded', function() {
     // Inicializar modais Materialize
@@ -404,9 +409,7 @@ function compartilharLink(url, ev) {
 
 // D33: link vencido — gera um novo (o anterior continua inválido) e passa a compartilhá-lo.
 function gerarNovoLink(btn) {
-    var original = btn.innerHTML;
-    btn.disabled = true;
-    btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Gerando...';
+    if (!MsProcessamento.iniciar(btn, {texto: 'Gerando link…'})) return;
     fetch(btn.getAttribute('data-url'), {
         method: 'POST',
         headers: { 'X-CSRFToken': '{{ csrf_token }}' },
@@ -414,9 +417,8 @@ function gerarNovoLink(btn) {
         .then(function (r) { return r.json(); })
         .then(function (data) {
             if (!data.sucesso) {
-                btn.disabled = false;
-                btn.innerHTML = original;
-                alert('Não foi possível gerar o link: ' + (data.erro || 'tente novamente.'));
+                MsProcessamento.concluir(btn, false);
+                MsAvisos.erro('Não foi possível gerar o link: ' + (data.erro || 'tente de novo.'));
                 return;
             }
             var novo = document.createElement('button');
@@ -428,9 +430,8 @@ function gerarNovoLink(btn) {
             btn.replaceWith(novo);
         })
         .catch(function () {
-            btn.disabled = false;
-            btn.innerHTML = original;
-            alert('Sem conexão no momento. Tente novamente.');
+            MsProcessamento.concluir(btn, false);
+            MsAvisos.erro('Sem conexão no momento. Tente de novo.', {tecnico: true});
         });
 }
 
@@ -470,12 +471,12 @@ if (formCancelar) {
             if (data.sucesso) {
                 location.reload();
             } else {
-                alert('Erro: ' + data.erro);
+                MsAvisos.erro('Erro: ' + data.erro);
             }
         })
         .catch(error => {
             console.error('Erro:', error);
-            alert('Erro ao cancelar boleto');
+            MsAvisos.erro('Erro ao cancelar o boleto.', {tecnico: true});
         });
     });
 }

@@ -190,8 +190,8 @@
                                    id="linhaDigitavelDetalhe"
                                    value="{{ parcela.linha_digitavel }}" readonly>
                             <button class="btn btn-outline-secondary" type="button"
-                                    onclick="copiarCampo('linhaDigitavelDetalhe', this)" title="Copiar">
-                                <i class="far fa-copy"></i>
+                                    onclick="copiarCampo('linhaDigitavelDetalhe', this)" title="Copiar" aria-label="Copiar">
+                                <i class="far fa-copy" aria-hidden="true"></i>
                             </button>
                         </div>
                     </div>
@@ -204,8 +204,8 @@
                                    id="codigoBarrasDetalhe"
                                    value="{{ parcela.codigo_barras }}" readonly>
                             <button class="btn btn-outline-secondary" type="button"
-                                    onclick="copiarCampo('codigoBarrasDetalhe', this)" title="Copiar">
-                                <i class="far fa-copy"></i>
+                                    onclick="copiarCampo('codigoBarrasDetalhe', this)" title="Copiar" aria-label="Copiar">
+                                <i class="far fa-copy" aria-hidden="true"></i>
                             </button>
                         </div>
                         <!-- Barcode visual para leitura por scanner -->
@@ -323,8 +323,7 @@
 {% if not parcela.pago and not parcela.tem_boleto %}
 async function gerarBoletoDetalhe() {
     const btn = document.getElementById('btnGerarBoleto');
-    btn.disabled = true;
-    btn.innerHTML = '<i class="fas fa-spinner fa-spin me-2"></i>Verificando...';
+    if (!MsProcessamento.iniciar(btn, {texto: 'Verificando…', longo: true})) return;
 
     // HU-06: parcela bloqueada por reajuste — o servidor recusa localmente,
     // então NÃO espera o cold-start da API de boletos (economiza até ~2 min)
@@ -335,25 +334,23 @@ async function gerarBoletoDetalhe() {
             await GestaoContratos.BrcobrancaQueue.prepararApi(btn);
         }
 
-        btn.innerHTML = '<i class="fas fa-spinner fa-spin me-2"></i>Gerando...';
+        MsProcessamento.atualizar(btn, 'Gerando…');
         const fd = new FormData();
         fd.append('csrfmiddlewaretoken', '{{ csrf_token }}');
         const r = await fetch('{% url "financeiro:gerar_boleto" parcela.pk|hashid %}', {method: 'POST', body: fd});
         const data = await r.json();
 
         if (data.sucesso) {
-            btn.className = 'btn btn-success';
-            btn.innerHTML = '<i class="fas fa-check me-2"></i>Boleto Gerado';
+            MsProcessamento.concluir(btn, true, {texto: 'Boleto gerado', duracao: 1000});
             setTimeout(() => location.reload(), 1000);
         } else if (data.aguardando_confirmacao) {
             // HU-03: o banco ainda não confirmou — a tela passa a oferecer a consulta
-            btn.innerHTML = '<i class="fas fa-hourglass-half me-2"></i>Aguardando o banco';
+            MsProcessamento.atualizar(btn, 'Aguardando o banco');
             if (window.showToast) window.showToast(data.erro, 'warning', 8000);
             setTimeout(() => location.reload(), 1500);
         } else if (data.bloqueado_reajuste) {
             // HU-06: bloqueio por reajuste — a orientação (ciclo, quem libera) está no aviso da página
-            btn.disabled = false;
-            btn.innerHTML = '<i class="fas fa-barcode me-2"></i>Gerar Boleto';
+            MsProcessamento.concluir(btn, false);
             // O aviso da página já traz o ciclo, quem pode liberar e as ações
             // disponíveis: só leva o foco até ele.
             let box = document.getElementById('alertBloqueioReajuste');
@@ -372,16 +369,14 @@ async function gerarBoletoDetalhe() {
                     '<button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Fechar"></button>';
             }
         } else {
-            btn.disabled = false;
-            btn.innerHTML = '<i class="fas fa-barcode me-2"></i>Gerar Boleto';
-            if (window.showToast) window.showToast('Erro: ' + (data.erro || 'Erro ao gerar boleto.'), 'error', 8000);
-            else alert('Erro: ' + (data.erro || 'Erro ao gerar boleto.'));
+            MsProcessamento.concluir(btn, false);
+            MsAvisos.erro('Erro: ' + (data.erro || 'Erro ao gerar boleto.'));
+            
         }
     } catch (err) {
-        btn.disabled = false;
-        btn.innerHTML = '<i class="fas fa-barcode me-2"></i>Gerar Boleto';
-        if (window.showToast) window.showToast('Erro: ' + err.message, 'error', 8000);
-        else alert('Erro: ' + err.message);
+        MsProcessamento.concluir(btn, false);
+        MsAvisos.erro('Erro: ' + err.message, {tecnico: true});
+        
     }
 }
 {% endif %}
@@ -389,8 +384,7 @@ async function gerarBoletoDetalhe() {
 {% if not parcela.pago and parcela.esta_vencida %}
 function notificarInadimplente() {
     const btn = document.getElementById('btnNotificar');
-    btn.disabled = true;
-    btn.innerHTML = '<i class="fas fa-spinner fa-spin me-2"></i>Enviando...';
+    if (!MsProcessamento.iniciar(btn, {texto: 'Enviando…'})) return;
 
     const fd = new FormData();
     fd.append('csrfmiddlewaretoken', '{{ csrf_token }}');
@@ -398,20 +392,18 @@ function notificarInadimplente() {
     fetch('{% url "financeiro:notificar_inadimplente" parcela.pk|hashid %}', {method: 'POST', body: fd})
         .then(r => r.json())
         .then(data => {
-            btn.disabled = false;
-            btn.innerHTML = '<i class="fas fa-bell me-2"></i>Notificar Comprador';
+            MsProcessamento.concluir(btn, !!data.sucesso);
             if (data.sucesso) {
-                if (window.showToast) window.showToast(data.mensagem, 'success');
-                else alert(data.mensagem);
+                MsAvisos.toast(data.mensagem, 'sucesso');
+                
             } else {
-                if (window.showToast) window.showToast('Erro: ' + (data.erro || 'Falha ao enviar'), 'warning');
-                else alert('Erro: ' + (data.erro || 'Falha ao enviar notificação.'));
+                MsAvisos.erro('Erro: ' + (data.erro || 'Falha ao enviar a notificação.'));
+                
             }
         })
         .catch(err => {
-            btn.disabled = false;
-            btn.innerHTML = '<i class="fas fa-bell me-2"></i>Notificar Comprador';
-            alert('Erro: ' + err.message);
+            MsProcessamento.concluir(btn, false);
+            MsAvisos.erro('Erro: ' + err.message, {tecnico: true});
         });
 }
 {% endif %}
@@ -421,12 +413,12 @@ function notificarInadimplente() {
 function consultarSituacaoBoleto() {
     const btn = document.getElementById('btnConsultarSituacao');
     const saida = document.getElementById('situacaoBoletoConsulta');
-    btn.disabled = true;
+    if (!MsProcessamento.iniciar(btn, {texto: 'Consultando o banco…'})) return;
     saida.textContent = 'Consultando...';
     fetch('{% url "financeiro:api_status_boleto" parcela.pk|hashid %}?banco=1')
         .then(r => r.json())
         .then(data => {
-            btn.disabled = false;
+            MsProcessamento.restaurar(btn);
             const s = data.situacao || {};
             document.getElementById('situacaoBoletoMensagem').textContent = s.mensagem || '';
             const rot = document.getElementById('situacaoBoletoRotulo');
@@ -437,7 +429,7 @@ function consultarSituacaoBoleto() {
             saida.textContent = texto;
         })
         .catch(err => {
-            btn.disabled = false;
+            MsProcessamento.concluir(btn, false);
             saida.textContent = 'Não foi possível consultar agora: ' + err.message;
         });
 }

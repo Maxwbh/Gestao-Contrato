@@ -8,7 +8,7 @@
     .progress { height: 18px; border-radius: 4px; }
     .progress-bar { font-size: 0.75rem; line-height: 18px; }
 
-    .limit-card { border-left: 4px solid; transition: transform .15s; }
+    .limit-card { border-left: 4px solid; transition: transform var(--mov-curta); }
     .limit-card:hover { transform: translateY(-2px); }
     .limit-card.ok      { border-color: #047857; }
     .limit-card.aviso   { border-color: #ffc107; }
@@ -41,8 +41,8 @@
         <div class="d-flex gap-2 align-items-center">
             <span class="text-muted small">
                 USD 1 = R$ <strong id="cotacao-val">{{ cotacao_usd_brl|floatformat:2 }}</strong>
-                <button class="btn btn-link btn-sm p-0 ms-1" id="btn-refresh-cotacao" title="Atualizar cotação">
-                    <i class="fas fa-sync-alt fa-xs"></i>
+                <button class="btn btn-link btn-sm p-0 ms-1" id="btn-refresh-cotacao" title="Atualizar cotação" aria-label="Atualizar cotação">
+                    <i class="fas fa-sync-alt fa-xs" aria-hidden="true"></i>
                 </button>
             </span>
             <a href="{% url 'core:ia_custos' %}" class="btn btn-outline-secondary btn-sm">
@@ -64,8 +64,8 @@
         <div class="card-header d-flex justify-content-between align-items-center">
             <span><i class="fas fa-tag"></i> Preços de Referência (por 1 Milhão de tokens)</span>
             <button class="btn btn-link btn-sm p-0 text-muted" data-bs-toggle="collapse"
-                    data-bs-target="#collapseRef">
-                <i class="fas fa-chevron-down"></i>
+                    data-bs-target="#collapseRef" aria-controls="collapseRef" aria-expanded="true" aria-label="Mostrar ou ocultar preços de referência">
+                <i class="fas fa-chevron-down" aria-hidden="true"></i>
             </button>
         </div>
         <div class="collapse show" id="collapseRef">
@@ -132,21 +132,21 @@
                                     data-periodo="{{ lim.periodo }}"
                                     data-valor="{{ lim.valor_limite }}"
                                     data-ativo="{{ lim.ativo }}"
-                                    title="Editar">
-                                <i class="fas fa-edit fa-xs"></i>
+                                    title="Editar" aria-label="Editar">
+                                <i class="fas fa-edit fa-xs" aria-hidden="true"></i>
                             </button>
                             <form method="post" action="{% url 'core:ia_limite_toggle' lim.pk %}" class="d-inline">
                                 {% csrf_token %}
                                 <button type="submit" class="btn btn-outline-secondary"
-                                        title="{% if lim.ativo %}Desativar{% else %}Ativar{% endif %}">
-                                    <i class="fas fa-{% if lim.ativo %}pause{% else %}play{% endif %} fa-xs"></i>
+                                        title="{% if lim.ativo %}Desativar{% else %}Ativar{% endif %}" aria-label="{% if lim.ativo %}Desativar{% else %}Ativar{% endif %}">
+                                    <i class="fas fa-{% if lim.ativo %}pause{% else %}play{% endif %} fa-xs" aria-hidden="true"></i>
                                 </button>
                             </form>
                             <form method="post" action="{% url 'core:ia_limite_excluir' lim.pk %}"
-                                  class="d-inline" onsubmit="return confirm('Remover este limite?')">
+                                  class="d-inline" data-confirmar-titulo="Remover este limite?" data-confirmar="O uso deixa de ter esse teto." data-confirmar-botao="Remover limite" data-confirmar-destrutivo>
                                 {% csrf_token %}
-                                <button type="submit" class="btn btn-outline-danger" title="Remover">
-                                    <i class="fas fa-trash fa-xs"></i>
+                                <button type="submit" class="btn btn-outline-danger" title="Remover" aria-label="Remover">
+                                    <i class="fas fa-trash fa-xs" aria-hidden="true"></i>
                                 </button>
                             </form>
                         </div>

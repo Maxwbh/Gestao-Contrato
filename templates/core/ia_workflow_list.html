@@ -146,17 +146,17 @@ document.querySelectorAll('.btn-ativar').forEach(btn => {
   btn.addEventListener('click', () => {
     postJson(btn.dataset.url).then(data => {
       if (data.status === 'ok') location.reload();
-      else alert(data.msg || 'Erro ao ativar.');
+      else MsAvisos.erro(data.msg || 'Erro ao ativar.');
     });
   });
 });
 
 document.querySelectorAll('.btn-excluir').forEach(btn => {
-  btn.addEventListener('click', () => {
-    if (!confirm(`Excluir o workflow "${btn.dataset.nome}"?`)) return;
+    btn.addEventListener('click', async () => {
+        if (!(await MsConfirmar.perguntar({ titulo: `Excluir o workflow "${btn.dataset.nome}"?`, mensagem: 'Não dá para desfazer.', confirmar: 'Excluir workflow', destrutivo: true }))) return;
     postJson(btn.dataset.url).then(data => {
       if (data.status === 'ok') document.getElementById(`wf-card-${btn.dataset.pk}`)?.remove();
-      else alert(data.msg || 'Erro ao excluir.');
+      else MsAvisos.erro(data.msg || 'Erro ao excluir.');
     });
   });
 });
@@ -165,7 +165,7 @@ document.querySelectorAll('.btn-desativar').forEach(btn => {
   btn.addEventListener('click', () => {
     postJson(btn.dataset.url).then(data => {
       if (data.status === 'ok') location.reload();
-      else alert(data.msg || 'Erro ao desativar.');
+      else MsAvisos.erro(data.msg || 'Erro ao desativar.');
     });
   });
 });

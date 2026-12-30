@@ -144,11 +144,13 @@ def _contexto_navegacao(request) -> dict:
     """
     user = getattr(request, 'user', None)
     vazio = {'pode_gerenciar_usuarios': False, 'nav_atalhos': [], 'nav_secao': '', 'nav_perfil_rotulo': '',
-             'nav_menu_lateral': False, 'nav_menu_recolhido': False, 'nav_favoritos': []}
+             'nav_menu_lateral': False, 'nav_menu_recolhido': False, 'nav_favoritos': [],
+             'pode_cadastrar': False}
     if not getattr(user, 'is_authenticated', False):
         return vazio
     try:
         from core.models import pode_gerenciar_usuarios
+        from core.permissions import tem_imobiliaria_editavel
         from core.navegacao import atalhos_do_usuario, rotulo_do_perfil, secao_do_menu
         from core.views_navegacao import favoritos_do_usuario
         rm = getattr(request, 'resolver_match', None)
@@ -158,6 +160,9 @@ def _contexto_navegacao(request) -> dict:
         lateral = bool(getattr(settings, 'MENU_LATERAL_PADRAO', True) if escolha is None else escolha)
         return {
             'pode_gerenciar_usuarios': pode_gerenciar_usuarios(user),
+            # Grupo C: botões de cadastro (contrato, comprador, imóvel, importação)
+            # só para quem pode editar em alguma imobiliária.
+            'pode_cadastrar': tem_imobiliaria_editavel(user),
             'nav_atalhos': atalhos_do_usuario(user),
             # Seção do menu da tela atual: destaque no computador, grupo aberto no celular
             'nav_secao': secao_do_menu(getattr(rm, 'app_name', ''), getattr(rm, 'url_name', ''),

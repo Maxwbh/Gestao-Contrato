@@ -4,6 +4,7 @@ Views do app Contratos
 Desenvolvedor: Maxwell da Silva Oliveira
 Email: maxwbh@gmail.com
 """
+from core.permissions import ExigeImobiliariaEditavelMixin, exige_imobiliaria_editavel
 from django.shortcuts import render, get_object_or_404, redirect
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.mixins import LoginRequiredMixin, PermissionRequiredMixin
@@ -178,8 +179,9 @@ class ContratoListView(LoginRequiredMixin, TenantMixin, PaginacaoMixin, ListView
         return contratos_pendentes
 
 
-class ContratoCreateView(LoginRequiredMixin, CreateView):
-    """Cria um novo contrato"""
+class ContratoCreateView(LoginRequiredMixin, ExigeImobiliariaEditavelMixin, CreateView):
+    """Cria um novo contrato (grupo C: só quem pode editar em alguma imobiliária)"""
+    url_sem_edicao = 'contratos:listar'
     model = Contrato
     form_class = ContratoForm
     template_name = 'contratos/contrato_form.html'
@@ -2880,7 +2882,7 @@ def api_wizard_comprador_rapido(request):
     }, status=400)
 
 
-class ContratoWizardView(LoginRequiredMixin, View):
+class ContratoWizardView(LoginRequiredMixin, ExigeImobiliariaEditavelMixin, View):
     """
     Assistente de 4 etapas para criar contratos com TabelaJuros escalante
     e intermediárias parametrizadas.
@@ -2892,6 +2894,7 @@ class ContratoWizardView(LoginRequiredMixin, View):
       4. preview        — Revisar e criar
     """
     STEPS = ['basico', 'juros', 'intermediarias', 'preview']
+    url_sem_edicao = 'contratos:listar'
     SESSION_KEY = WIZARD_SESSION_KEY
 
     def _session(self, request):
@@ -3870,6 +3873,7 @@ _MAX_ARQUIVO_MB = 20
 
 
 @login_required
+@exige_imobiliaria_editavel('contratos:listar')
 def upload_importacao(request):
     from contratos.models import ContratoImportacao
     from contratos.services.importacao_ia import ImportacaoIA
@@ -3937,6 +3941,7 @@ def upload_importacao(request):
 
 
 @login_required
+@exige_imobiliaria_editavel('contratos:listar')
 def revisao_importacao(request, pk):
     from contratos.models import ContratoImportacao, TipoCorrecao
     from contratos.services.importacao_ia import ProcessadorImportacao
@@ -3961,6 +3966,7 @@ def revisao_importacao(request, pk):
 
 
 @login_required
+@exige_imobiliaria_editavel('contratos:listar')
 @require_http_methods(['POST'])
 def confirmar_importacao(request, pk):
     from contratos.models import ContratoImportacao

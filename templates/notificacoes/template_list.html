@@ -160,10 +160,10 @@ function ativoTplRenderer(params) {
 function acoesTplRenderer(params) {
     const d = params.data;
     return `<div class="ag-grid-actions">
-        <button type="button" class="btn btn-sm btn-outline-info btn-preview" data-url="${d.url_preview}" title="Preview"><i class="fas fa-eye"></i></button>
-        ${podeCriarTemplate ? `<button type="button" class="btn btn-sm btn-outline-secondary btn-duplicar" data-url="${d.url_duplicar}" title="Duplicar"><i class="fas fa-copy"></i></button>` : ''}
-        ${d.pode_editar ? `<a href="${d.url_editar}" class="btn btn-sm btn-outline-primary" title="Editar"><i class="fas fa-edit"></i></a>` : ''}
-        ${d.pode_excluir ? `<a href="${d.url_excluir}" class="btn btn-sm btn-outline-danger" title="Excluir"><i class="fas fa-trash"></i></a>` : ''}
+        <button type="button" class="btn btn-sm btn-outline-info btn-preview" data-url="${d.url_preview}" title="Pré-visualizar" aria-label="Pré-visualizar"><i class="fas fa-eye" aria-hidden="true"></i></button>
+        ${podeCriarTemplate ? `<button type="button" class="btn btn-sm btn-outline-secondary btn-duplicar" data-url="${d.url_duplicar}" title="Duplicar" aria-label="Duplicar"><i class="fas fa-copy" aria-hidden="true"></i></button>` : ''}
+        ${d.pode_editar ? `<a href="${d.url_editar}" class="btn btn-sm btn-outline-primary" title="Editar" aria-label="Editar"><i class="fas fa-edit" aria-hidden="true"></i></a>` : ''}
+        ${d.pode_excluir ? `<a href="${d.url_excluir}" class="btn btn-sm btn-outline-danger" title="Excluir" aria-label="Excluir"><i class="fas fa-trash" aria-hidden="true"></i></a>` : ''}
     </div>`;
 }
 

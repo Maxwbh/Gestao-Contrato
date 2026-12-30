@@ -171,10 +171,70 @@ class IsolamentoAcessoMiddleware:
         except Exception:  # resolução é best-effort — a view continua valendo
             logger.exception('IsolamentoAcesso: falha ao resolver o alvo de %s', request.path)
             return None
-        if imobiliaria is not None and not usuario_tem_acesso_imobiliaria(user, imobiliaria):
+        if imobiliaria is None:
+            return None
+        if not usuario_tem_acesso_imobiliaria(user, imobiliaria):
             from django.core.exceptions import PermissionDenied
             raise PermissionDenied
-        return None
+        return self._exigir_permissao_de_escrita(request, user, imobiliaria, match)
+
+    # Grupo C: POSTs que não exigem pode_editar — os que só calculam ou baixam
+    # arquivo, e os de regra própria já decidida (reajuste, HU-06).
+    _POST_SEM_EXIGIR_EDICAO = frozenset({
+        'contratos:calcular_cessao',
+        'contratos:calcular_rescisao',
+        'financeiro:download_zip_boletos',
+        # Reimprimir é leitura; a view exige pode_editar quando o carnê emite boleto.
+        'financeiro:download_carne_pdf',
+        # HU-06 (decisão do responsável): aplicar reajuste exige só o acesso
+        # ativo à imobiliária, sem pode_editar.
+        'financeiro:aplicar_reajuste',
+        'financeiro:aplicar_reajuste_api',
+    })
+
+    def _exigir_permissao_de_escrita(self, request, user, imobiliaria, match):
+        """
+        Grupo C: alterar dados da imobiliária exige `pode_editar` e excluir
+        exige `pode_excluir` no AcessoUsuario — leitura continua com o acesso
+        ativo. Vale para toda rota cuja imobiliária o middleware resolve.
+        """
+        if request.method in ('GET', 'HEAD', 'OPTIONS'):
+            return None
+        nome = match.view_name or ''
+        if nome in self._POST_SEM_EXIGIR_EDICAO:
+            return None
+        if nome == 'financeiro:simulador_antecipacao' and request.POST.get('action', 'preview') != 'aplicar':
+            return None
+        from core.models import usuario_pode_editar, usuario_pode_excluir
+        exclusao = request.method == 'DELETE' or 'excluir' in nome.split(':')[-1]
+        if exclusao:
+            if usuario_pode_excluir(user, imobiliaria):
+                return None
+            msg = 'Você não tem permissão para excluir dados desta imobiliária.'
+        else:
+            if usuario_pode_editar(user, imobiliaria):
+                return None
+            msg = 'Você não tem permissão para editar dados desta imobiliária.'
+        logger.warning(
+            'Escrita negada: usuario=%s rota=%s imobiliaria=%s metodo=%s',
+            user.pk, nome, imobiliaria.pk, request.method,
+        )
+        if self._espera_json(request):
+            from django.http import JsonResponse
+            return JsonResponse({'sucesso': False, 'success': False, 'status': 'error',
+                                 'erro': msg, 'error': msg, 'message': msg}, status=403)
+        from django.core.exceptions import PermissionDenied
+        raise PermissionDenied(msg)
+
+    @staticmethod
+    def _espera_json(request) -> bool:
+        return (
+            '/api/' in request.path
+            or request.headers.get('x-requested-with') == 'XMLHttpRequest'
+            or 'application/json' in request.headers.get('accept', '')
+            or (request.content_type or '').startswith('application/json')
+            or request.path.rstrip('/').endswith('-ajax')
+        )
 
     @staticmethod
     def _imobiliaria_do_alvo(namespace, route, kw):

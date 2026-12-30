@@ -233,11 +233,11 @@ function statusRenderer(params) {
 function acoesRenderer(params) {
     const hid = params.data.hid;
     return `<div class="ag-grid-actions">
-        <button class="btn btn-sm btn-outline-info" onclick="abrirVisualizar('${hid}')" title="Visualizar detalhes">
-            <i class="fas fa-eye"></i>
+        <button class="btn btn-sm btn-outline-info" onclick="abrirVisualizar('${hid}')" title="Visualizar detalhes" aria-label="Visualizar detalhes">
+            <i class="fas fa-eye" aria-hidden="true"></i>
         </button>
-        <button class="btn btn-sm btn-outline-warning ms-1" onclick="abrirAlterar('${hid}')" title="Alterar índice">
-            <i class="fas fa-edit"></i>
+        <button class="btn btn-sm btn-outline-warning ms-1" onclick="abrirAlterar('${hid}')" title="Alterar índice" aria-label="Alterar índice">
+            <i class="fas fa-edit" aria-hidden="true"></i>
         </button>
     </div>`;
 }
@@ -688,14 +688,13 @@ function recalcularPreview(novoPerc) {
 function confirmarAlterar() {
     const novoPerc = document.getElementById('altNovoPercentual').value;
 
-    if (novoPerc === '' || novoPerc == null) { alert('Informe o novo percentual.'); return; }
+    if (novoPerc === '' || novoPerc == null) { MsAvisos.erroCampo('altNovoPercentual', 'Informe o novo percentual.'); return; }
     const percNum = parsePtBR(novoPerc);
-    if (isNaN(percNum)) { alert('Percentual inválido.'); return; }
-    if (percNum <= -100) { alert('Percentual deve ser maior que -100%.'); return; }
+    if (isNaN(percNum)) { MsAvisos.erroCampo('altNovoPercentual', 'Percentual inválido.'); return; }
+    if (percNum <= -100) { MsAvisos.erroCampo('altNovoPercentual', 'O percentual deve ser maior que -100%.'); return; }
 
     const btn = document.getElementById('btnConfirmarAlterar');
-    btn.disabled = true;
-    btn.innerHTML = '<i class="fas fa-spinner fa-spin me-1"></i> Salvando...';
+    if (!MsProcessamento.iniciar(btn, {texto: 'Salvando…'})) return;
 
     const resultado = document.getElementById('altResultado');
     resultado.className = 'alert alert-info mb-3';
@@ -709,7 +708,7 @@ function confirmarAlterar() {
     })
     .then(r => r.json())
     .then(data => {
-        btn.disabled = false;
+        MsProcessamento.restaurar(btn);
         if (data.sucesso) {
             resultado.className = 'alert alert-success mb-3';
             const finalPerc = parseFloat(data.novo_percentual);
@@ -737,14 +736,13 @@ function confirmarAlterar() {
             btn.className = 'btn btn-secondary';
             btn.onclick = () => getMModal('modalAlterarReajuste').close();
         } else {
-            btn.innerHTML = '<i class="fas fa-save me-1"></i> Salvar Alteração';
+            MsProcessamento.concluir(btn, false);
             resultado.className = 'alert alert-danger mb-3';
             resultado.innerHTML = `<i class="fas fa-exclamation-triangle me-1"></i> ${data.erro || 'Erro desconhecido.'}`;
         }
     })
     .catch(err => {
-        btn.disabled = false;
-        btn.innerHTML = '<i class="fas fa-save me-1"></i> Salvar Alteração';
+        MsProcessamento.concluir(btn, false);
         resultado.className = 'alert alert-danger mb-3';
         resultado.innerHTML = `<i class="fas fa-exclamation-triangle me-1"></i> Erro: ${err.message}`;
     });

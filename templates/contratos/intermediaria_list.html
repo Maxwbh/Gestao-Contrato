@@ -299,10 +299,7 @@
     const CSRF = document.cookie.match(/csrftoken=([^;]+)/)?.[1] || '';
     const URL_CRIAR = "{% url 'contratos:intermediarias_criar' contrato.pk|hashid %}";
 
-    function notify(msg, type, dur) {
-        if (window.showToast) window.showToast(msg, type || 'info', dur || 4000);
-        else if (type === 'error') alert(msg);
-    }
+    function notify(msg, type, dur) { window.showToast(msg, type || 'info', dur); }
     function postJSON(url, body) {
         return fetch(url, {
             method: 'POST',
@@ -310,15 +307,10 @@
             body: JSON.stringify(body || {}),
         }).then(r => r.json());
     }
-    function lock(btn, txt) {
-        btn.dataset._html = btn.innerHTML;
-        btn.disabled = true;
-        btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>' + (txt || '');
-    }
-    function unlock(btn) {
-        btn.disabled = false;
-        if (btn.dataset._html) btn.innerHTML = btn.dataset._html;
-    }
+    // Padrão de interface §1 (static/js/ms-processamento.js). lock devolve
+    // false se o botão já está processando (clique repetido).
+    function lock(btn, txt) { return MsProcessamento.iniciar(btn, { texto: txt }); }
+    function unlock(btn) { MsProcessamento.restaurar(btn); }
     function showAlert(id, msg) {
         const el = document.getElementById(id);
         el.textContent = msg;
@@ -332,7 +324,7 @@
         return 'R$ ' + Number(v).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
     }
     function confirmarRecalculo(url, body) {
-        return postJSON(url, Object.assign({}, body || {}, { previa: true })).then(d => {
+        return postJSON(url, Object.assign({}, body || {}, { previa: true })).then(async d => {
             if (!d.sucesso) return d;  // erro de validação: devolve para quem chamou
             const r = d.recalculo;
             if (!d.recalcula || !r || !r.qtd_alteradas) return null;
@@ -350,8 +342,9 @@
                     + `(${r.parcelas_atualizacao_bancaria.join(', ')}). O boleto não é alterado no banco automaticamente: `
                     + 'atualize ou reemita depois.';
             }
-            msg += '\n\nConfirmar?';
-            return confirm(msg) ? null : { cancelado: true };
+            const sim = await MsConfirmar.perguntar({ titulo: 'Recalcular as parcelas do contrato?', mensagem: msg,
+                confirmar: `Recalcular ${r.qtd_alteradas} parcela(s)` });
+            return sim ? null : { cancelado: true };
         });
     }
 
@@ -494,7 +487,7 @@
         if (!id && tipo !== '0') { corpo.intervalo_meses = intervalo; corpo.ocorrencias = qtd; }
 
         if (!previaPronta) {
-            lock(this, 'Calculando...');
+            if (!lock(this, 'Calculando…')) return;
             postJSON(url, Object.assign({}, corpo, { previa: true }))
                 .then(d => {
                     unlock(this);
@@ -510,11 +503,11 @@
             return;
         }
 
-        lock(this, 'Salvando...');
+        if (!lock(this, 'Salvando…')) return;
         postJSON(url, corpo)
             .then(data => {
                 if (data.sucesso) {
-                    if (data.recalculo && data.recalculo.qtd_atualizacao_bancaria) alert(data.mensagem);
+                    if (data.recalculo && data.recalculo.qtd_atualizacao_bancaria) MsAvisos.toast(data.mensagem, 'alerta', 10000);
                     else notify(data.mensagem || 'Parcela adicional salva.', 'success');
                     setTimeout(() => location.reload(), 900);
                 } else {
@@ -549,7 +542,7 @@
         const forma = document.getElementById('pagarForma').value;
         if (!forma) { showAlert('pagarAlert', 'Informe a forma de pagamento.'); return; }
 
-        lock(this, 'Registrando...');
+        if (!lock(this, 'Registrando…')) return;
         postJSON(`/contratos/intermediarias/${id}/pagar/`, {
             valor_pago: valor, data_pagamento: data, forma_pagamento: forma,
             observacoes: document.getElementById('pagarObs').value,
@@ -568,16 +561,18 @@
 
     // ── Excluir ───────────────────────────────────────────────────────────
     document.querySelectorAll('.btn-excluir-inter').forEach(btn => {
-        btn.addEventListener('click', () => {
-            if (!confirm('Excluir a parcela adicional #' + btn.dataset.seq + '? Se o contrato abate os reforços do saldo, as prestações em aberto serão recalculadas (você verá a mudança antes de confirmar).')) return;
-            lock(btn, '');
+        btn.addEventListener('click', async () => {
+            if (!(await MsConfirmar.perguntar({ titulo: 'Excluir a parcela adicional #' + btn.dataset.seq + '?',
+                mensagem: 'Se o contrato abate os reforços do saldo, as prestações em aberto são recalculadas (você vê a mudança antes de confirmar).',
+                confirmar: 'Excluir parcela', destrutivo: true }))) return;
+            if (!lock(btn, '')) return;
             const urlExcluir = `/contratos/intermediarias/${btn.dataset.interId}/excluir/`;
             confirmarRecalculo(urlExcluir)
                 .then(previa => previa || postJSON(urlExcluir))
                 .then(d => {
                     if (d.cancelado) { unlock(btn); return; }
                     if (d.sucesso) {
-                        if (d.recalculo && d.recalculo.qtd_atualizacao_bancaria) alert(d.mensagem);
+                        if (d.recalculo && d.recalculo.qtd_atualizacao_bancaria) MsAvisos.toast(d.mensagem, 'alerta', 10000);
                     else notify(d.mensagem || 'Intermediária excluída.', 'success');
                         setTimeout(() => location.reload(), 900);
                     } else {
@@ -591,9 +586,9 @@
 
     // ── Gerar boleto (existente, agora com toast) ─────────────────────────
     document.querySelectorAll('.btn-gerar-boleto-inter').forEach(btn => {
-        btn.addEventListener('click', function () {
-            if (!confirm('Gerar boleto para esta intermediária?')) return;
-            lock(this, '');
+        btn.addEventListener('click', async function () {
+            if (!(await MsConfirmar.perguntar({ titulo: 'Gerar o boleto desta intermediária?', mensagem: 'O boleto é registrado no banco.', confirmar: 'Gerar boleto' }))) return;
+            if (!lock(this, '')) return;
             fetch(`/contratos/intermediarias/${this.dataset.interId}/gerar-boleto/`, {
                 method: 'POST',
                 headers: { 'X-CSRFToken': CSRF, 'Content-Type': 'application/x-www-form-urlencoded' },

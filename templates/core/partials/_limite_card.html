@@ -17,22 +17,22 @@
                             data-tipo="{{ lim.tipo_limite }}"
                             data-valor="{{ lim.valor_limite }}"
                             data-ativo="{{ lim.ativo }}"
-                            title="Editar">
-                        <i class="fas fa-edit fa-xs"></i>
+                            title="Editar" aria-label="Editar">
+                        <i class="fas fa-edit fa-xs" aria-hidden="true"></i>
                     </button>
                     <form method="post" action="{% url 'core:ia_limite_toggle' lim.pk %}" class="d-inline">
                         {% csrf_token %}
                         <button type="submit" class="btn btn-outline-secondary"
-                                title="{% if lim.ativo %}Desativar{% else %}Ativar{% endif %}">
-                            <i class="fas fa-{% if lim.ativo %}pause{% else %}play{% endif %} fa-xs"></i>
+                                title="{% if lim.ativo %}Desativar{% else %}Ativar{% endif %}" aria-label="{% if lim.ativo %}Desativar{% else %}Ativar{% endif %}">
+                            <i class="fas fa-{% if lim.ativo %}pause{% else %}play{% endif %} fa-xs" aria-hidden="true"></i>
                         </button>
                     </form>
                     <form method="post" action="{% url 'core:ia_limite_excluir' lim.pk %}"
                           class="d-inline"
-                          onsubmit="return confirm('Remover este limite?')">
+                          data-confirmar-titulo="Remover este limite?" data-confirmar="O uso deixa de ter esse teto." data-confirmar-botao="Remover limite" data-confirmar-destrutivo>
                         {% csrf_token %}
-                        <button type="submit" class="btn btn-outline-danger" title="Remover">
-                            <i class="fas fa-trash fa-xs"></i>
+                        <button type="submit" class="btn btn-outline-danger" title="Remover" aria-label="Remover">
+                            <i class="fas fa-trash fa-xs" aria-hidden="true"></i>
                         </button>
                     </form>
                 </div>

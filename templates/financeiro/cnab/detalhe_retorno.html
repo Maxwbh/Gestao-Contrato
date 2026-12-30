@@ -332,10 +332,11 @@
 
 {% block extra_js %}
 <script>
-function conciliarItem(itemId, parcelaId, btn) {
-    if (!confirm('Confirmar este boleto?\n\nA ocorrência do retorno será aplicada somente nele.')) return;
+async function conciliarItem(itemId, parcelaId, btn) {
+    if (!(await MsConfirmar.perguntar({titulo: 'Aplicar a ocorrência a este boleto?', mensagem: 'A ocorrência do retorno é aplicada somente nele.', confirmar: 'Aplicar a este boleto'}))) return;
     var botoes = document.querySelectorAll('#conciliar-item-' + itemId + ' button');
-    botoes.forEach(function (b) { b.disabled = true; });
+    if (btn && !MsProcessamento.iniciar(btn, {texto: 'Confirmando…'})) return;
+    botoes.forEach(function (b) { if (b !== btn) b.disabled = true; });
     var corpo = new FormData();
     corpo.append('parcela_id', parcelaId);
     fetch('{% url "financeiro:conciliar_item_retorno" 0 %}'.replace('/0/', '/' + itemId + '/'), {
@@ -346,31 +347,31 @@ function conciliarItem(itemId, parcelaId, btn) {
     .then(function (r) { return r.json(); })
     .then(function (data) {
         if (data.sucesso) {
-            alert(data.mensagem);
+            MsAvisos.aposRecarregar(data.mensagem, 'sucesso');
             location.reload();
         } else {
-            alert(data.erro || 'Não foi possível concluir a conciliação.');
-            botoes.forEach(function (b) { b.disabled = false; });
+            MsAvisos.erro(data.erro || 'Não foi possível concluir a conciliação.');
+            if (btn) MsProcessamento.concluir(btn, false);
+            botoes.forEach(function (b) { if (b !== btn) b.disabled = false; });
         }
     })
     .catch(function (error) {
-        alert('Erro de conexão: ' + error);
-        botoes.forEach(function (b) { b.disabled = false; });
+        MsAvisos.erro('Erro de conexão: ' + error, {tecnico: true});
+        if (btn) MsProcessamento.concluir(btn, false);
+        botoes.forEach(function (b) { if (b !== btn) b.disabled = false; });
     });
 }
 
-function processarRetorno(repetir) {
-    var aviso = repetir
-        ? 'Repetir os registros não aplicados deste arquivo?\n\nSó os registros que falharam são tentados de novo. ' +
-          'Os já aplicados não geram pagamento novo.'
-        : 'Aplicar os registros deste arquivo aos boletos?\n\nOs pagamentos recebidos serão registrados nas parcelas ' +
-          'e as recusas devolvem o boleto para um novo arquivo para enviar ao banco.';
-    if (!confirm(aviso)) return;
+async function processarRetorno(repetir) {
+    var pergunta = repetir
+        ? {titulo: 'Repetir os registros não aplicados?', confirmar: 'Repetir registros',
+           mensagem: 'Só os registros que falharam são tentados de novo. Os já aplicados não geram pagamento novo.'}
+        : {titulo: 'Aplicar os registros deste arquivo?', confirmar: 'Aplicar registros',
+           mensagem: 'Os pagamentos recebidos são registrados nas parcelas, e as recusas devolvem o boleto para um novo arquivo para enviar ao banco.'};
+    if (!(await MsConfirmar.perguntar(pergunta))) return;
 
     var btn = document.getElementById('btnProcessar');
-    var htmlOriginal = btn.innerHTML;
-    btn.disabled = true;
-    btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span> Processando...';
+    if (!MsProcessamento.iniciar(btn, {texto: 'Aplicando registros…', longo: true})) return;
 
     fetch('{% url "financeiro:processar_retorno" arquivo.pk|hashid %}', {
         method: 'POST',
@@ -382,23 +383,22 @@ function processarRetorno(repetir) {
     .then(response => response.json())
     .then(data => {
         if (data.sucesso) {
-            alert(data.mensagem + '\n\n' +
+            // Resumo do processamento: sobrevive ao reload; com aviso, fica 12 s e em alerta
+            MsAvisos.aposRecarregar(data.mensagem + '\n' +
                   'Pagamentos recebidos: ' + data.pagamentos_recebidos + ' (R$ ' + data.valor_total_pago + ')\n' +
                   'Recusados pelo banco: ' + data.rejeicoes + '\n' +
                   'Aguardando escolha do boleto: ' + data.divergencias +
                   (data.valor_divergente ? '\nValor pago diferente do valor do título: ' + data.valor_divergente : '') +
-                  (data.aviso ? '\n\nAtenção: ' + data.aviso : ''));
+                  (data.aviso ? '\nAtenção: ' + data.aviso : ''), data.aviso ? 'alerta' : 'sucesso', 12000);
             location.reload();
         } else {
-            alert('Não foi possível processar: ' + data.erro);
-            btn.disabled = false;
-            btn.innerHTML = htmlOriginal;
+            MsAvisos.erro('Não foi possível processar: ' + data.erro);
+            MsProcessamento.concluir(btn, false);
         }
     })
     .catch(error => {
-        alert('Erro de conexão. Nada foi confirmado; confira a lista antes de tentar de novo. (' + error + ')');
-        btn.disabled = false;
-        btn.innerHTML = htmlOriginal;
+        MsAvisos.erro('Erro de conexão. Nada foi confirmado; confira a lista antes de tentar de novo. (' + error + ')', {tecnico: true});
+        MsProcessamento.concluir(btn, false);
     });
 }
 </script>

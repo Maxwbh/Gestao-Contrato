@@ -159,44 +159,14 @@
 </div>
 
 <!-- Modal de confirmação de exclusão -->
-<div class="modal fade" id="modalExclusao" tabindex="-1" aria-labelledby="modalExclusaoTitulo" aria-hidden="true">
-    <div class="modal-dialog">
-        <div class="modal-content">
-            <div class="modal-header bg-danger text-white">
-                <h5 class="modal-title" id="modalExclusaoTitulo">
-                    <i class="fas fa-exclamation-triangle" aria-hidden="true"></i> Excluir contabilidade?
-                </h5>
-                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Fechar"></button>
-            </div>
-            <div class="modal-body">
-                <p>Tem certeza que deseja excluir a contabilidade <strong id="nomeContabilidade"></strong>?</p>
-                <p class="text-danger">
-                    <i class="fas fa-info-circle" aria-hidden="true"></i> Esta ação não pode ser desfeita.
-                </p>
-            </div>
-            <div class="modal-footer">
-                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">
-                    Cancelar
-                </button>
-                <form id="formExclusao" method="post" style="display: inline;">
-                    {% csrf_token %}
-                    <button type="submit" class="btn btn-danger">
-                        <i class="fas fa-trash" aria-hidden="true"></i> Excluir
-                    </button>
-                </form>
-            </div>
-        </div>
-    </div>
-</div>
 {% endblock %}
 
 {% block extra_js %}
 <script>
     document.querySelectorAll('.btn-excluir-contabilidade').forEach(function (btn) {
         btn.addEventListener('click', function () {
-            document.getElementById('nomeContabilidade').textContent = btn.dataset.nome;
-            document.getElementById('formExclusao').action = btn.dataset.url;
-            new bootstrap.Modal(document.getElementById('modalExclusao')).show();
+            // Padrão de interface §2: diálogo único (static/js/ms-confirmar.js)
+            MsConfirmar.excluir({nome: btn.dataset.nome, url: btn.dataset.url, tipo: 'contabilidade'});
         });
     });
 </script>

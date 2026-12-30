@@ -240,25 +240,18 @@
                         {% include "financeiro/_reajuste_boletos.html" %}
 
                         <button type="submit" class="btn btn-success w-100" id="btnAplicarReajuste"
-                            data-confirmacao="Aplicar o reajuste de {{ preview.percentual_final|floatformat:4 }}% em {{ preview.total_parcelas }} parcela(s)? {{ impacto.parcelas.rotulo }} total: {{ impacto.parcelas.sinal }}{{ impacto.parcelas.valor|moeda }}.{% if preview.boletos_a_cancelar %} {{ preview.boletos_a_cancelar|length }} boleto(s) emitido(s) serão cancelados.{% endif %}"
-                            onclick="return confirmarAplicacaoReajuste(this)">
+                            data-processando="Aplicando reajuste…" data-processando-longo
+                            data-confirmar-titulo="Aplicar o reajuste de {{ preview.percentual_final|floatformat:4 }}% em {{ preview.total_parcelas }} parcela(s)?"
+                            data-confirmar="{{ impacto.parcelas.rotulo }} total: {{ impacto.parcelas.sinal }}{{ impacto.parcelas.valor|moeda }}.{% if preview.boletos_a_cancelar %} {{ preview.boletos_a_cancelar|length }} boleto(s) emitido(s) serão cancelados.{% endif %}"
+                            data-confirmar-botao="Aplicar reajuste em {{ preview.total_parcelas }} parcela(s)">
                             <i class="fas fa-check me-2" aria-hidden="true"></i>
                             Aplicar reajuste de {{ preview.percentual_final|floatformat:4 }}% em {{ preview.total_parcelas }} parcela{{ preview.total_parcelas|pluralize }}
                         </button>
                         <a href="{% url 'contratos:detalhe' contrato.pk|hashid %}" class="btn btn-outline-secondary w-100 mt-2">
                             <i class="fas fa-times me-1" aria-hidden="true"></i> Cancelar e manter os valores atuais
                         </a>
-                        <script>
-                        // Confirma e trava: reaplicar por duplo-clique corrigiria as parcelas duas vezes
-                        function confirmarAplicacaoReajuste(btn) {
-                            if (btn.dataset.enviando === '1') return false;
-                            if (!confirm(btn.dataset.confirmacao)) return false;
-                            btn.dataset.enviando = '1';
-                            btn.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>Aplicando reajuste...';
-                            setTimeout(function () { btn.disabled = true; }, 0);
-                            return true;
-                        }
-                        </script>
+                        {# Confirmação: data-confirmar (ms-confirmar.js). Trava do duplo envio
+                           (reaplicar corrigiria as parcelas duas vezes): ms-processamento.js. #}
                     </form>
                 </div>
             </div>

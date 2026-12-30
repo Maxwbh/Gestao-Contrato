@@ -134,7 +134,8 @@
     <input type="hidden" name="novo_valor_{{ ln.parcela.pk }}" value="{{ ln.novo_valor_str }}">
     {% endif %}{% endfor %}
     <div class="d-flex flex-wrap gap-2">
-      <button type="submit" name="acao" value="confirmar" class="btn btn-warning" id="btn-confirmar">
+      <button type="submit" name="acao" value="confirmar" class="btn btn-warning" id="btn-confirmar"
+              data-processando="Aplicando renegociação…">
         <i class="fas fa-handshake me-1" aria-hidden="true"></i>Renegociar {{ resumo.qtd }} parcela(s) e dispensar {{ resumo.dispensado|moeda }}
       </button>
       <button type="submit" name="acao" value="editar" class="btn btn-outline-primary" formnovalidate>
@@ -282,10 +283,7 @@ document.getElementById('select-all')?.addEventListener('change', function() {
 });
 
 // Feedback estilizado (toast) com fallback
-function notify(msg, type) {
-  if (window.showToast) window.showToast(msg, type || 'warning', 5000);
-  else alert(msg);
-}
+function notify(msg, type) { window.showToast(msg, type || 'warning'); }
 
 // Aplicar data global a todas as linhas selecionadas
 function aplicarDataGlobal() {
@@ -344,15 +342,8 @@ document.getElementById('form-renegociacao')?.addEventListener('submit', functio
   }
 });
 
-// Trava anti duplo-submit na confirmação — renegociar 2x zeraria juros/multa novamente
-document.getElementById('form-confirmar-renegociacao')?.addEventListener('submit', function(e) {
-  const btn = document.getElementById('btn-confirmar');
-  if (e.submitter !== btn) return;
-  if (btn.dataset.enviando === '1') { e.preventDefault(); return; }
-  btn.dataset.enviando = '1';
-  btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>Aplicando renegociação...';
-  setTimeout(() => { btn.disabled = true; }, 0);
-});
+// Trava do duplo envio (renegociar 2x zeraria juros/multa de novo): padrão de
+// interface, data-processando no botão (static/js/ms-processamento.js).
 
 // Limpa o destaque de erro ao corrigir
 document.addEventListener('input', function (e) {

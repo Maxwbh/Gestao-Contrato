@@ -13,7 +13,7 @@
 /* ── sidebar nav ── */
 .cfg-nav-item   { display: flex; align-items: center; gap: 10px; padding: 10px 16px;
                   font-size: .85rem; color: #495057; cursor: pointer; border-left: 3px solid transparent;
-                  transition: background .15s, border-color .15s; text-decoration: none; }
+                  transition: background var(--mov-curta), border-color var(--mov-curta); text-decoration: none; }
 .cfg-nav-item:hover   { background: #DDE5F2; color: #212529; }
 .cfg-nav-item.active  { background: #e8f0fe; border-left-color: #1a73e8; color: #1a73e8; font-weight: 600; }
 .cfg-nav-item .cfg-nav-icon { width: 20px; text-align: center; font-size: .95rem; }
@@ -35,7 +35,7 @@
 
 /* ── cards de configuração ── */
 .cfg-card   { border: 1px solid #DDE5F2; border-radius: 8px; padding: 1.1rem 1.25rem; margin-bottom: 1rem;
-              background: #fff; transition: box-shadow .15s; }
+              background: #fff; transition: box-shadow var(--mov-curta); }
 .cfg-card:hover { box-shadow: 0 2px 8px rgba(0,0,0,.08); }
 .cfg-card-header { display:flex; justify-content:space-between; align-items:center; margin-bottom:.75rem; }
 .cfg-card-title  { font-weight: 600; font-size: .9rem; }
@@ -177,8 +177,8 @@
                                     <a href="{% url 'notificacoes:editar_config_email' cfg.pk %}" class="btn btn-sm btn-outline-primary">
                                         <i class="fas fa-edit me-1"></i>Editar
                                     </a>
-                                    <button class="btn btn-sm btn-outline-danger" onclick="excluirConfig('{% url 'notificacoes:excluir_config_email' cfg.pk %}', '{{ cfg.nome }}')">
-                                        <i class="fas fa-trash"></i>
+                                    <button class="btn btn-sm btn-outline-danger" onclick="excluirConfig('{% url 'notificacoes:excluir_config_email' cfg.pk %}', '{{ cfg.nome }}')" aria-label="Excluir configuração {{ cfg.nome }}">
+                                        <i class="fas fa-trash" aria-hidden="true"></i>
                                     </button>
                                 </div>
                             </div>
@@ -263,8 +263,8 @@
                                 <input type="password" class="form-control form-control-sm font-monospace param-input-secret"
                                        value="{{ params_twilio.TWILIO_AUTH_TOKEN|default:'' }}"
                                        placeholder="••••••••••••••••••••••••••••••••" data-param="TWILIO_AUTH_TOKEN">
-                                <button class="btn btn-outline-secondary" type="button" onclick="toggleSecret(this)">
-                                    <i class="fas fa-eye"></i>
+                                <button class="btn btn-outline-secondary" type="button" onclick="toggleSecret(this)" aria-label="Mostrar valor" aria-pressed="false">
+                                    <i class="fas fa-eye" aria-hidden="true"></i>
                                 </button>
                             </div>
                         </div>
@@ -501,7 +501,7 @@
                                                 <input type="password" class="form-control form-control-sm param-input-secret"
                                                        value="{{ p.valor }}" data-param-id="{{ p.pk }}"
                                                        title="{{ p.descricao }}">
-                                                <button class="btn btn-outline-secondary btn-sm" type="button" onclick="toggleSecret(this)"><i class="fas fa-eye"></i></button>
+                                                <button class="btn btn-outline-secondary btn-sm" type="button" onclick="toggleSecret(this)" aria-label="Mostrar valor" aria-pressed="false"><i class="fas fa-eye" aria-hidden="true"></i></button>
                                             </div>
                                             {% elif p.tipo == 'bool' %}
                                             <select class="form-select form-select-sm" data-param-id="{{ p.pk }}" title="{{ p.descricao }}">
@@ -519,8 +519,8 @@
                                             <button class="btn btn-xs btn-outline-primary py-0 px-1"
                                                     style="font-size:.72rem;"
                                                     onclick="salvarParametroUnico({{ p.pk }}, this)"
-                                                    title="Salvar este parâmetro">
-                                                <i class="fas fa-save"></i>
+                                                    title="Salvar este parâmetro" aria-label="Salvar este parâmetro">
+                                                <i class="fas fa-save" aria-hidden="true"></i>
                                             </button>
                                         </td>
                                     </tr>
@@ -562,16 +562,20 @@ function toggleSecret(btn) {
     if (inp.type === 'password') {
         inp.type = 'text';
         btn.querySelector('i').className = 'fas fa-eye-slash';
+        btn.setAttribute('aria-label', 'Ocultar valor');
+        btn.setAttribute('aria-pressed', 'true');
     } else {
         inp.type = 'password';
         btn.querySelector('i').className = 'fas fa-eye';
+        btn.setAttribute('aria-label', 'Mostrar valor');
+        btn.setAttribute('aria-pressed', 'false');
     }
 }
 
 // ── Testar conexão Email ─────────────────────────────────────────────────
 function testarEmail(pk, btn) {
     const res = document.getElementById('test-result-email-' + pk);
-    btn.disabled = true; btn.innerHTML = '<i class="fas fa-spinner fa-spin me-1"></i>Testando...';
+    if (!MsProcessamento.iniciar(btn, {texto: 'Testando…'})) return;
     fetch('{% url "notificacoes:testar_config_email" 0 %}'.replace('/0/', '/' + pk + '/'), {
         method: 'POST', headers: {'X-CSRFToken': CSRF}
     })
@@ -587,15 +591,13 @@ function testarEmail(pk, btn) {
     }).catch(e => {
         res.style.display = 'block'; res.style.background = '#f8d7da'; res.style.color = '#721c24';
         res.innerHTML = '<i class="fas fa-times-circle me-1"></i>Erro: ' + e.message;
-    }).finally(() => {
-        btn.disabled = false; btn.innerHTML = '<i class="fas fa-paper-plane me-1"></i>Testar';
-    });
+    }).finally(() => MsProcessamento.restaurar(btn));
 }
 
 // ── Testar WhatsApp ──────────────────────────────────────────────────────
 function testarWhatsapp(pk, btn) {
     const res = document.getElementById('test-result-wa-' + pk);
-    btn.disabled = true; btn.innerHTML = '<i class="fas fa-spinner fa-spin me-1"></i>Testando...';
+    if (!MsProcessamento.iniciar(btn, {texto: 'Testando…'})) return;
     fetch('{% url "notificacoes:testar_config_whatsapp" 0 %}'.replace('/0/', '/' + pk + '/'), {
         method: 'POST', headers: {'X-CSRFToken': CSRF}
     })
@@ -608,16 +610,14 @@ function testarWhatsapp(pk, btn) {
     }).catch(e => {
         res.style.display = 'block'; res.style.background = '#f8d7da'; res.style.color = '#721c24';
         res.innerHTML = '<i class="fas fa-times-circle me-1"></i>' + e.message;
-    }).finally(() => {
-        btn.disabled = false; btn.innerHTML = '<i class="fas fa-vial me-1"></i>Testar';
-    });
+    }).finally(() => MsProcessamento.restaurar(btn));
 }
 
 // ── Health check BRCobrança ──────────────────────────────────────────────
 function testarBrcobranca(btn) {
     const res = document.getElementById('test-result-brcobranca');
     const badge = document.getElementById('brcobranca-status-badge');
-    btn.disabled = true; btn.innerHTML = '<i class="fas fa-spinner fa-spin me-1"></i>Verificando...';
+    if (!MsProcessamento.iniciar(btn, {texto: 'Verificando…'})) return;
     fetch('/financeiro/api/boletos/revalidar/', {
         method: 'POST', headers: {'X-CSRFToken': CSRF, 'Content-Type':'application/json'},
         body: JSON.stringify({ping: true})
@@ -633,9 +633,7 @@ function testarBrcobranca(btn) {
         res.style.display = 'block'; res.style.background = '#f8d7da'; res.style.color = '#721c24';
         res.innerHTML = '<i class="fas fa-times-circle me-1"></i>Erro de conexão com BRCobrança';
         badge.innerHTML = '<span class="pill-err"><i class="fas fa-times-circle"></i>Offline</span>';
-    }).finally(() => {
-        btn.disabled = false; btn.innerHTML = '<i class="fas fa-heartbeat me-1"></i>Health Check';
-    });
+    }).finally(() => MsProcessamento.restaurar(btn));
 }
 
 // ── Salvar grupo de parâmetros ───────────────────────────────────────────
@@ -645,8 +643,7 @@ function salvarParametros(grupo, btn) {
     panel.querySelectorAll('[data-param]').forEach(el => {
         params[el.dataset.param] = el.value;
     });
-    const orig = btn.innerHTML;
-    btn.disabled = true; btn.innerHTML = '<i class="fas fa-spinner fa-spin me-1"></i>Salvando...';
+    if (!MsProcessamento.iniciar(btn, {texto: 'Salvando…'})) return;
     fetch('{% url "core:api_parametros_salvar" %}', {
         method: 'POST',
         headers: {'X-CSRFToken': CSRF, 'Content-Type': 'application/json'},
@@ -656,9 +653,7 @@ function salvarParametros(grupo, btn) {
         if (window.showToast) showToast(data.mensagem || 'Salvo com sucesso!', data.sucesso ? 'success' : 'error');
     }).catch(() => {
         if (window.showToast) showToast('Erro ao salvar parâmetros', 'error');
-    }).finally(() => {
-        btn.disabled = false; btn.innerHTML = orig;
-    });
+    }).finally(() => MsProcessamento.restaurar(btn));
 }
 
 // ── Salvar parâmetro único ───────────────────────────────────────────────
@@ -667,8 +662,7 @@ function salvarParametroUnico(paramId, btn) {
     const input = row.querySelector('[data-param-id]');
     if (!input) return;
     const valor = input.value;
-    const orig = btn.innerHTML;
-    btn.disabled = true; btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i>';
+    if (!MsProcessamento.iniciar(btn, {texto: 'Salvando…'})) return;
     fetch('{% url "core:api_parametro_atualizar" 0 %}'.replace('/0/', '/' + paramId + '/'), {
         method: 'PATCH',
         headers: {'X-CSRFToken': CSRF, 'Content-Type': 'application/json'},
@@ -678,9 +672,7 @@ function salvarParametroUnico(paramId, btn) {
         if (window.showToast) showToast(data.mensagem || 'Salvo!', data.sucesso ? 'success' : 'error');
     }).catch(() => {
         if (window.showToast) showToast('Erro ao salvar', 'error');
-    }).finally(() => {
-        btn.disabled = false; btn.innerHTML = orig;
-    });
+    }).finally(() => MsProcessamento.restaurar(btn));
 }
 
 // ── Exportar configurações ───────────────────────────────────────────────
@@ -692,12 +684,12 @@ function exportarConfig() {
         a.download = 'config_sistema_' + new Date().toISOString().slice(0,10) + '.json';
         document.body.appendChild(a); a.click();
         document.body.removeChild(a); URL.revokeObjectURL(url);
-    }).catch(() => alert('Erro ao exportar configurações.'));
+    }).catch(() => MsAvisos.erro('Erro ao exportar configurações.', {tecnico: true}));
 }
 
 // ── Confirmar exclusão ───────────────────────────────────────────────────
-function excluirConfig(url, nome) {
-    if (!confirm('Excluir "' + nome + '"?')) return;
+async function excluirConfig(url, nome) {
+    if (!(await MsConfirmar.perguntar({titulo: 'Excluir "' + nome + '"?', mensagem: 'Não dá para desfazer.', confirmar: 'Excluir', destrutivo: true}))) return;
     const form = document.createElement('form');
     form.method = 'post'; form.action = url;
     const csrf = document.createElement('input');

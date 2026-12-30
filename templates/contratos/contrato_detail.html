@@ -117,56 +117,6 @@
         color: #5F6C88;
     }
 
-    /* Toast Notifications */
-    .toast-container {
-        position: fixed;
-        top: 20px;
-        right: 20px;
-        z-index: 9999;
-    }
-    .toast-notification {
-        min-width: 300px;
-        padding: 15px 20px;
-        margin-bottom: 10px;
-        border-radius: 8px;
-        box-shadow: 0 4px 12px rgba(0,0,0,0.15);
-        display: flex;
-        align-items: center;
-        animation: slideIn 0.3s ease-out;
-    }
-    .toast-notification.success {
-        background: linear-gradient(135deg, #047857, #047857);
-        color: white;
-    }
-    .toast-notification.error {
-        background: linear-gradient(135deg, #B42318, #B42318);
-        color: white;
-    }
-    .toast-notification.info {
-        background: linear-gradient(135deg, #0891B2, #06B6D4);
-        color: white;
-    }
-    .toast-notification i {
-        font-size: 1.2rem;
-        margin-right: 12px;
-    }
-    .toast-notification .toast-close {
-        margin-left: auto;
-        cursor: pointer;
-        opacity: 0.7;
-    }
-    .toast-notification .toast-close:hover {
-        opacity: 1;
-    }
-    @keyframes slideIn {
-        from { transform: translateX(100%); opacity: 0; }
-        to { transform: translateX(0); opacity: 1; }
-    }
-    @keyframes slideOut {
-        from { transform: translateX(0); opacity: 1; }
-        to { transform: translateX(100%); opacity: 0; }
-    }
-
     /* Botao Loading */
     .btn-loading {
         position: relative;
@@ -359,8 +309,6 @@
 {% endblock %}
 
 {% block content %}
-<!-- Toast Container -->
-<div id="toastContainer" class="toast-container"></div>
 
 <div class="row contrato-detail-v2">
     <div class="col-12">
@@ -918,7 +866,7 @@
                     <button type="button" class="btn btn-sm btn-success" onclick="abrirModalCarne()">
                         <i class="fas fa-file-invoice-dollar"></i> Gerar carnê
                     </button>
-                    <form method="post" action="{% url 'financeiro:download_zip_boletos' contrato.pk %}" style="display:inline;">
+                    <form method="post" data-download action="{% url 'financeiro:download_zip_boletos' contrato.pk %}" style="display:inline;">
                         {% csrf_token %}
                         <button type="submit" class="btn btn-sm btn-outline-secondary" title="Baixar todos os boletos em ZIP">
                             <i class="fas fa-file-archive"></i> Baixar boletos (ZIP)
@@ -985,8 +933,8 @@
                                             <span class="font-monospace text-muted" style="font-size:0.65rem;max-width:120px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="{{ parcela.linha_digitavel }}">{{ parcela.linha_digitavel }}</span>
                                             <button type="button" class="btn btn-link btn-sm p-0 text-secondary"
                                                     onclick="copiarLinhaDigitavel('{{ parcela.linha_digitavel|escapejs }}')"
-                                                    title="Copiar linha digitável">
-                                                <i class="fas fa-copy" style="font-size:0.75rem;"></i>
+                                                    title="Copiar linha digitável" aria-label="Copiar linha digitável">
+                                                <i class="fas fa-copy" style="font-size:0.75rem;" aria-hidden="true"></i>
                                             </button>
                                         </div>
                                         {% endif %}
@@ -1025,30 +973,30 @@
                                         {% if not parcela.pago %}
                                             {% if parcela.tem_boleto %}
                                                 <button type="button" class="btn btn-outline-primary"
-                                                        onclick="abrirModalBoleto('{{ parcela.pk|hashid }}')" title="Ver Boleto">
-                                                    <i class="fas fa-eye"></i>
+                                                        onclick="abrirModalBoleto('{{ parcela.pk|hashid }}')" title="Ver Boleto" aria-label="Ver Boleto">
+                                                    <i class="fas fa-eye" aria-hidden="true"></i>
                                                 </button>
                                                 {% with link_vencido=parcela.link_publico_vencido %}
                                                 <button type="button" class="btn btn-outline-info"
                                                         onclick="abrirModalCompartilhar('{{ parcela.pk|hashid }}', '{{ parcela.linha_digitavel|escapejs }}', {{ parcela.numero_parcela }}, '{{ parcela.data_vencimento|date:"d/m/Y" }}', '{{ parcela.valor_atual|stringformat:"f" }}', '{% if not link_vencido %}{{ parcela.token_publico }}{% endif %}', {{ link_vencido|yesno:'true,false' }})"
-                                                        title="Compartilhar Boleto">
+                                                        title="Compartilhar Boleto" aria-label="Compartilhar Boleto">
                                                 {% endwith %}
-                                                    <i class="fas fa-share-alt"></i>
+                                                    <i class="fas fa-share-alt" aria-hidden="true"></i>
                                                 </button>
                                                 <button type="button" class="btn btn-outline-warning"
-                                                        onclick="regenerarBoleto('{{ parcela.pk|hashid }}', this)" title="Atualizar Boleto">
-                                                    <i class="fas fa-sync"></i>
+                                                        onclick="regenerarBoleto('{{ parcela.pk|hashid }}', this)" title="Atualizar Boleto" aria-label="Atualizar Boleto">
+                                                    <i class="fas fa-sync" aria-hidden="true"></i>
                                                 </button>
                                             {% else %}
                                                 <button type="button" class="btn btn-outline-success"
-                                                        onclick="gerarBoleto('{{ parcela.pk|hashid }}', this)" title="Gerar Boleto">
-                                                    <i class="fas fa-barcode"></i>
+                                                        onclick="gerarBoleto('{{ parcela.pk|hashid }}', this)" title="Gerar Boleto" aria-label="Gerar Boleto">
+                                                    <i class="fas fa-barcode" aria-hidden="true"></i>
                                                 </button>
                                             {% endif %}
                                             <button type="button" class="btn btn-outline-success"
                                                     onclick="abrirModalPagamento('{{ parcela.pk|hashid }}', '{{ parcela.data_vencimento|date:"Y-m-d" }}', '{{ parcela.valor_atual|stringformat:"f" }}', '{{ contrato.percentual_juros_mora|stringformat:"f" }}', '{{ contrato.percentual_multa|stringformat:"f" }}')"
-                                                    title="Registrar Pagamento">
-                                                <i class="fas fa-dollar-sign"></i>
+                                                    title="Registrar Pagamento" aria-label="Registrar Pagamento">
+                                                <i class="fas fa-dollar-sign" aria-hidden="true"></i>
                                             </button>
                                         {% else %}
                                             <span class="text-success" title="Parcela quitada">
@@ -1118,8 +1066,8 @@
                                 {% if not inter.paga and not inter.parcela_vinculada %}
                                 <button class="btn btn-xs btn-outline-primary btn-gerar-boleto-inter"
                                         data-inter-id="{{ inter.pk|hashid }}"
-                                        title="Gerar boleto">
-                                    <i class="fas fa-barcode"></i>
+                                        title="Gerar boleto" aria-label="Gerar boleto">
+                                    <i class="fas fa-barcode" aria-hidden="true"></i>
                                 </button>
                                 {% endif %}
                             </td>
@@ -1227,8 +1175,8 @@
                                         <td>
                                             <button type="button" class="btn btn-sm btn-outline-danger"
                                                     onclick="excluirReajuste('{{ reajuste.pk|hashid }}', '{{ reajuste.ciclo }}', '{{ reajuste.percentual|floatformat:2 }}')"
-                                                    title="Desfazer reajuste e reverter parcelas">
-                                                <i class="fas fa-undo"></i>
+                                                    title="Desfazer reajuste e reverter parcelas" aria-label="Desfazer reajuste e reverter parcelas">
+                                                <i class="fas fa-undo" aria-hidden="true"></i>
                                             </button>
                                         </td>
                                     </tr>
@@ -1305,8 +1253,8 @@
                                         <td class="text-center">
                                             <button type="button" class="btn btn-xs btn-outline-danger"
                                                     onclick="excluirFaixaJuros('{{ faixa.pk|hashid }}')"
-                                                    title="Remover faixa">
-                                                <i class="fas fa-trash"></i>
+                                                    title="Remover faixa" aria-label="Remover faixa">
+                                                <i class="fas fa-trash" aria-hidden="true"></i>
                                             </button>
                                         </td>
                                     </tr>
@@ -1376,8 +1324,8 @@
                                         <span class="font-monospace text-muted" style="font-size:0.7rem;max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="{{ parcela.linha_digitavel }}">{{ parcela.linha_digitavel }}</span>
                                         <button type="button" class="btn btn-link btn-sm p-0 text-secondary"
                                                 onclick="copiarLinhaDigitavel('{{ parcela.linha_digitavel|escapejs }}')"
-                                                title="Copiar linha digitável">
-                                            <i class="fas fa-copy" style="font-size:0.75rem;"></i>
+                                                title="Copiar linha digitável" aria-label="Copiar linha digitável">
+                                            <i class="fas fa-copy" style="font-size:0.75rem;" aria-hidden="true"></i>
                                         </button>
                                     </div>
                                     {% else %}-{% endif %}
@@ -1402,17 +1350,17 @@
                                 <td class="text-center">
                                     <div class="btn-group btn-group-sm">
                                         <a href="{% url 'financeiro:visualizar_boleto' parcela.pk|hashid %}"
-                                           class="btn btn-outline-primary" title="Visualizar" target="_blank">
-                                            <i class="fas fa-eye"></i>
+                                           class="btn btn-outline-primary" title="Visualizar" aria-label="Visualizar" target="_blank">
+                                            <i class="fas fa-eye" aria-hidden="true"></i>
                                         </a>
                                         <a href="{% url 'financeiro:download_boleto' parcela.pk|hashid %}"
-                                           class="btn btn-outline-success" title="Download PDF">
-                                            <i class="fas fa-download"></i>
+                                           class="btn btn-outline-success" title="Baixar PDF" aria-label="Baixar PDF">
+                                            <i class="fas fa-download" aria-hidden="true"></i>
                                         </a>
                                         {% if parcela.status_boleto != 'CANCELADO' and parcela.status_boleto != 'PAGO' %}
                                         <button type="button" class="btn btn-outline-danger"
-                                                onclick="cancelarBoleto('{{ parcela.pk|hashid }}')" title="Cancelar Boleto">
-                                            <i class="fas fa-times"></i>
+                                                onclick="cancelarBoleto('{{ parcela.pk|hashid }}')" title="Cancelar Boleto" aria-label="Cancelar Boleto">
+                                            <i class="fas fa-times" aria-hidden="true"></i>
                                         </button>
                                         {% endif %}
                                     </div>
@@ -1472,8 +1420,8 @@
                                 <td class="text-center">
                                     {% if h.comprovante %}
                                     <a href="{{ h.comprovante.url }}" target="_blank" class="btn btn-xs btn-outline-primary"
-                                       style="font-size:.75rem;padding:2px 7px;" title="Ver comprovante">
-                                        <i class="fas fa-paperclip"></i>
+                                       style="font-size:.75rem;padding:2px 7px;" title="Ver comprovante" aria-label="Ver comprovante">
+                                        <i class="fas fa-paperclip" aria-hidden="true"></i>
                                     </a>
                                     {% else %}
                                     <span class="text-muted small">—</span>
@@ -1498,7 +1446,7 @@
                     <a href="{% url 'contratos:quadro_resumo' contrato.pk|hashid %}"><i class="fas fa-table" aria-hidden="true"></i><span><strong>Quadro-resumo</strong><small>Resumo das condições do contrato</small></span></a>
                     <a href="{% url 'contratos:minutas_listar' contrato.pk|hashid %}"><i class="fas fa-file-alt" aria-hidden="true"></i><span><strong>Minutas</strong><small>Minutas geradas e modelos</small></span></a>
                     <a href="{% url 'financeiro:recibo_antecipacao' contrato.pk %}"><i class="fas fa-file-pdf" aria-hidden="true"></i><span><strong>Recibo de antecipação</strong><small>Das últimas antecipações</small></span></a>
-                    {% if total_boletos %}<form method="post" action="{% url 'financeiro:download_zip_boletos' contrato.pk %}">{% csrf_token %}<button type="submit"><i class="fas fa-file-archive" aria-hidden="true"></i><span><strong>Boletos (ZIP)</strong><small>Todos os boletos gerados</small></span></button></form>{% endif %}
+                    {% if total_boletos %}<form method="post" data-download action="{% url 'financeiro:download_zip_boletos' contrato.pk %}">{% csrf_token %}<button type="submit"><i class="fas fa-file-archive" aria-hidden="true"></i><span><strong>Boletos (ZIP)</strong><small>Todos os boletos gerados</small></span></button></form>{% endif %}
                 </div>
             </div>
         </div>
@@ -1509,7 +1457,7 @@
                  data-bs-toggle="collapse" data-bs-target="#relatorios-body" aria-expanded="false">
                 <span><i class="fas fa-chart-bar me-2"></i> Relatórios &amp; Exportações</span>
                 <i class="fas fa-chevron-down" id="relatorios-chevron"
-                   style="transition:transform 0.25s;"></i>
+                   style="transition:transform var(--mov-media);"></i>
             </div>
             <div class="collapse" id="relatorios-body">
                 <div class="card-body">
@@ -1597,7 +1545,7 @@
             <a href="{{ voltar_url }}" class="btn btn-secondary">
                 <i class="fas fa-arrow-left"></i> Voltar
             </a>
-            <a href="#" class="btn btn-outline-secondary btn-sm" onclick="window.scrollTo({top:0,behavior:'smooth'});return false;">
+            <a href="#" class="btn btn-outline-secondary btn-sm" onclick="window.scrollTo({top:0,behavior: (matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth')});return false;">
                 <i class="fas fa-arrow-up me-1"></i> Topo (ações do contrato)
             </a>
         </div>
@@ -1677,16 +1625,16 @@
                     <div class="input-group">
                         <input type="text" class="form-control" id="compartilharLinkBoleto" readonly>
                         <button class="btn btn-outline-secondary" type="button" onclick="copiarCampo('compartilharLinkBoleto', this)"
-                                title="Copiar link">
-                            <i class="fas fa-copy"></i>
+                                title="Copiar link" aria-label="Copiar link">
+                            <i class="fas fa-copy" aria-hidden="true"></i>
                         </button>
                         <button class="btn btn-outline-info" type="button" id="btnNativeShare"
-                                onclick="compartilharNativo()" title="Compartilhar">
-                            <i class="fas fa-share-alt"></i>
+                                onclick="compartilharNativo()" title="Compartilhar" aria-label="Compartilhar">
+                            <i class="fas fa-share-alt" aria-hidden="true"></i>
                         </button>
                         <a id="btnAbrirBoleto" href="#" target="_blank" class="btn btn-outline-primary"
-                           title="Abrir boleto">
-                            <i class="fas fa-external-link-alt"></i>
+                           title="Abrir boleto" aria-label="Abrir boleto">
+                            <i class="fas fa-external-link-alt" aria-hidden="true"></i>
                         </a>
                     </div>
                     <small class="text-muted mt-1 d-block">Link público — comprador pode acessar sem senha.</small>
@@ -2303,18 +2251,15 @@ function abrirModalCompartilhar(parcelaId, linhaDigitavel, numeroParcela, vencim
 
 // D33: gera um link novo para a parcela cujo link venceu e refaz as mensagens com ele.
 async function gerarNovoLinkCompartilhar(btn) {
-    var original = btn.innerHTML;
     var info = document.getElementById('infoNovoLink');
-    btn.disabled = true;
-    btn.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>Gerando...';
+    if (!MsProcessamento.iniciar(btn, {texto: 'Gerando link…'})) return;
     try {
         var resp = await fetch('/financeiro/parcelas/' + _compartilharDados.parcelaId + '/boleto/novo-link/', {
             method: 'POST',
             headers: { 'X-CSRFToken': '{{ csrf_token }}' },
         });
         var data = await resp.json();
-        btn.disabled = false;
-        btn.innerHTML = original;
+        MsProcessamento.concluir(btn, !!data.sucesso);
         if (!data.sucesso) {
             info.className = 'd-block mt-1 text-danger';
             info.textContent = 'Não foi possível gerar o link: ' + (data.erro || 'tente novamente.');
@@ -2324,34 +2269,29 @@ async function gerarNovoLinkCompartilhar(btn) {
         abrirModalCompartilhar(a[0], a[1], a[2], a[3], a[4], data.token_publico, false);
         showToast('Novo link gerado, válido até ' + data.valido_ate + '.', 'success');
     } catch (error) {
-        btn.disabled = false;
-        btn.innerHTML = original;
+        MsProcessamento.concluir(btn, false);
         info.className = 'd-block mt-1 text-danger';
         info.textContent = 'Sem conexão no momento. Tente novamente.';
     }
 }
 
 async function enviarBoletoEmailServidor(btn) {
-    var original = btn.innerHTML;
-    btn.disabled = true;
-    btn.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>Enviando...';
+    if (!MsProcessamento.iniciar(btn, {texto: 'Enviando e-mail…'})) return;
     try {
         var resp = await fetch('/financeiro/parcelas/' + _compartilharDados.parcelaId + '/boleto/email/', {
             method: 'POST',
             headers: { 'X-CSRFToken': '{{ csrf_token }}' },
         });
         var data = await resp.json();
-        btn.disabled = false;
-        btn.innerHTML = original;
+        MsProcessamento.concluir(btn, !!data.sucesso);
         if (data.sucesso) {
             showToast('E-mail enviado para ' + data.destinatario, 'success');
         } else {
             showToast('Erro: ' + (data.erro || 'Falha no envio'), 'error', 6000);
         }
     } catch (e) {
-        btn.disabled = false;
-        btn.innerHTML = original;
-        showToast('Erro de conexão: ' + e.message, 'error');
+        MsProcessamento.concluir(btn, false);
+        MsAvisos.erro('Erro de conexão: ' + e.message, {tecnico: true});
     }
 }
 
@@ -2425,27 +2365,19 @@ async function gerarBoleto(parcelaId, btn) {
         btn = document.querySelector('button[onclick*="gerarBoleto(' + parcelaId + ')"]');
     }
 
-    var originalHtml = btn.innerHTML;
-    var restoreBtn = function() {
-        btn.innerHTML = originalHtml;
-        btn.classList.remove('btn-loading');
-        btn.disabled = false;
-    };
-    btn.innerHTML = '<span class="spinner-border spinner-border-sm"></span> Verificando...';
-    btn.classList.add('btn-loading');
-    btn.disabled = true;
+    if (!MsProcessamento.iniciar(btn, {texto: 'Verificando…', longo: true})) return;
 
     try {
         await GestaoContratos.BrcobrancaQueue.prepararApi(btn);
 
-        btn.innerHTML = '<span class="spinner-border spinner-border-sm"></span> Gerando...';
+        MsProcessamento.atualizar(btn, 'Gerando…');
 
         var resp = await fetch('/financeiro/parcelas/' + parcelaId + '/boleto/gerar/', {
             method: 'POST',
             headers: { 'X-CSRFToken': '{{ csrf_token }}', 'Content-Type': 'application/json' },
         });
         var data = await resp.json();
-        restoreBtn();
+        MsProcessamento.concluir(btn, !!data.sucesso);
 
         if (data.sucesso) {
             showToast('Boleto gerado! Nosso Número: ' + data.nosso_numero, 'success');
@@ -2462,10 +2394,10 @@ async function gerarBoleto(parcelaId, btn) {
                     var linhaDigResp = data.linha_digitavel || '';
                     var tokenResp = data.token_publico || '';
                     acoesCol.innerHTML =
-                        '<button type="button" class="btn btn-outline-primary" onclick="abrirModalBoleto(\'' + parcelaId + '\')" title="Ver Boleto"><i class="fas fa-eye"></i></button>' +
-                        '<button type="button" class="btn btn-outline-info" onclick="abrirModalCompartilhar(\'' + parcelaId + '\', \'' + linhaDigResp + '\', \'\', \'\', \'\', \'' + tokenResp + '\')" title="Compartilhar Boleto"><i class="fas fa-share-alt"></i></button>' +
-                        '<button type="button" class="btn btn-outline-warning" onclick="regenerarBoleto(\'' + parcelaId + '\', this)" title="Atualizar Boleto"><i class="fas fa-sync"></i></button>' +
-                        '<button type="button" class="btn btn-outline-success" onclick="abrirModalPagamento(\'' + parcelaId + '\')" title="Registrar Pagamento"><i class="fas fa-dollar-sign"></i></button>';
+                        '<button type="button" class="btn btn-outline-primary" onclick="abrirModalBoleto(\'' + parcelaId + '\')" title="Ver Boleto" aria-label="Ver Boleto"><i class="fas fa-eye" aria-hidden="true"></i></button>' +
+                        '<button type="button" class="btn btn-outline-info" onclick="abrirModalCompartilhar(\'' + parcelaId + '\', \'' + linhaDigResp + '\', \'\', \'\', \'\', \'' + tokenResp + '\')" title="Compartilhar Boleto" aria-label="Compartilhar Boleto"><i class="fas fa-share-alt" aria-hidden="true"></i></button>' +
+                        '<button type="button" class="btn btn-outline-warning" onclick="regenerarBoleto(\'' + parcelaId + '\', this)" title="Atualizar Boleto" aria-label="Atualizar Boleto"><i class="fas fa-sync" aria-hidden="true"></i></button>' +
+                        '<button type="button" class="btn btn-outline-success" onclick="abrirModalPagamento(\'' + parcelaId + '\')" title="Registrar Pagamento" aria-label="Registrar Pagamento"><i class="fas fa-dollar-sign" aria-hidden="true"></i></button>';
                 }
             }
             var linkPublicoGerado = data.token_publico
@@ -2476,8 +2408,8 @@ async function gerarBoleto(parcelaId, btn) {
             showToast('Erro ao gerar boleto: ' + data.erro, 'error', 6000);
         }
     } catch (error) {
-        restoreBtn();
-        showToast('Erro de conexão: ' + error.message, 'error', 8000);
+        MsProcessamento.concluir(btn, false);
+        MsAvisos.erro('Erro de conexão: ' + error.message, {tecnico: true});
     }
 }
 
@@ -2487,11 +2419,7 @@ function regenerarBoleto(parcelaId, btn) {
         btn = document.querySelector('button[onclick*="regenerarBoleto(' + parcelaId + ')"]');
     }
 
-    // Mostrar loading no botao
-    var originalHtml = btn.innerHTML;
-    btn.innerHTML = '<span class="spinner-border spinner-border-sm"></span>';
-    btn.classList.add('btn-loading');
-    btn.disabled = true;
+    if (!MsProcessamento.iniciar(btn, {texto: 'Atualizando…'})) return;
 
     fetch('/financeiro/parcelas/' + parcelaId + '/boleto/gerar/', {
         method: 'POST',
@@ -2512,10 +2440,7 @@ function regenerarBoleto(parcelaId, btn) {
                 row.classList.add('boleto-gerado');
             }
 
-            // Restaurar botao
-            btn.innerHTML = originalHtml;
-            btn.classList.remove('btn-loading');
-            btn.disabled = false;
+            MsProcessamento.concluir(btn, true);
 
             // Abrir boleto em popup modal
             setTimeout(function() {
@@ -2524,23 +2449,19 @@ function regenerarBoleto(parcelaId, btn) {
 
         } else {
             showToast('Erro ao atualizar boleto: ' + data.erro, 'error', 6000);
-            btn.innerHTML = originalHtml;
-            btn.classList.remove('btn-loading');
-            btn.disabled = false;
+            MsProcessamento.concluir(btn, false);
         }
     })
     .catch(error => {
-        showToast('Erro de conexao: ' + error, 'error', 6000);
-        btn.innerHTML = originalHtml;
-        btn.classList.remove('btn-loading');
-        btn.disabled = false;
+        MsAvisos.erro('Erro de conexão: ' + error, {tecnico: true});
+        MsProcessamento.concluir(btn, false);
     });
 }
 
 // ============ CANCELAR BOLETO ============
 
-function cancelarBoleto(parcelaId) {
-    if (!confirm('Confirmar cancelamento do boleto da parcela #' + parcelaId + '?\n\nEsta ação não pode ser desfeita.')) return;
+async function cancelarBoleto(parcelaId) {
+    if (!(await MsConfirmar.perguntar({titulo: 'Cancelar o boleto desta parcela?', mensagem: 'O boleto deixa de valer. Não dá para desfazer.', confirmar: 'Cancelar boleto', cancelar: 'Voltar', destrutivo: true}))) return;
 
     var fd = new FormData();
     fd.append('csrfmiddlewaretoken', '{{ csrf_token }}');
@@ -2555,7 +2476,7 @@ function cancelarBoleto(parcelaId) {
                 showErrorModal(data.erro || 'Erro ao cancelar boleto');
             }
         })
-        .catch(function(err) { showErrorModal('Erro de conexão: ' + err.message); });
+        .catch(function(err) { showErrorModal('Erro de conexão: ' + err.message, null, {tecnico: true}); });
 }
 
 // ============ FUNCOES DE PAGAMENTO ============
@@ -2639,13 +2560,13 @@ document.getElementById('formPagamento').addEventListener('submit', function(e) 
     .then(response => response.json())
     .then(data => {
         if (data.sucesso) {
-            showToast('Pagamento registrado com sucesso!', 'success');
+            MsAvisos.aposRecarregar('Pagamento registrado.', 'sucesso');
             location.reload();
         } else {
             showErrorModal('Erro ao registrar pagamento: ' + data.erro);
         }
     })
-    .catch(error => showErrorModal('Erro de conexão: ' + error));
+    .catch(error => showErrorModal('Erro de conexão: ' + error, null, {tecnico: true}));
 });
 
 // ============ FUNCOES DE CARNE ============
@@ -2695,21 +2616,21 @@ function mostrarResultadoCarne(data, ids) {
     carneEtapaSelecao(false);
     GCCarne.renderResultado(document.getElementById('carneResultado'), data, {
         baixar: function(idsComBoleto) {
-            GCCarne.baixar({{ contrato.pk }}, idsComBoleto, '{{ csrf_token }}').catch(function(err) {
+            GCCarne.baixar({{ contrato.pk }}, idsComBoleto, '{{ csrf_token }}').catch(async function(err) {
                 if (err.contingenciaZip) {
-                    if (confirm(err.message + '\n\nBaixar os PDFs individuais (ZIP) dos boletos já emitidos?')) {
+                    if (await MsConfirmar.perguntar({titulo: 'Baixar os PDFs individuais?', mensagem: err.message + '\n\nO arquivo ZIP traz os PDFs dos boletos já emitidos.', confirmar: 'Baixar ZIP'})) {
                         GCCarne.baixar({{ contrato.pk }}, idsComBoleto, '{{ csrf_token }}', 'zip')
-                            .catch(function(e2) { showErrorModal('Erro ao baixar o ZIP: ' + e2.message); });
+                            .catch(function(e2) { showErrorModal('Erro ao baixar o ZIP: ' + e2.message, null, {tecnico: !('contingenciaZip' in e2)}); });
                     }
                 } else {
-                    showErrorModal('Erro ao baixar o carnê: ' + err.message);
+                    showErrorModal('Erro ao baixar o carnê: ' + err.message, null, {tecnico: !('contingenciaZip' in err)});
                 }
             });
         },
         repetir: function(idsFalha) {
             GCCarne.gerar({{ contrato.pk }}, idsFalha, '{{ csrf_token }}')
                 .then(function(d) { mostrarResultadoCarne(d, idsFalha); })
-                .catch(function(err) { showErrorModal('Erro de conexão: ' + err.message); });
+                .catch(function(err) { showErrorModal('Erro de conexão: ' + err.message, null, {tecnico: true}); });
         },
         atualizar: function() { location.reload(); }
     });
@@ -2917,13 +2838,10 @@ document.getElementById('formCarne').addEventListener('submit', function(e) {
     }
 
     var btn = document.getElementById('btnGerarCarne');
-    var btnOriginalHtml = btn.innerHTML;
-    btn.disabled = true;
-    btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Gerando ' + parcelaIds.length + ' boleto(s)...';
+    if (!MsProcessamento.iniciar(btn, {texto: 'Gerando ' + parcelaIds.length + ' boleto(s)…', longo: true})) return;
 
-    function _restaurarBtn() {
-        btn.disabled = false;
-        btn.innerHTML = btnOriginalHtml;
+    function _restaurarBtn(sucesso) {
+        MsProcessamento.concluir(btn, sucesso);
     }
 
     var controller = new AbortController();
@@ -2946,11 +2864,11 @@ document.getElementById('formCarne').addEventListener('submit', function(e) {
         if (data.sucesso) {
             // HU-07: resultado separado (geradas, existentes, bloqueadas, com erro),
             // com "Baixar carnê", "Ver detalhes" e "Repetir falhas" — sem recarregar
-            _restaurarBtn();
+            _restaurarBtn(true);
             mostrarResultadoCarne(data, parcelaIds);
         } else {
             try { showToast('Erro ao gerar boletos: ' + (data.erro || data.mensagem || ''), 'error'); } catch(e) {}
-            _restaurarBtn();
+            _restaurarBtn(false);
         }
     })
     .catch(function(error) {
@@ -2960,7 +2878,7 @@ document.getElementById('formCarne').addEventListener('submit', function(e) {
             : 'Erro de conexão: ' + error;
         try { showToast(msg, 'error'); } catch(e) {}
         if (controller.signal.aborted) carneGerouAlgo = true;
-        _restaurarBtn();
+        _restaurarBtn(false);
     });
 });
 
@@ -2977,10 +2895,10 @@ var todasParcelas = [
 // REAJUSTE — modal AJAX popup (abrirModalReajuste definida abaixo)
 // ──────────────────────────────────────────────────────────────────────────────
 
-function excluirReajuste(reajusteId, ciclo, percentual) {
-    var msg = 'Desfazer reajuste do ciclo ' + ciclo + ' (' + percentual + '%)?\n\n' +
-              'Os valores das parcelas não pagas serão revertidos.';
-    if (!confirm(msg)) { return; }
+async function excluirReajuste(reajusteId, ciclo, percentual) {
+    if (!(await MsConfirmar.perguntar({titulo: 'Desfazer o reajuste do ciclo ' + ciclo + ' (' + percentual + '%)?',
+            mensagem: 'Os valores das parcelas não pagas voltam ao que eram antes do reajuste.',
+            confirmar: 'Desfazer reajuste', destrutivo: true}))) { return; }
 
     fetch('/financeiro/reajuste/' + reajusteId + '/excluir/', {
         method: 'POST',
@@ -2999,7 +2917,7 @@ function excluirReajuste(reajusteId, ciclo, percentual) {
         }
     })
     .catch(error => {
-        showErrorModal('Erro de conexão: ' + error);
+        showErrorModal('Erro de conexão: ' + error, null, {tecnico: true});
     });
 }
 
@@ -3052,8 +2970,8 @@ function salvarFaixaJuros() {
     .catch(() => { erroEl.textContent = 'Erro de conexão.'; erroEl.classList.remove('d-none'); });
 }
 
-function excluirFaixaJuros(entryId) {
-    if (!confirm('Remover esta faixa de juros?')) return;
+async function excluirFaixaJuros(entryId) {
+    if (!(await MsConfirmar.perguntar({titulo: 'Remover esta faixa de juros?', mensagem: 'As parcelas deixam de usar essa faixa.', confirmar: 'Remover faixa', destrutivo: true}))) return;
     fetch(urlTabelaJurosDeleteBase + entryId + '/excluir/', {
         method: 'DELETE',
         headers: { 'X-CSRFToken': '{{ csrf_token }}' }
@@ -3068,7 +2986,7 @@ function excluirFaixaJuros(entryId) {
             showErrorModal('Erro: ' + (data.erro || 'Erro desconhecido'));
         }
     })
-    .catch(() => showErrorModal('Erro de conexão.'));
+    .catch(() => showErrorModal('Erro de conexão.', null, {tecnico: true}));
 }
 
 // 3.2 — Badge "Boletos Gerados"
@@ -3088,12 +3006,11 @@ document.addEventListener('DOMContentLoaded', function() {
 
 // ── Gerar Boleto Intermediária (botões na tabela de preview) ─────────────────
 document.querySelectorAll('.btn-gerar-boleto-inter').forEach(function(btn) {
-    btn.addEventListener('click', function() {
+    btn.addEventListener('click', async function() {
         var interId = this.dataset.interId;
-        if (!confirm('Gerar boleto para esta intermediária?')) return;
+        if (!(await MsConfirmar.perguntar({titulo: 'Gerar o boleto desta intermediária?', mensagem: 'O boleto é registrado no banco.', confirmar: 'Gerar boleto'}))) return;
         var self = this;
-        self.disabled = true;
-        self.innerHTML = '<i class="fas fa-spinner fa-spin"></i>';
+        if (!MsProcessamento.iniciar(self, {texto: 'Gerando…'})) return;
         fetch('/contratos/intermediarias/' + interId + '/gerar-boleto/', {
             method: 'POST',
             headers: { 'X-CSRFToken': '{{ csrf_token }}', 'Content-Type': 'application/x-www-form-urlencoded' }
@@ -3101,18 +3018,17 @@ document.querySelectorAll('.btn-gerar-boleto-inter').forEach(function(btn) {
         .then(function(r) { return r.json(); })
         .then(function(data) {
             if (data.sucesso) {
+                MsProcessamento.concluir(self, true, {duracao: 1000});
                 showToast('Boleto gerado com sucesso!', 'success');
                 setTimeout(function() { location.reload(); }, 1000);
             } else {
                 showErrorModal(data.erro || 'Erro ao gerar boleto');
-                self.disabled = false;
-                self.innerHTML = '<i class="fas fa-barcode"></i>';
+                MsProcessamento.concluir(self, false);
             }
         })
         .catch(function() {
-            showErrorModal('Erro de comunicação com o servidor.');
-            self.disabled = false;
-            self.innerHTML = '<i class="fas fa-barcode"></i>';
+            showErrorModal('Erro de comunicação com o servidor.', null, {tecnico: true});
+            MsProcessamento.concluir(self, false);
         });
     });
 });
@@ -3199,13 +3115,12 @@ function _bindReajusteModal(contratoId) {
             e.preventDefault();
             var btnModal = document.getElementById('btnConfirmarReajuste');
             var btn = document.getElementById('btnAplicarModal');
+            if (MsProcessamento.emProcesso(btn) || MsProcessamento.emProcesso(btnModal)) return;
             var setLoading = function() {
-                if (btn) { btn.disabled = true; btn.innerHTML = '<i class="fas fa-spinner fa-spin me-1"></i>Aplicando...'; }
-                if (btnModal) { btnModal.disabled = true; btnModal.innerHTML = '<i class="fas fa-spinner fa-spin me-1"></i>Aplicando...'; }
+                [btn, btnModal].forEach(function(b) { if (b) MsProcessamento.iniciar(b, {texto: 'Aplicando…'}); });
             };
-            var resetBtns = function() {
-                if (btn) { btn.disabled = false; btn.innerHTML = '<i class="fas fa-check me-1"></i>Aplicar Reajuste'; }
-                if (btnModal) { btnModal.disabled = false; btnModal.innerHTML = '<i class="fas fa-check me-1"></i>' + rotuloAplicar; }
+            var resetBtns = function(sucesso) {
+                [btn, btnModal].forEach(function(b) { if (b) MsProcessamento.concluir(b, sucesso === true); });
             };
             setLoading();
             fetch(formApl.action, {
@@ -3226,7 +3141,7 @@ function _bindReajusteModal(contratoId) {
                 }
             })
             .catch(function() {
-                if (window.showErrorModal) showErrorModal('Erro de conexão.');
+                if (window.showErrorModal) showErrorModal('Erro de conexão.', null, {tecnico: true});
                 resetBtns();
             });
         });
@@ -3340,7 +3255,7 @@ function _bindReajusteModal(contratoId) {
         if (!destino) return;
         ativar(destino, true);
         var menu = a.closest('details.ct-menu'); if (menu) menu.open = false;
-        if (alvo) { ev.preventDefault(); alvo.scrollIntoView({behavior: 'smooth', block: 'start'}); }
+        if (alvo) { ev.preventDefault(); alvo.scrollIntoView({behavior: (matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'), block: 'start'}); }
     });
 
     var params = new URLSearchParams(window.location.search);

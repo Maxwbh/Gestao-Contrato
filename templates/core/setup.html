@@ -8,7 +8,9 @@
     <!-- Materialize CSS (local) -->
     <link rel="stylesheet" href="{% static 'vendor/materialize/css/materialize.min.css' %}">
     <link rel="stylesheet" href="{% static 'vendor/fontawesome/css/all.min.css' %}">
+    <link rel="stylesheet" href="{% static 'css/movimento.css' %}">
     <link rel="stylesheet" href="{% static 'css/custom.css' %}">
+    <link rel="stylesheet" href="{% static 'css/componentes.css' %}">
     <style>
         body {
             background: linear-gradient(135deg, #1D4ED8 0%, #0D1B4B 100%);
@@ -53,7 +55,7 @@
             border-radius: 12px;
             border: 2px solid transparent;
             cursor: pointer;
-            transition: transform 0.15s, box-shadow 0.15s;
+            transition: transform var(--mov-curta), box-shadow var(--mov-curta);
             text-decoration: none;
             color: inherit;
         }
@@ -93,7 +95,9 @@
             border-bottom: 1px solid #eee;
             display: flex;
             align-items: center;
-            transition: all 0.3s ease;
+            transition-property: color, background-color, border-color, box-shadow, opacity, transform;
+            transition-duration: var(--mov-longa);
+            transition-timing-function: var(--mov-curva);
         }
         .step-item:last-child { border-bottom: none; }
         .step-item.pending { color: #5F6C88; }
@@ -125,7 +129,7 @@
             padding: 1rem;
             border-radius: 10px;
             background: #F4F7FC;
-            transition: transform 0.2s;
+            transition: transform var(--mov-media);
         }
         .result-card:hover { transform: translateY(-3px); }
         .result-card .number {
@@ -605,7 +609,7 @@
                     <!-- Progress Bar -->
                     <div class="px-4 pt-3">
                         <div class="progress" style="height: 10px; border-radius: 5px;">
-                            <div id="progressBar" class="progress-bar progress-bar-striped progress-bar-animated bg-primary" style="width: 0%; transition: width 0.3s ease;"></div>
+                            <div id="progressBar" class="progress-bar progress-bar-striped progress-bar-animated bg-primary" style="width: 0%; transition: width var(--mov-longa) var(--mov-curva);"></div>
                         </div>
                         <div class="d-flex justify-content-between mt-2">
                             <span class="d-flex align-items-center gap-2">
@@ -684,6 +688,10 @@
     </div>
 
     <script src="{% static 'vendor/materialize/js/materialize.min.js' %}"></script>
+    <script src="{% static 'js/ms-avisos.js' %}"></script>
+    <script src="{% static 'js/ms-dicas.js' %}"></script>
+    <script src="{% static 'js/ms-confirmar.js' %}"></script>
+    <script src="{% static 'js/ms-processamento.js' %}"></script>
     <script>
     // Bootstrap Modal shim para Materialize
     window.bootstrap = {
@@ -738,8 +746,8 @@
             localStorage.setItem(HISTORY_KEY, JSON.stringify(h));
         }
 
-        function limparHistorico() {
-            if (!confirm('Limpar histórico de execuções?')) return;
+        async function limparHistorico() {
+            if (!(await MsConfirmar.perguntar({titulo: 'Limpar o histórico de execuções?', confirmar: 'Limpar histórico', destrutivo: true}))) return;
             localStorage.removeItem(HISTORY_KEY);
             renderHistory();
             atualizarEstimativa();
@@ -912,7 +920,7 @@
         async function iniciarGeracaoDados() {
             const limpar = document.getElementById('limparAntes').checked;
             const banco = document.getElementById('bancoBoletos').value || null;
-            if (limpar && !confirm('⚠️ Isso irá LIMPAR todos os dados existentes e gerar novos.\n\nDeseja continuar?')) return;
+            if (limpar && !(await MsConfirmar.perguntar({titulo: 'Apagar os dados e gerar novos?', mensagem: 'Todos os dados existentes são apagados antes da geração. Não dá para desfazer.', confirmar: 'Apagar e gerar', destrutivo: true}))) return;
 
             resetModal();
             window._etapaServidor = null;
@@ -992,7 +1000,7 @@
                         step2Card.classList.remove('d-none');
                         const sel2 = document.getElementById('bancoBoletos2');
                         if (sel2) sel2.value = banco || '';
-                        setTimeout(() => step2Card.scrollIntoView({ behavior: 'smooth', block: 'start' }), 700);
+                        setTimeout(() => step2Card.scrollIntoView({ behavior: (matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'), block: 'start' }), 700);
                     }
                 }
                 setTimeout(() => showResult(success, data, duration), 400);
@@ -1067,8 +1075,7 @@
             const statusBox = document.getElementById('step2StatusBox');
             const statusTxt = document.getElementById('step2StatusTxt');
 
-            btn.disabled = true;
-            btn.innerHTML = '<i class="fas fa-spinner fa-spin me-2"></i>Aguarde...';
+            if (!MsProcessamento.iniciar(btn, {texto: 'Aguarde…'})) return;
             statusBox.classList.remove('d-none', 'alert-success', 'alert-danger', 'alert-info', 'alert-warning');
             statusBox.classList.add('alert-info');
             statusTxt.innerHTML = '<i class="fas fa-spinner fa-spin me-1"></i> Iniciando geração de boletos...';
@@ -1147,13 +1154,13 @@
             if (success) {
                 statusBox.classList.add('alert-success');
                 statusTxt.innerHTML = `<i class="fas fa-check-circle me-1 text-success"></i> <strong>Concluído em ${tempo}:</strong> ${mensagem}`;
-                btn.disabled = false;
-                btn.innerHTML = '<i class="fas fa-redo me-2"></i>Gerar Novamente';
+                MsProcessamento.restaurar(btn);
+                btn.innerHTML = '<i class="fas fa-redo me-2" aria-hidden="true"></i>Gerar novamente';
             } else {
                 statusBox.classList.add('alert-danger');
                 statusTxt.innerHTML = `<i class="fas fa-times-circle me-1 text-danger"></i> <strong>Erro:</strong> ${mensagem}`;
-                btn.disabled = false;
-                btn.innerHTML = '<i class="fas fa-redo me-2"></i>Tentar Novamente';
+                MsProcessamento.concluir(btn, false);
+                btn.innerHTML = '<i class="fas fa-redo me-2" aria-hidden="true"></i>Tentar novamente';
             }
         }
 
@@ -1183,9 +1190,9 @@
             const card = document.getElementById(id);
             if (!card) return;
             card.classList.remove('d-none');
-            card.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            card.scrollIntoView({ behavior: (matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'), block: 'start' });
             const color = glowColor || '#1D4ED8';
-            card.style.transition = 'box-shadow 0.3s';
+            card.style.transition = 'box-shadow var(--mov-longa)';
             card.style.boxShadow = '0 0 0 3px ' + color;
             setTimeout(() => { card.style.boxShadow = ''; }, 1600);
         }
@@ -1247,15 +1254,12 @@
         async function executarPasso3(tipo) {
             const cfg = passo3Config[tipo];
             if (!cfg) return;
-            if (!confirm(cfg.confirmMsg)) return;
+            if (!(await MsConfirmar.perguntar({titulo: cfg.confirmMsg, confirmar: 'Executar'}))) return;
 
             const btn = document.getElementById(cfg.btnId);
             const box = document.getElementById(cfg.boxId);
             const txt = document.getElementById(cfg.txtId);
-            const originalHTML = btn.innerHTML;
-
-            btn.disabled = true;
-            btn.innerHTML = '<i class="fas fa-spinner fa-spin me-2"></i>Processando...';
+            if (!MsProcessamento.iniciar(btn, {texto: 'Processando…', longo: true})) return;
             box.className = 'alert alert-light border mb-2';
             txt.textContent = 'Aguardando resposta…';
 
@@ -1270,34 +1274,31 @@
                     box.className = 'alert alert-success border mb-2';
                     const lines = (data.output || '').trim().split('\n').slice(-6);
                     txt.innerHTML = lines.join('<br>') || 'Concluído com sucesso.';
-                    btn.innerHTML = '<i class="fas fa-check me-2"></i>Concluído';
-                    btn.disabled = false;
+                    MsProcessamento.restaurar(btn);
+                    btn.innerHTML = '<i class="fas fa-check me-2" aria-hidden="true"></i>Concluído';
                 } else {
                     box.className = 'alert alert-danger border mb-2';
                     txt.textContent = data.message || 'Erro desconhecido.';
-                    btn.innerHTML = originalHTML;
-                    btn.disabled = false;
+                    MsProcessamento.concluir(btn, false);
                 }
             } catch (err) {
                 box.className = 'alert alert-danger border mb-2';
                 txt.textContent = 'Erro de conexão: ' + err;
-                btn.innerHTML = originalHTML;
-                btn.disabled = false;
+                MsProcessamento.concluir(btn, false);
             }
         }
 
-        function executarAcao(action) {
+        async function executarAcao(action) {
             const actions = {
                 'migrations': 'Executar Migrations?',
                 'superuser': 'Criar Superusuário admin/admin123?',
             };
 
-            if (!confirm(actions[action])) return;
-
-            const btn = event.target;
-            const originalText = btn.innerHTML;
-            btn.disabled = true;
-            btn.innerHTML = '<i class="fas fa-spinner fa-spin me-2"></i>Processando...';
+            // O clique pode cair no ícone: o alvo é sempre o botão. Lido antes da
+            // pergunta: depois do await, window.event já não existe.
+            const btn = event.target.closest('button') || event.target;
+            if (!(await MsConfirmar.perguntar({titulo: actions[action], confirmar: 'Executar'}))) return;
+            if (!MsProcessamento.iniciar(btn, {texto: 'Processando…', longo: true})) return;
 
             const formData = new FormData();
             formData.append('action', action);
@@ -1305,29 +1306,24 @@
             fetch('/setup/', { method: 'POST', body: formData, headers: { 'X-CSRFToken': csrftoken } })
                 .then(response => response.json())
                 .then(data => {
-                    btn.disabled = false;
-                    btn.innerHTML = originalText;
+                    MsProcessamento.concluir(btn, data.status === 'success');
                     if (data.status === 'success') {
-                        alert('✅ ' + (data.messages ? data.messages.join('\n') : 'Ação executada com sucesso!'));
+                        MsAvisos.aposRecarregar(data.messages ? data.messages.join('\n') : 'Ação executada.', 'sucesso');
                         location.reload();
                     } else {
-                        alert('❌ Erro: ' + data.message);
+                        MsAvisos.erro('Erro: ' + data.message);
                     }
                 })
                 .catch(error => {
-                    btn.disabled = false;
-                    btn.innerHTML = originalText;
-                    alert('❌ Erro: ' + error);
+                    MsProcessamento.concluir(btn, false);
+                    MsAvisos.erro('Erro: ' + error, {tecnico: true});
                 });
         }
 
         async function limparDadosAPI() {
-            if (!confirm('⚠️ ATENÇÃO: Isso irá EXCLUIR PERMANENTEMENTE todos os dados!\n\nTem certeza?')) return;
-            if (!confirm('🔴 ÚLTIMA CONFIRMAÇÃO: Todos os dados serão perdidos!')) return;
-
-            const btn = event.target;
-            btn.disabled = true;
-            btn.innerHTML = '<i class="fas fa-spinner fa-spin me-2"></i>Excluindo...';
+            const btn = event.target.closest('button') || event.target;
+            if (!(await MsConfirmar.perguntar({titulo: 'Excluir todos os dados?', mensagem: 'Todos os dados são apagados de vez. Não dá para desfazer.', confirmar: 'Excluir todos os dados', destrutivo: true}))) return;
+            if (!MsProcessamento.iniciar(btn, {texto: 'Excluindo…', longo: true})) return;
 
             try {
                 const response = await fetch('/api/limpar-dados-teste/', {
@@ -1338,17 +1334,16 @@
                 const data = await response.json();
 
                 if (data.status === 'success') {
-                    alert('✅ Dados excluídos com sucesso!');
+                    MsAvisos.aposRecarregar('Dados excluídos.', 'sucesso');
                     location.reload();
                 } else {
-                    alert('❌ Erro: ' + (data.message || data.error));
+                    MsAvisos.erro('Erro: ' + (data.message || data.error));
                 }
             } catch (error) {
-                alert('❌ Erro: ' + error);
+                MsAvisos.erro('Erro: ' + error, {tecnico: true});
             }
 
-            btn.disabled = false;
-            btn.innerHTML = '<i class="fas fa-trash me-2"></i>Limpar Dados';
+            MsProcessamento.restaurar(btn);
         }
     </script>
 </body>

@@ -19,7 +19,6 @@
     --info-color: #0369A1;
     --light-bg: #F4F7FC;
     --dark-text: #35425E;
-    --transition-speed: 0.3s;
 
     /* Tokens da marca: static/css/ms-tokens.css (kit v0.7, docs/brand/tokens) */
 }
@@ -81,9 +80,13 @@ body {
     color: var(--dark-text);
 }
 
-/* Smooth transitions for interactive elements */
+/* Resposta ao ponteiro e ao foco nos elementos interativos. Só as
+   propriedades de aparência (nunca `all`, que também anima tamanho e posição
+   e deixa a tela lenta). Durações e curvas: static/css/movimento.css. */
 a, button, .btn, .card, .form-control, .form-select {
-    transition: all var(--transition-speed) ease;
+    transition-property: color, background-color, border-color, box-shadow, opacity, transform;
+    transition-duration: var(--mov-curta);
+    transition-timing-function: var(--mov-curva);
 }
 
 /* Improve link hover */
@@ -375,7 +378,9 @@ a:not(.btn):hover {
     padding: 0.5rem 1rem;
     margin: 0 0.25rem;
     border-radius: 8px;
-    transition: all 0.3s ease;
+    transition-property: color, background-color, border-color, box-shadow, opacity, transform;
+    transition-duration: var(--mov-longa);
+    transition-timing-function: var(--mov-curva);
 }
 
 .navbar-nav .nav-link:hover {
@@ -410,7 +415,9 @@ a:not(.btn):hover {
     border-radius: 12px;
     margin-bottom: 1.5rem;
     box-shadow: 0 4px 12px rgba(0,0,0,0.15);
-    transition: all 0.3s ease;
+    transition-property: color, background-color, border-color, box-shadow, opacity, transform;
+    transition-duration: var(--mov-longa);
+    transition-timing-function: var(--mov-curva);
 }
 
 .stats-card:hover {
@@ -445,7 +452,7 @@ a:not(.btn):hover {
 }
 
 .fade-in {
-    animation: fadeIn 0.5s ease;
+    animation: fadeIn var(--mov-longa) var(--mov-curva-entrada);
 }
 
 /* Loading spinner */
@@ -506,7 +513,7 @@ a:not(.btn):hover {
 .footer a {
     color: white;
     text-decoration: none;
-    transition: opacity 0.3s ease;
+    transition: opacity var(--mov-longa) var(--mov-curva);
 }
 
 .footer a:hover {
@@ -635,7 +642,7 @@ nav.app-navbar ul a {
     font-weight: 600;
     font-size: 0.88rem;
     letter-spacing: 0.2px;
-    transition: background 0.18s ease, color 0.18s ease;
+    transition: background var(--mov-curta) var(--mov-curva), color var(--mov-curta) var(--mov-curva);
     border-bottom: 3px solid transparent;
 }
 nav.app-navbar ul a:hover {
@@ -685,7 +692,7 @@ ul.dropdown-content.app-dropdown li > a {
     font-size: 0.88rem;
     font-weight: 400;
     padding: 9px 18px 9px 22px;   /* indent para separar de headers */
-    transition: background 0.13s, color 0.13s;
+    transition: background var(--mov-curta), color var(--mov-curta);
     display: flex;
     align-items: center;
     gap: 9px;
@@ -774,7 +781,7 @@ ul.dropdown-content.app-dropdown li > a:hover {
     padding: 0 16px 0 20px;
     height: 42px;
     line-height: 42px;
-    transition: background 0.15s, color 0.15s, border-left 0.15s;
+    transition: background var(--mov-curta), color var(--mov-curta), border-left var(--mov-curta);
     border-left: 3px solid transparent;
 }
 .sidenav li > a:hover {
@@ -968,7 +975,7 @@ body.dark-mode .app-footer-marca { color: #fff; }
     background: #0B1533;
     overflow-y: auto;
     overflow-x: hidden;
-    transition: width 0.25s ease;
+    transition: width var(--mov-media) var(--mov-curva);
     z-index: 50;
     display: flex;
     flex-direction: column;
@@ -994,7 +1001,7 @@ body.dark-mode .app-footer-marca { color: #fff; }
     cursor: pointer;
     font-size: 1rem;
     flex-shrink: 0;
-    transition: background 0.2s;
+    transition: background var(--mov-media);
 }
 .sidebar-toggle-btn:hover { background: rgba(255,255,255,0.12); color: #fff; }
 
@@ -1010,7 +1017,7 @@ body.dark-mode .app-footer-marca { color: #fff; }
     padding: 6px 16px 2px;
     white-space: nowrap;
     overflow: hidden;
-    transition: opacity 0.2s;
+    transition: opacity var(--mov-media);
 }
 .desktop-sidebar.collapsed .sidebar-section-title {
     opacity: 0;
@@ -1030,7 +1037,7 @@ body.dark-mode .app-footer-marca { color: #fff; }
     font-weight: 500;
     white-space: nowrap;
     position: relative;
-    transition: background 0.15s, color 0.15s;
+    transition: background var(--mov-curta), color var(--mov-curta);
     border-left: 3px solid transparent;
 }
 .sidebar-item:hover {
@@ -1061,7 +1068,7 @@ body.dark-mode .app-footer-marca { color: #fff; }
     flex: 1;
     overflow: hidden;
     text-overflow: ellipsis;
-    transition: opacity 0.2s, width 0.2s;
+    transition: opacity var(--mov-media), width var(--mov-media);
 }
 .desktop-sidebar.collapsed .sidebar-label {
     opacity: 0;
@@ -1083,7 +1090,7 @@ body.dark-mode .app-footer-marca { color: #fff; }
     background: #B42318;
     color: #fff;
     flex-shrink: 0;
-    transition: opacity 0.2s;
+    transition: opacity var(--mov-media);
 }
 .sidebar-badge-warn { background: #f39c12; }
 .sidebar-badge-info { background: #1E40AF; }
@@ -1121,7 +1128,7 @@ body.dark-mode .app-footer-marca { color: #fff; }
     white-space: nowrap;
     opacity: 0;
     pointer-events: none;
-    transition: opacity 0.15s;
+    transition: opacity var(--mov-curta);
     z-index: 200;
     box-shadow: 0 2px 8px rgba(0,0,0,0.3);
 }
@@ -1488,14 +1495,6 @@ body.dark-mode .app-footer-marca { color: #fff; }
 .alert-dismissible .btn-close:hover { opacity: 1; }
 .alert-dismissible .btn-close::before { content: '×'; }
 
-/* Botão copiar mensagem de alerta */
-.btn-copy-msg {
-    position: absolute; top: 50%; right: 2.6rem; transform: translateY(-50%);
-    background: transparent; border: none; cursor: pointer; opacity: 0.55;
-    font-size: 0.85rem; padding: 2px 4px; color: currentColor; line-height: 1;
-}
-.btn-copy-msg:hover { opacity: 1; }
-
 /* ========================================================================
    BOOTSTRAP BUTTON BRIDGE
    ======================================================================== */
@@ -1512,7 +1511,9 @@ body.dark-mode .app-footer-marca { color: #fff; }
     border: 2px solid transparent;
     cursor: pointer;
     text-decoration: none;
-    transition: all 0.2s ease;
+    transition-property: color, background-color, border-color, box-shadow, opacity, transform;
+    transition-duration: var(--mov-media);
+    transition-timing-function: var(--mov-curva);
     white-space: nowrap;
     box-shadow: none;
     height: auto;
@@ -1680,7 +1681,7 @@ select.form-select {
     font-size: 0.95rem !important;
     width: 100% !important;
     display: block !important;
-    transition: border-color 0.15s ease, box-shadow 0.15s ease !important;
+    transition: border-color var(--mov-curta) var(--mov-curva), box-shadow var(--mov-curta) var(--mov-curva) !important;
 }
 /* Em flex item sem largura, width:100% colapsa para min-content (caixa de ~30px
    só com a seta). min-width garante select utilizável; -sm e w-auto ficam livres */
@@ -1732,7 +1733,7 @@ label.form-label,
     background-color: #fff;
     border: 1px solid #ced4da;
     border-radius: 8px;
-    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    transition: border-color var(--mov-curta) var(--mov-curva), box-shadow var(--mov-curta) var(--mov-curva);
     box-shadow: none;
     height: auto;
     box-sizing: border-box;
@@ -1811,7 +1812,7 @@ label.form-label,
     background-repeat: no-repeat;
     background-size: contain;
     border-radius: 2em;
-    transition: background-position 0.15s ease-in-out, background-color 0.15s ease-in-out;
+    transition: background-position var(--mov-curta) var(--mov-curva), background-color var(--mov-curta) var(--mov-curva);
     border: 1px solid rgba(0,0,0,.25);
     appearance: none;
     -webkit-appearance: none;
@@ -1858,7 +1859,9 @@ label.form-label,
     text-decoration: none;
     font-size: 0.88rem;
     font-weight: 500;
-    transition: all 0.2s;
+    transition-property: color, background-color, border-color, box-shadow, opacity, transform;
+    transition-duration: var(--mov-media);
+    transition-timing-function: var(--mov-curva);
 }
 .page-item .page-link:hover { background: var(--secondary-color); color: #fff; border-color: var(--secondary-color); }
 .page-item.active .page-link { background: var(--primary-color); color: #fff; border-color: var(--primary-color); }
@@ -1878,7 +1881,7 @@ label.form-label,
     height: 100%;
     border-radius: 20px;
     background-color: var(--secondary-color);
-    transition: width 0.4s ease;
+    transition: width var(--mov-longa) var(--mov-curva);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -2232,7 +2235,9 @@ dl.row dd { margin: 0; color: var(--dark-text); font-size: 0.9rem; }
     color: var(--secondary-color);
     text-decoration: none;
     border-radius: 6px;
-    transition: all 0.2s;
+    transition-property: color, background-color, border-color, box-shadow, opacity, transform;
+    transition-duration: var(--mov-media);
+    transition-timing-function: var(--mov-curva);
     font-weight: 500;
 }
 .nav-link:hover  { background: rgba(29, 78, 216,0.1); color: var(--secondary-color); }
@@ -2263,7 +2268,7 @@ dl.row dd { margin: 0; color: var(--dark-text); font-size: 0.9rem; }
 .collapsing {
     height: 0;
     overflow: hidden;
-    transition: height 0.35s ease;
+    transition: height var(--mov-longa) var(--mov-curva);
 }
 .accordion-item {
     border: 1px solid #DDE5F2;
@@ -2354,7 +2359,9 @@ dl.row dd { margin: 0; color: var(--dark-text); font-size: 0.9rem; }
     border-radius: 12px;
     margin-bottom: 1.5rem;
     box-shadow: 0 4px 12px rgba(0,0,0,0.15);
-    transition: all 0.3s ease;
+    transition-property: color, background-color, border-color, box-shadow, opacity, transform;
+    transition-duration: var(--mov-longa);
+    transition-timing-function: var(--mov-curva);
 }
 .stats-card:hover { transform: translateY(-4px); box-shadow: 0 8px 20px rgba(0,0,0,0.2); }
 .stats-card h3    { font-size: 3rem; font-weight: 700; margin-bottom: 0.5rem; }
@@ -2727,7 +2734,7 @@ body.dark-mode .modal, body.dark-mode .modal .modal-footer { background-color: v
 #dark-mode-toggle {
     cursor: pointer;
     opacity: .85;
-    transition: opacity .2s;
+    transition: opacity var(--mov-media);
 }
 #dark-mode-toggle:hover { opacity: 1; }
 #dark-mode-toggle .dm-icon { font-size: 1.1rem; }
@@ -3031,7 +3038,7 @@ nav.app-navbar .nav-busca-btn kbd {
         transform: none !important; position: fixed; left: 0; top: var(--menu-topo-h);
         width: var(--menu-lateral-w); height: calc(100dvh - var(--menu-topo-h));
         overflow-y: auto; overflow-x: hidden; z-index: 996; box-shadow: 1px 0 0 #DDE5F2;
-        transition: width .18s ease;
+        transition: width var(--mov-curta) var(--mov-curva);
     }
     html.menu-lateral #mobile-sidenav .user-view.menu-conta-topo { display: none; }
     html.menu-lateral #mobile-sidenav > li:has(> .user-view) { display: none; }
@@ -3050,7 +3057,7 @@ nav.app-navbar .nav-busca-btn kbd {
 
     /* conteúdo e rodapé abrem espaço para o menu e o cabeçalho */
     html.menu-lateral body { padding-top: var(--menu-topo-h); }
-    html.menu-lateral #appLayout, html.menu-lateral footer.app-footer { margin-left: var(--menu-lateral-w); transition: margin-left .18s ease; }
+    html.menu-lateral #appLayout, html.menu-lateral footer.app-footer { margin-left: var(--menu-lateral-w); transition: margin-left var(--mov-curta) var(--mov-curva); }
 
     /* recolhido: só os ícones, com o nome na dica */
     html.menu-lateral-recolhido #mobile-sidenav summary,
@@ -3073,7 +3080,7 @@ nav.app-navbar .nav-busca-btn kbd {
     position: fixed; z-index: 1100; transform: translateY(-50%); pointer-events: none;
     background: #0F1B3D; color: #fff; font-size: .8rem; font-weight: 600; line-height: 1.2;
     padding: 6px 10px; border-radius: 6px; box-shadow: 0 4px 14px rgba(0,0,0,.2);
-    white-space: nowrap; opacity: 0; transition: opacity .12s ease;
+    white-space: nowrap; opacity: 0; transition: opacity var(--mov-curta) var(--mov-curva);
 }
 .menu-lateral-dica.visivel { opacity: 1; }
 @media (max-width: 992px) { .menu-lateral-dica { display: none; } }
@@ -3109,7 +3116,7 @@ ul.app-dropdown li.menu-item-com-fav > a, #mobile-sidenav details li.menu-item-c
     position: absolute; right: 6px; top: 50%; transform: translateY(-50%);
     width: 32px; height: 32px; border: 0; border-radius: 6px; background: transparent; cursor: pointer;
     color: #94A3B8; display: inline-flex; align-items: center; justify-content: center; padding: 0;
-    opacity: 0; transition: opacity .12s ease;
+    opacity: 0; transition: opacity var(--mov-curta) var(--mov-curva);
 }
 .menu-fav i { font-size: .85rem; line-height: 1; height: auto !important; margin: 0 !important; }
 li.menu-item-com-fav:hover > .menu-fav, li.menu-item-com-fav:focus-within > .menu-fav,
@@ -3192,7 +3199,7 @@ body.dark-mode .ajuda-btn { color: var(--ms-ciano, #22D3EE); }
     font-size: 14px; line-height: 1; text-transform: none;
     background: transparent !important; border: 0 !important; box-shadow: none !important;
     border-radius: 8px !important; color: var(--ms-texto, #35425E);
-    transition: background-color .15s, color .15s;
+    transition: background-color var(--mov-curta), color var(--mov-curta);
     -webkit-tap-highlight-color: transparent;
 }
 .ag-grid-actions .btn i, .acoes-lista .btn i { margin: 0 !important; font-size: 14px; }

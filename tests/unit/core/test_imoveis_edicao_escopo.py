@@ -75,6 +75,9 @@ class TestDesativacaoImovelEscopo:
         assert cenario['alheio'].ativo is True
 
     def test_desativar_imovel_proprio(self, client, cenario):
+        # Grupo C: desativar exige pode_excluir.
+        from core.models import AcessoUsuario
+        AcessoUsuario.objects.filter(usuario=cenario['usuario']).update(pode_excluir=True)
         client.force_login(cenario['usuario'])
         resp = client.post(reverse('core:excluir_imovel', args=[cenario['meu'].pk]))
         assert resp.status_code == 302

@@ -2,7 +2,7 @@
 
 **Desenvolvedor:** Maxwell da Silva Oliveira (maxwbh@gmail.com)
 **Empresa:** M&S do Brasil LTDA
-**Última atualização:** 2026-05-27 (rev 19)
+**Última atualização:** 2026-12-30 (rev 20)
 
 > Pendentes organizados por prioridade.
 > Para documentação do sistema atual, consulte **[SISTEMA.md](SISTEMA.md)**.
@@ -3438,3 +3438,123 @@ Após gatilho:
 - Testes de regressão completos antes de cada fase entrar em produção
 - `nosso_numero` existente preservado (boletos já emitidos não são afetados pela migração)
 
+
+---
+
+## 37. UX — PADRÃO DE INTERFACE: ÍCONES, DICAS, AVISOS, CONFIRMAÇÃO E PROCESSAMENTO 🆕
+
+> **Padrão:** [docs/development/PADRAO_INTERFACE.md](docs/development/PADRAO_INTERFACE.md) —
+> regras de cada componente e a tabela de ícones por ação, entidade e situação.
+>
+> **Diagnóstico (levantamento 2026-12-30):** cada tela resolve estes pontos do seu jeito.
+> 77 `alert()` e 41 `confirm()` nativos; 3 implementações de toast; 4 cópias locais de
+> `confirmarExclusao` e um modal de confirmação reutilizável usado por 1 template;
+> ~70 botões desabilitados à mão, com `spinner-border` (63), `fa-spinner fa-spin` (48)
+> e ~26 textos soltos ("Gerando…", "Aguarde…"); 254 dicas `title=` nativas (sem toque nem
+> teclado) e 27 botões só com ícone sem nome acessível; 230 ícones distintos com sinônimos
+> para a mesma ação e 1 em cada 3 marcado como decorativo; no menu, o mesmo ícone para
+> Início e Imóveis, Contratos e Parcelas, e três telas com `fa-sliders-h`.
+>
+> **Regra de todas as rodadas:** sem mudar regra de negócio; prints antes/depois só com
+> dados fictícios; tokens de movimento e da marca; cada rodada termina com um teste que
+> impede a volta do padrão antigo.
+
+| Rodada | Tema | Prioridade | Situação |
+|---|---|---|---|
+| R0 | Tokens de movimento e redução de movimento | P2 | ✅ Concluído (`static/css/movimento.css`) |
+| R1 | Botões de processamento | P2 | ✅ Concluído (`static/js/ms-processamento.js`) |
+| R2 | Confirmação | P2 | ✅ Concluído (`static/js/ms-confirmar.js`) |
+| R3 | Avisos (toast, modal de erro, erro de campo) | P3 | ⬜ Pendente |
+| R4 | Dicas (tooltips) e nome acessível | P3 | ⬜ Pendente |
+| R5 | Ícones conforme a tabela | P3 | ⬜ Pendente |
+
+### 37.1 R1 — Botões de processamento (P2)
+
+Motivo da prioridade: o duplo clique hoje depende de cada tela, com risco de boleto e
+remessa em duplicidade.
+
+- [x] Componente único ativado por atributo (texto no gerúndio): Pronto → Processando →
+  Concluído/Erro, com largura fixa, `aria-busy` e bloqueio do segundo clique
+- [x] Aviso "pode levar até 1 minuto" nas operações longas (> 5 s), abaixo da fileira de botões
+- [x] Proteção contra duplo envio em todo formulário com POST (substitui o handler antigo do
+  `custom.js`, que travava também formulários GET e com `preventDefault` e não voltava pelo histórico)
+- [x] Operações financeiras: gerar boletos (seleção, lote, painel, detalhe da parcela), carnê,
+  remessa, retorno, OFX, reajuste (lote, informado, aplicar), renegociação, pagamento,
+  intermediárias, importação por PDF
+- [x] Demais pontos: configurações, notificações, assistente de contrato, imóveis,
+  imobiliária, portal do comprador, setup
+- [x] Modal de erro: "Copiar" só no erro não tratado; mensagem já tratada mostra só o OK
+  (decisão de 30/12/2026)
+- Ficam de fora, de propósito: a importação de índices (tem barra de progresso própria) e os
+  botões de PDF do portal (já têm estado próprio com `aria-busy`)
+- **Aceite (atendido):** duplo clique rápido gera uma única requisição (teste de navegador em
+  `tests/unit/test_processamento.py`); nenhum spinner manual em template (teste estático);
+  prints antes/depois do botão "Gerar boleto" no detalhe da parcela, com contrato fictício
+
+### 37.2 R2 — Confirmação (P2)
+
+- [x] Componente único `static/js/ms-confirmar.js` (atributo no botão/link/formulário e função
+  que devolve sim/não), carregado em `base.html`, no portal e no setup. O
+  `components/confirm_modal.html`, que nenhuma tela incluía, foi removido
+- [x] Botão com o verbo da ação; foco inicial em "Cancelar" nas destrutivas; Esc cancela
+- [x] Ações em massa mostram quantidade e total (opção `resumo` e botão com a quantidade,
+  ex.: "Baixar 5 parcela(s)", "Recalcular 8 parcela(s)")
+- [x] Trocados os 41 `confirm()` (9 em `onsubmit`/`onclick`) e as 5 cópias do modal de exclusão
+  (índices, compradores, imobiliárias, imóveis, contabilidades)
+- [x] Removida a confirmação genérica do `custom.js` ("Tem certeza que deseja executar esta
+  ação?" em todo botão vermelho de envio): esses botões já ficam numa tela ou modal de
+  confirmação, e a pessoa confirmava duas vezes
+- Fica para a R3: os modais de confirmação próprios que não usam `confirm()` (cancelar
+  contrato, excluir minuta, cancelar boleto na tela do boleto) seguem como estão
+- **Decisão (2026-12-30):** nas ações em massa irreversíveis (cancelar boletos em lote,
+  excluir remessa, aplicar reajuste em lote) basta o botão com o nome da ação e a
+  quantidade ("Cancelar 12 boletos"); não se exige digitar para confirmar.
+- **Aceite (atendido):** nenhum `confirm(` em templates/JS (teste estático em
+  `tests/unit/test_confirmar.py`, com teste de navegador para Esc, foco e envio único);
+  prints antes/depois da exclusão de um imóvel fictício
+
+### 37.3 R3 — Avisos (P3) — concluído em 30/12/2026
+
+- [x] Toast único `static/js/ms-avisos.js` (no máximo 3 empilhados, pausa com mouse e foco,
+  4–8 s pelo tamanho do texto, `aria-live`, texto sem HTML). Saíram o toast do `base.html`, o
+  do `custom.js` (agora chama o componente), a cópia de `contrato_list` e o CSS órfão de
+  `contrato_detail`; os `notify` locais perderam o recurso ao `alert()`
+- [x] Erro do servidor no modal de erro (`MsAvisos.erro`; "Copiar" só no `catch`); erro de
+  campo junto do campo (`MsAvisos.erroCampo`) em parcelas, reajustes e imóvel; aviso que
+  precisa sobreviver ao `reload` com `MsAvisos.aposRecarregar` (CNAB, setup, mensagens)
+- [x] Mensagens do Django pelo mesmo componente (`includes/_mensagens.html`), também no portal;
+  saiu o botão de copiar das mensagens de sucesso
+- [x] Os 77 `alert()` trocados
+- [x] Aceite: `tests/unit/test_avisos.py` (sem `alert(`, um só toast, bases carregando,
+  teste de navegador com pilha, pausa, XSS, campo e reload)
+- Fica para depois (vinda da R2): os modais próprios de cancelar contrato, excluir minuta e
+  cancelar boleto em `visualizar_boleto` ainda não usam `MsConfirmar`
+
+### 37.4 R4 — Dicas e nome acessível (P3) — concluído em 30/12/2026
+
+- [x] Dica leve no padrão da marca `static/js/ms-dicas.js`, a partir do `title` ou do
+  `aria-label` (mouse e foco, ~300 ms, Esc fecha, some no clique e na rolagem, nada no toque)
+- [x] `aria-label` nos botões e links só com ícone: 17 sem nome nenhum (busca, paginação,
+  voltar, remover, mostrar valor, recolher) e 79 que só tinham `title`; nomes em inglês
+  (Preview, Quick-view, Download) passaram para PT-BR
+- [x] Sem dica do Materialize: saíram o `tooltipped`, o `M.Tooltip` do shim `bootstrap.Tooltip`
+  e o script que escondia o `help_text` dos campos dentro da dica do rótulo
+- [x] Aceite: `tests/unit/test_dicas.py` (botão só com ícone sem `aria-label` falha; teste de
+  navegador com mouse, teclado, Esc, troca de `title` e elemento criado depois)
+
+### 37.5 R5 — Ícones (P3)
+
+- [ ] Menu (`core/navegacao.py`): um ícone por área conforme a tabela 5.3 (Imóveis,
+  Contratos, Parcelas, Painel de boletos, Reajustes pendentes, Índices, Régua, Contabilidades,
+  Acessos, Perfil, WhatsApp)
+- [ ] Trocar os sinônimos da coluna "Não usar" (≈ 120 ocorrências) e `fa-spinner fa-spin` → spinner padrão
+- [ ] `aria-hidden="true"` em todo ícone decorativo (hoje 641 de 1.916)
+- [ ] Teste que falha em ícone da coluna "Não usar" e em ícone sem `aria-hidden`/`aria-label`
+- **Aceite:** prints antes/depois do menu e de uma lista; nenhum sinônimo no código
+
+### 37.6 Ordem de execução
+
+```
+R1 Processamento  →  R2 Confirmação  →  R3 Avisos  →  R4 Dicas  →  R5 Ícones
+(risco de duplicidade)  (ações destrutivas)  (118 pop-ups nativos)  (troca mecânica, por partes)
+```

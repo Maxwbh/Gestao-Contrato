@@ -346,7 +346,8 @@
             {% csrf_token %}
             {# HU-01: identifica o envio; reenviar leva ao contrato já criado #}
             <input type="hidden" name="token_envio" value="{{ token_envio }}">
-            <button type="submit" class="btn btn-success btn-lg px-4" id="btnCriarContrato">
+            <button type="submit" class="btn btn-success btn-lg px-4" id="btnCriarContrato"
+                    data-processando="Criando contrato…">
               <i class="fas fa-save me-2" aria-hidden="true"></i>Criar contrato e gerar {{ resumo.numero_parcelas }} parcelas
             </button>
             <div class="form-text">O contrato é criado uma única vez, mesmo que o botão seja clicado de novo.</div>
@@ -368,8 +369,7 @@
 function carregarPreviewParcelas() {
     var btn = document.getElementById('btnLoadPreview');
     var container = document.getElementById('previewParcelasContainer');
-    btn.disabled = true;
-    btn.innerHTML = '<i class="fas fa-spinner fa-spin me-1"></i> Calculando...';
+    if (!MsProcessamento.iniciar(btn, {texto: 'Calculando…'})) return;
     container.innerHTML = '<p class="text-muted p-3">Carregando...</p>';
 
     // UX31: números no formato brasileiro (antes "R$ 2500.00")
@@ -395,8 +395,8 @@ function carregarPreviewParcelas() {
     })
     .then(r => r.json())
     .then(data => {
-        btn.disabled = false;
-        btn.innerHTML = '<i class="fas fa-sync-alt me-1"></i> Recalcular';
+        MsProcessamento.restaurar(btn);
+        btn.innerHTML = '<i class="fas fa-sync-alt me-1" aria-hidden="true"></i> Recalcular';
         if (!data.sucesso) {
             container.innerHTML = '<p class="text-danger p-3"><i class="fas fa-exclamation-circle me-1"></i>' + (data.erro || 'Erro ao calcular') + '</p>';
             return;
@@ -417,18 +417,13 @@ function carregarPreviewParcelas() {
             '<p class="text-muted p-2 mb-0 small">' + sistema + ' | 1ª prestação: <strong>R$ ' + brl(data.pmt) + '</strong> &mdash; base: <strong>R$ ' + brl(data.base_pmt) + '</strong> &mdash; ' + data.preview_count + ' de ' + data.total_parcelas + ' parcelas</p>';
     })
     .catch(function(err) {
-        btn.disabled = false;
-        btn.innerHTML = '<i class="fas fa-sync-alt me-1"></i> Recalcular';
+        MsProcessamento.concluir(btn, false);
+        btn.innerHTML = '<i class="fas fa-sync-alt me-1" aria-hidden="true"></i> Recalcular';
         container.innerHTML = '<p class="text-danger p-3">Erro de comunicação: ' + err + '</p>';
     });
 }
 
-// Trava anti duplo-submit: é o commit atômico do contrato — 2 cliques = 2 contratos
-document.getElementById('formCriarContrato').addEventListener('submit', function (e) {
-    var btn = document.getElementById('btnCriarContrato');
-    if (btn.disabled) { e.preventDefault(); return; }
-    btn.disabled = true;
-    btn.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>Criando contrato...';
-});
+// Trava do duplo envio (2 cliques = 2 contratos): data-processando no botão,
+// padrão de interface §1 (static/js/ms-processamento.js).
 </script>
 {% endblock %}

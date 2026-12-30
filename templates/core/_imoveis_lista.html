@@ -85,17 +85,21 @@
                                                         </button>
                                                         {% endif %}
                                                         {% if not imovel.disponivel %}{% with contrato=imovel.contratos.first %}{% if contrato %}<a href="{% url 'contratos:detalhe' contrato.pk|hashid %}" class="btn btn-outline-secondary btn-sm" title="Ver contrato {{ contrato.numero_contrato }}" aria-label="Ver contrato {{ contrato.numero_contrato }}"><i class="fas fa-file-contract" aria-hidden="true"></i></a>{% endif %}{% endwith %}{% endif %}
+                                                        {% if imob_editaveis is None or imovel.imobiliaria_id in imob_editaveis %}
                                                         <a href="{% url 'core:editar_imovel' imovel.pk %}"
                                                            class="btn btn-outline-primary"
                                                            title="Editar" aria-label="Editar {{ imovel.identificacao }}">
                                                             <i class="fas fa-edit" aria-hidden="true"></i>
                                                         </a>
+                                                        {% endif %}
+                                                        {% if imob_excluiveis is None or imovel.imobiliaria_id in imob_excluiveis %}
                                                         <button type="button"
                                                                 class="btn btn-outline-danger"
                                                                 title="Excluir" aria-label="Excluir {{ imovel.identificacao }}"
                                                                 onclick="confirmarExclusao('{{ imovel.identificacao|escapejs }}', '{% url 'core:excluir_imovel' imovel.pk %}')">
                                                             <i class="fas fa-trash" aria-hidden="true"></i>
                                                         </button>
+                                                        {% endif %}
                                                     </div>
                                                 </div>
                                             </div>
@@ -114,9 +118,11 @@
                                     <a href="?visao=lista" class="btn btn-outline-secondary js-limpar-filtros">Limpar filtros</a>
                                 {% else %}
                                     <p>Comece cadastrando um novo imóvel.</p>
+                                    {% if pode_cadastrar %}
                                     <a href="{% url 'core:criar_imovel' %}" class="btn btn-primary">
                                         <i class="fas fa-plus" aria-hidden="true"></i> Cadastrar Primeiro Imóvel
                                     </a>
+                                    {% endif %}
                                 {% endif %}
                             </div>
                         {% endif %}

@@ -102,7 +102,10 @@
 
     {% if v.status in 'AGUARDANDO_CODIGO AGUARDANDO_IMOBILIARIA VERIFICADO' %}
     <form method="post" action="{% url 'portal_comprador:revogar_vinculo' v.pk %}" class="cad-acoes"
-          onsubmit="return confirm('Encerrar este vínculo? Os contratos desse cadastro saem do portal.');">
+          data-confirmar-titulo="{% if v.status == v.STATUS_VERIFICADO %}Desvincular este cadastro?{% else %}Cancelar este pedido?{% endif %}"
+          data-confirmar="Os contratos desse cadastro saem do portal."
+          data-confirmar-botao="{% if v.status == v.STATUS_VERIFICADO %}Desvincular{% else %}Cancelar pedido{% endif %}"
+          data-confirmar-destrutivo>
         {% csrf_token %}
         <input type="hidden" name="situacao" value="{{ v.status }}">
         <button type="submit" class="cad-btn perigo">{% if v.status == v.STATUS_VERIFICADO %}Desvincular{% else %}Cancelar pedido{% endif %}</button>

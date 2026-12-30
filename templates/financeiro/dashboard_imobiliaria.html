@@ -7,7 +7,7 @@
 
 {% block extra_css %}
 <style>
-    .card-stats { border-left: 4px solid; transition: transform 0.2s; }
+    .card-stats { border-left: 4px solid; transition: transform var(--mov-media); }
     .card-stats:hover { transform: translateY(-2px); }
     .card-stats.primary { border-color: #1D4ED8; }
     .card-stats.success { border-color: #047857; }
@@ -150,8 +150,8 @@
                                     <td>{{ parcela.contrato.comprador.nome|truncatechars:20 }}</td>
                                     <td class="text-end"><strong>{{ parcela.valor_atual|moeda }}</strong></td>
                                     <td>
-                                        <a href="{% url 'financeiro:registrar_pagamento' parcela.pk|hashid %}" class="btn btn-sm btn-success" title="Pagar">
-                                            <i class="fas fa-dollar-sign"></i>
+                                        <a href="{% url 'financeiro:registrar_pagamento' parcela.pk|hashid %}" class="btn btn-sm btn-success" title="Pagar" aria-label="Pagar">
+                                            <i class="fas fa-dollar-sign" aria-hidden="true"></i>
                                         </a>
                                     </td>
                                 </tr>
@@ -193,8 +193,8 @@
                                     <td>{{ parcela.contrato.comprador.nome|truncatechars:20 }}</td>
                                     <td class="text-end"><strong>{{ parcela.valor_atual|moeda }}</strong></td>
                                     <td>
-                                        <a href="{% url 'financeiro:detalhe_parcela' parcela.pk|hashid %}" class="btn btn-sm btn-outline-primary" title="Ver">
-                                            <i class="fas fa-eye"></i>
+                                        <a href="{% url 'financeiro:detalhe_parcela' parcela.pk|hashid %}" class="btn btn-sm btn-outline-primary" title="Ver" aria-label="Ver">
+                                            <i class="fas fa-eye" aria-hidden="true"></i>
                                         </a>
                                     </td>
                                 </tr>

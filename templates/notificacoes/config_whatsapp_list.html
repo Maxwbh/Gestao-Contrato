@@ -110,13 +110,13 @@ function ativoRenderer(params) {
 function acoesWaRenderer(params) {
     const d = params.data;
     const btnWebhook = d.provedor_code === 'EVOLUTION'
-        ? `<button type="button" class="btn btn-sm btn-outline-info btn-webhook" data-url="${d.url_webhook}" title="Configurar Webhook"><i class="fas fa-plug"></i></button>`
+        ? `<button type="button" class="btn btn-sm btn-outline-info btn-webhook" data-url="${d.url_webhook}" title="Configurar Webhook" aria-label="Configurar Webhook"><i class="fas fa-plug" aria-hidden="true"></i></button>`
         : '';
     return `<div class="ag-grid-actions">
-        <button type="button" class="btn btn-sm btn-outline-success btn-testar" data-url="${d.url_testar}" title="Testar Conexão"><i class="fab fa-whatsapp"></i></button>
+        <button type="button" class="btn btn-sm btn-outline-success btn-testar" data-url="${d.url_testar}" title="Testar Conexão" aria-label="Testar Conexão"><i class="fab fa-whatsapp" aria-hidden="true"></i></button>
         ${btnWebhook}
-        <a href="${d.url_editar}" class="btn btn-sm btn-outline-primary" title="Editar"><i class="fas fa-edit"></i></a>
-        <a href="${d.url_excluir}" class="btn btn-sm btn-outline-danger" title="Excluir"><i class="fas fa-trash"></i></a>
+        <a href="${d.url_editar}" class="btn btn-sm btn-outline-primary" title="Editar" aria-label="Editar"><i class="fas fa-edit" aria-hidden="true"></i></a>
+        <a href="${d.url_excluir}" class="btn btn-sm btn-outline-danger" title="Excluir" aria-label="Excluir"><i class="fas fa-trash" aria-hidden="true"></i></a>
     </div>`;
 }
 

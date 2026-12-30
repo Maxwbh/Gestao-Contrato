@@ -60,7 +60,7 @@
         display: inline-flex; align-items: center; gap: 0.5rem;
         border: 2px solid #dfe3e8; border-radius: 0.6rem;
         padding: 0.55rem 0.9rem; cursor: pointer; user-select: none;
-        background: #fff; transition: all .15s ease; margin: 0; font-weight: 500;
+        background: #fff; transition-property: color, background-color, border-color, box-shadow, opacity, transform; transition-duration: var(--mov-curta); transition-timing-function: var(--mov-curva); margin: 0; font-weight: 500;
     }
     .metodo-chip:hover { border-color: #0891B2; }
     .metodo-chip input[type=checkbox] { width: 1.05rem; height: 1.05rem; margin: 0; cursor: pointer; accent-color: #0891B2; }
@@ -98,9 +98,9 @@
     .switch { position: relative; display: inline-block; width: 44px; height: 24px; margin: 0; flex-shrink: 0; cursor: pointer; }
     .switch input { position: absolute; opacity: 0; width: 0; height: 0; margin: 0; }
     .switch .switch-trilho { display: block; }
-    .switch .switch-trilho { position: absolute; cursor: pointer; inset: 0; background: #cfd4da; border-radius: 24px; transition: background .2s; }
+    .switch .switch-trilho { position: absolute; cursor: pointer; inset: 0; background: #cfd4da; border-radius: 24px; transition: background var(--mov-media); }
     .switch .switch-trilho::before { content: ""; position: absolute; height: 18px; width: 18px; left: 3px; top: 3px; background: #fff;
-        border: 0; border-radius: 50%; transform: none; box-shadow: 0 1px 2px rgba(13, 27, 75, .25); transition: transform .2s; }
+        border: 0; border-radius: 50%; transform: none; box-shadow: 0 1px 2px rgba(13, 27, 75, .25); transition: transform var(--mov-media); }
     .switch input:checked + .switch-trilho { background: var(--ms-azul, #1D4ED8); }
     .switch input:checked + .switch-trilho::before { transform: translateX(20px); }
     .switch input:disabled, .switch input:disabled + .switch-trilho { cursor: not-allowed; }
@@ -300,7 +300,7 @@
                          style="background: linear-gradient(135deg, #0369A1, #0369A1); color: white; cursor: pointer;"
                          id="acc-boleto-header" onclick="toggleAccordion('acc-boleto')">
                         <span><i class="fas fa-barcode me-2"></i><strong>Configurações Padrão de Boleto</strong></span>
-                        <i class="fas fa-chevron-down" id="acc-boleto-icon" style="transition: transform .25s;"></i>
+                        <i class="fas fa-chevron-down" id="acc-boleto-icon" style="transition: transform var(--mov-media);"></i>
                     </div>
                     <div id="acc-boleto" class="card-body py-3">
                         <!-- Multa -->
@@ -1208,11 +1208,11 @@ function atualizarTabelaLocal() {
                 <td>${_modoBadge(conta)}</td>
                 <td>${_meioBadges(conta)}</td>
                 <td class="text-center">
-                    <button type="button" class="btn btn-sm btn-outline-primary me-1" onclick="editarContaLocal(${index})" title="Editar">
-                        <i class="fas fa-edit"></i>
+                    <button type="button" class="btn btn-sm btn-outline-primary me-1" onclick="editarContaLocal(${index})" title="Editar" aria-label="Editar">
+                        <i class="fas fa-edit" aria-hidden="true"></i>
                     </button>
-                    <button type="button" class="btn btn-sm btn-outline-danger" onclick="excluirContaLocal(${index})" title="Excluir">
-                        <i class="fas fa-trash"></i>
+                    <button type="button" class="btn btn-sm btn-outline-danger" onclick="excluirContaLocal(${index})" title="Excluir" aria-label="Excluir">
+                        <i class="fas fa-trash" aria-hidden="true"></i>
                     </button>
                 </td>
             </tr>
@@ -1255,11 +1255,11 @@ async function carregarContas() {
                     <td>${_modoBadge(conta)}</td>
                     <td>${_meioBadges(conta)}</td>
                     <td class="text-center">
-                        <button type="button" class="btn btn-sm btn-outline-primary me-1" onclick="editarConta(${conta.id})" title="Editar">
-                            <i class="fas fa-edit"></i>
+                        <button type="button" class="btn btn-sm btn-outline-primary me-1" onclick="editarConta(${conta.id})" title="Editar" aria-label="Editar">
+                            <i class="fas fa-edit" aria-hidden="true"></i>
                         </button>
-                        <button type="button" class="btn btn-sm btn-outline-danger" onclick="excluirConta(${conta.id})" title="Excluir">
-                            <i class="fas fa-trash"></i>
+                        <button type="button" class="btn btn-sm btn-outline-danger" onclick="excluirConta(${conta.id})" title="Excluir" aria-label="Excluir">
+                            <i class="fas fa-trash" aria-hidden="true"></i>
                         </button>
                     </td>
                 </tr>
@@ -1402,8 +1402,8 @@ function editarContaLocal(index) {
     _getModalContaBancaria()?.open();
 }
 
-function excluirContaLocal(index) {
-    if (confirm('Tem certeza que deseja remover esta conta?')) {
+async function excluirContaLocal(index) {
+    if (await MsConfirmar.perguntar({titulo: 'Remover esta conta da lista?', mensagem: 'A conta ainda não foi salva; ela sai do cadastro.', confirmar: 'Remover conta', destrutivo: true})) {
         contasLocais.splice(index, 1);
         atualizarTabelaLocal();
     }
@@ -1511,7 +1511,9 @@ async function boletoApiAcao(acao) {
     const contaId = document.getElementById('conta_id').value;
     if (!contaId) return;
     const botoes = [document.getElementById('btn_bapi_recadastrar'), document.getElementById('btn_bapi_eventos')];
-    botoes.forEach(b => { if (b) b.disabled = true; });
+    const btn = botoes[acao === 'recadastrar' ? 0 : 1];
+    if (btn && !MsProcessamento.iniciar(btn, {texto: acao === 'recadastrar' ? 'Recadastrando…' : 'Inscrevendo…'})) return;
+    botoes.forEach(b => { if (b && b !== btn) b.disabled = true; });
     try {
         const resp = await fetch(`/api/contas/${contaId}/boleto-api/${acao}/`, {
             method: 'POST',
@@ -1527,10 +1529,11 @@ async function boletoApiAcao(acao) {
         const d = await r.json();
         if (d.status === 'success') _mostrarIntegracaoBoletoApi(d.conta);
     } catch (e) {
-        window.showErrorModal('Falha ao falar com o serviço de cobrança.');
+        window.showErrorModal('Falha ao falar com o serviço de cobrança.', null, {tecnico: true});
         console.error(e);
     } finally {
-        botoes.forEach(b => { if (b) b.disabled = false; });
+        if (btn) MsProcessamento.restaurar(btn);
+        botoes.forEach(b => { if (b && b !== btn) b.disabled = false; });
     }
 }
 
@@ -1587,7 +1590,7 @@ async function editarConta(contaId) {
             _getModalContaBancaria()?.open();
         }
     } catch (error) {
-        window.showErrorModal('Erro ao carregar dados da conta');
+        window.showErrorModal('Erro ao carregar dados da conta', null, {tecnico: true});
         console.error(error);
     }
 }
@@ -1688,13 +1691,13 @@ async function salvarConta() {
             window.showErrorModal(data.message);
         }
     } catch (error) {
-        window.showErrorModal('Erro ao salvar conta bancária');
+        window.showErrorModal('Erro ao salvar conta bancária', null, {tecnico: true});
         console.error(error);
     }
 }
 
 async function excluirConta(contaId) {
-    if (!confirm('Tem certeza que deseja excluir esta conta bancária?')) {
+    if (!(await MsConfirmar.perguntar({titulo: 'Excluir esta conta bancária?', mensagem: 'Os boletos e remessas já emitidos continuam como estão. Não dá para desfazer.', confirmar: 'Excluir conta', destrutivo: true}))) {
         return;
     }
 
@@ -1716,7 +1719,7 @@ async function excluirConta(contaId) {
             window.showErrorModal(data.message);
         }
     } catch (error) {
-        window.showErrorModal('Erro ao excluir conta bancária');
+        window.showErrorModal('Erro ao excluir conta bancária', null, {tecnico: true});
         console.error(error);
     }
 }

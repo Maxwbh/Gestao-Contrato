@@ -17,7 +17,9 @@
     <link rel="stylesheet" href="{% static 'vendor/ag-grid/css/ag-theme-material.css' %}">
     <!-- Custom CSS -->
     <link rel="stylesheet" href="{% static 'css/ms-tokens.css' %}">
+    <link rel="stylesheet" href="{% static 'css/movimento.css' %}">
     <link rel="stylesheet" href="{% static 'css/custom.css' %}">
+    <link rel="stylesheet" href="{% static 'css/componentes.css' %}">
     <link rel="icon" type="image/svg+xml" href="{% static 'img/favicon.svg' %}">
     <link rel="alternate icon" href="{% static 'img/favicon.ico' %}" sizes="16x16 32x32 48x48">
     <link rel="apple-touch-icon" href="{% static 'img/icon-180.png' %}">
@@ -82,7 +84,7 @@
             <summary><i class="fas fa-file-contract" aria-hidden="true"></i>Contratos</summary>
             <ul>
                 <li><a href="{% url 'contratos:listar' %}"><i class="fas fa-list" aria-hidden="true"></i> Todos os contratos</a></li>
-                <li><a href="{% url 'contratos:criar' %}"><i class="fas fa-plus-circle" aria-hidden="true"></i> Novo contrato</a></li>
+                {% if pode_cadastrar %}<li><a href="{% url 'contratos:criar' %}"><i class="fas fa-plus-circle" aria-hidden="true"></i> Novo contrato</a></li>{% endif %}
                 <li><span class="dropdown-header-item">Reajustes</span></li>
                 <li><a href="{% url 'financeiro:reajustes_pendentes' %}"><i class="fas fa-exclamation-triangle" aria-hidden="true"></i> Reajustes pendentes</a></li>
                 <li><a href="{% url 'financeiro:listar_reajustes' %}"><i class="fas fa-history" aria-hidden="true"></i> Histórico de reajustes</a></li>
@@ -291,7 +293,7 @@
 
     <ul id="dd-contratos" class="dropdown-content app-dropdown">
         <li><a href="{% url 'contratos:listar' %}"><i class="fas fa-list" aria-hidden="true"></i> Todos os contratos</a></li>
-        <li><a href="{% url 'contratos:criar' %}"><i class="fas fa-plus-circle" aria-hidden="true"></i> Novo contrato</a></li>
+        {% if pode_cadastrar %}<li><a href="{% url 'contratos:criar' %}"><i class="fas fa-plus-circle" aria-hidden="true"></i> Novo contrato</a></li>{% endif %}
         <li><span class="dropdown-header-item">Reajustes</span></li>
         <li><a href="{% url 'financeiro:reajustes_pendentes' %}"><i class="fas fa-exclamation-triangle" aria-hidden="true"></i> Reajustes pendentes</a></li>
         <li><a href="{% url 'financeiro:listar_reajustes' %}"><i class="fas fa-history" aria-hidden="true"></i> Histórico de reajustes</a></li>
@@ -383,11 +385,13 @@
                 <p id="errorModalMessage" style="white-space: pre-wrap; user-select: text; cursor: text;"></p>
             </div>
             <div class="modal-footer" style="display:flex; justify-content:space-between; align-items:center;">
-                <button type="button" class="btn btn-outline waves-effect" style="font-size:0.85rem;"
-                    onclick="navigator.clipboard && navigator.clipboard.writeText(document.getElementById('errorModalMessage').textContent.trim()).then(function(){this.innerHTML='<i class=\'fas fa-check me-1\'></i> Copiado!';}.bind(this))">
-                    <i class="fas fa-copy me-1"></i> Copiar
+                {# Só no erro não tratado: showErrorModal(msg, titulo, {tecnico: true}) #}
+                <button type="button" class="btn btn-outline waves-effect" style="font-size:0.85rem; display: none;"
+                    id="errorModalCopiar"
+                    onclick="copiarErroTecnico(this)">
+                    <i class="fas fa-copy me-1" aria-hidden="true"></i> Copiar
                 </button>
-                <a href="#!" class="modal-close btn btn-danger waves-effect waves-light">
+                <a href="#!" class="modal-close btn btn-danger waves-effect waves-light" style="margin-left: auto;">
                     <i class="fas fa-check me-1"></i> OK
                 </a>
             </div>
@@ -402,21 +406,7 @@
         <!-- Main Content -->
         <div class="sidebar-content-wrapper" id="sidebarContentWrapper">
             <div class="main-container">
-                {% if messages %}
-                    {% for message in messages %}
-                        {% if 'error' in message.tags or 'danger' in message.tags %}
-                            <div class="d-none msg-error-popup">{{ message }}</div>
-                        {% else %}
-                            <div class="alert alert-{{ message.tags }} alert-dismissible fade show" role="alert">
-                                <span class="msg-text">{{ message }}</span>
-                                <button type="button" class="btn-copy-msg" title="Copiar mensagem" onclick="copiarMensagem(this)">
-                                    <i class="fas fa-copy"></i>
-                                </button>
-                                <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
-                            </div>
-                        {% endif %}
-                    {% endfor %}
-                {% endif %}
+                {% include 'includes/_mensagens.html' %}
 
                 {% block breadcrumb_block %}
                     {% if breadcrumb %}{% include 'includes/breadcrumb.html' with items=breadcrumb %}{% endif %}
@@ -484,6 +474,10 @@
     <script src="{% static 'vendor/ag-grid/js/ag-grid-community.min.js' %}"></script>
     <!-- Custom JS -->
     <script src="{% static 'js/custom.js' %}"></script>
+    <script src="{% static 'js/ms-avisos.js' %}"></script>
+    <script src="{% static 'js/ms-dicas.js' %}"></script>
+    <script src="{% static 'js/ms-confirmar.js' %}"></script>
+    <script src="{% static 'js/ms-processamento.js' %}"></script>
     <!-- Máscaras de entrada numérica -->
     <script src="{% static 'js/numeric-masks.js' %}"></script>
     <!-- Máscaras de CPF, CNPJ, telefone e CEP -->
@@ -512,12 +506,6 @@
     })();
     </script>
 
-    <!-- Toast Container (keeping our custom system) -->
-    <div id="globalToastContainer" style="
-        position: fixed; top: 70px; right: 20px; z-index: 99999;
-        display: flex; flex-direction: column; gap: 10px; min-width: 320px;
-        pointer-events: none;
-    "></div>
 
     <style>
         :root {
@@ -529,24 +517,6 @@
             --light-bg: #F4F7FC;
         }
 
-        .global-toast {
-            display: flex; align-items: flex-start; gap: 12px;
-            padding: 14px 18px; border-radius: 8px; color: #fff;
-            box-shadow: 0 4px 16px rgba(0,0,0,.2);
-            animation: toastIn .3s ease-out;
-            cursor: pointer;
-            pointer-events: all;
-        }
-        @keyframes toastIn { from { transform: translateX(120%); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
-        @keyframes toastOut { from { transform: translateX(0); opacity: 1; } to { transform: translateX(120%); opacity: 0; } }
-        .global-toast.success { background: linear-gradient(135deg,#047857,#047857); }
-        .global-toast.error   { background: linear-gradient(135deg,#B42318,#B42318); }
-        .global-toast.warning { background: linear-gradient(135deg,#93370D,#B54708); }
-        .global-toast.info    { background: linear-gradient(135deg,#0D1B4B,#1E40AF); }
-        .global-toast .toast-icon { font-size: 1.3rem; margin-top: 1px; }
-        .global-toast .toast-body { flex: 1; font-size: .92rem; line-height: 1.4; }
-        .global-toast .toast-close { opacity: .7; font-size: .85rem; margin-top: 2px; flex-shrink: 0; }
-        .global-toast .toast-close:hover { opacity: 1; }
         .badge-notify { font-size: .6rem; vertical-align: super; }
     </style>
 
@@ -622,29 +592,9 @@
         };
     };
 
-    // Bootstrap.Tooltip stub → usa M.Tooltip ou no-op (title nativo do browser)
-    bootstrap.Tooltip = function(el, opts) {
-        if (!el) return { show: function(){}, hide: function(){}, dispose: function(){} };
-        // Usar Materialize Tooltip se disponível
-        var content = (opts && opts.title) || (el.getAttribute('data-bs-original-title')) || el.getAttribute('title') || '';
-        var position = (opts && opts.placement) || 'top';
-        try {
-            var inst = M.Tooltip.getInstance(el) || M.Tooltip.init(el, {
-                html: false,
-                margin: 5,
-                inDuration: 200,
-                outDuration: 150,
-                position: position,
-                transitionMovement: 10
-            });
-            return {
-                show: function() { if (inst) inst.open(); },
-                hide: function() { if (inst) inst.close(); },
-                dispose: function() { if (inst) inst.destroy(); }
-            };
-        } catch(e) {
-            return { show: function(){}, hide: function(){}, dispose: function(){} };
-        }
+    // bootstrap.Tooltip: as dicas vêm do title por static/js/ms-dicas.js (padrão §4)
+    bootstrap.Tooltip = function() {
+        return { show: function(){}, hide: function(){}, dispose: function(){} };
     };
     // Aliases comuns
     bootstrap.Collapse = function(el, opts) {
@@ -659,37 +609,35 @@
     // ================================================================
     // GLOBAL TOAST & ERROR MODAL
     // ================================================================
-    window.showErrorModal = function(message, title) {
+    // Padrão de interface §3: erro já tratado pelo sistema (mensagem do servidor,
+    // validação) mostra só a mensagem e o OK. "Copiar" aparece apenas no erro
+    // não tratado (falha de conexão, exceção, HTTP inesperado): opcoes.tecnico.
+    window.showErrorModal = function(message, title, opcoes) {
         var modal = document.getElementById('errorModal');
         if (!modal) return;
+        opcoes = opcoes || {};
         document.getElementById('errorModalTitle').textContent = title || 'Erro';
         document.getElementById('errorModalMessage').textContent = message || '';
+        var copiar = document.getElementById('errorModalCopiar');
+        if (copiar) {
+            copiar.style.display = opcoes.tecnico ? '' : 'none';
+            copiar.innerHTML = '<i class="fas fa-copy me-1" aria-hidden="true"></i> Copiar';
+        }
         var instance = M.Modal.getInstance(modal) || M.Modal.init(modal);
         instance.open();
     };
 
-    window.showToast = function(message, type, duration) {
-        type = type || 'info';
-        if (type === 'error') {
-            window.showErrorModal(message);
-            return;
-        }
-        duration = duration || 4000;
-        var icons = { success: 'fa-check-circle', warning: 'fa-exclamation-triangle', info: 'fa-info-circle' };
-        var container = document.getElementById('globalToastContainer');
-        var toast = document.createElement('div');
-        toast.className = 'global-toast ' + type;
-        toast.innerHTML =
-            '<i class="fas ' + (icons[type] || icons.info) + ' toast-icon"></i>' +
-            '<div class="toast-body">' + message + '</div>' +
-            '<i class="fas fa-times toast-close" onclick="this.closest(\'.global-toast\').remove()"></i>';
-        container.appendChild(toast);
-        setTimeout(function() {
-            toast.style.animation = 'toastOut .3s ease-in forwards';
-            setTimeout(function() { if (toast.parentNode) toast.remove(); }, 310);
-        }, duration);
-        toast.addEventListener('click', function() { toast.remove(); });
+    // Copia a mensagem com a tela e o horário, para enviar ao suporte.
+    window.copiarErroTecnico = function(btn) {
+        var texto = document.getElementById('errorModalMessage').textContent.trim() +
+            '\n\nTela: ' + location.pathname + '\nHorário: ' + new Date().toLocaleString('pt-BR');
+        if (!navigator.clipboard) return;
+        navigator.clipboard.writeText(texto).then(function() {
+            btn.innerHTML = '<i class="fas fa-check me-1" aria-hidden="true"></i> Copiado';
+        });
     };
+
+    // window.showToast: static/js/ms-avisos.js (padrão de interface §3)
 
     // ================================================================
     // INITIALIZE MATERIALIZE COMPONENTS
@@ -841,9 +789,6 @@
         // (excluindo form-select do Bootstrap que têm estilo nativo próprio)
         M.FormSelect.init(document.querySelectorAll('select.materialize-select'));
 
-        // Tooltips
-        M.Tooltip.init(document.querySelectorAll('.tooltipped'));
-
         // Collapsible
         M.Collapsible.init(document.querySelectorAll('.collapsible'));
 
@@ -925,11 +870,6 @@
             if (alert) alert.remove();
         });
 
-        // Show Django error messages as modal
-        document.querySelectorAll('.msg-error-popup').forEach(function(el) {
-            window.showErrorModal(el.textContent.trim());
-            el.remove();
-        });
     });
 
     // ================================================================
@@ -1398,49 +1338,6 @@
     });
     </script>
 
-    <!-- hint_id_ tooltips: converte help_text do crispy-forms em tooltip no label -->
-    <script>
-    document.addEventListener('DOMContentLoaded', function() {
-        document.querySelectorAll('[id^="hint_id_"]').forEach(function(hint) {
-            var text = (hint.textContent || hint.innerText || '').trim();
-            if (!text) return;
-            var fieldName = hint.id.replace('hint_id_', '');
-            var label = document.querySelector('label[for="id_' + fieldName + '"]');
-            if (label) {
-                // Ocultar o help text inline e passar para o tooltip do label
-                hint.style.display = 'none';
-                label.classList.add('tooltipped');
-                label.setAttribute('data-position', 'top');
-                label.setAttribute('data-tooltip', text);
-                label.style.cursor = 'help';
-                M.Tooltip.init(label);
-            }
-        });
-    });
-    </script>
 
-    <!-- ================================================================
-         Copiar mensagem de alerta para área de transferência
-         ================================================================ -->
-    <script>
-    function copiarMensagem(btn) {
-        var texto = btn.closest('.alert').querySelector('.msg-text');
-        if (!texto) return;
-        navigator.clipboard.writeText(texto.textContent.trim())
-            .then(function() {
-                var icon = btn.querySelector('i');
-                icon.className = 'fas fa-check';
-                setTimeout(function() { icon.className = 'fas fa-copy'; }, 1500);
-            })
-            .catch(function() {
-                // Fallback para navegadores sem clipboard API
-                var range = document.createRange();
-                range.selectNodeContents(texto);
-                var sel = window.getSelection();
-                sel.removeAllRanges();
-                sel.addRange(range);
-            });
-    }
-    </script>
 </body>
 </html>

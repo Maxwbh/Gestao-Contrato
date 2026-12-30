@@ -256,9 +256,9 @@ class TestAcesso:
         resp = c.post(reverse('financeiro:boletos_painel_gerar'),
                       data=json.dumps({'escopo': 'contratos', 'contrato_ids': [contrato.pk]}),
                       content_type='application/json')
-        data = resp.json()
-        # sem acesso → contrato não resolve → nada gerado
-        assert data['total_gerados'] == 0
+        # Grupo C: contrato fora das imobiliárias editáveis → 403, nada gerado.
+        assert resp.status_code == 403
+        assert not contrato.parcelas.exclude(nosso_numero='').exists()
 
 
 # ---------------------------------------------------------------------------

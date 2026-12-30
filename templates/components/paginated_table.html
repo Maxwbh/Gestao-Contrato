@@ -52,12 +52,12 @@ Parâmetros:
                placeholder="{{ search_placeholder|default:'Buscar...' }}"
                class="form-control form-control-sm"
                style="width:200px;">
-        <button type="submit" class="btn btn-sm btn-outline-primary">
-          <i class="fas fa-search"></i>
+        <button type="submit" class="btn btn-sm btn-outline-primary" aria-label="Buscar">
+          <i class="fas fa-search" aria-hidden="true"></i>
         </button>
         {% if search_value %}
-        <a href="?" class="btn btn-sm btn-outline-secondary" title="Limpar busca">
-          <i class="fas fa-times"></i>
+        <a href="?" class="btn btn-sm btn-outline-secondary" title="Limpar busca" aria-label="Limpar busca">
+          <i class="fas fa-times" aria-hidden="true"></i>
         </a>
         {% endif %}
       </form>
@@ -108,8 +108,8 @@ Parâmetros:
       <ul class="pagination pagination-sm mb-0">
         {% if page_obj.has_previous %}
         <li class="page-item">
-          <a class="page-link" href="?{% for key, val in request.GET.items %}{% if key != 'page' %}{{ key }}={{ val }}&{% endif %}{% endfor %}page={{ page_obj.previous_page_number }}">
-            <i class="fas fa-chevron-left"></i>
+          <a class="page-link" href="?{% for key, val in request.GET.items %}{% if key != 'page' %}{{ key }}={{ val }}&{% endif %}{% endfor %}page={{ page_obj.previous_page_number }}" aria-label="Página anterior">
+            <i class="fas fa-chevron-left" aria-hidden="true"></i>
           </a>
         </li>
         {% else %}
@@ -134,8 +134,8 @@ Parâmetros:
 
         {% if page_obj.has_next %}
         <li class="page-item">
-          <a class="page-link" href="?{% for key, val in request.GET.items %}{% if key != 'page' %}{{ key }}={{ val }}&{% endif %}{% endfor %}page={{ page_obj.next_page_number }}">
-            <i class="fas fa-chevron-right"></i>
+          <a class="page-link" href="?{% for key, val in request.GET.items %}{% if key != 'page' %}{{ key }}={{ val }}&{% endif %}{% endfor %}page={{ page_obj.next_page_number }}" aria-label="Próxima página">
+            <i class="fas fa-chevron-right" aria-hidden="true"></i>
           </a>
         </li>
         {% else %}

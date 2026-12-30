@@ -25,8 +25,8 @@ select.form-select.campo-incerto { border-color: #ffc107 !important; background:
 <div class="container py-4" style="max-width: 900px;">
 
   <div class="d-flex align-items-center gap-3 mb-4">
-    <a href="{% url 'contratos:upload_importacao' %}" class="btn btn-sm btn-outline-secondary">
-      <i class="fas fa-arrow-left"></i>
+    <a href="{% url 'contratos:upload_importacao' %}" class="btn btn-sm btn-outline-secondary" aria-label="Voltar para o envio do PDF">
+      <i class="fas fa-arrow-left" aria-hidden="true"></i>
     </a>
     <div>
       <h4 class="mb-0"><i class="fas fa-search text-warning me-2"></i>Revisar Dados Extraídos</h4>
@@ -409,8 +409,8 @@ select.form-select.campo-incerto { border-color: #ffc107 !important; background:
                      value="{{ interm.valor|default:'' }}">
             </div>
             <div class="col-md-1 text-end">
-              <button type="button" class="btn btn-sm btn-outline-danger" onclick="removerInterm({{ forloop.counter0 }})">
-                <i class="fas fa-times"></i>
+              <button type="button" class="btn btn-sm btn-outline-danger" onclick="removerInterm({{ forloop.counter0 }})" aria-label="Remover intermediária">
+                <i class="fas fa-times" aria-hidden="true"></i>
               </button>
             </div>
           </div>
@@ -516,8 +516,8 @@ function adicionarInterm() {
           <input type="text" name="interm_${i}_valor" class="form-control form-control-sm">
         </div>
         <div class="col-md-1 text-end">
-          <button type="button" class="btn btn-sm btn-outline-danger" onclick="removerInterm(${i})">
-            <i class="fas fa-times"></i>
+          <button type="button" class="btn btn-sm btn-outline-danger" onclick="removerInterm(${i})" aria-label="Remover intermediária">
+            <i class="fas fa-times" aria-hidden="true"></i>
           </button>
         </div>
       </div>`;

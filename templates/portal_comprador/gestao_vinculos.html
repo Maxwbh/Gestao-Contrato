@@ -77,7 +77,9 @@
                         {% endif %}
                         {% if v.status == v.STATUS_AGUARDANDO_IMOBILIARIA %}
                         <form method="post" action="{% url 'portal_gestao:decidir_vinculo' v.pk 'confirmar' %}" class="d-inline-flex gap-1 mb-1"
-                              onsubmit="return confirm('Confirmar que este pedido é do comprador do seu cadastro?');">
+                              data-confirmar-titulo="Confirmar o vínculo?"
+                              data-confirmar="Confirme só se este pedido é do comprador do seu cadastro."
+                              data-confirmar-botao="Confirmar vínculo">
                             {% csrf_token %}
                             <input type="text" name="motivo" class="form-control form-control-sm" maxlength="500"
                                    placeholder="{% if v.intervencao_global %}Justificativa{% else %}Observação (opcional){% endif %}"
@@ -93,7 +95,9 @@
                         </form>
                         {% elif v.status == v.STATUS_VERIFICADO or v.status == v.STATUS_AGUARDANDO_CODIGO %}
                         <form method="post" action="{% url 'portal_gestao:decidir_vinculo' v.pk 'revogar' %}" class="d-inline-flex gap-1"
-                              onsubmit="return confirm('Revogar este vínculo? O comprador deixa de ver no portal os contratos deste cadastro.');">
+                              data-confirmar-titulo="Revogar este vínculo?"
+                              data-confirmar="O comprador deixa de ver no portal os contratos deste cadastro."
+                              data-confirmar-botao="Revogar vínculo" data-confirmar-destrutivo>
                             {% csrf_token %}
                             <input type="text" name="motivo" class="form-control form-control-sm" maxlength="500" required
                                    placeholder="{% if v.intervencao_global %}Justificativa{% else %}Motivo{% endif %}" aria-label="Motivo da revogação" style="width:160px; min-height:44px;">

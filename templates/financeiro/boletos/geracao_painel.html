@@ -369,6 +369,7 @@
     // Botão: total e, por conta, a contagem e o valor (RN-11 / bug 27)
     function rotuloConfirmar(pv) {
         const btn = document.getElementById('btnConfirmarGerar');
+        MsProcessamento.restaurar(btn);   // nova prévia: o botão volta a ficar pronto
         const n = pv ? pv.total_boletos : 0;
         btn.disabled = !n;
         if (!n) { btn.innerHTML = 'Nenhum boleto a gerar'; return; }
@@ -501,16 +502,12 @@
     document.querySelectorAll('.btn-gerar-contrato').forEach(b =>
         b.addEventListener('click', () => abrirModal('contratos', { contrato_ids: [parseInt(b.dataset.contrato, 10)] })));
 
-    function lock(btn, txt) { btn.dataset._h = btn.innerHTML; btn.disabled = true;
-        btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>' + (txt || '...'); }
-    function unlock(btn) { btn.disabled = false; if (btn.dataset._h) btn.innerHTML = btn.dataset._h; }
+    // Padrão de interface §1 (static/js/ms-processamento.js)
+    function lock(btn, txt) { return MsProcessamento.iniciar(btn, { texto: txt, longo: true }); }
+    function unlock(btn, sucesso) { MsProcessamento.concluir(btn, sucesso); }
 
     // Notificações visuais — usa o showToast/showErrorModal globais (base.html)
-    function notify(msg, type, duration) {
-        if (window.showToast) { window.showToast(msg, type, duration); return; }
-        // Fallback mínimo caso o helper global não esteja disponível
-        if (type === 'error') alert(msg);
-    }
+    function notify(msg, type, duration) { window.showToast(msg, type, duration); }
 
     // ---- Barra de progresso (estimativa baseada em tempo decorrido) ----
     // A geração é um único POST síncrono que só retorna no fim; por isso a barra
@@ -563,13 +560,14 @@
         });
 
         // Verificar e aguardar API de boletos antes de gerar (cold start)
+        if (MsProcessamento.emProcesso(btnConf)) return;   // clique repetido
         try {
-            lock(btnConf, 'Verificando API...');
+            lock(btnConf, 'Verificando serviço…');
             if (window.GestaoContratos && GestaoContratos.BrcobrancaQueue) {
                 await GestaoContratos.BrcobrancaQueue.prepararApi(btnConf);
             }
         } catch (apiErr) {
-            unlock(btnConf);
+            unlock(btnConf, false);
             notify(apiErr.message || 'Serviço de boletos indisponível. Tente novamente em instantes.', 'error');
             return;
         }
@@ -608,7 +606,7 @@
 
             if (!data.sucesso) {
                 finalizarProgresso(false);
-                unlock(btnConf); btnConf.classList.remove('d-none');
+                unlock(btnConf, false); btnConf.classList.remove('d-none');
                 document.getElementById('progressoGerar').classList.add('d-none');
                 document.getElementById('formGerar').classList.remove('d-none');
                 notify(data.erro || 'Falha na geração.', 'error');
@@ -679,7 +677,7 @@
             aguardandoReload = true;
         } catch (err) {
             finalizarProgresso(false);
-            unlock(btnConf); btnConf.classList.remove('d-none');
+            unlock(btnConf, false); btnConf.classList.remove('d-none');
             document.getElementById('progressoGerar').classList.add('d-none');
             document.getElementById('formGerar').classList.remove('d-none');
             notify('Erro de conexão. Verifique sua internet e tente novamente.', 'error');

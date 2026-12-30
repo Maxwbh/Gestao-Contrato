@@ -65,9 +65,11 @@
                 <h4 class="mb-0">
                     <i class="fas fa-home" aria-hidden="true"></i> Gerenciar Imóveis
                 </h4>
+                {% if pode_cadastrar %}
                 <a href="{% url 'core:criar_imovel' %}" class="btn btn-light">
                     <i class="fas fa-plus" aria-hidden="true"></i> Novo Imóvel
                 </a>
+                {% endif %}
             </div>
             <div class="card-body">
                 <!-- Filtros (HU-22): os mesmos para a lista e para o mapa, aplicados no servidor -->
@@ -267,35 +269,6 @@
 </div>
 
 <!-- Modal de Confirmação de Exclusão -->
-<div class="modal fade" id="modalExclusao" tabindex="-1">
-    <div class="modal-dialog">
-        <div class="modal-content">
-            <div class="modal-header bg-danger text-white">
-                <h5 class="modal-title">
-                    <i class="fas fa-exclamation-triangle"></i> Confirmar Exclusão
-                </h5>
-                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
-            </div>
-            <div class="modal-body">
-                <p>Tem certeza que deseja excluir o imóvel <strong id="nomeImovel"></strong>?</p>
-                <p class="text-danger">
-                    <i class="fas fa-info-circle"></i> Esta ação não pode ser desfeita.
-                </p>
-            </div>
-            <div class="modal-footer">
-                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">
-                    Cancelar
-                </button>
-                <form id="formExclusao" method="post" style="display: inline;">
-                    {% csrf_token %}
-                    <button type="submit" class="btn btn-danger">
-                        <i class="fas fa-trash"></i> Excluir
-                    </button>
-                </form>
-            </div>
-        </div>
-    </div>
-</div>
 {% endblock %}
 
 {% block extra_js %}
@@ -305,9 +278,8 @@
 <script>
 // ─── Modal de exclusão ───────────────────────────────────────────────────────
 function confirmarExclusao(nome, url) {
-    document.getElementById('nomeImovel').textContent = nome;
-    document.getElementById('formExclusao').action = url;
-    new bootstrap.Modal(document.getElementById('modalExclusao')).show();
+    // Padrão de interface §2: diálogo único (static/js/ms-confirmar.js)
+    return MsConfirmar.excluir({nome: nome, url: url, tipo: 'imóvel'});
 }
 
 // ─── Imóveis filtrados com coordenadas (mesma consulta da lista, não paginado) ─
@@ -390,9 +362,9 @@ function popupHtml(d) {
         <div><strong>Local:</strong> ${local}</div>
         <div class="mt-2 d-flex align-items-center flex-wrap gap-1">
             <span class="badge ${statusClass}">${statusText}</span>
-            <a href="${d.editUrl}" class="btn btn-sm btn-outline-primary py-0 px-2">
+            ${d.editUrl ? `<a href="${d.editUrl}" class="btn btn-sm btn-outline-primary py-0 px-2">
                 <i class="fas fa-edit"></i> Editar
-            </a>
+            </a>` : ''}
             ${temCoord ? `
             <a href="${mapsUrl}" target="_blank" rel="noopener" class="btn btn-sm btn-outline-success py-0 px-2" title="Ver no Google Maps">
                 <i class="fas fa-map me-1"></i>Maps
@@ -449,8 +421,8 @@ function editarPoligono(imovelId, imovelNome, poligonoUrl) {
                     <button onclick="salvarPoligono()" class="btn btn-success btn-sm flex-fill">
                         <i class="fas fa-save me-1"></i>Salvar
                     </button>
-                    <button onclick="finalizarEditor(false)" class="btn btn-outline-secondary btn-sm">
-                        <i class="fas fa-times"></i>
+                    <button onclick="finalizarEditor(false)" class="btn btn-outline-secondary btn-sm" aria-label="Cancelar edição do polígono">
+                        <i class="fas fa-times" aria-hidden="true"></i>
                     </button>
                 </div>
                 <button onclick="limparPoligono()" class="btn btn-outline-danger btn-sm w-100 mt-1">
@@ -527,10 +499,10 @@ function salvarPoligono() {
             renderizarPoligonos(imoveisData);
             window.showToast && window.showToast('Polígono salvo com sucesso.', 'success');
         } else {
-            alert('Erro ao salvar: ' + (data.erro || 'Tente novamente.'));
+            MsAvisos.erro('Erro ao salvar: ' + (data.erro || 'tente de novo.'));
         }
     })
-    .catch(() => alert('Erro de conexão ao salvar polígono.'));
+    .catch(() => MsAvisos.erro('Erro de conexão ao salvar o polígono.', {tecnico: true}));
 }
 
 function finalizarEditor(silencioso) {
@@ -786,8 +758,7 @@ function mostrarPertoDeMim() {
         msg.textContent = 'Seu navegador não permite usar a localização. Encontre o imóvel pela busca por quadra e lote ou pela aba Lista.';
         return;
     }
-    btn.disabled = true;
-    btn.innerHTML = '<i class="fas fa-spinner fa-spin me-1"></i>Localizando...';
+    if (!MsProcessamento.iniciar(btn, {texto: 'Localizando…'})) return;
 
     navigator.geolocation.getCurrentPosition(
         function(pos) {
@@ -818,8 +789,8 @@ function mostrarPertoDeMim() {
                     if (distKm <= 50) proximos++;
                 });
 
-                btn.disabled = false;
-                btn.innerHTML = '<i class="fas fa-location-arrow me-1"></i>' +
+                MsProcessamento.restaurar(btn);
+                btn.innerHTML = '<i class="fas fa-location-arrow me-1" aria-hidden="true"></i>' +
                     (proximos > 0 ? proximos + ' lote(s) próximo(s)' : 'Perto de mim');
                 msg.className = 'small mb-2 text-muted';
                 msg.textContent = proximos > 0
@@ -828,8 +799,8 @@ function mostrarPertoDeMim() {
             }, 300);
         },
         function(err) {
-            btn.disabled = false;
-            btn.innerHTML = '<i class="fas fa-location-arrow me-1"></i>Perto de mim';
+            MsProcessamento.concluir(btn, false);
+            btn.innerHTML = '<i class="fas fa-location-arrow me-1" aria-hidden="true"></i>Perto de mim';
             const msgs = {
                 1: 'O acesso à sua localização foi negado.',
                 2: 'Não foi possível obter sua localização.',

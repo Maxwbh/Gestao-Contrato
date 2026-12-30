@@ -26,32 +26,10 @@
         };
     }
 
-    /**
-     * Show toast notification
-     */
-    function showToast(message, type = 'info') {
-        let toastContainer = document.getElementById('toastContainer');
-        if (!toastContainer) {
-            toastContainer = document.createElement('div');
-            toastContainer.id = 'toastContainer';
-            toastContainer.style.cssText = 'position:fixed;top:20px;right:20px;z-index:9999;';
-            document.body.appendChild(toastContainer);
-        }
-
-        const toast = document.createElement('div');
-        toast.className = `alert alert-${type} alert-dismissible fade show`;
-        toast.setAttribute('role', 'alert');
-        toast.innerHTML = `
-            ${message}
-            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
-        `;
-
-        toastContainer.appendChild(toast);
-
-        setTimeout(() => {
-            toast.classList.remove('show');
-            setTimeout(() => toast.remove(), 300);
-        }, 5000);
+    // Aviso: padrão de interface §3 (static/js/ms-avisos.js). Mantido o nome
+    // para os usos internos e para GestaoContratos.showToast.
+    function showToast(message, type, duracao) {
+        if (window.MsAvisos) return window.showToast(message, type, duracao);
     }
 
     // ========================================================================
@@ -709,19 +687,8 @@
             });
         });
 
-        // ====================================================================
-        // FORM SUBMIT ANIMATION
-        // ====================================================================
-        const forms = document.querySelectorAll('form');
-        forms.forEach(form => {
-            form.addEventListener('submit', function(e) {
-                const submitBtn = form.querySelector('button[type="submit"]');
-                if (submitBtn && !form.classList.contains('no-loading')) {
-                    submitBtn.disabled = true;
-                    submitBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>Processando...';
-                }
-            });
-        });
+        // Envio de formulário (spinner e bloqueio do duplo envio):
+        // static/js/ms-processamento.js — padrão de interface §1.
 
         // ====================================================================
         // SEARCH WITH DEBOUNCE
@@ -753,19 +720,9 @@
             }, 5000);
         });
 
-        // ====================================================================
-        // CONFIRM DELETIONS
-        // Targets only btn-danger submit buttons WITHOUT the no-confirm class.
-        // Add class="... no-confirm" to calculation buttons to skip this.
-        // ====================================================================
-        const deleteButtons = document.querySelectorAll('.btn-danger[type="submit"]:not(.no-confirm)');
-        deleteButtons.forEach(button => {
-            button.addEventListener('click', function(e) {
-                if (!confirm('Tem certeza que deseja executar esta ação?')) {
-                    e.preventDefault();
-                }
-            });
-        });
+        // Confirmação: padrão de interface §2 (static/js/ms-confirmar.js). O antigo
+        // confirm() genérico em todo botão vermelho de envio saiu: esses botões já
+        // ficam numa tela ou num modal de confirmação, e a pessoa confirmava duas vezes.
 
         // ====================================================================
         // TABLE ROW CLICK
@@ -849,8 +806,11 @@
         _countdown(seconds, btnEl) {
             return new Promise(resolve => {
                 let remaining = seconds;
+                const proc = window.MsProcessamento;
                 const update = () => {
-                    if (btnEl) {
+                    if (btnEl && proc && proc.emProcesso(btnEl)) {
+                        proc.atualizar(btnEl, `Iniciando serviço… ${remaining}s`);
+                    } else if (btnEl) {
                         btnEl.innerHTML =
                             `<i class="fas fa-power-off fa-spin me-2"></i>Iniciando serviço... ${remaining}s`;
                     }
@@ -861,7 +821,9 @@
                     update();
                     if (remaining <= 0) {
                         clearInterval(iv);
-                        if (btnEl) {
+                        if (btnEl && proc && proc.emProcesso(btnEl)) {
+                            proc.atualizar(btnEl, 'Gerando…');
+                        } else if (btnEl) {
                             btnEl.innerHTML =
                                 '<i class="fas fa-spinner fa-spin me-2"></i>Gerando...';
                         }

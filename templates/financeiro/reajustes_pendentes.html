@@ -59,8 +59,8 @@
                 <span class="badge bg-warning text-dark">{{ grupo.contratos|length }} pendente{{ grupo.contratos|length|pluralize }}</span>
                 <button type="button" class="btn btn-xs btn-outline-secondary btn-sm"
                         onclick="selecionarGrupo('{{ grupo.imobiliaria|escapejs }}', true)"
-                        title="Selecionar todos desta imobiliária">
-                    <i class="fas fa-check-double"></i>
+                        title="Selecionar todos desta imobiliária" aria-label="Selecionar todos desta imobiliária">
+                    <i class="fas fa-check-double" aria-hidden="true"></i>
                 </button>
             </div>
         </div>
@@ -174,7 +174,7 @@
                                 {% endif %}
                                 <button type="button"
                                         class="btn btn-warning btn-editar"
-                                        title="Editar: informar percentual manualmente"
+                                        title="Editar: informar percentual manualmente" aria-label="Editar: informar percentual manualmente"
                                         onclick="editarUnico({{ item.contrato.pk }}, '{{ item.contrato.numero_contrato|escapejs }}', {{ item.ciclo }}, {
                                             percentual: '{% if item.percentual is not None %}{{ item.percentual|floatformat:4 }}{% endif %}',
                                             bruto: '{% if item.percentual_bruto is not None %}{{ item.percentual_bruto|floatformat:4 }}{% endif %}',
@@ -188,7 +188,7 @@
                                             prestacaoAtual: '{% if item.prestacao_atual %}{{ item.prestacao_atual|floatformat:2 }}{% endif %}',
                                             prestacaoNova: '{% if item.prestacao_nova %}{{ item.prestacao_nova|floatformat:2 }}{% endif %}'
                                         })">
-                                    <i class="fas fa-edit"></i>
+                                    <i class="fas fa-edit" aria-hidden="true"></i>
                                 </button>
                             </div>
                         </td>
@@ -500,13 +500,12 @@ function confirmarLote() {
 
     if (_modoLote === 'informado') {
         var pct = document.getElementById('lote_perc_informado').value;
-        if (!pct) { alert('Informe o percentual de reajuste.'); return; }
+        if (!pct) { MsAvisos.erroCampo('lote_perc_informado', 'Informe o percentual de reajuste.'); return; }
         payload.percentual_informado = parseFloat(pct);
         url = '/financeiro/reajustes/aplicar-informado-lote/';
     }
 
-    btn.disabled = true;
-    btn.innerHTML = '<i class="fas fa-spinner fa-spin me-1"></i>Aplicando...';
+    if (!MsProcessamento.iniciar(btn, {texto: 'Aplicando…', longo: true})) return;
 
     fetch(url, {
         method: 'POST',
@@ -537,7 +536,10 @@ function confirmarLote() {
         var resultado = document.getElementById('lote_resultado');
         resultado.innerHTML = html;
         resultado.classList.remove('d-none');
-        btn.innerHTML = '<i class="fas fa-check me-1"></i>Concluído';
+        // Fica "Concluído" e desabilitado: reaplicar o mesmo lote não faz sentido.
+        MsProcessamento.restaurar(btn);
+        btn.disabled = true;
+        btn.innerHTML = '<i class="fas fa-check me-1" aria-hidden="true"></i>Concluído';
         // Recarrega só quando o usuário fechar o modal — a tabela de
         // resultados por contrato fica visível até ele terminar de ler.
         if (data.total_ok > 0) { _reajusteAplicado = true; }
@@ -546,21 +548,18 @@ function confirmarLote() {
         document.getElementById('lote_resultado').innerHTML =
             '<div class="alert alert-danger mt-2">Erro de conexão: ' + err + '</div>';
         document.getElementById('lote_resultado').classList.remove('d-none');
-        btn.disabled = false;
-        btn.innerHTML = '<i class="fas fa-bolt me-1"></i>Tentar Novamente';
+        MsProcessamento.concluir(btn, false);
+        btn.innerHTML = '<i class="fas fa-redo me-1" aria-hidden="true"></i>Tentar novamente';
     });
 }
 
 /* ---- helpers de feedback (toast estilizado; alert só como fallback de erro) ---- */
 var _reajusteAplicado = false;  // recarrega ao fechar o modal do lote
-function notify(msg, type, dur) {
-    if (window.showToast) window.showToast(msg, type || 'info', dur);
-    else if (type === 'error') alert(msg);
-}
+function notify(msg, type, dur) { window.showToast(msg, type || 'info', dur); }
 
 /* ---- aprovar único ---- */
-function aprovarUnico(contratoId, numero, ciclo) {
-    if (!confirm('Aprovar reajuste calculado para ' + numero + ' (Ciclo ' + ciclo + ')?\nO índice calculado será aplicado automaticamente.')) return;
+async function aprovarUnico(contratoId, numero, ciclo) {
+    if (!(await MsConfirmar.perguntar({titulo: 'Aplicar o reajuste do contrato ' + numero + ' (ciclo ' + ciclo + ')?', mensagem: 'O índice calculado é aplicado às parcelas do ciclo.', confirmar: 'Aplicar reajuste'}))) return;
 
     fetch('/financeiro/reajustes/aplicar-lote/', {
         method: 'POST',
@@ -628,8 +627,7 @@ function confirmarEditar() {
     document.getElementById('editar_percentual').classList.remove('is-invalid');
 
     var btn = document.getElementById('btnConfirmarEditar');
-    btn.disabled = true;
-    btn.innerHTML = '<i class="fas fa-spinner fa-spin me-1"></i>Aplicando...';
+    if (!MsProcessamento.iniciar(btn, {texto: 'Aplicando…'})) return;
 
     fetch('/financeiro/reajustes/aplicar-informado-lote/', {
         method: 'POST',
@@ -650,21 +648,21 @@ function confirmarEditar() {
         if (r && r.sucesso) {
             div.innerHTML = '<div class="alert alert-success mt-2">Aplicado: ' + r.percentual.toFixed(4) + '% — ' + r.parcelas_reajustadas + ' parcelas.</div>';
             div.classList.remove('d-none');
-            btn.innerHTML = '<i class="fas fa-check me-1"></i>Concluído';
+            MsProcessamento.restaurar(btn);
+            btn.disabled = true;
+            btn.innerHTML = '<i class="fas fa-check me-1" aria-hidden="true"></i>Concluído';
             _reajusteAplicado = true;  // recarrega quando o usuário fechar o modal
         } else {
             div.innerHTML = '<div class="alert alert-danger mt-2">Erro: ' + (r ? r.erro : 'desconhecido') + '</div>';
             div.classList.remove('d-none');
-            btn.disabled = false;
-            btn.innerHTML = '<i class="fas fa-check me-1"></i>Aplicar';
+            MsProcessamento.concluir(btn, false);
         }
     })
     .catch(function(err) {
         document.getElementById('editar_resultado').innerHTML =
             '<div class="alert alert-danger mt-2">Erro de conexão: ' + err + '</div>';
         document.getElementById('editar_resultado').classList.remove('d-none');
-        btn.disabled = false;
-        btn.innerHTML = '<i class="fas fa-check me-1"></i>Aplicar';
+        MsProcessamento.concluir(btn, false);
     });
 }
 

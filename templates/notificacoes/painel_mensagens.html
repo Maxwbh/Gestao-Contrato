@@ -12,7 +12,7 @@
     .ag-theme-material .ag-row-even { background-color: #fff; }
     .ag-theme-material .ag-row-odd  { background-color: #F4F7FC; }
     .ag-theme-material .ag-row:hover { background-color: #E8EEFC !important; }
-    .stat-card { transition: transform .15s; }
+    .stat-card { transition: transform var(--mov-curta); }
     .stat-card:hover { transform: translateY(-2px); }
 </style>
 {% endblock %}
@@ -329,8 +329,7 @@ function abrirModal(pk) {
 document.getElementById('btnReenviar').addEventListener('click', function() {
     if (!_modalPk) return;
     const btn = this;
-    btn.disabled = true;
-    btn.innerHTML = '<i class="fas fa-spinner fa-spin me-1"></i>Reenviando...';
+    if (!MsProcessamento.iniciar(btn, {texto: 'Reenviando…'})) return;
     fetch(`/notificacoes/${_modalPk}/reenviar/`, {
         method: 'POST',
         headers: {'X-CSRFToken': document.cookie.match(/csrftoken=([^;]+)/)?.[1] || ''},
@@ -338,22 +337,17 @@ document.getElementById('btnReenviar').addEventListener('click', function() {
     .then(r => r.json())
     .then(data => {
         if (data.sucesso) {
-            btn.className = 'btn btn-success me-auto';
-            btn.innerHTML = '<i class="fas fa-check me-1"></i>Reenviado!';
-            if (window.showToast) window.showToast('Mensagem reenviada com sucesso.', 'success', 4000);
+            MsProcessamento.concluir(btn, true, {texto: 'Reenviada', duracao: 1200});
+            MsAvisos.aposRecarregar('Mensagem reenviada.', 'sucesso');
             setTimeout(() => location.reload(), 1200);
         } else {
-            btn.disabled = false;
-            btn.innerHTML = '<i class="fas fa-redo me-1"></i>Reenviar';
-            if (window.showToast) window.showToast('Erro ao reenviar: ' + (data.erro || 'desconhecido'), 'error', 8000);
-            else alert('Erro ao reenviar: ' + (data.erro || 'desconhecido'));
+            MsProcessamento.concluir(btn, false);
+            MsAvisos.erro('Erro ao reenviar: ' + (data.erro || 'desconhecido'));
         }
     })
     .catch(() => {
-        btn.disabled = false;
-        btn.innerHTML = '<i class="fas fa-redo me-1"></i>Reenviar';
-        if (window.showToast) window.showToast('Erro de comunicação com o servidor.', 'error', 8000);
-        else alert('Erro de comunicação com o servidor.');
+        MsProcessamento.concluir(btn, false);
+        MsAvisos.erro('Erro de comunicação com o servidor.', {tecnico: true});
     });
 });
 

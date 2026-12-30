@@ -20,6 +20,8 @@
     <!-- Materialize CSS (local) -->
     <link rel="stylesheet" href="{% static 'vendor/materialize/css/materialize.min.css' %}">
     <link rel="stylesheet" href="{% static 'css/ms-tokens.css' %}">
+    <link rel="stylesheet" href="{% static 'css/movimento.css' %}">
+    <link rel="stylesheet" href="{% static 'css/componentes.css' %}">
     <!-- Material Icons (fonte vendorizada — sem dependência de CDN) -->
     <link href="{% static 'vendor/material-icons/material-icons.css' %}" rel="stylesheet">
     <!-- Font Awesome (local) -->
@@ -180,7 +182,7 @@
             text-decoration: none;
             font-size: .7rem;
             min-height: 44px;
-            transition: color .15s;
+            transition: color var(--mov-curta);
             gap: 2px;
         }
         .portal-bottom-nav a:focus-visible { outline: 2px solid var(--ms-foco); outline-offset: -4px; }
@@ -296,7 +298,7 @@
             height: 100%;
             border-radius: 4px;
             background: var(--portal-primary);
-            transition: width .3s;
+            transition: width var(--mov-longa);
         }
 
         /* ── Alert Banner ── */
@@ -360,17 +362,6 @@
         .status-badge.quitado { background: #E8EEFC; color: #1D4ED8; }
         .status-badge.atraso  { background: #ffebee; color: #B42318; }
 
-        /* ── Messages ── */
-        .portal-message {
-            border-radius: 8px;
-            padding: 10px 14px;
-            margin-bottom: 12px;
-            font-size: .875rem;
-        }
-        .portal-message.success { background: #e8f5e9; color: #047857; border-left: 3px solid #047857; }
-        .portal-message.error   { background: #ffebee; color: #B42318; border-left: 3px solid #B42318; }
-        .portal-message.warning { background: #FEF6EE; color: #B54708; border-left: 3px solid #B54708; }
-        .portal-message.info    { background: #E8EEFC; color: #1D4ED8; border-left: 3px solid #1D4ED8; }
         /* D37: rótulo da parcela intermediária */
         .tag-intermediaria {
             display: inline-block; padding: 1px 8px; border-radius: 10px;
@@ -404,11 +395,7 @@
 </header>
 
 <main class="portal-content" id="conteudo">
-    {% if messages %}
-    {% for msg in messages %}
-    <div class="portal-message {{ msg.tags }}" role="{% if msg.level >= 40 %}alert{% else %}status{% endif %}">{{ msg }}</div>
-    {% endfor %}
-    {% endif %}
+    {% include 'includes/_mensagens.html' %}
 
     {% if request.user.is_authenticated and request.user.acesso_comprador.email_verificado == False %}
     <div class="alert-banner warning" style="margin-bottom:12px;">
@@ -468,6 +455,10 @@ document.querySelectorAll('.portal-bottom-nav a.active').forEach(function (a) { 
 
 <!-- Materialize JS (local) -->
 <script src="{% static 'vendor/materialize/js/materialize.min.js' %}"></script>
+<script src="{% static 'js/ms-avisos.js' %}"></script>
+<script src="{% static 'js/ms-dicas.js' %}"></script>
+<script src="{% static 'js/ms-confirmar.js' %}"></script>
+<script src="{% static 'js/ms-processamento.js' %}"></script>
 {% block extra_js %}{% endblock %}
 
 <!-- 34.6.2/34.6.3 — Service Worker + Web Push registration -->

@@ -1,0 +1,174 @@
+/*
+ * Componentes do padrão de interface (docs/development/PADRAO_INTERFACE.md).
+ * Carregado no sistema e no portal do comprador, depois de movimento.css.
+ */
+
+/* ---------------------------------------------- §1 Botões de processamento */
+.ms-proc.is-processando,
+.ms-proc.is-concluido {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5em;
+}
+.ms-proc.is-processando {
+  cursor: progress;
+  pointer-events: none;      /* segundo clique não chega ao botão */
+  user-select: none;         /* o duplo clique não seleciona o rótulo */
+  opacity: 0.85;
+}
+.ms-proc.is-concluido { pointer-events: none; }
+
+/* Spinner próprio: o portal não carrega o custom.css. */
+.ms-proc__spinner {
+  display: inline-block;
+  flex: none;
+  width: 1em;
+  height: 1em;
+  border: 0.15em solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: ms-girar 0.75s linear infinite;
+}
+@keyframes ms-girar { to { transform: rotate(360deg); } }
+
+.ms-proc__aviso {
+  margin-top: 0.35rem;
+  font-size: 0.85rem;
+  color: var(--ms-apoio);
+}
+
+/* Erro: tremor curto. Com movimento reduzido, movimento.css zera a duração. */
+.mov-tremor { animation: ms-tremor var(--mov-longa) var(--mov-curva); }
+@keyframes ms-tremor {
+  20% { transform: translateX(-4px); }
+  40% { transform: translateX(4px); }
+  60% { transform: translateX(-3px); }
+  80% { transform: translateX(2px); }
+}
+
+/* ── Padrão de interface §2: confirmação (static/js/ms-confirmar.js) ───────── */
+.ms-confirmar {
+  width: min(28rem, calc(100vw - 2rem));
+  padding: 0;
+  border: 1px solid var(--ms-linha);
+  border-top: 4px solid var(--ms-acao);
+  border-radius: 0.5rem;
+  background: var(--ms-branco);
+  color: var(--ms-texto);
+  box-shadow: 0 1rem 2.5rem rgba(0, 0, 0, 0.25);
+}
+.ms-confirmar--destrutivo { border-top-color: var(--ms-erro); }
+.ms-confirmar[open] { animation: ms-confirmar-entrada var(--mov-media) var(--mov-curva-entrada); }
+.ms-confirmar::backdrop { background: rgba(10, 20, 40, 0.45); }
+.ms-confirmar form { padding: 1.25rem 1.25rem 1rem; margin: 0; }
+.ms-confirmar__titulo {
+  margin: 0 0 0.5rem;
+  font-size: 1.15rem;
+  font-weight: 600;
+  line-height: 1.35;
+  color: var(--ms-tinta);
+}
+.ms-confirmar__mensagem { margin: 0 0 0.75rem; white-space: pre-line; color: var(--ms-texto); }
+.ms-confirmar__resumo {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0.25rem 1rem;
+  margin: 0 0 0.75rem;
+  padding: 0.5rem 0.75rem;
+  border-radius: 0.375rem;
+  background: var(--ms-nevoa);
+}
+.ms-confirmar__resumo dt { font-weight: 400; color: var(--ms-apoio); }
+.ms-confirmar__resumo dd { margin: 0; font-weight: 600; text-align: right; }
+.ms-confirmar__rodape {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  margin-top: 1rem;
+}
+@keyframes ms-confirmar-entrada {
+  from { opacity: 0; transform: translateY(0.5rem); }
+  to { opacity: 1; transform: none; }
+}
+
+/* ── Padrão de interface §3: avisos (static/js/ms-avisos.js) ──────────────── */
+.ms-avisos {
+  position: fixed;
+  top: 4.5rem;
+  right: 1.25rem;
+  z-index: 99999;
+  display: flex;
+  flex-direction: column;
+  gap: 0.625rem;
+  width: min(24rem, calc(100vw - 2.5rem));
+  pointer-events: none;      /* a região não bloqueia cliques; cada aviso, sim */
+}
+.ms-aviso {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+  padding: 0.875rem 0.75rem 0.875rem 1rem;
+  border-radius: 0.5rem;
+  border-left: 4px solid currentColor;
+  background: var(--ms-branco);
+  color: var(--ms-informacao);
+  box-shadow: 0 0.5rem 1.5rem rgba(10, 20, 40, 0.18);
+  pointer-events: auto;
+  animation: ms-aviso-entrada var(--mov-longa) var(--mov-curva-entrada);
+}
+.ms-aviso--sucesso { color: var(--ms-sucesso); }
+.ms-aviso--alerta { color: var(--ms-alerta); }
+.ms-aviso--erro { color: var(--ms-erro); }
+.ms-aviso.is-saindo { animation: ms-aviso-saida var(--mov-media) var(--mov-curva-saida) forwards; }
+.ms-aviso__icone { font-size: 1.15rem; margin-top: 0.1rem; flex: none; }
+.ms-aviso__texto {
+  flex: 1;
+  color: var(--ms-texto);
+  font-size: 0.92rem;
+  line-height: 1.45;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+.ms-aviso__fechar {
+  flex: none;
+  border: 0;
+  background: transparent;
+  color: var(--ms-apoio);
+  padding: 0.125rem 0.375rem;
+  border-radius: 0.25rem;
+  cursor: pointer;
+  line-height: 1;
+}
+.ms-aviso__fechar:hover { color: var(--ms-texto); }
+.ms-aviso__fechar:focus-visible { outline: 2px solid var(--ms-foco); outline-offset: 2px; }
+@keyframes ms-aviso-entrada { from { transform: translateX(1.5rem); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes ms-aviso-saida { to { transform: translateX(1.5rem); opacity: 0; } }
+@media (max-width: 575.98px) {
+  .ms-avisos { right: 0.75rem; left: 0.75rem; width: auto; }
+}
+
+/* ── Padrão de interface §4: dicas (static/js/ms-dicas.js) ────────────────── */
+.ms-dica {
+  position: absolute;
+  z-index: 100000;
+  max-width: 18rem;
+  padding: 0.375rem 0.625rem;
+  border-radius: 0.375rem;
+  background: var(--ms-tinta);
+  color: var(--ms-branco);
+  border: 1px solid rgba(255, 255, 255, 0.28);  /* separa do cabeçalho escuro das tabelas */
+  font-size: 0.8rem;
+  line-height: 1.35;
+  text-align: center;
+  overflow-wrap: anywhere;
+  pointer-events: none;
+  box-shadow: 0 0.25rem 0.75rem rgba(10, 20, 40, 0.2);
+  opacity: 0;
+  transform: translateY(0.25rem);
+  transition: opacity var(--mov-curta) var(--mov-curva), transform var(--mov-curta) var(--mov-curva);
+}
+.ms-dica[data-lado="abaixo"] { transform: translateY(-0.25rem); }
+.ms-dica.is-visivel { opacity: 1; transform: none; }
+.ms-dica[hidden] { display: none; }

@@ -190,6 +190,61 @@ def requer_acesso_imobiliaria(imobiliaria_pk_kwarg='pk'):
     return decorator
 
 
+MSG_SEM_IMOBILIARIA_EDITAVEL = (
+    'Seu acesso é somente leitura: você não pode cadastrar registros em nenhuma imobiliária.'
+)
+
+
+def tem_imobiliaria_editavel(user) -> bool:
+    """Grupo C: o usuário pode criar registros em ao menos uma imobiliária."""
+    from core.models import get_imobiliarias_editaveis, usuario_tem_permissao_total
+    if usuario_tem_permissao_total(user):
+        return True
+    return get_imobiliarias_editaveis(user).exists()
+
+
+class ExigeImobiliariaEditavelMixin:
+    """
+    Grupo C: telas de cadastro (contrato, imóvel, importação) só para quem tem
+    `pode_editar` em alguma imobiliária. Quem só tem leitura volta para
+    `url_sem_edicao` com o aviso (POST de API recebe 403 em JSON).
+    """
+    url_sem_edicao = 'core:dashboard'
+
+    def dispatch(self, request, *args, **kwargs):
+        if request.user.is_authenticated and not tem_imobiliaria_editavel(request.user):
+            return negar_sem_imobiliaria_editavel(request, self.url_sem_edicao)
+        return super().dispatch(request, *args, **kwargs)
+
+
+def negar_sem_imobiliaria_editavel(request, url_sem_edicao='core:dashboard'):
+    from django.contrib import messages
+    from django.shortcuts import redirect
+    logger.warning('Cadastro negado (somente leitura): usuario=%s %s %s',
+                   request.user.pk, request.method, request.path)
+    if request.method != 'GET' and (
+        '/api/' in request.path
+        or request.headers.get('x-requested-with') == 'XMLHttpRequest'
+        or 'application/json' in request.headers.get('accept', '')
+        or (request.content_type or '').startswith('application/json')
+    ):
+        return JsonResponse({'sucesso': False, 'erro': MSG_SEM_IMOBILIARIA_EDITAVEL}, status=403)
+    messages.error(request, MSG_SEM_IMOBILIARIA_EDITAVEL)
+    return redirect(url_sem_edicao)
+
+
+def exige_imobiliaria_editavel(url_sem_edicao='core:dashboard'):
+    """Versão em decorador do ExigeImobiliariaEditavelMixin (views em função)."""
+    def decorator(view_func):
+        @wraps(view_func)
+        def wrapper(request, *args, **kwargs):
+            if request.user.is_authenticated and not tem_imobiliaria_editavel(request.user):
+                return negar_sem_imobiliaria_editavel(request, url_sem_edicao)
+            return view_func(request, *args, **kwargs)
+        return wrapper
+    return decorator
+
+
 # =============================================================================
 # LIMITES PRÉ-CONFIGURADOS (prontos para usar nas views)
 # =============================================================================

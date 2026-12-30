@@ -489,17 +489,14 @@
     else dados.set('cpf', form.elements.cpf.value.trim());
     if (selImob && selImob.value) dados.set('imobiliarias_vinculo', selImob.value);
 
-    btn.disabled = true;
-    var html = btn.innerHTML;
-    btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>Cadastrando...';
+    if (!MsProcessamento.iniciar(btn, {texto: 'Cadastrando…'})) return;
     fetch(URL_CADASTRO, {
       method: 'POST', body: dados, credentials: 'same-origin',
       headers: {'X-CSRFToken': csrf ? csrf.value : ''}
     })
       .then(function (r) { return r.json(); })
       .then(function (d) {
-        btn.disabled = false;
-        btn.innerHTML = html;
+        MsProcessamento.restaurar(btn);
         if (!d.sucesso) { mostrarErros(d.erros); return; }
         var opt = new Option(d.comprador.texto, d.comprador.id, true, true);
         selComprador.appendChild(opt);
@@ -512,8 +509,7 @@
         selComprador.focus();
       })
       .catch(function () {
-        btn.disabled = false;
-        btn.innerHTML = html;
+        MsProcessamento.restaurar(btn);
         erroGeral.textContent = 'Não foi possível cadastrar agora. Os dados do contrato continuam na tela; tente de novo.';
         erroGeral.classList.remove('d-none');
       });
@@ -523,11 +519,6 @@
 <script>
 (function () {
   var IMOVEIS_URL = '{% url "contratos:wizard_imoveis" %}';
-
-  // ── Inicializa tooltips Bootstrap nos elementos com [title] ───────────────
-  document.querySelectorAll('[title]').forEach(function (el) {
-    new bootstrap.Tooltip(el, { trigger: 'hover focus', placement: 'top' });
-  });
 
   // ── Valor financiado ──────────────────────────────────────────────────────
   var elTotal   = document.getElementById('{{ form.valor_total.id_for_label }}');

@@ -137,8 +137,8 @@ class CompradorForm(forms.ModelForm):
         }
 
     MSG_SEM_IMOBILIARIA = (
-        'Seu usuário não tem acesso a nenhuma imobiliária. Peça ao administrador '
-        'o acesso a uma imobiliária antes de cadastrar compradores.'
+        'Seu usuário não pode cadastrar em nenhuma imobiliária (sem acesso ou só '
+        'leitura). Peça ao administrador permissão de edição antes de cadastrar compradores.'
     )
 
     def __init__(self, *args, user=None, **kwargs):
@@ -386,7 +386,7 @@ class CompradorForm(forms.ModelForm):
         → campo de escolha limitado ao escopo; nenhuma (usuário comum) → o
         cadastro é recusado. O superusuário escolhe livremente (opcional; D30).
         Na edição o vínculo não muda por aqui."""
-        from .models import get_imobiliarias_usuario, usuario_tem_permissao_total
+        from .models import get_imobiliarias_editaveis, usuario_tem_permissao_total
 
         self._imobs_auto = []
         self._sem_imobiliaria = False
@@ -394,7 +394,8 @@ class CompradorForm(forms.ModelForm):
         if not criando or self.user is None:
             return
 
-        imobs = get_imobiliarias_usuario(self.user).order_by('nome')
+        # Grupo C: cadastrar comprador exige pode_editar na imobiliária do vínculo.
+        imobs = get_imobiliarias_editaveis(self.user).order_by('nome')
         total = usuario_tem_permissao_total(self.user)
         lista = list(imobs)
         if not total and len(lista) == 1:

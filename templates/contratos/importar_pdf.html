@@ -9,7 +9,7 @@
     border: 2px dashed #5F6C88;
     border-radius: 12px;
     background: #F4F7FC;
-    transition: border-color .2s, background .2s;
+    transition: border-color var(--mov-media), background var(--mov-media);
     cursor: pointer;
     min-height: 200px;
     display: flex;
@@ -59,8 +59,8 @@
 <div class="container py-4" style="max-width: 680px;">
 
   <div class="d-flex align-items-center gap-3 mb-4">
-    <a href="{% url 'contratos:listar' %}" class="btn btn-sm btn-outline-secondary">
-      <i class="fas fa-arrow-left"></i>
+    <a href="{% url 'contratos:listar' %}" class="btn btn-sm btn-outline-secondary" aria-label="Voltar para Contratos">
+      <i class="fas fa-arrow-left" aria-hidden="true"></i>
     </a>
     <div>
       <h4 class="mb-0"><i class="fas fa-file-import text-primary me-2"></i>Importar Contrato via IA</h4>
@@ -127,7 +127,8 @@
     </div>
 
     <div class="d-grid">
-      <button type="submit" class="btn btn-primary btn-lg" id="btn-submit" disabled>
+      <button type="submit" class="btn btn-primary btn-lg" id="btn-submit" disabled
+              data-processando="Lendo o contrato…" data-processando-longo>
         <i class="fas fa-magic me-2"></i>Extrair dados com IA
       </button>
     </div>
@@ -200,7 +201,7 @@ zone.addEventListener('drop', e => {
 form.addEventListener('submit', e => {
     if (selectedFiles.length === 0) { e.preventDefault(); return; }
     spinner.style.display = 'flex';
-    btnSubmit.disabled = true;
+    // Trava do duplo envio: data-processando no botão (padrão de interface §1).
 });
 </script>
 {% endblock %}

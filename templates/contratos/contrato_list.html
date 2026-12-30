@@ -16,7 +16,7 @@
         padding: 0.35em 0.65em;
     }
     .contrato-card {
-        transition: transform 0.2s, box-shadow 0.2s;
+        transition: transform var(--mov-media), box-shadow var(--mov-media);
     }
     .contrato-card:hover {
         transform: translateY(-2px);
@@ -31,7 +31,7 @@
     }
     .card-item-wrapper {
         box-sizing: border-box;
-        transition: width 0.2s ease;
+        transition: width var(--mov-media) var(--mov-curva);
         min-width: 0;
     }
     .card-item-wrapper .card {
@@ -50,7 +50,7 @@
         cursor: grab;
         padding: 0 6px;
         color: #adb5bd;
-        transition: color 0.2s;
+        transition: color var(--mov-media);
     }
     .card-drag-handle:hover { color: #1D4ED8; }
     .card-drag-handle:active { cursor: grabbing; }
@@ -97,51 +97,10 @@
         border-radius: 8px;
         box-shadow: 0 -2px 10px rgba(0,0,0,0.1);
     }
-    /* Toast Notifications */
-    .toast-container {
-        position: fixed;
-        top: 20px;
-        right: 20px;
-        z-index: 9999;
-    }
-    .toast-notification {
-        min-width: 300px;
-        padding: 15px 20px;
-        margin-bottom: 10px;
-        border-radius: 8px;
-        box-shadow: 0 4px 12px rgba(0,0,0,0.15);
-        display: flex;
-        align-items: center;
-        animation: slideIn 0.3s ease-out;
-    }
-    .toast-notification.success {
-        background: linear-gradient(135deg, #047857, #047857);
-        color: white;
-    }
-    .toast-notification.error {
-        background: linear-gradient(135deg, #B42318, #B42318);
-        color: white;
-    }
-    .toast-notification i {
-        font-size: 1.2rem;
-        margin-right: 12px;
-    }
-    .toast-notification .toast-close {
-        margin-left: auto;
-        cursor: pointer;
-        opacity: 0.7;
-    }
-    @keyframes slideIn {
-        from { transform: translateX(100%); opacity: 0; }
-        to { transform: translateX(0); opacity: 1; }
-    }
 </style>
 {% endblock %}
 
 {% block content %}
-<!-- Toast Container -->
-<div id="toastContainer" class="toast-container"></div>
-
 <div class="row">
     <div class="col-12">
         <div class="card">
@@ -159,12 +118,13 @@
                         <button type="button" class="btn btn-outline-secondary" data-size="12" onclick="setAllCardsSize(12)" title="1 por linha">12</button>
                     </div>
                     <button type="button" class="btn btn-outline-secondary btn-toggle-view" id="btnToggleView"
-                            onclick="toggleCardView()" title="Alternar visualização em cards">
-                        <i class="fas fa-th-large"></i>
+                            onclick="toggleCardView()" title="Alternar visualização em cards" aria-label="Alternar visualização em cards">
+                        <i class="fas fa-th-large" aria-hidden="true"></i>
                     </button>
                     <button type="button" class="btn btn-success me-2" id="btnGerarLote" style="display: none;" onclick="abrirModalGerarLote()">
                         <i class="fas fa-barcode"></i> Gerar Boletos (<span id="qtdSelecionados">0</span>)
                     </button>
+                    {% if pode_cadastrar %}
                     <a href="{% url 'contratos:wizard' %}" class="btn btn-primary me-2">
                         <i class="fas fa-magic"></i> Novo Contrato (Wizard)
                     </a>
@@ -174,6 +134,7 @@
                     <a href="{% url 'contratos:criar' %}" class="btn btn-light">
                         <i class="fas fa-plus"></i> Novo Contrato (Simples)
                     </a>
+                    {% endif %}
                 </div>
             </div>
             <div class="card-body">
@@ -184,12 +145,12 @@
                             <input type="text" name="search" class="form-control me-2"
                                    placeholder="Buscar por numero, comprador, imovel..."
                                    value="{{ search }}">
-                            <button type="submit" class="btn btn-primary">
-                                <i class="fas fa-search"></i>
+                            <button type="submit" class="btn btn-primary" aria-label="Buscar">
+                                <i class="fas fa-search" aria-hidden="true"></i>
                             </button>
                             {% if search %}
-                                <a href="{% url 'contratos:listar' %}" class="btn btn-secondary ms-2">
-                                    <i class="fas fa-times"></i>
+                                <a href="{% url 'contratos:listar' %}" class="btn btn-secondary ms-2" aria-label="Limpar busca">
+                                    <i class="fas fa-times" aria-hidden="true"></i>
                                 </a>
                             {% endif %}
                         </form>
@@ -278,11 +239,11 @@
                                     {% endwith %}
                                 </div>
                                 <div class="card-footer py-1 px-2 d-flex justify-content-end" style="gap:4px;">
-                                    <a href="{% url 'contratos:detalhe' contrato.pk|hashid %}" class="btn btn-sm btn-outline-info" title="Ver detalhes">
-                                        <i class="fas fa-eye"></i>
+                                    <a href="{% url 'contratos:detalhe' contrato.pk|hashid %}" class="btn btn-sm btn-outline-info" title="Ver detalhes" aria-label="Ver detalhes">
+                                        <i class="fas fa-eye" aria-hidden="true"></i>
                                     </a>
-                                    <a href="{% url 'contratos:editar' contrato.pk|hashid %}" class="btn btn-sm btn-outline-primary" title="Editar">
-                                        <i class="fas fa-edit"></i>
+                                    <a href="{% url 'contratos:editar' contrato.pk|hashid %}" class="btn btn-sm btn-outline-primary" title="Editar" aria-label="Editar">
+                                        <i class="fas fa-edit" aria-hidden="true"></i>
                                     </a>
                                 </div>
                             </div>
@@ -354,9 +315,11 @@
                                 Comece cadastrando um novo contrato.
                             {% endif %}
                         </p>
+                        {% if pode_cadastrar %}
                         <a href="{% url 'contratos:criar' %}" class="btn btn-primary">
                             <i class="fas fa-plus"></i> Cadastrar Primeiro Contrato
                         </a>
+                        {% endif %}
                     </div>
                     {% endif %}
                 </div><!-- /table-view-container -->
@@ -479,29 +442,7 @@
         new bootstrap.Modal(document.getElementById('modalCancelamento')).show();
     }
 
-    // ============ FUNCOES DE TOAST ============
-
-    function showToast(message, type, duration) {
-        type = type || 'success';
-        duration = duration || 4000;
-        var container = document.getElementById('toastContainer');
-        var toast = document.createElement('div');
-        toast.className = 'toast-notification ' + type;
-
-        var icon = type === 'success' ? 'fa-check-circle' :
-                   type === 'error' ? 'fa-exclamation-circle' : 'fa-info-circle';
-
-        toast.innerHTML = '<i class="fas ' + icon + '"></i>' +
-                          '<span>' + message + '</span>' +
-                          '<span class="toast-close" onclick="this.parentElement.remove()"><i class="fas fa-times"></i></span>';
-
-        container.appendChild(toast);
-
-        setTimeout(function() {
-            toast.style.animation = 'slideOut 0.3s ease-out forwards';
-            setTimeout(function() { toast.remove(); }, 300);
-        }, duration);
-    }
+    // Avisos: window.showToast (static/js/ms-avisos.js)
 
     function cleanCsvCellContratos(params) {
         const v = params.value;
@@ -543,8 +484,8 @@
     function acoesContratoRenderer(params) {
         const d = params.data;
         let html = `<div class="ag-grid-actions">
-            <a href="${d.detalhe_url}" class="btn btn-sm btn-outline-info" title="Ver Detalhes"><i class="fas fa-eye"></i></a>
-            <a href="${d.editar_url}" class="btn btn-sm btn-outline-primary" title="Editar"><i class="fas fa-edit"></i></a>`;
+            <a href="${d.detalhe_url}" class="btn btn-sm btn-outline-info" title="Ver Detalhes" aria-label="Ver Detalhes"><i class="fas fa-eye" aria-hidden="true"></i></a>
+            <a href="${d.editar_url}" class="btn btn-sm btn-outline-primary" title="Editar" aria-label="Editar"><i class="fas fa-edit" aria-hidden="true"></i></a>`;
         if (d.status !== 'CANCELADO') {
             html += `<button class="btn btn-sm btn-outline-danger" title="Cancelar"
                 onclick="confirmarCancelamento('${d.numero.replace(/'/g,"\\'")}', '${d.cancelar_url}')">
@@ -733,8 +674,7 @@
         }
 
         var btn = document.getElementById('btnConfirmarGerarLote');
-        btn.disabled = true;
-        btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Gerando boletos...';
+        if (!MsProcessamento.iniciar(btn, {texto: 'Gerando boletos…', longo: true})) return;
 
         fetch('/financeiro/api/boletos/gerar-lote/', {
             method: 'POST',
@@ -785,9 +725,7 @@
 
                 showToast(data.mensagem, 'success');
 
-                btn.innerHTML = '<i class="fas fa-check"></i> Concluido';
-                btn.classList.remove('btn-success');
-                btn.classList.add('btn-secondary');
+                MsProcessamento.concluir(btn, true, {duracao: 2000});
 
                 // Recarregar pagina apos 2 segundos
                 setTimeout(function() {
@@ -796,14 +734,12 @@
 
             } else {
                 showToast('Erro: ' + data.erro, 'error');
-                btn.disabled = false;
-                btn.innerHTML = '<i class="fas fa-barcode"></i> Gerar Boletos';
+                MsProcessamento.concluir(btn, false);
             }
         })
         .catch(function(error) {
-            showToast('Erro de conexao: ' + error, 'error');
-            btn.disabled = false;
-            btn.innerHTML = '<i class="fas fa-barcode"></i> Gerar Boletos';
+            MsAvisos.erro('Erro de conexão: ' + error, {tecnico: true});
+            MsProcessamento.concluir(btn, false);
         });
     }
 

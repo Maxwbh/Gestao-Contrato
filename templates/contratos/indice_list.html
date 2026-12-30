@@ -6,7 +6,7 @@
 {% block extra_css %}
 <style>
     .stat-card {
-        transition: transform 0.2s;
+        transition: transform var(--mov-media);
     }
     .stat-card:hover {
         transform: translateY(-2px);
@@ -50,7 +50,7 @@
         border: none;
         border-bottom: 3px solid transparent;
         margin-bottom: -2px;
-        transition: color .15s, background-color .15s, border-color .15s;
+        transition: color var(--mov-curta), background-color var(--mov-curta), border-color var(--mov-curta);
     }
     .nav-tabs .nav-link:hover {
         color: #212529;
@@ -319,30 +319,6 @@
 {% endif %}
 
 <!-- Modal de Exclusao -->
-<div class="modal fade" id="modalExclusao" tabindex="-1">
-    <div class="modal-dialog">
-        <div class="modal-content">
-            <div class="modal-header bg-danger text-white">
-                <h5 class="modal-title">
-                    <i class="fas fa-exclamation-triangle"></i> Confirmar Exclusao
-                </h5>
-                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
-            </div>
-            <div class="modal-body">
-                <p>Tem certeza que deseja excluir o indice <strong id="nomeIndice"></strong>?</p>
-            </div>
-            <div class="modal-footer">
-                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
-                <form id="formExclusao" method="post" style="display: inline;">
-                    {% csrf_token %}
-                    <button type="submit" class="btn btn-danger">
-                        <i class="fas fa-trash"></i> Excluir
-                    </button>
-                </form>
-            </div>
-        </div>
-    </div>
-</div>
 {% endblock %}
 
 {% block extra_js %}
@@ -480,11 +456,11 @@
                 if (d.utilizado) {
                     html += '<span class="badge bg-secondary me-1" title="Já utilizado em reajuste aplicado: não pode ser editado nem excluído">Em uso</span>';
                     if (PODE_RETIFICAR_INDICES) {
-                        html += `<a href="${d.retificar_url}" class="btn btn-sm btn-outline-warning" title="Retificar (com histórico)"><i class="fas fa-history"></i></a>`;
+                        html += `<a href="${d.retificar_url}" class="btn btn-sm btn-outline-warning" title="Retificar (com histórico)" aria-label="Retificar (com histórico)"><i class="fas fa-history" aria-hidden="true"></i></a>`;
                     }
                 } else {
                     if (PODE_ALTERAR_INDICES) {
-                        html += `<a href="${d.edit_url}" class="btn btn-sm btn-outline-primary" title="Editar"><i class="fas fa-edit"></i></a>`;
+                        html += `<a href="${d.edit_url}" class="btn btn-sm btn-outline-primary" title="Editar" aria-label="Editar"><i class="fas fa-edit" aria-hidden="true"></i></a>`;
                     }
                     if (PODE_EXCLUIR_INDICES) {
                         html += `<button class="btn btn-sm btn-outline-danger" title="Excluir"
@@ -538,9 +514,8 @@
     }
 
     function confirmarExclusao(nome, url) {
-        document.getElementById('nomeIndice').textContent = nome;
-        document.getElementById('formExclusao').action = url;
-        new bootstrap.Modal(document.getElementById('modalExclusao')).show();
+        // Padrão de interface §2: diálogo único (static/js/ms-confirmar.js)
+        return MsConfirmar.excluir({nome: nome, url: url, tipo: 'índice'});
     }
 
     // Contagem de registros fictícios (teste) por tipo, vinda do servidor.
