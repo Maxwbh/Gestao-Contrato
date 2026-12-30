@@ -20,6 +20,7 @@ from django.contrib import messages
 from datetime import datetime, timedelta
 from django.utils import timezone
 from .mixins import PaginacaoMixin
+from .permissions import requer_permissao_total
 from .models import (
     Contabilidade, Imobiliaria, Imovel, Comprador,
     ContaBancaria, BancoBrasil, LayoutCNAB, AcessoUsuario, VerticePoligono, LoteamentoOverlay,
@@ -990,16 +991,41 @@ def limpar_dados_teste(request):
 # =============================================================================
 # CRUD VIEWS - CONTABILIDADE
 # =============================================================================
+# Escopo (revisão de acesso A5): cada usuário vê só as contabilidades a que
+# tem acesso; criar e excluir contabilidade é administração global
+# (superusuário — D30); editar os dados de uma contabilidade cabe ao
+# superusuário ou ao administrador (perfil ADMIN) com acesso a ela.
+
+def pode_administrar_contabilidade(user, contabilidade) -> bool:
+    if usuario_tem_permissao_total(user):
+        return True
+    return pode_gerenciar_usuarios(user) and usuario_tem_acesso_contabilidade(user, contabilidade)
+
+
+def _negar(request, motivo):
+    from django.core.exceptions import PermissionDenied
+    logger.warning('Acesso negado: %s (usuário %s, %s %s)', motivo, request.user.pk,
+                   request.method, request.path)
+    raise PermissionDenied
+
+
+class _ContabilidadeGlobalMixin:
+    """Criar/excluir contabilidade: só a administração global."""
+    def dispatch(self, request, *args, **kwargs):
+        if request.user.is_authenticated and not usuario_tem_permissao_total(request.user):
+            _negar(request, 'contabilidade (operação global)')
+        return super().dispatch(request, *args, **kwargs)
+
 
 class ContabilidadeListView(LoginRequiredMixin, PaginacaoMixin, ListView):
-    """Lista todas as contabilidades ativas"""
+    """Lista as contabilidades ativas a que o usuário tem acesso"""
     model = Contabilidade
     template_name = 'core/contabilidade_list.html'
     context_object_name = 'contabilidades'
     paginate_by = 20
 
     def get_queryset(self):
-        queryset = Contabilidade.objects.filter(ativo=True).order_by('nome')
+        queryset = get_contabilidades_usuario(self.request.user).order_by('nome')
 
         # Filtro de busca
         search = self.request.GET.get('search')
@@ -1014,12 +1040,16 @@ class ContabilidadeListView(LoginRequiredMixin, PaginacaoMixin, ListView):
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
-        context['total_contabilidades'] = Contabilidade.objects.filter(ativo=True).count()
+        user = self.request.user
+        context['total_contabilidades'] = get_contabilidades_usuario(user).count()
         context['search'] = self.request.GET.get('search', '')
+        context['pode_criar_contabilidade'] = usuario_tem_permissao_total(user)
+        for contabilidade in context.get('contabilidades') or []:
+            contabilidade.pode_administrar = pode_administrar_contabilidade(user, contabilidade)
         return context
 
 
-class ContabilidadeCreateView(LoginRequiredMixin, CreateView):
+class ContabilidadeCreateView(LoginRequiredMixin, _ContabilidadeGlobalMixin, CreateView):
     """Cria uma nova contabilidade"""
     model = Contabilidade
     form_class = ContabilidadeForm
@@ -1055,6 +1085,12 @@ class ContabilidadeUpdateView(LoginRequiredMixin, UpdateView):
     def get_queryset(self):
         return Contabilidade.objects.filter(ativo=True)
 
+    def get_object(self, queryset=None):
+        obj = super().get_object(queryset)
+        if not pode_administrar_contabilidade(self.request.user, obj):
+            _negar(self.request, f'editar contabilidade {obj.pk}')
+        return obj
+
     def form_valid(self, form):
         messages.success(self.request, f'Contabilidade {form.instance.nome} atualizada com sucesso!')
         return super().form_valid(form)
@@ -1074,7 +1110,7 @@ class ContabilidadeUpdateView(LoginRequiredMixin, UpdateView):
         return super().form_invalid(form)
 
 
-class ContabilidadeDeleteView(LoginRequiredMixin, DeleteView):
+class ContabilidadeDeleteView(LoginRequiredMixin, _ContabilidadeGlobalMixin, DeleteView):
     """Desativa uma contabilidade (soft delete)"""
     model = Contabilidade
     template_name = 'core/confirmar_exclusao.html'
@@ -1108,6 +1144,8 @@ def contabilidade_configuracoes(request, pk):
     from .models import AcessoUsuario
 
     contabilidade = get_object_or_404(Contabilidade, pk=pk, ativo=True)
+    if not pode_administrar_contabilidade(request.user, contabilidade):
+        _negar(request, f'configurações da contabilidade {pk}')
 
     if request.method == 'POST':
         form = ContabilidadeForm(request.POST, instance=contabilidade)
@@ -3750,6 +3788,7 @@ def api_parametros_exportar(request):
 # ─── Painel de Custos de IA ────────────────────────────────────────────────
 
 @login_required
+@requer_permissao_total
 def ia_custos(request):
     """Painel de controle de uso e custo das APIs de IA."""
     from .models import RegistroUsoIA
@@ -3814,6 +3853,7 @@ def ia_custos(request):
 
 @login_required
 @require_http_methods(['GET'])
+@requer_permissao_total
 def api_ia_custos_dados(request):
     """GET /core/ia/custos/dados/ — JSON para os gráficos do painel IA."""
     from .models import RegistroUsoIA
@@ -3862,6 +3902,7 @@ def api_ia_custos_dados(request):
 # ─── Configuração Gráfica de Tokens ────────────────────────────────────────
 
 @login_required
+@requer_permissao_total
 def ia_tokens_config(request):
     """Tela gráfica de configuração de cotas de tokens por modelo."""
     from .models import LimiteUsoIA, RegistroUsoIA
@@ -3969,6 +4010,7 @@ _PRECOS_REFERENCIA = [
 
 
 @login_required
+@requer_permissao_total
 def ia_limites(request):
     """Tela de configuração de limites de uso de IA com período configurável."""
     from .models import LimiteUsoIA
@@ -4014,6 +4056,7 @@ def ia_limites(request):
 
 @login_required
 @require_http_methods(['POST'])
+@requer_permissao_total
 def ia_limite_salvar(request):
     """Cria ou atualiza um LimiteUsoIA."""
     from .models import LimiteUsoIA
@@ -4067,6 +4110,7 @@ def ia_limite_salvar(request):
 
 @login_required
 @require_http_methods(['POST'])
+@requer_permissao_total
 def ia_limite_excluir(request, pk):
     """Remove um LimiteUsoIA."""
     from .models import LimiteUsoIA
@@ -4077,6 +4121,7 @@ def ia_limite_excluir(request, pk):
 
 @login_required
 @require_http_methods(['POST'])
+@requer_permissao_total
 def ia_limite_toggle(request, pk):
     """Ativa/desativa um LimiteUsoIA sem excluir."""
     from .models import LimiteUsoIA
@@ -4165,6 +4210,7 @@ def api_comprador_status(request, pk):
 # =============================================================================
 
 @login_required
+@requer_permissao_total
 def api_ia_status_widget(request):
     """GET /core/ia/status-widget/ — custo mês atual, limites, alertas ≥ 80%."""
     from datetime import date
@@ -4233,6 +4279,7 @@ _MODELOS_WORKFLOW = [
 
 
 @login_required
+@requer_permissao_total
 def ia_workflow_list(request):
     from .models import WorkflowIA
     workflows = WorkflowIA.objects.prefetch_related('tiers').order_by('-ativo', 'nome')
@@ -4241,6 +4288,7 @@ def ia_workflow_list(request):
 
 @login_required
 @require_http_methods(['GET', 'POST'])
+@requer_permissao_total
 def ia_workflow_novo(request):
     from .models import WorkflowIA, WorkflowIATier
     if request.method == 'POST':
@@ -4257,6 +4305,7 @@ def ia_workflow_novo(request):
 
 
 @login_required
+@requer_permissao_total
 def ia_workflow_editar(request, pk):
     from .models import WorkflowIA
     wf = get_object_or_404(WorkflowIA, pk=pk)
@@ -4276,6 +4325,7 @@ def ia_workflow_editar(request, pk):
 
 @login_required
 @require_http_methods(['POST'])
+@requer_permissao_total
 def ia_workflow_ativar(request, pk):
     from .models import WorkflowIA
     wf = get_object_or_404(WorkflowIA, pk=pk)
@@ -4285,6 +4335,7 @@ def ia_workflow_ativar(request, pk):
 
 @login_required
 @require_http_methods(['POST'])
+@requer_permissao_total
 def ia_workflow_excluir(request, pk):
     from .models import WorkflowIA
     wf = get_object_or_404(WorkflowIA, pk=pk)
@@ -4298,6 +4349,7 @@ def ia_workflow_excluir(request, pk):
 
 @login_required
 @require_http_methods(['POST'])
+@requer_permissao_total
 def ia_workflow_desativar(request, pk):
     from .models import WorkflowIA
     wf = get_object_or_404(WorkflowIA, pk=pk)
@@ -4307,6 +4359,7 @@ def ia_workflow_desativar(request, pk):
 
 @login_required
 @require_http_methods(['POST'])
+@requer_permissao_total
 def ia_workflow_tiers_salvar(request, pk):
     import json as _json
     from django.db import transaction
@@ -4334,6 +4387,7 @@ def ia_workflow_tiers_salvar(request, pk):
 
 @login_required
 @require_http_methods(['POST'])
+@requer_permissao_total
 def ia_workflow_tiers_reordenar(request, pk):
     import json as _json
     from django.db import transaction

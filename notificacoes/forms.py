@@ -317,10 +317,19 @@ class TemplateNotificacaoForm(forms.ModelForm):
             }),
         }
 
-    def __init__(self, *args, **kwargs):
+    def __init__(self, *args, user=None, **kwargs):
         super().__init__(*args, **kwargs)
-        self.fields['imobiliaria'].queryset = Imobiliaria.objects.filter(ativo=True).order_by('nome')
-        self.fields['imobiliaria'].required = False
+        # Revisão de acesso A3: o destino é uma imobiliária em que o usuário
+        # pode editar; deixar vazio (template global) só o superusuário.
+        from core.models import usuario_tem_permissao_total
+        if user is None or usuario_tem_permissao_total(user):
+            self.fields['imobiliaria'].queryset = Imobiliaria.objects.filter(ativo=True).order_by('nome')
+            self.fields['imobiliaria'].required = False
+        else:
+            from core.models import get_imobiliarias_editaveis
+            self.fields['imobiliaria'].queryset = get_imobiliarias_editaveis(user).order_by('nome')
+            self.fields['imobiliaria'].required = True
+            self.fields['imobiliaria'].empty_label = 'Selecione a imobiliária'
         self.fields['imobiliaria'].widget.attrs['class'] = 'form-select'
         self.fields['codigo'].widget.attrs['class'] = 'form-select'
         self.fields['ativo'].widget.attrs['class'] = 'form-check-input'

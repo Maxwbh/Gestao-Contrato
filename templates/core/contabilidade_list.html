@@ -11,9 +11,11 @@
                 <h4 class="mb-0">
                     <i class="fas fa-calculator" aria-hidden="true"></i> Contabilidades
                 </h4>
+                {% if pode_criar_contabilidade %}
                 <a href="{% url 'core:criar_contabilidade' %}" class="btn btn-light">
                     <i class="fas fa-plus" aria-hidden="true"></i> Nova contabilidade
                 </a>
+                {% endif %}
             </div>
             <div class="card-body">
                 <!-- Barra de Busca -->
@@ -102,6 +104,7 @@
                                                 <i class="fas fa-calendar" aria-hidden="true"></i>
                                                 Desde {{ contabilidade.criado_em|date:"m/Y" }}
                                             </small>
+                                            {% if contabilidade.pode_administrar %}
                                             <div class="acoes-lista" role="group">
                                                 <a href="{% url 'core:contabilidade_configuracoes' contabilidade.pk %}"
                                                    class="btn btn-outline-primary"
@@ -113,6 +116,7 @@
                                                    title="Editar" aria-label="Editar {{ contabilidade.nome }}">
                                                     <i class="fas fa-edit" aria-hidden="true"></i>
                                                 </a>
+                                                {% if pode_criar_contabilidade %}
                                                 <button type="button"
                                                         class="btn btn-outline-danger btn-excluir-contabilidade"
                                                         title="Excluir" aria-label="Excluir {{ contabilidade.nome }}"
@@ -120,7 +124,9 @@
                                                         data-url="{% url 'core:excluir_contabilidade' contabilidade.pk %}">
                                                     <i class="fas fa-trash" aria-hidden="true"></i>
                                                 </button>
+                                                {% endif %}
                                             </div>
+                                            {% endif %}
                                         </div>
                                     </div>
                                 </div>
@@ -137,12 +143,14 @@
                             {% if search %}
                                 Sua busca por "{{ search }}" não retornou resultados.
                             {% else %}
-                                Comece cadastrando uma nova contabilidade.
+                                {% if pode_criar_contabilidade %}Comece cadastrando uma nova contabilidade.{% else %}Você ainda não tem acesso a nenhuma contabilidade.{% endif %}
                             {% endif %}
                         </p>
+                        {% if pode_criar_contabilidade %}
                         <a href="{% url 'core:criar_contabilidade' %}" class="btn btn-success">
                             <i class="fas fa-plus" aria-hidden="true"></i> Cadastrar a primeira contabilidade
                         </a>
+                        {% endif %}
                     </div>
                 {% endif %}
             </div>

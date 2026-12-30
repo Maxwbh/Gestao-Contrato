@@ -19,13 +19,26 @@ User = get_user_model()
 
 @pytest.fixture
 def usuario(db):
-    return UserFactory()
+    # Limites de IA são configuração global: só o superusuário (D30).
+    return UserFactory(is_superuser=True)
 
 
 @pytest.fixture
 def client_logado(client, usuario):
     client.force_login(usuario)
     return client
+
+
+@pytest.mark.django_db
+def test_limites_ia_negam_usuario_comum(client):
+    from core.models import LimiteUsoIA
+    client.force_login(UserFactory(is_staff=True))
+    assert client.get(reverse('core:ia_limites')).status_code == 403
+    assert client.get(reverse('core:api_ia_status_widget')).status_code == 403
+    assert client.post(reverse('core:ia_limite_salvar'), {}).status_code == 403
+    assert client.post(reverse('core:ia_limite_toggle', args=[1])).status_code == 403
+    assert client.post(reverse('core:ia_limite_excluir', args=[1])).status_code == 403
+    assert LimiteUsoIA.objects.count() == 0
 
 
 @pytest.fixture

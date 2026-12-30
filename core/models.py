@@ -2147,6 +2147,21 @@ def get_imobiliarias_usuario(user, contabilidade=None):
     return qs.distinct()
 
 
+def get_imobiliarias_editaveis(user):
+    """Imobiliárias ativas em que o usuário pode criar/editar (AcessoUsuario
+    ativo com pode_editar). Superusuário: todas as ativas (D30)."""
+    if not getattr(user, 'is_authenticated', False):
+        return Imobiliaria.objects.none()
+    if usuario_tem_permissao_total(user):
+        return Imobiliaria.objects.filter(ativo=True)
+    return Imobiliaria.objects.filter(
+        acessos_usuarios__usuario=user,
+        acessos_usuarios__ativo=True,
+        acessos_usuarios__pode_editar=True,
+        ativo=True,
+    ).distinct()
+
+
 def compradores_visiveis(user, queryset=None):
     """D17: escopo único de visualização de compradores.
 

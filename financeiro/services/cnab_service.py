@@ -1334,7 +1334,8 @@ class CNABService:
         self,
         conta_bancaria=None,
         imobiliaria_id=None,
-        contrato_id=None
+        contrato_id=None,
+        imobiliaria_ids=None,
     ) -> List:
         """
         Retorna parcelas com boleto gerado mas sem arquivo de remessa ativo.
@@ -1383,13 +1384,18 @@ class CNABService:
         if contrato_id:
             queryset = queryset.filter(contrato_id=contrato_id)
 
+        # Escopo do usuário (lista de ids; None = sem restrição).
+        if imobiliaria_ids is not None:
+            queryset = queryset.filter(contrato__imobiliaria_id__in=imobiliaria_ids)
+
         return list(queryset.order_by('conta_bancaria', 'data_vencimento'))
 
     def obter_boletos_em_remessa_pendente(
         self,
         conta_bancaria=None,
         imobiliaria_id=None,
-        contrato_id=None
+        contrato_id=None,
+        imobiliaria_ids=None,
     ) -> List:
         """
         Retorna parcelas já incluídas em remessa com status GERADO (não enviada).
@@ -1414,6 +1420,10 @@ class CNABService:
 
         if contrato_id:
             queryset = queryset.filter(contrato_id=contrato_id)
+
+        # Escopo do usuário (lista de ids; None = sem restrição).
+        if imobiliaria_ids is not None:
+            queryset = queryset.filter(contrato__imobiliaria_id__in=imobiliaria_ids)
 
         return list(queryset.order_by('conta_bancaria', 'data_vencimento'))
 

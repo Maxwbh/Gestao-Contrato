@@ -222,7 +222,7 @@ class TestTemplateNotificacaoViews:
 
     def test_create_get(self, client, user_factory):
         """GET no create retorna formulário"""
-        user = user_factory()
+        user = user_factory(is_superuser=True)  # templates globais: só superusuário
         user.set_password('test123')
         user.save()
         client.login(username=user.username, password='test123')
@@ -232,7 +232,7 @@ class TestTemplateNotificacaoViews:
 
     def test_create_post_valido(self, client, user_factory):
         """POST válido cria template"""
-        user = user_factory()
+        user = user_factory(is_superuser=True)
         user.set_password('test123')
         user.save()
         client.login(username=user.username, password='test123')
@@ -249,7 +249,7 @@ class TestTemplateNotificacaoViews:
 
     def test_update_get(self, client, user_factory):
         """GET no update retorna formulário preenchido"""
-        user = user_factory()
+        user = user_factory(is_superuser=True)
         user.set_password('test123')
         user.save()
         client.login(username=user.username, password='test123')
@@ -266,7 +266,7 @@ class TestTemplateNotificacaoViews:
 
     def test_delete_post(self, client, user_factory):
         """POST no delete remove template"""
-        user = user_factory()
+        user = user_factory(is_superuser=True)
         user.set_password('test123')
         user.save()
         client.login(username=user.username, password='test123')
@@ -284,7 +284,7 @@ class TestTemplateNotificacaoViews:
 
     def test_duplicar_template(self, client, user_factory):
         """Duplicar cria cópia do template"""
-        user = user_factory()
+        user = user_factory(is_superuser=True)
         user.set_password('test123')
         user.save()
         client.login(username=user.username, password='test123')

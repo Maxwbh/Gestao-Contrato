@@ -114,13 +114,21 @@ def client_staff(client, staff_user):
 
 @pytest.fixture
 def usuario(db):
-    return UserFactory()
+    # Telas de IA são configuração global: só o superusuário (D30).
+    return UserFactory(is_superuser=True)
 
 
 @pytest.fixture
 def client_logado(client, usuario):
     client.force_login(usuario)
     return client
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize('rota', ['core:ia_custos', 'core:api_ia_custos_dados', 'core:ia_tokens_config'])
+def test_ia_custos_nega_quem_nao_e_superusuario(client, staff_user, rota):
+    client.force_login(staff_user)
+    assert client.get(reverse(rota)).status_code == 403
 
 
 @pytest.mark.django_db
