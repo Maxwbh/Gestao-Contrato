@@ -2449,6 +2449,13 @@ class ParametroSistema(models.Model):
         return self.valor
 
     @property
+    def nome_quebravel(self):
+        """Nome com ponto de quebra depois de cada sublinhado (nomes longos na tabela)."""
+        from django.utils.html import escape
+        from django.utils.safestring import mark_safe
+        return mark_safe(escape(self.chave).replace('_', '_<wbr>'))
+
+    @property
     def definido(self):
         """Há valor gravado (para segredos, a tela mostra só isto)."""
         return bool(self.valor)

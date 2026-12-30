@@ -54,7 +54,7 @@ class TestConfiguracoesSistemaView:
         r = make_client(staff).get(reverse('core:configuracoes_sistema'), secure=True)
         for key in ('config_email', 'config_whatsapp', 'twilio_configurado', 'params_twilio',
                     'params_pycobranca', 'params_portal', 'params_notif',
-                    'grupos_parametros', 'regras_notificacao', 'brcobranca_url'):
+                    'todos_parametros', 'regras_notificacao', 'brcobranca_url'):
             assert key in r.context, f"Chave '{key}' ausente no contexto"
 
     def test_usa_template_correto(self):

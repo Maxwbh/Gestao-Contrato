@@ -1,22 +1,28 @@
 {# Tabela de parâmetros: Nome / Descrição / Domínio / Valor. Só o valor é editável. #}
 {# Segredos nunca voltam à tela: só "Definido" ou "Não definido". #}
 <div class="table-responsive">
-<table class="table table-sm param-table border align-middle mb-0" style="background:#fff;">
+<table class="table table-sm param-table border align-middle mb-0" style="background:#fff; table-layout:fixed;">
+    <colgroup><col style="width:24%;"><col style="width:26%;"><col style="width:11%;"><col style="width:33%;"><col style="width:6%;"></colgroup>
     <thead class="table-light">
         <tr>
-            <th scope="col" style="width:24%;">Nome</th>
+            <th scope="col">Nome</th>
             <th scope="col">Descrição</th>
-            <th scope="col" style="width:9%;">Domínio</th>
-            <th scope="col" style="width:30%;">Valor</th>
-            <th scope="col" style="width:1%;"><span class="visually-hidden">Ações</span></th>
+            <th scope="col">Domínio</th>
+            <th scope="col">Valor</th>
+            <th scope="col"><span class="visually-hidden">Ações</span></th>
         </tr>
     </thead>
     <tbody>
     {% for p in params %}
-    <tr class="param-linha" data-param-id="{{ p.pk }}" data-tipo="{{ p.tipo }}"
+    {% if com_grupos %}{% ifchanged p.grupo %}
+    <tr class="param-grupo-linha" data-grupo="{{ p.grupo }}">
+        <th scope="rowgroup" colspan="5" class="bg-light text-uppercase" style="font-size:.72rem; letter-spacing:.04em; color:#5F6C88;">{{ p.get_grupo_display }}</th>
+    </tr>
+    {% endifchanged %}{% endif %}
+    <tr class="param-linha" data-grupo="{{ p.grupo }}" data-param-id="{{ p.pk }}" data-tipo="{{ p.tipo }}"
         data-busca="{{ p.chave|lower }} {{ p.descricao|lower }}">
         <td>
-            <code class="param-nome">{{ p.chave }}</code>
+            <code class="param-nome">{{ p.nome_quebravel }}</code>
             {% if p.modificado_manualmente %}<span class="badge bg-warning text-dark ms-1" style="font-size:.6rem;" title="Alterado pela tela: o deploy não sobrescreve com o valor do ambiente">M</span>{% endif %}
         </td>
         <td class="text-muted" style="font-size:.78rem;">{{ p.descricao|default:"—" }}</td>
@@ -24,10 +30,14 @@
         <td>
             {% if p.tipo == 'secret' %}
             <div class="d-flex align-items-center gap-2">
-                <span class="param-estado {% if p.definido %}pill-ok{% else %}pill-warn{% endif %}">{% if p.definido %}Definido{% else %}Não definido{% endif %}</span>
+                <span style="white-space:nowrap;" class="param-estado {% if p.definido %}pill-ok{% else %}pill-warn{% endif %}">{% if p.definido %}Definido{% else %}Não definido{% endif %}</span>
                 <input type="password" class="form-control form-control-sm param-valor" value=""
                        autocomplete="new-password" placeholder="Digite para trocar"
                        aria-label="Novo valor de {{ p.chave }}">
+                <button type="button" class="btn btn-sm btn-outline-danger py-0 px-2 param-apagar" onclick="apagarParametro(this)"
+                        aria-label="Apagar {{ p.chave }}" data-dica="Apagar"{% if not p.definido %} hidden{% endif %}>
+                    <i class="fas fa-eraser" aria-hidden="true"></i>
+                </button>
             </div>
             {% elif p.tipo == 'bool' %}
             <select class="form-select form-select-sm param-valor" aria-label="Valor de {{ p.chave }}">
@@ -59,12 +69,6 @@
                     aria-label="Salvar {{ p.chave }}" data-dica="Salvar">
                 <i class="fas fa-save" aria-hidden="true"></i>
             </button>
-            {% if p.tipo == 'secret' %}
-            <button type="button" class="btn btn-sm btn-outline-danger py-0 px-2 param-apagar" onclick="apagarParametro(this)"
-                    aria-label="Apagar {{ p.chave }}" data-dica="Apagar"{% if not p.definido %} hidden{% endif %}>
-                <i class="fas fa-eraser" aria-hidden="true"></i>
-            </button>
-            {% endif %}
         </td>
     </tr>
     {% empty %}

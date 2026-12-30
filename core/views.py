@@ -3686,14 +3686,10 @@ def configuracoes_sistema(request):
     # Modo de teste (D01) vem só do ambiente: não aparece para edição.
     todos = list(ParametroSistema.objects.exclude(chave__in=CHAVES_SOMENTE_AMBIENTE)
                  .order_by('grupo', 'chave'))
-    grupo_display = dict(ParametroSistema.GRUPO_CHOICES)
+    _ordem_grupo = {g: i for i, (g, _) in enumerate(ParametroSistema.GRUPO_CHOICES)}
     por_grupo = defaultdict(list)
     for p in todos:
         por_grupo[p.grupo].append(p)
-    # Ordem dos grupos: a do cadastro (GRUPO_CHOICES); grupos sem nome no fim.
-    ordem = [g for g, _ in ParametroSistema.GRUPO_CHOICES if g in por_grupo]
-    ordem += sorted(g for g in por_grupo if g not in ordem)
-    grupos_parametros = [(g, grupo_display.get(g, g), por_grupo[g]) for g in ordem]
 
     twilio_configurado = all(get_param(c, '') for c in (
         'TWILIO_ACCOUNT_SID', 'TWILIO_AUTH_TOKEN', 'TWILIO_PHONE_NUMBER'))
@@ -3705,7 +3701,8 @@ def configuracoes_sistema(request):
         'config_whatsapp': ConfiguracaoWhatsApp.objects.first(),
         'twilio_configurado': twilio_configurado,
         'status_pycobranca': bool(get_param('BRCOBRANCA_URL', '')),
-        'grupos_parametros': grupos_parametros,
+        # Tabela única: ordem dos grupos do cadastro (GRUPO_CHOICES), depois nome.
+        'todos_parametros': sorted(todos, key=lambda p: (_ordem_grupo.get(p.grupo, 99), p.grupo, p.chave)),
         'params_twilio': por_grupo.get(ParametroSistema.GRUPO_TWILIO, []),
         'params_pycobranca': por_grupo.get(ParametroSistema.GRUPO_PYCOBRANCA, []),
         'params_portal': por_grupo.get(ParametroSistema.GRUPO_PORTAL, []),
