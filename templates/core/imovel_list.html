@@ -363,19 +363,19 @@ function popupHtml(d) {
         <div class="mt-2 d-flex align-items-center flex-wrap gap-1">
             <span class="badge ${statusClass}">${statusText}</span>
             ${d.editUrl ? `<a href="${d.editUrl}" class="btn btn-sm btn-outline-primary py-0 px-2">
-                <i class="fas fa-edit"></i> Editar
+                <i class="fas fa-edit" aria-hidden="true"></i> Editar
             </a>` : ''}
             ${temCoord ? `
             <a href="${mapsUrl}" target="_blank" rel="noopener" class="btn btn-sm btn-outline-success py-0 px-2" title="Ver no Google Maps">
-                <i class="fas fa-map me-1"></i>Maps
+                <i class="fas fa-map me-1" aria-hidden="true"></i>Maps
             </a>
             <a href="${wazeUrl}" target="_blank" rel="noopener" class="btn btn-sm btn-outline-info py-0 px-2" title="Navegar com Waze">
-                <i class="fas fa-route me-1"></i>Waze
+                <i class="fas fa-route me-1" aria-hidden="true"></i>Waze
             </a>
             {% if perms.core.change_imovel %}
             <button onclick="editarPoligono(${d.id}, '${escHtml(d.nome.replace(/\\/g, '\\\\').replace(/'/g, "\\'"))}', '${d.poligonoUrl}')"
                     class="btn btn-sm btn-outline-warning py-0 px-2" title="${poligonosData[d.id] ? 'Editar polígono existente' : 'Desenhar polígono'}">
-                <i class="fas fa-draw-polygon me-1"></i>${poligonosData[d.id] ? 'Editar' : 'Polígono'}
+                <i class="fas fa-draw-polygon me-1" aria-hidden="true"></i>${poligonosData[d.id] ? 'Editar' : 'Polígono'}
             </button>
             {% endif %}
             </a>` : ''}
@@ -415,18 +415,18 @@ function editarPoligono(imovelId, imovelNome, poligonoUrl) {
         const div = L.DomUtil.create('div', 'poligono-editor-barra leaflet-bar');
         div.innerHTML = `
             <div style="background:#fff;padding:8px 12px;border-radius:6px;font-size:13px;min-width:200px;">
-                <strong style="color:${COR_EDICAO}"><i class="fas fa-draw-polygon me-1"></i>Editando: ${escHtml(imovelNome)}</strong>
+                <strong style="color:${COR_EDICAO}"><i class="fas fa-draw-polygon me-1" aria-hidden="true"></i>Editando: ${escHtml(imovelNome)}</strong>
                 <div class="text-muted small mt-1">Clique no mapa para adicionar vértices.<br>Clique num vértice para removê-lo.</div>
                 <div class="mt-2 d-flex gap-2">
                     <button onclick="salvarPoligono()" class="btn btn-success btn-sm flex-fill">
-                        <i class="fas fa-save me-1"></i>Salvar
+                        <i class="fas fa-save me-1" aria-hidden="true"></i>Salvar
                     </button>
                     <button onclick="finalizarEditor(false)" class="btn btn-outline-secondary btn-sm" aria-label="Cancelar edição do polígono">
                         <i class="fas fa-times" aria-hidden="true"></i>
                     </button>
                 </div>
                 <button onclick="limparPoligono()" class="btn btn-outline-danger btn-sm w-100 mt-1">
-                    <i class="fas fa-trash me-1"></i>Limpar tudo
+                    <i class="fas fa-trash me-1" aria-hidden="true"></i>Limpar tudo
                 </button>
             </div>`;
         L.DomEvent.disableClickPropagation(div);
@@ -779,7 +779,7 @@ function mostrarPertoDeMim() {
                     radius: 10, color: '#1D4ED8', fillColor: '#1D4ED8',
                     fillOpacity: 0.7, weight: 3
                 }).addTo(map);
-                markerUsuario.bindPopup('<strong><i class="fas fa-user me-1"></i>Você está aqui</strong>').openPopup();
+                markerUsuario.bindPopup('<strong><i class="fas fa-user me-1" aria-hidden="true"></i>Você está aqui</strong>').openPopup();
 
                 // Destacar lotes próximos (raio 50 km)
                 let proximos = 0;

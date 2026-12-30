@@ -76,15 +76,15 @@
     {# ── Cabeçalho ── #}
     <div class="d-flex justify-content-between align-items-center mb-3">
         <div>
-            <h2 class="mb-0"><i class="fas fa-sliders-h text-secondary me-2"></i>Configurações do Sistema</h2>
+            <h2 class="mb-0"><i class="fas fa-sliders-h text-secondary me-2" aria-hidden="true"></i>Configurações do Sistema</h2>
             <p class="text-muted mb-0 small">Parâmetros globais de integração e comportamento da plataforma</p>
         </div>
         <div class="d-flex gap-2">
             <button class="btn btn-sm btn-outline-secondary" onclick="exportarConfig()">
-                <i class="fas fa-download me-1"></i>Exportar Config
+                <i class="fas fa-download me-1" aria-hidden="true"></i>Exportar Config
             </button>
             <a href="{% url 'core:dashboard' %}" class="btn btn-sm btn-outline-secondary">
-                <i class="fas fa-arrow-left me-1"></i>Voltar
+                <i class="fas fa-arrow-left me-1" aria-hidden="true"></i>Voltar
             </a>
         </div>
     </div>
@@ -99,17 +99,17 @@
                 <div class="cfg-nav-sep">Comunicação</div>
 
                 <a class="cfg-nav-item active" data-panel="email" onclick="showPanel('email',this)">
-                    <span class="cfg-nav-icon"><i class="fas fa-envelope text-primary"></i></span>
+                    <span class="cfg-nav-icon"><i class="fas fa-envelope text-primary" aria-hidden="true"></i></span>
                     E-mail (SMTP)
                     <span class="ms-auto {% if config_email %}status-ok{% else %}status-err{% endif %}"></span>
                 </a>
                 <a class="cfg-nav-item" data-panel="whatsapp" onclick="showPanel('whatsapp',this)">
-                    <span class="cfg-nav-icon"><i class="fab fa-whatsapp text-success"></i></span>
+                    <span class="cfg-nav-icon"><i class="fab fa-whatsapp text-success" aria-hidden="true"></i></span>
                     WhatsApp
                     <span class="ms-auto {% if config_whatsapp %}status-ok{% else %}status-warn{% endif %}"></span>
                 </a>
                 <a class="cfg-nav-item" data-panel="sms" onclick="showPanel('sms',this)">
-                    <span class="cfg-nav-icon"><i class="fas fa-sms text-info"></i></span>
+                    <span class="cfg-nav-icon"><i class="fas fa-sms text-info" aria-hidden="true"></i></span>
                     Twilio / SMS
                     <span class="ms-auto {% if config_sms %}status-ok{% else %}status-warn{% endif %}"></span>
                 </a>
@@ -117,7 +117,7 @@
                 <div class="cfg-nav-sep mt-2">Financeiro</div>
 
                 <a class="cfg-nav-item" data-panel="brcobranca" onclick="showPanel('brcobranca',this)">
-                    <span class="cfg-nav-icon"><i class="fas fa-barcode text-dark"></i></span>
+                    <span class="cfg-nav-icon"><i class="fas fa-barcode text-dark" aria-hidden="true"></i></span>
                     BRCobrança
                     <span class="ms-auto {% if status_pycobranca %}status-ok{% else %}status-warn{% endif %}"></span>
                 </a>
@@ -125,17 +125,17 @@
                 <div class="cfg-nav-sep mt-2">Portal / Sistema</div>
 
                 <a class="cfg-nav-item" data-panel="portal" onclick="showPanel('portal',this)">
-                    <span class="cfg-nav-icon"><i class="fas fa-globe text-warning"></i></span>
+                    <span class="cfg-nav-icon"><i class="fas fa-globe text-warning" aria-hidden="true"></i></span>
                     Portal Comprador
                     <span class="ms-auto status-ok"></span>
                 </a>
                 <a class="cfg-nav-item" data-panel="notificacoes" onclick="showPanel('notificacoes',this)">
-                    <span class="cfg-nav-icon"><i class="fas fa-bell text-danger"></i></span>
+                    <span class="cfg-nav-icon"><i class="fas fa-bell text-danger" aria-hidden="true"></i></span>
                     Notificações
                     <span class="ms-auto status-ok"></span>
                 </a>
                 <a class="cfg-nav-item" data-panel="avancado" onclick="showPanel('avancado',this)">
-                    <span class="cfg-nav-icon"><i class="fas fa-tools text-muted"></i></span>
+                    <span class="cfg-nav-icon"><i class="fas fa-tools text-muted" aria-hidden="true"></i></span>
                     Parâmetros Avançados
                 </a>
 
@@ -147,9 +147,9 @@
                 {# ──────────────── E-mail (SMTP) ──────────────── #}
                 <div id="panel-email" class="cfg-panel active">
                     <div class="cfg-section-header">
-                        <h4><i class="fas fa-envelope text-primary"></i> E-mail SMTP</h4>
+                        <h4><i class="fas fa-envelope text-primary" aria-hidden="true"></i> E-mail SMTP</h4>
                         <a href="{% url 'notificacoes:criar_config_email' %}" class="btn btn-sm btn-primary">
-                            <i class="fas fa-plus me-1"></i>Nova Configuração
+                            <i class="fas fa-plus me-1" aria-hidden="true"></i>Nova Configuração
                         </a>
                     </div>
 
@@ -159,23 +159,23 @@
                             <div class="cfg-card-header">
                                 <div>
                                     <div class="cfg-card-title">
-                                        {% if cfg.ativo %}<span class="pill-ok me-2"><i class="fas fa-check-circle"></i>Ativo</span>{% else %}<span class="pill-err me-2">Inativo</span>{% endif %}
+                                        {% if cfg.ativo %}<span class="pill-ok me-2"><i class="fas fa-check-circle" aria-hidden="true"></i>Ativo</span>{% else %}<span class="pill-err me-2">Inativo</span>{% endif %}
                                         {{ cfg.nome }}
                                     </div>
                                     <div class="cfg-card-meta mt-1">
-                                        <i class="fas fa-server me-1"></i>{{ cfg.host }}:{{ cfg.porta }}
-                                        &nbsp;·&nbsp;<i class="fas fa-user me-1"></i>{{ cfg.usuario }}
-                                        &nbsp;·&nbsp;<i class="fas fa-at me-1"></i>{{ cfg.email_remetente }}
+                                        <i class="fas fa-server me-1" aria-hidden="true"></i>{{ cfg.host }}:{{ cfg.porta }}
+                                        &nbsp;·&nbsp;<i class="fas fa-user me-1" aria-hidden="true"></i>{{ cfg.usuario }}
+                                        &nbsp;·&nbsp;<i class="fas fa-at me-1" aria-hidden="true"></i>{{ cfg.email_remetente }}
                                         {% if cfg.usar_tls %}&nbsp;<span class="badge bg-success" style="font-size:.65rem;">TLS</span>{% endif %}
                                         {% if cfg.usar_ssl %}&nbsp;<span class="badge bg-info" style="font-size:.65rem;">SSL</span>{% endif %}
                                     </div>
                                 </div>
                                 <div class="d-flex gap-2 flex-wrap">
                                     <button class="btn btn-sm btn-outline-info" onclick="testarEmail({{ cfg.pk }}, this)">
-                                        <i class="fas fa-paper-plane me-1"></i>Testar
+                                        <i class="fas fa-paper-plane me-1" aria-hidden="true"></i>Testar
                                     </button>
                                     <a href="{% url 'notificacoes:editar_config_email' cfg.pk %}" class="btn btn-sm btn-outline-primary">
-                                        <i class="fas fa-edit me-1"></i>Editar
+                                        <i class="fas fa-edit me-1" aria-hidden="true"></i>Editar
                                     </a>
                                     <button class="btn btn-sm btn-outline-danger" onclick="excluirConfig('{% url 'notificacoes:excluir_config_email' cfg.pk %}', '{{ cfg.nome }}')" aria-label="Excluir configuração {{ cfg.nome }}">
                                         <i class="fas fa-trash" aria-hidden="true"></i>
@@ -187,10 +187,10 @@
                         {% endfor %}
                     {% else %}
                         <div class="empty-cfg">
-                            <i class="fas fa-envelope d-block"></i>
+                            <i class="fas fa-envelope d-block" aria-hidden="true"></i>
                             <p class="mb-2">Nenhuma configuração de e-mail cadastrada</p>
                             <a href="{% url 'notificacoes:criar_config_email' %}" class="btn btn-primary btn-sm">
-                                <i class="fas fa-plus me-1"></i>Configurar E-mail
+                                <i class="fas fa-plus me-1" aria-hidden="true"></i>Configurar E-mail
                             </a>
                         </div>
                     {% endif %}
@@ -199,9 +199,9 @@
                 {# ──────────────── WhatsApp ──────────────── #}
                 <div id="panel-whatsapp" class="cfg-panel">
                     <div class="cfg-section-header">
-                        <h4><i class="fab fa-whatsapp text-success"></i> WhatsApp</h4>
+                        <h4><i class="fab fa-whatsapp text-success" aria-hidden="true"></i> WhatsApp</h4>
                         <a href="{% url 'notificacoes:criar_config_whatsapp' %}" class="btn btn-sm btn-success">
-                            <i class="fas fa-plus me-1"></i>Nova Configuração
+                            <i class="fas fa-plus me-1" aria-hidden="true"></i>Nova Configuração
                         </a>
                     </div>
 
@@ -211,21 +211,21 @@
                             <div class="cfg-card-header">
                                 <div>
                                     <div class="cfg-card-title">
-                                        {% if cfg.ativo %}<span class="pill-ok me-2"><i class="fas fa-check-circle"></i>Ativo</span>{% else %}<span class="pill-err me-2">Inativo</span>{% endif %}
+                                        {% if cfg.ativo %}<span class="pill-ok me-2"><i class="fas fa-check-circle" aria-hidden="true"></i>Ativo</span>{% else %}<span class="pill-err me-2">Inativo</span>{% endif %}
                                         {{ cfg.nome }}
                                         <span class="badge bg-secondary ms-1" style="font-size:.7rem;">{{ cfg.get_provedor_display }}</span>
                                     </div>
                                     <div class="cfg-card-meta mt-1">
-                                        {% if cfg.instancia %}<i class="fas fa-plug me-1"></i>Instância: {{ cfg.instancia }}{% endif %}
-                                        {% if cfg.numero_remetente %}<i class="fas fa-phone me-1"></i>{{ cfg.numero_remetente }}{% endif %}
+                                        {% if cfg.instancia %}<i class="fas fa-plug me-1" aria-hidden="true"></i>Instância: {{ cfg.instancia }}{% endif %}
+                                        {% if cfg.numero_remetente %}<i class="fas fa-phone me-1" aria-hidden="true"></i>{{ cfg.numero_remetente }}{% endif %}
                                     </div>
                                 </div>
                                 <div class="d-flex gap-2 flex-wrap">
                                     <button class="btn btn-sm btn-outline-info" onclick="testarWhatsapp({{ cfg.pk }}, this)">
-                                        <i class="fas fa-vial me-1"></i>Testar
+                                        <i class="fas fa-vial me-1" aria-hidden="true"></i>Testar
                                     </button>
                                     <a href="{% url 'notificacoes:editar_config_whatsapp' cfg.pk %}" class="btn btn-sm btn-outline-primary">
-                                        <i class="fas fa-edit me-1"></i>Editar
+                                        <i class="fas fa-edit me-1" aria-hidden="true"></i>Editar
                                     </a>
                                 </div>
                             </div>
@@ -234,10 +234,10 @@
                         {% endfor %}
                     {% else %}
                         <div class="empty-cfg">
-                            <i class="fab fa-whatsapp d-block"></i>
+                            <i class="fab fa-whatsapp d-block" aria-hidden="true"></i>
                             <p class="mb-2">Nenhuma configuração de WhatsApp cadastrada</p>
                             <a href="{% url 'notificacoes:criar_config_whatsapp' %}" class="btn btn-success btn-sm">
-                                <i class="fas fa-plus me-1"></i>Configurar WhatsApp
+                                <i class="fas fa-plus me-1" aria-hidden="true"></i>Configurar WhatsApp
                             </a>
                         </div>
                     {% endif %}
@@ -246,8 +246,8 @@
                 {# ──────────────── Twilio / SMS ──────────────── #}
                 <div id="panel-sms" class="cfg-panel">
                     <div class="cfg-section-header">
-                        <h4><i class="fas fa-sms text-info"></i> Twilio / SMS</h4>
-                        <span class="pill-warn"><i class="fas fa-clock"></i>Em desenvolvimento</span>
+                        <h4><i class="fas fa-sms text-info" aria-hidden="true"></i> Twilio / SMS</h4>
+                        <span class="pill-warn"><i class="fas fa-clock" aria-hidden="true"></i>Em desenvolvimento</span>
                     </div>
 
                     <div class="row g-3">
@@ -289,10 +289,10 @@
                         </div>
                         <div class="col-12 d-flex gap-2">
                             <button class="btn btn-sm btn-primary" onclick="salvarParametros('twilio', this)">
-                                <i class="fas fa-save me-1"></i>Salvar
+                                <i class="fas fa-save me-1" aria-hidden="true"></i>Salvar
                             </button>
                             <button class="btn btn-sm btn-outline-info" onclick="testarTwilio(this)">
-                                <i class="fas fa-vial me-1"></i>Testar SMS
+                                <i class="fas fa-vial me-1" aria-hidden="true"></i>Testar SMS
                             </button>
                         </div>
                     </div>
@@ -302,9 +302,9 @@
                 {# ──────────────── BRCobrança ──────────────── #}
                 <div id="panel-brcobranca" class="cfg-panel">
                     <div class="cfg-section-header">
-                        <h4><i class="fas fa-barcode text-dark"></i> BRCobrança — API de Boletos</h4>
+                        <h4><i class="fas fa-barcode text-dark" aria-hidden="true"></i> BRCobrança — API de Boletos</h4>
                         <button class="btn btn-sm btn-outline-dark" onclick="testarBrcobranca(this)">
-                            <i class="fas fa-heartbeat me-1"></i>Health Check
+                            <i class="fas fa-heart-pulse me-1" aria-hidden="true"></i>Health Check
                         </button>
                     </div>
 
@@ -335,7 +335,7 @@
                         </div>
                         <div class="col-12 d-flex gap-2">
                             <button class="btn btn-sm btn-primary" onclick="salvarParametros('brcobranca', this)">
-                                <i class="fas fa-save me-1"></i>Salvar
+                                <i class="fas fa-save me-1" aria-hidden="true"></i>Salvar
                             </button>
                         </div>
                     </div>
@@ -343,7 +343,7 @@
 
                     {# Status atual #}
                     <div class="mt-3 p-3 rounded" style="background:#F4F7FC; border:1px solid #DDE5F2; font-size:.82rem;">
-                        <div class="fw-semibold mb-2"><i class="fas fa-info-circle me-1 text-muted"></i>Status atual (runtime)</div>
+                        <div class="fw-semibold mb-2"><i class="fas fa-info-circle me-1 text-muted" aria-hidden="true"></i>Status atual (runtime)</div>
                         <div class="row g-2">
                             <div class="col-6 col-md-3">
                                 <div class="text-muted" style="font-size:.72rem;">URL</div>
@@ -352,8 +352,8 @@
                             <div class="col-6 col-md-3">
                                 <div class="text-muted" style="font-size:.72rem;">Último status</div>
                                 <span id="brcobranca-status-badge">
-                                    {% if brcobranca_ok %}<span class="pill-ok"><i class="fas fa-check-circle"></i>Online</span>
-                                    {% else %}<span class="pill-warn"><i class="fas fa-question-circle"></i>Desconhecido</span>{% endif %}
+                                    {% if brcobranca_ok %}<span class="pill-ok"><i class="fas fa-check-circle" aria-hidden="true"></i>Online</span>
+                                    {% else %}<span class="pill-warn"><i class="fas fa-question-circle" aria-hidden="true"></i>Desconhecido</span>{% endif %}
                                 </span>
                             </div>
                         </div>
@@ -364,9 +364,9 @@
                 {# ──────────────── Portal do Comprador ──────────────── #}
                 <div id="panel-portal" class="cfg-panel">
                     <div class="cfg-section-header">
-                        <h4><i class="fas fa-globe text-warning"></i> Portal do Comprador</h4>
+                        <h4><i class="fas fa-globe text-warning" aria-hidden="true"></i> Portal do Comprador</h4>
                         <button class="btn btn-sm btn-primary" onclick="salvarParametros('portal', this)">
-                            <i class="fas fa-save me-1"></i>Salvar
+                            <i class="fas fa-save me-1" aria-hidden="true"></i>Salvar
                         </button>
                     </div>
 
@@ -408,9 +408,9 @@
                 {# ──────────────── Notificações ──────────────── #}
                 <div id="panel-notificacoes" class="cfg-panel">
                     <div class="cfg-section-header">
-                        <h4><i class="fas fa-bell text-danger"></i> Notificações</h4>
+                        <h4><i class="fas fa-bell text-danger" aria-hidden="true"></i> Notificações</h4>
                         <a href="{% url 'notificacoes:configuracoes' %}" class="btn btn-sm btn-outline-secondary">
-                            <i class="fas fa-external-link-alt me-1"></i>Abrir Hub de Notificações
+                            <i class="fas fa-external-link-alt me-1" aria-hidden="true"></i>Abrir Hub de Notificações
                         </a>
                     </div>
 
@@ -436,7 +436,7 @@
                         </div>
                         <div class="col-12 d-flex gap-2">
                             <button class="btn btn-sm btn-primary" onclick="salvarParametros('notificacao', this)">
-                                <i class="fas fa-save me-1"></i>Salvar
+                                <i class="fas fa-save me-1" aria-hidden="true"></i>Salvar
                             </button>
                         </div>
                     </div>
@@ -444,10 +444,10 @@
                     <hr class="my-3">
                     <div class="d-flex justify-content-between align-items-center mb-2">
                         <div class="fw-semibold" style="font-size:.85rem;">
-                            <i class="fas fa-list-alt me-1 text-muted"></i>Regras de Notificação Ativas
+                            <i class="fas fa-list-alt me-1 text-muted" aria-hidden="true"></i>Regras de Notificação Ativas
                         </div>
                         <a href="{% url 'notificacoes:listar_regras' %}" class="btn btn-sm btn-outline-primary">
-                            <i class="fas fa-cog me-1"></i>Gerenciar Regras
+                            <i class="fas fa-cog me-1" aria-hidden="true"></i>Gerenciar Regras
                         </a>
                     </div>
                     {% if regras_notificacao %}
@@ -476,15 +476,15 @@
                 {# ──────────────── Parâmetros Avançados ──────────────── #}
                 <div id="panel-avancado" class="cfg-panel">
                     <div class="cfg-section-header">
-                        <h4><i class="fas fa-tools text-muted"></i> Parâmetros Avançados</h4>
-                        <span class="pill-warn"><i class="fas fa-exclamation-triangle"></i>Atenção: afeta toda a plataforma</span>
+                        <h4><i class="fas fa-tools text-muted" aria-hidden="true"></i> Parâmetros Avançados</h4>
+                        <span class="pill-warn"><i class="fas fa-exclamation-triangle" aria-hidden="true"></i>Atenção: afeta toda a plataforma</span>
                     </div>
 
                     {% if parametros_por_grupo %}
                         {% for grupo, params in parametros_por_grupo.items %}
                         <div class="mb-3">
                             <div class="fw-semibold mb-2" style="font-size:.8rem; color:#5F6C88; text-transform:uppercase; letter-spacing:.04em;">
-                                <i class="fas fa-folder me-1"></i>{{ grupo }}
+                                <i class="fas fa-folder me-1" aria-hidden="true"></i>{{ grupo }}
                             </div>
                             <table class="table table-sm param-table border" style="background:#fff;">
                                 <colgroup><col class="key-col"><col><col style="width:80px;"></colgroup>
@@ -583,14 +583,14 @@ function testarEmail(pk, btn) {
         res.style.display = 'block';
         if (data.sucesso) {
             res.className = 'test-result'; res.style.background = '#d4edda'; res.style.color = '#155724';
-            res.innerHTML = '<i class="fas fa-check-circle me-1"></i>' + (data.mensagem || 'Conexão OK');
+            res.innerHTML = '<i class="fas fa-check-circle me-1" aria-hidden="true"></i>' + (data.mensagem || 'Conexão OK');
         } else {
             res.className = 'test-result'; res.style.background = '#f8d7da'; res.style.color = '#721c24';
-            res.innerHTML = '<i class="fas fa-times-circle me-1"></i>' + (data.erro || 'Falha na conexão');
+            res.innerHTML = '<i class="fas fa-times-circle me-1" aria-hidden="true"></i>' + (data.erro || 'Falha na conexão');
         }
     }).catch(e => {
         res.style.display = 'block'; res.style.background = '#f8d7da'; res.style.color = '#721c24';
-        res.innerHTML = '<i class="fas fa-times-circle me-1"></i>Erro: ' + e.message;
+        res.innerHTML = '<i class="fas fa-times-circle me-1" aria-hidden="true"></i>Erro: ' + e.message;
     }).finally(() => MsProcessamento.restaurar(btn));
 }
 
@@ -605,11 +605,11 @@ function testarWhatsapp(pk, btn) {
         res.style.display = 'block';
         res.style.background = data.sucesso ? '#d4edda' : '#f8d7da';
         res.style.color = data.sucesso ? '#155724' : '#721c24';
-        res.innerHTML = (data.sucesso ? '<i class="fas fa-check-circle me-1"></i>' : '<i class="fas fa-times-circle me-1"></i>') +
+        res.innerHTML = (data.sucesso ? '<i class="fas fa-check-circle me-1" aria-hidden="true"></i>' : '<i class="fas fa-times-circle me-1" aria-hidden="true"></i>') +
             (data.mensagem || data.erro || (data.sucesso ? 'OK' : 'Falhou'));
     }).catch(e => {
         res.style.display = 'block'; res.style.background = '#f8d7da'; res.style.color = '#721c24';
-        res.innerHTML = '<i class="fas fa-times-circle me-1"></i>' + e.message;
+        res.innerHTML = '<i class="fas fa-times-circle me-1" aria-hidden="true"></i>' + e.message;
     }).finally(() => MsProcessamento.restaurar(btn));
 }
 
@@ -627,12 +627,12 @@ function testarBrcobranca(btn) {
         res.style.display = 'block';
         res.style.background = ok ? '#d4edda' : '#f8d7da';
         res.style.color = ok ? '#155724' : '#721c24';
-        res.innerHTML = (ok ? '<i class="fas fa-check-circle me-1"></i>BRCobrança acessível' : '<i class="fas fa-times-circle me-1"></i>BRCobrança inacessível — verifique se o serviço está rodando');
-        badge.innerHTML = ok ? '<span class="pill-ok"><i class="fas fa-check-circle"></i>Online</span>' : '<span class="pill-err"><i class="fas fa-times-circle"></i>Offline</span>';
+        res.innerHTML = (ok ? '<i class="fas fa-check-circle me-1" aria-hidden="true"></i>BRCobrança acessível' : '<i class="fas fa-times-circle me-1" aria-hidden="true"></i>BRCobrança inacessível — verifique se o serviço está rodando');
+        badge.innerHTML = ok ? '<span class="pill-ok"><i class="fas fa-check-circle" aria-hidden="true"></i>Online</span>' : '<span class="pill-err"><i class="fas fa-times-circle" aria-hidden="true"></i>Offline</span>';
     }).catch(() => {
         res.style.display = 'block'; res.style.background = '#f8d7da'; res.style.color = '#721c24';
-        res.innerHTML = '<i class="fas fa-times-circle me-1"></i>Erro de conexão com BRCobrança';
-        badge.innerHTML = '<span class="pill-err"><i class="fas fa-times-circle"></i>Offline</span>';
+        res.innerHTML = '<i class="fas fa-times-circle me-1" aria-hidden="true"></i>Erro de conexão com BRCobrança';
+        badge.innerHTML = '<span class="pill-err"><i class="fas fa-times-circle" aria-hidden="true"></i>Offline</span>';
     }).finally(() => MsProcessamento.restaurar(btn));
 }
 

@@ -87,18 +87,18 @@
         <div class="card">
             <div class="card-header d-flex justify-content-between align-items-center">
                 <h4 class="mb-0">
-                    <i class="fas fa-chart-line"></i> Indices de Reajuste
+                    <i class="fas fa-chart-line" aria-hidden="true"></i> Indices de Reajuste
                 </h4>
                 {% if perms_indices.importar or perms_indices.adicionar %}
                 <div>
                     {% if perms_indices.importar %}
                     <button type="button" class="btn btn-success me-2" data-bs-toggle="modal" data-bs-target="#modalImportar">
-                        <i class="fas fa-download"></i> Importar do IBGE/BCB
+                        <i class="fas fa-download" aria-hidden="true"></i> Importar do IBGE/BCB
                     </button>
                     {% endif %}
                     {% if perms_indices.adicionar %}
                     <a href="{% url 'contratos:indices_criar' %}" class="btn btn-light">
-                        <i class="fas fa-plus"></i> Novo Indice
+                        <i class="fas fa-plus" aria-hidden="true"></i> Novo Indice
                     </a>
                     {% endif %}
                 </div>
@@ -125,7 +125,7 @@
                                 {% if t.situacao == 'importado' %}
                                 <div class="text-success"><i class="fas fa-check-circle me-1" aria-hidden="true"></i>Importação concluída{% if stat.competencia_aguardada %}; próxima competência aguardada: {{ stat.competencia_aguardada }}{% endif %}</div>
                                 {% elif t.situacao == 'publicacao_pendente' %}
-                                <div class="text-warning-emphasis"><i class="fas fa-hourglass-half me-1" aria-hidden="true"></i>Publicação pendente: a fonte ainda não divulgou {{ t.competencia_aguardada|default:stat.competencia_aguardada }}. Não é erro.</div>
+                                <div class="text-warning-emphasis"><i class="fas fa-clock me-1" aria-hidden="true"></i>Publicação pendente: a fonte ainda não divulgou {{ t.competencia_aguardada|default:stat.competencia_aguardada }}. Não é erro.</div>
                                 {% else %}
                                 <div class="text-danger"><i class="fas fa-times-circle me-1" aria-hidden="true"></i>{{ t.get_situacao_display }}: a fonte não respondeu como esperado. Nenhum dado foi gravado.</div>
                                 {% endif %}
@@ -160,7 +160,7 @@
                     <div class="col-md-9 text-end d-flex align-items-end justify-content-end">
                         {% if tipo_filter or ano_filter %}
                         <a href="{% url 'contratos:indices_listar' %}" class="btn btn-outline-secondary">
-                            <i class="fas fa-times"></i> Limpar Filtros
+                            <i class="fas fa-times" aria-hidden="true"></i> Limpar Filtros
                         </a>
                         {% endif %}
                     </div>
@@ -171,7 +171,7 @@
                     <li class="nav-item" role="presentation">
                         <button class="nav-link {% if not tipo_filter %}active{% endif %}" id="todos-tab"
                                 onclick="aplicarFiltroTipo('')" type="button">
-                            <i class="fas fa-list"></i> Todos
+                            <i class="fas fa-list" aria-hidden="true"></i> Todos
                             <span class="badge bg-secondary tab-badge">{{ total_indices }}</span>
                         </button>
                     </li>
@@ -193,13 +193,13 @@
 
                 {% if indices %}
                 <div class="d-flex align-items-center gap-2 mb-2">
-                    <i class="fas fa-search text-muted"></i>
+                    <i class="fas fa-search text-muted" aria-hidden="true"></i>
                     <input type="text" class="form-control form-control-sm" style="width: 200px;"
                            placeholder="Busca rápida na página..."
                            oninput="if(window.indicesGridApi) window.indicesGridApi.setGridOption('quickFilterText', this.value)">
                     <button type="button" class="btn btn-sm btn-outline-success" title="Exportar CSV"
                             onclick="window.indicesGridApi && window.indicesGridApi.exportDataAsCsv({fileName:'indices_reajuste.csv', processCellCallback: cleanCsvCell})">
-                        <i class="fas fa-file-csv me-1"></i>CSV
+                        <i class="fas fa-file-csv me-1" aria-hidden="true"></i>CSV
                     </button>
                 </div>
                 <div id="indicesGrid" class="ag-theme-material" style="width: 100%;"></div>
@@ -208,18 +208,18 @@
 
                 {% else %}
                 <div class="alert alert-info text-center">
-                    <i class="fas fa-info-circle fa-3x mb-3"></i>
+                    <i class="fas fa-info-circle fa-3x mb-3" aria-hidden="true"></i>
                     <h5>Nenhum indice cadastrado</h5>
                     {% if perms_indices.importar or perms_indices.adicionar %}
                     <p>Importe os indices do IBGE/BCB ou cadastre manualmente.</p>
                     {% if perms_indices.importar %}
                     <button type="button" class="btn btn-success me-2" data-bs-toggle="modal" data-bs-target="#modalImportar">
-                        <i class="fas fa-download"></i> Importar do IBGE/BCB
+                        <i class="fas fa-download" aria-hidden="true"></i> Importar do IBGE/BCB
                     </button>
                     {% endif %}
                     {% if perms_indices.adicionar %}
                     <a href="{% url 'contratos:indices_criar' %}" class="btn btn-primary">
-                        <i class="fas fa-plus"></i> Cadastrar Manualmente
+                        <i class="fas fa-plus" aria-hidden="true"></i> Cadastrar Manualmente
                     </a>
                     {% endif %}
                     {% else %}
@@ -239,7 +239,7 @@
         <div class="modal-content">
             <div class="modal-header bg-success text-white">
                 <h5 class="modal-title">
-                    <i class="fas fa-download"></i> Importar Indices
+                    <i class="fas fa-download" aria-hidden="true"></i> Importar Indices
                 </h5>
                 <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" id="btnFecharModal"></button>
             </div>
@@ -252,7 +252,7 @@
 
                     {% if data_contrato_mais_antigo %}
                     <div class="alert alert-info">
-                        <i class="fas fa-info-circle"></i>
+                        <i class="fas fa-info-circle" aria-hidden="true"></i>
                         Contrato mais antigo: <strong>{{ data_contrato_mais_antigo|date:"d/m/Y" }}</strong>
                         <br>
                         <small>Os indices serao importados a partir desta data ou do ultimo indice cadastrado.</small>
@@ -297,7 +297,7 @@
 
                     <div class="alert alert-light border">
                         <div class="d-flex align-items-center">
-                            <i class="fas fa-clock text-muted me-2"></i>
+                            <i class="fas fa-clock text-muted me-2" aria-hidden="true"></i>
                             <small id="tempoEstimado" class="text-muted">Tempo estimado: calculando...</small>
                         </div>
                     </div>
@@ -309,7 +309,7 @@
             <div class="modal-footer">
                 <button type="button" class="btn btn-secondary" data-bs-dismiss="modal" id="btnCancelar">Cancelar</button>
                 <button type="button" class="btn btn-success" id="btnImportar" onclick="importarIndices()">
-                    <i class="fas fa-download me-1"></i> Importar
+                    <i class="fas fa-download me-1" aria-hidden="true"></i> Importar
                 </button>
             </div>
         </div>
@@ -465,7 +465,7 @@
                     if (PODE_EXCLUIR_INDICES) {
                         html += `<button class="btn btn-sm btn-outline-danger" title="Excluir"
                         onclick="confirmarExclusao('${d.label.replace(/'/g,"\\'")}', '${d.del_url}')">
-                        <i class="fas fa-trash"></i></button>`;
+                        <i class="fas fa-trash" aria-hidden="true"></i></button>`;
                     }
                 }
                 return html ? `<div class="ag-grid-actions">${html}</div>` : '';
@@ -552,11 +552,11 @@
         resultado.className = 'alert alert-warning';
         resultado.innerHTML = `
             <div class="text-center">
-                <i class="fas fa-exclamation-triangle fa-2x text-warning mb-2"></i>
+                <i class="fas fa-exclamation-triangle fa-2x text-warning mb-2" aria-hidden="true"></i>
                 <h6 class="text-warning">Dados de teste encontrados</h6>
                 <p class="mb-3">${mensagem}</p>
                 <button type="button" class="btn btn-success me-2" id="btnConfirmarSobrescrever">
-                    <i class="fas fa-sync-alt me-1"></i> Sim, substituir por dados reais
+                    <i class="fas fa-sync-alt me-1" aria-hidden="true"></i> Sim, substituir por dados reais
                 </button>
                 <button type="button" class="btn btn-outline-secondary" onclick="resetarModal()">
                     Cancelar
@@ -655,11 +655,11 @@
                     resultado.className = 'alert alert-warning';
                     resultado.innerHTML = `
                         <div class="text-center">
-                            <i class="fas fa-exclamation-triangle fa-2x text-warning mb-2"></i>
+                            <i class="fas fa-exclamation-triangle fa-2x text-warning mb-2" aria-hidden="true"></i>
                             <h6 class="text-warning">Dados já existentes</h6>
                             <p class="mb-3">${data.message}</p>
                             <button type="button" class="btn btn-success me-2" id="btnConfirmarSobrescrever">
-                                <i class="fas fa-sync-alt me-1"></i> Sim, atualizar com dados reais
+                                <i class="fas fa-sync-alt me-1" aria-hidden="true"></i> Sim, atualizar com dados reais
                             </button>
                             <button type="button" class="btn btn-outline-secondary" onclick="resetarModal()">
                                 Cancelar
@@ -683,7 +683,7 @@
                     resultado.className = 'alert alert-warning';
                     resultado.innerHTML = `
                         <div class="text-center">
-                            <i class="fas fa-hourglass-half fa-3x text-warning mb-3"></i>
+                            <i class="fas fa-clock fa-3x text-warning mb-3" aria-hidden="true"></i>
                             <h5 class="text-warning">Publicação pendente</h5>
                             <p class="mb-0">${data.message}</p>
                         </div>
@@ -691,7 +691,7 @@
                     btn.disabled = false;
                     btnCancelar.disabled = false;
                     btnFecharModal.disabled = false;
-                    btn.innerHTML = '<i class="fas fa-redo me-1"></i> Tentar Novamente';
+                    btn.innerHTML = '<i class="fas fa-redo me-1" aria-hidden="true"></i> Tentar Novamente';
                     btn.onclick = function() {
                         resetarModal();
                         importarIndices();
@@ -704,7 +704,7 @@
                     resultado.className = 'alert alert-success';
                     resultado.innerHTML = `
                         <div class="text-center">
-                            <i class="fas fa-check-circle fa-3x text-success mb-3"></i>
+                            <i class="fas fa-check-circle fa-3x text-success mb-3" aria-hidden="true"></i>
                             <h5 class="text-success">Importacao Concluida!</h5>
                             <p class="mb-2">${data.message}</p>
                             <div class="row text-center mt-3">
@@ -741,7 +741,7 @@
                     resultado.className = 'alert alert-danger';
                     resultado.innerHTML = `
                         <div class="text-center">
-                            <i class="fas fa-times-circle fa-3x text-danger mb-3"></i>
+                            <i class="fas fa-times-circle fa-3x text-danger mb-3" aria-hidden="true"></i>
                             <h5 class="text-danger">${data.situacao === 'erro_consulta' ? 'Erro de consulta à fonte oficial' : 'Erro na Importacao'}</h5>
                             <p class="mb-0">${data.error}</p>
                         </div>
@@ -753,7 +753,7 @@
                     btnFecharModal.disabled = false;
 
                     // Mostrar botao de tentar novamente
-                    btn.innerHTML = '<i class="fas fa-redo me-1"></i> Tentar Novamente';
+                    btn.innerHTML = '<i class="fas fa-redo me-1" aria-hidden="true"></i> Tentar Novamente';
                     btn.onclick = function() {
                         resetarModal();
                         importarIndices();
@@ -768,7 +768,7 @@
             resultado.className = 'alert alert-danger';
             resultado.innerHTML = `
                 <div class="text-center">
-                    <i class="fas fa-wifi fa-3x text-danger mb-3"></i>
+                    <i class="fas fa-wifi fa-3x text-danger mb-3" aria-hidden="true"></i>
                     <h5 class="text-danger">Erro de Conexao</h5>
                     <p class="mb-0">${error}</p>
                 </div>
@@ -779,7 +779,7 @@
             btnCancelar.disabled = false;
             btnFecharModal.disabled = false;
 
-            btn.innerHTML = '<i class="fas fa-redo me-1"></i> Tentar Novamente';
+            btn.innerHTML = '<i class="fas fa-redo me-1" aria-hidden="true"></i> Tentar Novamente';
         });
     }
 
@@ -789,7 +789,7 @@
         document.getElementById('resultadoImportacao').classList.add('d-none');
         document.getElementById('barraProgresso').style.width = '0%';
         document.getElementById('btnImportar').classList.remove('d-none');
-        document.getElementById('btnImportar').innerHTML = '<i class="fas fa-download me-1"></i> Importar';
+        document.getElementById('btnImportar').innerHTML = '<i class="fas fa-download me-1" aria-hidden="true"></i> Importar';
         document.getElementById('btnImportar').onclick = importarIndices;
     }
 

@@ -64,14 +64,14 @@ def situacao_boleto(parcela):
 
     if parcela.pago:
         return _situacao(
-            'PAGO', 'Pago', 'success', 'fa-circle-check',
+            'PAGO', 'Pago', 'success', 'fa-check-circle',
             'A parcela está paga.',
         )
 
     if parcela.status_cobranca == StatusCobranca.AGUARDANDO_CIP:
         return _situacao(
             'AGUARDANDO_BANCO', 'Aguardando confirmação do banco', 'warning',
-            'fa-hourglass-half', MSG_AGUARDANDO_API,
+            'fa-clock', MSG_AGUARDANDO_API,
             pode_consultar=True,
         )
 
@@ -94,7 +94,7 @@ def situacao_boleto(parcela):
     if status in (StatusBoleto.BAIXADO, StatusBoleto.PROTESTADO, StatusBoleto.VENCIDO,
                   StatusBoleto.PAGO):
         return _situacao(
-            status, parcela.get_status_boleto_display(), 'secondary', 'fa-circle-info',
+            status, parcela.get_status_boleto_display(), 'secondary', 'fa-info-circle',
             f'Situação informada: {parcela.get_status_boleto_display().lower()}.',
             motivo=parcela.motivo_rejeicao or '',
             pode_consultar=em_gateway,
@@ -105,7 +105,7 @@ def situacao_boleto(parcela):
             parcela.data_geracao_boleto if parcela._e_boleto_api() else None
         )
         return _situacao(
-            'REGISTRADO', 'Registrado', 'success', 'fa-building-columns',
+            'REGISTRADO', 'Registrado', 'success', 'fa-university',
             'O banco confirmou o registro do boleto.',
             quando=quando,
             pode_consultar=em_gateway,
@@ -117,7 +117,7 @@ def situacao_boleto(parcela):
         arquivo = item.arquivo_remessa
         if item.status == ItemRemessa.Status.REJEITADO:
             return _situacao(
-                'RECUSADO', 'Recusado', 'danger', 'fa-circle-xmark',
+                'RECUSADO', 'Recusado', 'danger', 'fa-times-circle',
                 f'O banco recusou o registro enviado no arquivo {arquivo.nome_arquivo}.',
                 ACAO_RECUSA,
                 motivo=item.motivo_rejeicao or parcela.motivo_rejeicao or '',
@@ -125,7 +125,7 @@ def situacao_boleto(parcela):
         if arquivo.status in (StatusArquivoRemessa.ENVIADO, StatusArquivoRemessa.PROCESSADO):
             return _situacao(
                 'AGUARDANDO_BANCO', 'Aguardando confirmação do banco', 'warning',
-                'fa-hourglass-half',
+                'fa-clock',
                 f'O boleto foi enviado ao banco no arquivo {arquivo.nome_arquivo} e o '
                 'banco ainda não confirmou o registro. A confirmação chega na resposta '
                 'do banco; não gere outro boleto.',

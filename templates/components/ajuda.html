@@ -13,4 +13,4 @@ Parâmetros:
 O comportamento (clique/toque, foco, hover, Esc, clique fora) vem de
 static/js/ajuda-contextual.js. Sem JavaScript o texto aparece em linha.
 {% endcomment %}
-<span class="ajuda" data-ajuda-componente><button type="button" class="ajuda-btn" aria-label="Ajuda: {{ rotulo }}" aria-expanded="false"><i class="fas fa-circle-info" aria-hidden="true"></i></button><span class="ajuda-pop" role="tooltip"{% if id %} id="{{ id }}"{% endif %}>{{ texto }}</span></span>
+<span class="ajuda" data-ajuda-componente><button type="button" class="ajuda-btn" aria-label="Ajuda: {{ rotulo }}" aria-expanded="false"><i class="fas fa-info-circle" aria-hidden="true"></i></button><span class="ajuda-pop" role="tooltip"{% if id %} id="{{ id }}"{% endif %}>{{ texto }}</span></span>

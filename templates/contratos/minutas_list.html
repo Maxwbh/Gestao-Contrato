@@ -10,15 +10,15 @@
 
     <div class="d-flex justify-content-between align-items-center mb-3">
       <h4 class="mb-0">
-        <i class="fas fa-file-alt me-2 text-secondary"></i>
+        <i class="fas fa-file-alt me-2 text-secondary" aria-hidden="true"></i>
         Minutas do Contrato {{ contrato.numero_contrato }}
       </h4>
       <div class="d-flex gap-2">
         <a href="{% url 'contratos:minutas_criar' contrato.pk|hashid %}" class="btn btn-primary btn-sm">
-          <i class="fas fa-plus me-1"></i> Nova Minuta
+          <i class="fas fa-plus me-1" aria-hidden="true"></i> Nova Minuta
         </a>
         <a href="{% url 'contratos:detalhe' contrato.pk|hashid %}" class="btn btn-outline-secondary btn-sm">
-          <i class="fas fa-arrow-left me-1"></i> Voltar ao Contrato
+          <i class="fas fa-arrow-left me-1" aria-hidden="true"></i> Voltar ao Contrato
         </a>
       </div>
     </div>
@@ -37,7 +37,7 @@
     {% if minutas %}
     <div class="card">
       <div class="card-header py-2">
-        <i class="fas fa-history me-2"></i><strong>Versões Registradas</strong>
+        <i class="fas fa-history me-2" aria-hidden="true"></i><strong>Versões Registradas</strong>
         <span class="badge bg-secondary ms-2">{{ minutas|length }}</span>
       </div>
       <div class="list-group list-group-flush">
@@ -82,7 +82,7 @@
           <div class="modal-dialog modal-dialog-centered">
             <div class="modal-content">
               <div class="modal-header bg-danger text-white">
-                <h5 class="modal-title"><i class="fas fa-trash me-2"></i>Excluir Minuta</h5>
+                <h5 class="modal-title"><i class="fas fa-trash me-2" aria-hidden="true"></i>Excluir Minuta</h5>
                 <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
               </div>
               <div class="modal-body">
@@ -105,10 +105,10 @@
     {% else %}
     <div class="card">
       <div class="card-body text-center py-5 text-muted">
-        <i class="fas fa-file-alt fa-3x mb-3 d-block opacity-25"></i>
+        <i class="fas fa-file-alt fa-3x mb-3 d-block opacity-25" aria-hidden="true"></i>
         <p class="mb-0">Nenhuma minuta registrada para este contrato.</p>
         <a href="{% url 'contratos:minutas_criar' contrato.pk|hashid %}" class="btn btn-primary mt-3">
-          <i class="fas fa-plus me-1"></i> Registrar Primeira Versão
+          <i class="fas fa-plus me-1" aria-hidden="true"></i> Registrar Primeira Versão
         </a>
       </div>
     </div>

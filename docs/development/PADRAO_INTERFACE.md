@@ -152,12 +152,20 @@ avulsas). Não precisa iniciar nada: basta o `title`, inclusive em elementos cri
 
 Font Awesome 6.4 (versão em `static/vendor/fontawesome`). O padrão usa os
 nomes que já predominam no código; a coluna "Não usar" lista sinônimos e
-ícones concorrentes para a mesma ação — eles serão trocados na rodada R5 e um
-teste impede a volta.
+ícones concorrentes para a mesma ação. Eles foram trocados na rodada R5
+(30/12/2026) e `tests/unit/test_icones.py` impede a volta dos sinônimos
+diretos. Os da forma "nesse sentido" dependem do contexto e são conferidos na
+revisão.
 
 Regras gerais:
 
-- Ícone decorativo (ao lado de texto): `aria-hidden="true"`.
+- Ícone decorativo (ao lado de texto, ou dentro de botão com `aria-label`):
+  `aria-hidden="true"`. Ícone que sozinho diz algo (status numa célula):
+  `role="img"` e `aria-label`. O teste falha em `<i>` do Font Awesome sem um dos dois;
+  em string de JS, usar as mesmas aspas do `class`.
+- Carregando: `spinner-border spinner-border-sm` (nunca `fa-spinner`/`fa-spin`).
+- O menu lateral (`base.html`, duas cópias) e a busca (`core/navegacao.py`) usam o
+  ícone da tabela 5.3; ícone de marca leva o prefixo (`'fab fa-whatsapp'`).
 - Botão só com ícone: `aria-label` com a ação ("Editar contrato CTR-0001").
 - Um ícone, um significado: a mesma ação usa o mesmo ícone em todas as telas,
   e um ícone não representa duas coisas diferentes.

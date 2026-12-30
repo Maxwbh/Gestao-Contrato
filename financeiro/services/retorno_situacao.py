@@ -18,14 +18,14 @@ from .cnab_service import OCORRENCIAS_CNAB
 
 # Ordem de exibição dos filtros na tela de detalhe.
 SITUACOES = {
-    'PAGAMENTO_RECEBIDO': {'rotulo': 'Pagamento recebido', 'cor': 'success', 'icone': 'fa-circle-check'},
+    'PAGAMENTO_RECEBIDO': {'rotulo': 'Pagamento recebido', 'cor': 'success', 'icone': 'fa-check-circle'},
     'ENTRADA_CONFIRMADA': {'rotulo': 'Entrada confirmada', 'cor': 'info', 'icone': 'fa-file-circle-check'},
-    'RECUSADO': {'rotulo': 'Recusado pelo banco', 'cor': 'danger', 'icone': 'fa-circle-xmark'},
+    'RECUSADO': {'rotulo': 'Recusado pelo banco', 'cor': 'danger', 'icone': 'fa-times-circle'},
     'AGUARDANDO_ESCOLHA': {'rotulo': 'Aguardando escolha do boleto', 'cor': 'warning', 'icone': 'fa-code-branch'},
-    'NAO_ENCONTRADO': {'rotulo': 'Boleto não encontrado', 'cor': 'secondary', 'icone': 'fa-magnifying-glass'},
-    'FALHA': {'rotulo': 'Falha ao aplicar', 'cor': 'danger', 'icone': 'fa-triangle-exclamation'},
-    'JA_PROCESSADO': {'rotulo': 'Já processado', 'cor': 'light', 'icone': 'fa-clock-rotate-left'},
-    'OUTROS': {'rotulo': 'Outras ocorrências', 'cor': 'secondary', 'icone': 'fa-circle-info'},
+    'NAO_ENCONTRADO': {'rotulo': 'Boleto não encontrado', 'cor': 'secondary', 'icone': 'fa-search'},
+    'FALHA': {'rotulo': 'Falha ao aplicar', 'cor': 'danger', 'icone': 'fa-exclamation-triangle'},
+    'JA_PROCESSADO': {'rotulo': 'Já processado', 'cor': 'light', 'icone': 'fa-history'},
+    'OUTROS': {'rotulo': 'Outras ocorrências', 'cor': 'secondary', 'icone': 'fa-info-circle'},
 }
 
 # Situações que pedem ação de alguém (entram em "pendências" e saem da taxa).
@@ -85,7 +85,7 @@ def q_para_repetir(prefixo: str = '') -> Q:
 # ---------------------------------------------------------------------------
 VALOR_DIVERGENTE = 'VALOR_DIVERGENTE'
 ALERTA_VALOR_DIVERGENTE = {
-    'rotulo': 'Valor divergente', 'cor': 'warning', 'icone': 'fa-scale-unbalanced',
+    'rotulo': 'Valor divergente', 'cor': 'warning', 'icone': 'fa-balance-scale',
     'mensagem': 'Valor pago diferente do valor do título',
 }
 

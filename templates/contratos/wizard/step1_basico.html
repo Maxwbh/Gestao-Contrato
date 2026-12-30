@@ -29,7 +29,7 @@
         {% if comprador_bloqueado %}
         <div class="alert alert-danger alert-permanent mb-3" id="bloqueio-banner-server">
           <div class="d-flex align-items-start gap-2">
-            <i class="fas fa-ban fa-lg mt-1 flex-shrink-0"></i>
+            <i class="fas fa-ban fa-lg mt-1 flex-shrink-0" aria-hidden="true"></i>
             <div>
               <strong>Comprador com bloqueio de crédito</strong><br>
               <span>{{ comprador_bloqueado.nome }}</span>
@@ -58,7 +58,7 @@
         <!-- 35.2.3: Aviso imediato via JS ao selecionar comprador bloqueado -->
         <div id="bloqueio-banner-js" class="alert alert-warning alert-permanent d-none mb-3">
           <div class="d-flex align-items-start gap-2">
-            <i class="fas fa-exclamation-triangle fa-lg mt-1 flex-shrink-0"></i>
+            <i class="fas fa-exclamation-triangle fa-lg mt-1 flex-shrink-0" aria-hidden="true"></i>
             <div>
               <strong>Atenção: comprador com bloqueio de crédito</strong><br>
               <span id="bloqueio-detalhe"></span>
@@ -84,13 +84,13 @@
 
         <!-- F2-03: Banner de rascunho salvo automaticamente -->
         <div id="draft-banner" class="alert alert-info alert-permanent d-none mb-3" role="alert">
-          <i class="fas fa-save me-2"></i>
+          <i class="fas fa-save me-2" aria-hidden="true"></i>
           <strong>Rascunho encontrado</strong><span id="draft-hora"></span> — você começou a preencher este formulário anteriormente.
           <button type="button" class="btn btn-sm btn-info ms-2" onclick="resumeDraft()">
-            <i class="fas fa-play me-1"></i>Retomar
+            <i class="fas fa-play me-1" aria-hidden="true"></i>Retomar
           </button>
           <button type="button" class="btn btn-sm btn-outline-secondary ms-1" onclick="discardDraft()">
-            <i class="fas fa-trash me-1"></i>Descartar
+            <i class="fas fa-trash me-1" aria-hidden="true"></i>Descartar
           </button>
         </div>
 
@@ -106,7 +106,7 @@
           <!-- Partes -->
           <div class="card mb-3 border-primary">
             <div class="card-header bg-primary bg-opacity-10">
-              <i class="fas fa-users me-2"></i><strong>Partes do contrato</strong>
+              <i class="fas fa-users me-2" aria-hidden="true"></i><strong>Partes do contrato</strong>
             </div>
             <div class="card-body">
               <div class="row">
@@ -138,7 +138,7 @@
           <!-- Dados do contrato -->
           <div class="card mb-3 border-primary">
             <div class="card-header bg-primary bg-opacity-10">
-              <i class="fas fa-file-alt me-2"></i><strong>Dados do contrato</strong>
+              <i class="fas fa-file-alt me-2" aria-hidden="true"></i><strong>Dados do contrato</strong>
             </div>
             <div class="card-body">
               <div class="row">
@@ -164,7 +164,7 @@
           <!-- Valores -->
           <div class="card mb-3 border-primary">
             <div class="card-header bg-primary bg-opacity-10">
-              <i class="fas fa-dollar-sign me-2"></i><strong>Valores</strong>
+              <i class="fas fa-dollar-sign me-2" aria-hidden="true"></i><strong>Valores</strong>
             </div>
             <div class="card-body">
               <div class="row">
@@ -197,7 +197,7 @@
           <!-- Parcelas -->
           <div class="card mb-3 border-primary">
             <div class="card-header bg-primary bg-opacity-10">
-              <i class="fas fa-calendar-alt me-2"></i><strong>Parcelas</strong>
+              <i class="fas fa-calendar-alt me-2" aria-hidden="true"></i><strong>Parcelas</strong>
             </div>
             <div class="card-body">
               <div class="row">
@@ -229,7 +229,7 @@
           <!-- Juros e Multa -->
           <div class="card mb-3">
             <div class="card-header">
-              <i class="fas fa-percentage me-2"></i><strong>Juros e multa por atraso</strong>
+              <i class="fas fa-percentage me-2" aria-hidden="true"></i><strong>Juros e multa por atraso</strong>
             </div>
             <div class="card-body">
               <div class="row">
@@ -254,7 +254,7 @@
           <!-- Correção Monetária -->
           <div class="card mb-3">
             <div class="card-header">
-              <i class="fas fa-chart-line me-2"></i><strong>Correção monetária</strong>
+              <i class="fas fa-chart-line me-2" aria-hidden="true"></i><strong>Correção monetária</strong>
             </div>
             <div class="card-body">
               <div class="row">
@@ -301,7 +301,7 @@
           <!-- Observações -->
           <div class="card mb-3">
             <div class="card-header">
-              <i class="fas fa-sticky-note me-2"></i><strong>Observações</strong>
+              <i class="fas fa-sticky-note me-2" aria-hidden="true"></i><strong>Observações</strong>
             </div>
             <div class="card-body">
               <label class="visually-hidden" for="{{ form.observacoes.id_for_label }}">Observações</label>
@@ -349,7 +349,7 @@
 
           <div class="d-flex justify-content-between mt-3">
             <a href="{% url 'contratos:listar' %}" class="btn btn-outline-secondary">
-              <i class="fas fa-times me-2"></i>Cancelar
+              <i class="fas fa-times me-2" aria-hidden="true"></i>Cancelar
             </a>
             <button type="submit" class="btn btn-primary">
               Próximo: Condições de pagamento <i class="fas fa-arrow-right ms-2" aria-hidden="true"></i>

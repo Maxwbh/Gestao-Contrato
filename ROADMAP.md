@@ -3542,15 +3542,18 @@ remessa em duplicidade.
 - [x] Aceite: `tests/unit/test_dicas.py` (botão só com ícone sem `aria-label` falha; teste de
   navegador com mouse, teclado, Esc, troca de `title` e elemento criado depois)
 
-### 37.5 R5 — Ícones (P3)
+### 37.5 R5 — Ícones (P3) — concluído em 30/12/2026
 
-- [ ] Menu (`core/navegacao.py`): um ícone por área conforme a tabela 5.3 (Imóveis,
-  Contratos, Parcelas, Painel de boletos, Reajustes pendentes, Índices, Régua, Contabilidades,
-  Acessos, Perfil, WhatsApp)
-- [ ] Trocar os sinônimos da coluna "Não usar" (≈ 120 ocorrências) e `fa-spinner fa-spin` → spinner padrão
-- [ ] `aria-hidden="true"` em todo ícone decorativo (hoje 641 de 1.916)
-- [ ] Teste que falha em ícone da coluna "Não usar" e em ícone sem `aria-hidden`/`aria-label`
-- **Aceite:** prints antes/depois do menu e de uma lista; nenhum sinônimo no código
+- [x] Menu (`base.html`) e busca (`core/navegacao.py`): um ícone por área conforme a tabela
+  5.3 (Contratos, Parcelas, Gerar boletos, Reajustes, Índices, Régua, Contabilidades, Imóveis,
+  Usuários, Acessos, Perfil, WhatsApp, Painel financeiro, Configurações, Tokens)
+- [x] 117 sinônimos trocados, os de contexto à mão (assistente → `fa-plus`, sugestões →
+  `fa-lightbulb`, retorno CNAB e PDF → `fa-file-import`, aviso do Boleto-API → `fa-info-circle`);
+  ícones girando (`fa-spinner`, `fa-cog`/`fa-power-off fa-spin`) → spinner padrão
+- [x] `aria-hidden="true"` nos 1.054 ícones decorativos que faltavam; os 4 ícones com `title`
+  próprio ganharam `role="img"` e `aria-label`
+- [x] Aceite: `tests/unit/test_icones.py` (sinônimo, `fa-spin`, ícone sem `aria-hidden`/
+  `aria-label`, ícones do menu); prints antes/depois do menu e da lista de contratos
 
 ### 37.6 Ordem de execução
 

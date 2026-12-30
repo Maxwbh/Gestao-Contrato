@@ -100,7 +100,7 @@
                         </button>
                         {% elif contagem.para_repetir or not itens %}
                         <button type="button" class="btn btn-primary" onclick="processarRetorno(true)" id="btnProcessar">
-                            <i class="fas fa-rotate-right" aria-hidden="true"></i>
+                            <i class="fas fa-redo" aria-hidden="true"></i>
                             {% if itens %}Repetir {{ contagem.para_repetir }} registro{{ contagem.para_repetir|pluralize }} não aplicado{{ contagem.para_repetir|pluralize }}{% else %}Processar o arquivo de novo{% endif %}
                         </button>
                         <p class="small text-muted mb-0">
@@ -163,7 +163,7 @@
             <div class="card border-warning mb-4" id="conciliacaoManual">
                 <div class="card-header bg-warning">
                     <h5 class="mb-0">
-                        <i class="fas fa-exclamation-triangle"></i>
+                        <i class="fas fa-exclamation-triangle" aria-hidden="true"></i>
                         Conciliação manual ({{ itens_aguardando_conciliacao|length }})
                     </h5>
                 </div>
@@ -212,7 +212,7 @@
                                         <td class="text-end">
                                             <button type="button" class="btn btn-sm btn-primary"
                                                     onclick="conciliarItem({{ item.pk }}, {{ p.pk }}, this)">
-                                                <i class="fas fa-check"></i> Este é o boleto
+                                                <i class="fas fa-check" aria-hidden="true"></i> Este é o boleto
                                             </button>
                                         </td>
                                     </tr>
@@ -285,7 +285,7 @@
                                     <td class="registro-orientacao">
                                         {% if o.alerta_valor %}
                                         <div class="alert alert-warning py-1 px-2 mb-2 small registro-alerta-valor" role="note">
-                                            <i class="fas fa-scale-unbalanced" aria-hidden="true"></i>
+                                            <i class="fas fa-balance-scale" aria-hidden="true"></i>
                                             <strong>{{ o.alerta_valor.mensagem }}</strong><br>
                                             Valor do título: {{ o.alerta_valor.valor_titulo|moeda }} ·
                                             Valor pago: {{ o.alerta_valor.valor_pago|moeda }} ·

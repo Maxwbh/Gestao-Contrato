@@ -22,16 +22,16 @@
     <div class="d-flex justify-content-between align-items-center mb-4">
         <div>
             <h2 class="mb-1">
-                <i class="fas fa-bell text-warning me-2"></i>Notificações
+                <i class="fas fa-bell text-warning me-2" aria-hidden="true"></i>Notificações
             </h2>
             <p class="text-muted mb-0">Histórico de notificações enviadas</p>
         </div>
         <div>
             <a href="{% url 'notificacoes:listar_config_email' %}" class="btn btn-outline-primary me-2">
-                <i class="fas fa-cog me-1"></i> Config. Email
+                <i class="fas fa-cog me-1" aria-hidden="true"></i> Config. Email
             </a>
             <a href="{% url 'notificacoes:listar_templates' %}" class="btn btn-outline-success">
-                <i class="fas fa-file-alt me-1"></i> Templates
+                <i class="fas fa-file-alt me-1" aria-hidden="true"></i> Templates
             </a>
         </div>
     </div>
@@ -60,7 +60,7 @@
                 </div>
                 <div class="col-md-2 d-flex align-items-end">
                     <a href="{% url 'notificacoes:listar' %}" class="btn btn-secondary w-100">
-                        <i class="fas fa-times me-1"></i> Limpar
+                        <i class="fas fa-times me-1" aria-hidden="true"></i> Limpar
                     </a>
                 </div>
             </form>
@@ -71,18 +71,18 @@
     <div class="card shadow-sm">
         <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
             <div>
-                <i class="fas fa-list me-1"></i>
+                <i class="fas fa-list me-1" aria-hidden="true"></i>
                 <strong>Notificações</strong>
                 <span class="badge bg-secondary ms-2">{{ paginator.count }} registro(s)</span>
             </div>
             <div class="d-flex align-items-center gap-2">
-                <i class="fas fa-search text-muted"></i>
+                <i class="fas fa-search text-muted" aria-hidden="true"></i>
                 <input type="text" id="gridQuickFilter" class="form-control form-control-sm"
                        placeholder="Busca rápida..." style="width: 200px;"
                        oninput="if(window.notifGridApi) window.notifGridApi.setGridOption('quickFilterText', this.value)">
                 <button type="button" class="btn btn-sm btn-outline-success" title="Exportar CSV"
                         onclick="window.notifGridApi && window.notifGridApi.exportDataAsCsv({fileName:'notificacoes.csv'})">
-                    <i class="fas fa-file-csv me-1"></i>CSV
+                    <i class="fas fa-file-csv me-1" aria-hidden="true"></i>CSV
                 </button>
             </div>
         </div>
@@ -107,11 +107,11 @@
       </div>
       <div class="modal-body p-0">
         <div id="modalMensagemErro" class="alert alert-danger rounded-0 mb-0 border-0 border-bottom" style="display:none;">
-          <strong><i class="fas fa-exclamation-triangle me-1"></i>Erro de envio:</strong>
+          <strong><i class="fas fa-exclamation-triangle me-1" aria-hidden="true"></i>Erro de envio:</strong>
           <span id="modalMensagemErroTexto" style="word-break:break-all;"></span>
         </div>
         <div id="modalMensagemPendente" class="alert alert-warning rounded-0 mb-0 border-0 border-bottom" style="display:none;">
-          <i class="fas fa-clock me-1"></i>
+          <i class="fas fa-clock me-1" aria-hidden="true"></i>
           <strong>Notificação pendente</strong> — ainda não foi processada pelo job de envio.<br>
           <small>Execute manualmente: <code>POST /api/tasks/enviar-notificacoes/</code> ou <code>/api/tasks/enviar-inadimplentes/</code></small>
         </div>
@@ -146,9 +146,9 @@ const notifRowData = [
 
 function tipoNotifRenderer(params) {
     const icons = {
-        'EMAIL':    '<i class="fas fa-envelope text-primary me-1"></i>E-mail',
-        'SMS':      '<i class="fas fa-sms text-info me-1"></i>SMS',
-        'WHATSAPP': '<i class="fab fa-whatsapp text-success me-1"></i>WhatsApp',
+        'EMAIL':    '<i class="fas fa-envelope text-primary me-1" aria-hidden="true"></i>E-mail',
+        'SMS':      '<i class="fas fa-sms text-info me-1" aria-hidden="true"></i>SMS',
+        'WHATSAPP': '<i class="fab fa-whatsapp text-success me-1" aria-hidden="true"></i>WhatsApp',
     };
     return icons[params.value] || params.value;
 }
@@ -174,10 +174,10 @@ function causaRenderer(params) {
         return `<span class="text-danger small" title="${escaped}" style="cursor:help">${short}</span>`;
     }
     if (d.status === 'PENDENTE' && d.tentativas === 0) {
-        return '<span class="text-muted small"><i class="fas fa-clock me-1"></i>Aguardando execução do job</span>';
+        return '<span class="text-muted small"><i class="fas fa-clock me-1" aria-hidden="true"></i>Aguardando execução do job</span>';
     }
     if (d.status === 'PENDENTE' && d.tentativas > 0) {
-        return '<span class="text-muted small"><i class="fas fa-redo me-1"></i>Aguardando reenvio</span>';
+        return '<span class="text-muted small"><i class="fas fa-redo me-1" aria-hidden="true"></i>Aguardando reenvio</span>';
     }
     return '<span class="text-muted">—</span>';
 }
@@ -187,7 +187,7 @@ function acoesNotifRenderer(params) {
     if (d.status === 'ERRO') {
         return `<button class="btn btn-sm btn-outline-warning py-0 px-2"
                         onclick="reenviarNotif(event, ${d.pk})" title="Tentar novamente">
-                    <i class="fas fa-redo me-1"></i>Reenviar
+                    <i class="fas fa-redo me-1" aria-hidden="true"></i>Reenviar
                 </button>`;
     }
     return '';

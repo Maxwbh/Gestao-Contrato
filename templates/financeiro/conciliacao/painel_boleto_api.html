@@ -6,10 +6,10 @@
 <div class="container-fluid py-4">
   <div class="d-flex justify-content-between align-items-center mb-3">
     <h3 class="mb-0">
-      <i class="fas fa-handshake me-2 text-primary"></i>Conciliação — Cobrança Registrada (Boleto-API)
+      <i class="fas fa-handshake me-2 text-primary" aria-hidden="true"></i>Conciliação — Cobrança Registrada (Boleto-API)
     </h3>
     <a href="{% url 'financeiro:relatorio_conciliacao_financeira' %}" class="btn btn-outline-primary btn-sm">
-      <i class="fas fa-balance-scale me-1"></i>Conciliação financeira (recebíveis)
+      <i class="fas fa-balance-scale me-1" aria-hidden="true"></i>Conciliação financeira (recebíveis)
     </a>
   </div>
 
@@ -56,7 +56,7 @@
     <!-- Por status normalizado -->
     <div class="col-md-4">
       <div class="card">
-        <div class="card-header"><i class="fas fa-layer-group me-1"></i>Por status</div>
+        <div class="card-header"><i class="fas fa-layer-group me-1" aria-hidden="true"></i>Por status</div>
         <ul class="list-group list-group-flush">
           {% for label, n in status_rows %}
           <li class="list-group-item d-flex justify-content-between align-items-center">
@@ -73,7 +73,7 @@
     <!-- Recebido por origem -->
     <div class="col-md-4">
       <div class="card">
-        <div class="card-header"><i class="fas fa-inbox me-1"></i>Recebido por origem</div>
+        <div class="card-header"><i class="fas fa-inbox me-1" aria-hidden="true"></i>Recebido por origem</div>
         <ul class="list-group list-group-flush">
           {% for origem, n in origem_rows %}
           <li class="list-group-item d-flex justify-content-between align-items-center">
@@ -92,7 +92,7 @@
     <!-- Recorrências Pix Automático -->
     <div class="col-md-4">
       <div class="card">
-        <div class="card-header"><i class="fas fa-sync-alt me-1"></i>Pix Automático (recorrências)</div>
+        <div class="card-header"><i class="fas fa-sync-alt me-1" aria-hidden="true"></i>Pix Automático (recorrências)</div>
         <ul class="list-group list-group-flush">
           {% for label, n in recorrencia_rows %}
           <li class="list-group-item d-flex justify-content-between align-items-center">

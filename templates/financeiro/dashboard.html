@@ -134,7 +134,7 @@
 
     <!-- 1. Valores financeiros (HU-18) -->
     <section class="painel-bloco" aria-labelledby="bloco-valores">
-        <h3 class="painel-bloco-titulo" id="bloco-valores"><i class="fas fa-coins" aria-hidden="true"></i> Valores financeiros</h3>
+        <h3 class="painel-bloco-titulo" id="bloco-valores"><i class="fas fa-dollar-sign" aria-hidden="true"></i> Valores financeiros</h3>
         <p class="painel-bloco-sub">Cada valor abre a lista de parcelas com os mesmos filtros; a soma da lista é o valor do card. Os valores vencidos estão atualizados até hoje (principal + multa + juros; veja a composição em cada card). Os demais são o valor atual das parcelas, sem multa e juros.</p>
         <div class="kpi-grid">
             {% for ind in indicadores %}{% include "financeiro/_indicador_painel.html" with ind=ind %}{% endfor %}
@@ -185,7 +185,7 @@
         <div class="col-12">
             <div class="card h-100">
                 <div class="card-header bg-warning text-dark">
-                    <i class="fas fa-calendar-week"></i>
+                    <i class="fas fa-calendar-week" aria-hidden="true"></i>
                     Parcelas vencendo esta semana
                     {% if parcelas_semana %}
                     <span class="badge bg-dark ms-1">{{ parcelas_semana|length }}</span>
@@ -229,7 +229,7 @@
                     </div>
                     {% else %}
                     <div class="p-4 text-center text-muted">
-                        <i class="fas fa-check-circle fa-2x text-success mb-2"></i><br>
+                        <i class="fas fa-check-circle fa-2x text-success mb-2" aria-hidden="true"></i><br>
                         Nenhuma parcela vencendo nos próximos 7 dias.
                     </div>
                     {% endif %}
@@ -242,7 +242,7 @@
         <div class="col-md-12">
             <div class="card">
                 <div class="card-header bg-danger text-white">
-                    <i class="fas fa-exclamation-triangle"></i> Top 10 Contratos com Maior Atraso
+                    <i class="fas fa-exclamation-triangle" aria-hidden="true"></i> Top 10 Contratos com Maior Atraso
                 </div>
                 <div class="card-body">
                     {% if contratos_mais_atraso %}
@@ -290,7 +290,7 @@
                                         <a href="{% url 'contratos:detalhe' item.contrato.pk|hashid %}"
                                            class="btn btn-sm btn-outline-primary"
                                            title="Ver contrato" aria-label="Ver contrato {{ item.contrato.numero_contrato }}">
-                                            <i class="fas fa-eye"></i>
+                                            <i class="fas fa-eye" aria-hidden="true"></i>
                                         </a>
                                     </td>
                                 </tr>
@@ -300,7 +300,7 @@
                     </div>
                     {% else %}
                     <div class="alert alert-success mb-0">
-                        <i class="fas fa-check-circle"></i> Nenhum contrato em atraso!
+                        <i class="fas fa-check-circle" aria-hidden="true"></i> Nenhum contrato em atraso!
                     </div>
                     {% endif %}
                 </div>
@@ -453,7 +453,7 @@
         <div class="col-12 col-lg-6">
             <div class="card h-100">
                 <div class="card-header bg-dark text-white">
-                    <i class="fas fa-trophy"></i> Top 5 — Maior Saldo Devedor
+                    <i class="fas fa-trophy" aria-hidden="true"></i> Top 5 — Maior Saldo Devedor
                 </div>
                 <div class="card-body p-0">
                     {% if top5_saldo_devedor %}
@@ -497,7 +497,7 @@
         <div class="col-md-6">
             <div class="card">
                 <div class="card-header">
-                    <i class="fas fa-chart-pie"></i> Status das Parcelas
+                    <i class="fas fa-chart-pie" aria-hidden="true"></i> Status das Parcelas
                 </div>
                 <div class="card-body">
                     <div class="chart-container">
@@ -509,7 +509,7 @@
         <div class="col-md-6">
             <div class="card">
                 <div class="card-header">
-                    <i class="fas fa-clock"></i> Inadimplência por Faixa de Atraso
+                    <i class="fas fa-clock" aria-hidden="true"></i> Inadimplência por Faixa de Atraso
                 </div>
                 <div class="card-body">
                     <div class="chart-container">
@@ -524,7 +524,7 @@
         <div class="col-md-12">
             <div class="card">
                 <div class="card-header">
-                    <i class="fas fa-chart-bar"></i> Recebimentos Mensais (Ultimos 12 meses)
+                    <i class="fas fa-chart-bar" aria-hidden="true"></i> Recebimentos Mensais (Ultimos 12 meses)
                 </div>
                 <div class="card-body">
                     <div class="chart-container" style="height: 350px;">
@@ -539,7 +539,7 @@
         <div class="col-md-12">
             <div class="card">
                 <div class="card-header">
-                    <i class="fas fa-chart-line"></i> Inadimplencia Mensal
+                    <i class="fas fa-chart-line" aria-hidden="true"></i> Inadimplencia Mensal
                 </div>
                 <div class="card-body">
                     <div class="chart-container" style="height: 350px;">
@@ -555,7 +555,7 @@
         <div class="col-md-12">
             <div class="card">
                 <div class="card-header">
-                    <i class="fas fa-chart-line"></i> Fluxo de Caixa — Previsto vs. Realizado
+                    <i class="fas fa-chart-line" aria-hidden="true"></i> Fluxo de Caixa — Previsto vs. Realizado
                     <small class="text-muted ms-2">(6 meses passados + 6 meses futuros)</small>
                 </div>
                 <div class="card-body">
@@ -572,7 +572,7 @@
         <div class="col-md-12">
             <div class="card">
                 <div class="card-header bg-primary text-white">
-                    <i class="fas fa-calendar"></i> Vencimentos Previstos — Próximos 3 Meses
+                    <i class="fas fa-calendar-alt" aria-hidden="true"></i> Vencimentos Previstos — Próximos 3 Meses
                 </div>
                 <div class="card-body p-0">
                     <div class="table-responsive">
@@ -613,7 +613,7 @@ document.addEventListener('DOMContentLoaded', function() {
         if (!container) return;
         const alerta = document.createElement('div');
         alerta.className = 'alert alert-danger alert-dismissible fade show mt-3';
-        alerta.innerHTML = `<strong><i class="fas fa-exclamation-triangle me-1"></i>Erro ao carregar gráficos:</strong> ${msg}
+        alerta.innerHTML = `<strong><i class="fas fa-exclamation-triangle me-1" aria-hidden="true"></i>Erro ao carregar gráficos:</strong> ${msg}
             <button type="button" class="btn-close" data-bs-dismiss="alert"></button>`;
         container.insertBefore(alerta, container.firstChild);
     }

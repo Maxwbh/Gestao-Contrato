@@ -11,19 +11,19 @@
 
     <div class="d-flex justify-content-between align-items-center mb-4">
         <div>
-            <h2 class="mb-1"><i class="fas fa-chart-line me-2"></i>Reajustes Pendentes</h2>
+            <h2 class="mb-1"><i class="fas fa-chart-line me-2" aria-hidden="true"></i>Reajustes Pendentes</h2>
             <p class="text-muted mb-0">Contratos com ciclo de reajuste no período — clique em Aprovar ou Editar por linha, ou selecione múltiplos para ação em lote.</p>
         </div>
         <div class="d-flex gap-2">
             <a href="{% url 'financeiro:listar_reajustes' %}" class="btn btn-outline-secondary">
-                <i class="fas fa-history me-1"></i>Histórico
+                <i class="fas fa-history me-1" aria-hidden="true"></i>Histórico
             </a>
         </div>
     </div>
 
     {% if total_pendentes == 0 %}
     <div class="alert alert-success">
-        <i class="fas fa-check-circle me-2"></i>
+        <i class="fas fa-check-circle me-2" aria-hidden="true"></i>
         <strong>Todos em dia!</strong> Nenhum contrato ativo possui reajuste pendente.
     </div>
     {% else %}
@@ -31,22 +31,22 @@
     <!-- Barra de ações em lote -->
     <div class="alert alert-warning mb-3 d-flex justify-content-between align-items-center flex-wrap gap-2">
         <div>
-            <i class="fas fa-exclamation-triangle me-2"></i>
+            <i class="fas fa-exclamation-triangle me-2" aria-hidden="true"></i>
             <strong>{{ total_pendentes }} contrato{{ total_pendentes|pluralize }}</strong> com reajuste pendente.
         </div>
         <div class="d-flex gap-2 align-items-center flex-wrap">
             <span class="text-muted small" id="lote_selecao_info">Nenhum selecionado</span>
             <button type="button" class="btn btn-sm btn-outline-secondary" onclick="selecionarTodos(true)">
-                <i class="fas fa-check-double me-1"></i>Todos
+                <i class="fas fa-check-double me-1" aria-hidden="true"></i>Todos
             </button>
             <button type="button" class="btn btn-sm btn-outline-secondary" onclick="selecionarTodos(false)">
-                <i class="fas fa-times me-1"></i>Limpar
+                <i class="fas fa-times me-1" aria-hidden="true"></i>Limpar
             </button>
             <button type="button" class="btn btn-sm btn-success d-none" id="btnAplicarCalculado" onclick="abrirModal('calculado')">
-                <i class="fas fa-bolt me-1"></i>Aplicar Calculado
+                <i class="fas fa-bolt me-1" aria-hidden="true"></i>Aplicar Calculado
             </button>
             <button type="button" class="btn btn-sm btn-warning d-none" id="btnAplicarInformado" onclick="abrirModal('informado')">
-                <i class="fas fa-edit me-1"></i>Aplicar Informado
+                <i class="fas fa-edit me-1" aria-hidden="true"></i>Aplicar Informado
             </button>
         </div>
     </div>
@@ -54,7 +54,7 @@
     {% for grupo in pendentes_agrupados %}
     <div class="card mb-4">
         <div class="card-header bg-light d-flex justify-content-between align-items-center">
-            <h5 class="mb-0"><i class="fas fa-building me-2"></i>{{ grupo.imobiliaria }}</h5>
+            <h5 class="mb-0"><i class="fas fa-building me-2" aria-hidden="true"></i>{{ grupo.imobiliaria }}</h5>
             <div class="d-flex align-items-center gap-2">
                 <span class="badge bg-warning text-dark">{{ grupo.contratos|length }} pendente{{ grupo.contratos|length|pluralize }}</span>
                 <button type="button" class="btn btn-xs btn-outline-secondary btn-sm"
@@ -142,7 +142,7 @@
                                 <span class="badge bg-success fs-6">{{ item.percentual|floatformat:4 }}%</span>
                             {% else %}
                                 <span class="badge bg-secondary" title="Período de referência ainda não disponível na base de índices">
-                                    <i class="fas fa-clock me-1"></i>Aguardando
+                                    <i class="fas fa-clock me-1" aria-hidden="true"></i>Aguardando
                                 </span>
                             {% endif %}
                         </td>
@@ -165,11 +165,11 @@
                                         class="btn btn-success btn-aprovar"
                                         title="Aprovar: aplicar correção calculada pelo índice"
                                         onclick="aprovarUnico({{ item.contrato.pk }}, '{{ item.contrato.numero_contrato|escapejs }}', {{ item.ciclo }})">
-                                    <i class="fas fa-check"></i> Aprovar
+                                    <i class="fas fa-check" aria-hidden="true"></i> Aprovar
                                 </button>
                                 {% else %}
                                 <button type="button" class="btn btn-success disabled" disabled title="Índice indisponível">
-                                    <i class="fas fa-check"></i> Aprovar
+                                    <i class="fas fa-check" aria-hidden="true"></i> Aprovar
                                 </button>
                                 {% endif %}
                                 <button type="button"
@@ -246,12 +246,12 @@
                     </div>
 
                     <div class="alert alert-warning py-2" id="alerta_calculado" style="display:none;">
-                        <i class="fas fa-exclamation-triangle me-1"></i>
+                        <i class="fas fa-exclamation-triangle me-1" aria-hidden="true"></i>
                         Cada contrato usa seu próprio índice calculado. O desconto é aplicado igualmente a todos.
                         Contratos sem dados de índice serão ignorados.
                     </div>
                     <div class="alert alert-warning py-2" id="alerta_informado" style="display:none;">
-                        <i class="fas fa-exclamation-triangle me-1"></i>
+                        <i class="fas fa-exclamation-triangle me-1" aria-hidden="true"></i>
                         O percentual informado será aplicado a TODOS os contratos selecionados,
                         respeitando piso/teto de cada contrato.
                     </div>
@@ -261,7 +261,7 @@
                 <div class="modal-footer">
                     <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
                     <button type="button" class="btn" id="btnConfirmarLote" onclick="confirmarLote()">
-                        <i class="fas fa-bolt me-1"></i>Confirmar
+                        <i class="fas fa-bolt me-1" aria-hidden="true"></i>Confirmar
                     </button>
                 </div>
             </div>
@@ -273,7 +273,7 @@
         <div class="modal-dialog modal-lg">
             <div class="modal-content">
                 <div class="modal-header bg-warning">
-                    <h5 class="modal-title"><i class="fas fa-edit me-2"></i>Aplicar Reajuste Informado</h5>
+                    <h5 class="modal-title"><i class="fas fa-edit me-2" aria-hidden="true"></i>Aplicar Reajuste Informado</h5>
                     <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
                 </div>
                 <div class="modal-body">
@@ -337,7 +337,7 @@
                 <div class="modal-footer">
                     <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
                     <button type="button" class="btn btn-warning" id="btnConfirmarEditar" onclick="confirmarEditar()">
-                        <i class="fas fa-check me-1"></i>Aplicar
+                        <i class="fas fa-check me-1" aria-hidden="true"></i>Aplicar
                     </button>
                 </div>
             </div>
@@ -449,7 +449,7 @@ function abrirModal(modo) {
 
     if (modo === 'calculado') {
         header.className = 'modal-header bg-success text-white';
-        titulo.innerHTML = '<i class="fas fa-bolt me-2"></i>Aplicar Reajuste Calculado em Lote';
+        titulo.innerHTML = '<i class="fas fa-bolt me-2" aria-hidden="true"></i>Aplicar Reajuste Calculado em Lote';
         btnConfirmar.className = 'btn btn-success';
         campoPct.style.display = 'none';
         alertaCalc.style.display = 'block';
@@ -457,7 +457,7 @@ function abrirModal(modo) {
         document.getElementById('lote_obs').value = 'Reajuste calculado em lote';
     } else {
         header.className = 'modal-header bg-warning';
-        titulo.innerHTML = '<i class="fas fa-edit me-2"></i>Aplicar Reajuste Informado em Lote';
+        titulo.innerHTML = '<i class="fas fa-edit me-2" aria-hidden="true"></i>Aplicar Reajuste Informado em Lote';
         btnConfirmar.className = 'btn btn-warning';
         campoPct.style.display = 'block';
         alertaCalc.style.display = 'none';
@@ -470,7 +470,7 @@ function abrirModal(modo) {
         var badge = s.temDados
             ? (s.percentual ? '<span class="badge bg-success ms-1">' + parseFloat(s.percentual).toFixed(4) + '%</span>' : '')
             : '<span class="badge bg-secondary ms-1">Sem dados</span>';
-        return '<li><i class="fas fa-arrow-right text-muted me-1"></i><strong>' + s.numero + '</strong> — Ciclo ' + s.ciclo + badge + '</li>';
+        return '<li><i class="fas fa-arrow-right text-muted me-1" aria-hidden="true"></i><strong>' + s.numero + '</strong> — Ciclo ' + s.ciclo + badge + '</li>';
     }).join('');
 
     document.getElementById('lote_resultado').classList.add('d-none');
@@ -591,7 +591,7 @@ function editarUnico(contratoId, numero, ciclo, dados) {
     document.getElementById('editar_obs').value = 'Reajuste manual';
     document.getElementById('editar_resultado').classList.add('d-none');
     document.getElementById('btnConfirmarEditar').disabled = false;
-    document.getElementById('btnConfirmarEditar').innerHTML = '<i class="fas fa-check me-1"></i>Aplicar';
+    document.getElementById('btnConfirmarEditar').innerHTML = '<i class="fas fa-check me-1" aria-hidden="true"></i>Aplicar';
 
     // Preenche resumo do cálculo
     var fmt = function(v, suffix) { return v ? parseFloat(v).toFixed(4) + (suffix || '%') : '—'; };

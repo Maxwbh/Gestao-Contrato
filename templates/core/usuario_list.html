@@ -4,9 +4,9 @@
 {% block content %}
 <div class="container-fluid py-4">
   <div class="d-flex justify-content-between align-items-center mb-3">
-    <h3 class="mb-0"><i class="fas fa-user-shield me-2 text-primary"></i>Usuários do sistema</h3>
+    <h3 class="mb-0"><i class="fas fa-user-shield me-2 text-primary" aria-hidden="true"></i>Usuários do sistema</h3>
     <a href="{% url 'core:criar_usuario' %}" class="btn btn-primary">
-      <i class="fas fa-plus me-1"></i>Novo usuário</a>
+      <i class="fas fa-plus me-1" aria-hidden="true"></i>Novo usuário</a>
   </div>
 
   <form method="get" class="mb-3" role="search">
@@ -65,7 +65,7 @@
                 {% csrf_token %}
                 <button class="btn btn-sm btn-outline-primary" title="Reenviar convite (o link anterior deixa de valer)"
                         aria-label="Reenviar convite (o link anterior deixa de valer)">
-                  <i class="fas fa-paper-plane"></i></button>
+                  <i class="fas fa-paper-plane" aria-hidden="true"></i></button>
               </form>
               {% endif %}
               {% if pode_desativar_conta and not u.is_active %}{% if request.user.is_superuser or not u.is_superuser %}
@@ -75,7 +75,7 @@
                     data-confirmar-botao="Reativar conta">
                 {% csrf_token %}
                 <button class="btn btn-sm btn-outline-success" title="Reativar" aria-label="Reativar usuário">
-                  <i class="fas fa-user-check"></i></button>
+                  <i class="fas fa-user-check" aria-hidden="true"></i></button>
               </form>
               {% endif %}{% endif %}
               {% if pode_desativar_conta and u.is_active and u != request.user %}{% if request.user.is_superuser or not u.is_superuser %}

@@ -38,7 +38,7 @@
                 <i class="fas fa-file-import me-1" aria-hidden="true"></i> Resposta do banco
             </a>
             <a href="{% url 'financeiro:listar_remessas' %}" class="btn btn-outline-secondary">
-                <i class="fas fa-clock-rotate-left me-1" aria-hidden="true"></i> Histórico completo
+                <i class="fas fa-history me-1" aria-hidden="true"></i> Histórico completo
             </a>
             <button class="btn btn-primary" id="btnGerarTodos" {% if not grupos %}disabled{% endif %}>
                 <i class="fas fa-bolt me-1" aria-hidden="true"></i>
@@ -67,13 +67,13 @@
             <input type="number" name="ano" value="{{ filtro_ano|default:'' }}" class="form-control form-control-sm" style="width:110px" placeholder="ano">
         </div>
         <div class="col-auto">
-            <button class="btn btn-sm btn-outline-primary"><i class="fas fa-filter me-1"></i>Filtrar</button>
+            <button class="btn btn-sm btn-outline-primary"><i class="fas fa-filter me-1" aria-hidden="true"></i>Filtrar</button>
         </div>
     </form>
 
     {% if competencia_erro %}
     <div class="alert alert-danger d-flex align-items-center" role="alert">
-        <i class="fas fa-triangle-exclamation fa-lg me-2"></i>
+        <i class="fas fa-exclamation-triangle fa-lg me-2" aria-hidden="true"></i>
         <div><strong>Competência inválida.</strong> {{ competencia_erro }} Corrija o mês e o ano no filtro acima para ver os boletos prontos para remessa.</div>
     </div>
     {% endif %}
@@ -82,7 +82,7 @@
     <div class="kpi-grid mb-4">
         <div class="kpi-col">
             <div class="kpi-card p-3 h-100">
-                <div class="kpi-ic kpi-ic-primary mb-2"><i class="fas fa-receipt"></i></div>
+                <div class="kpi-ic kpi-ic-primary mb-2"><i class="fas fa-receipt" aria-hidden="true"></i></div>
                 <div class="kpi-label">Total Pendente</div>
                 <div class="kpi-value">{{ kpi_total_pendente }}</div>
                 <div class="small text-muted">Boletos aguardando remessa</div>
@@ -90,7 +90,7 @@
         </div>
         <div class="kpi-col">
             <div class="kpi-card p-3 h-100">
-                <div class="kpi-ic kpi-ic-warning mb-2"><i class="fas fa-wallet"></i></div>
+                <div class="kpi-ic kpi-ic-warning mb-2"><i class="fas fa-wallet" aria-hidden="true"></i></div>
                 <div class="kpi-label">Valor Total</div>
                 <div class="kpi-value">R$ {{ kpi_valor_total|floatformat:2 }}</div>
                 <div class="small text-muted">Volume financeiro</div>
@@ -98,7 +98,7 @@
         </div>
         <div class="kpi-col">
             <div class="kpi-card p-3 h-100">
-                <div class="kpi-ic kpi-ic-info mb-2"><i class="fas fa-building-columns"></i></div>
+                <div class="kpi-ic kpi-ic-info mb-2"><i class="fas fa-university" aria-hidden="true"></i></div>
                 <div class="kpi-label">Bancos Pendentes</div>
                 <div class="kpi-value">{{ kpi_bancos_ativos }}</div>
                 <div class="small text-muted">Contas com boletos</div>
@@ -106,7 +106,7 @@
         </div>
         <div class="kpi-col">
             <div class="kpi-card p-3 h-100">
-                <div class="kpi-ic kpi-ic-danger mb-2"><i class="fas fa-calendar-xmark"></i></div>
+                <div class="kpi-ic kpi-ic-danger mb-2"><i class="fas fa-calendar-xmark" aria-hidden="true"></i></div>
                 <div class="kpi-label">Vencendo Hoje</div>
                 <div class="kpi-value">{{ kpi_vencendo_hoje }}</div>
                 <div class="small {% if kpi_vencendo_hoje %}text-danger fw-semibold{% else %}text-muted{% endif %}">
@@ -116,7 +116,7 @@
         </div>
         <div class="kpi-col">
             <div class="kpi-card p-3 h-100">
-                <div class="kpi-ic kpi-ic-success mb-2"><i class="fas fa-paper-plane"></i></div>
+                <div class="kpi-ic kpi-ic-success mb-2"><i class="fas fa-paper-plane" aria-hidden="true"></i></div>
                 <div class="kpi-label">Enviadas no Mês</div>
                 <div class="kpi-value">{{ kpi_remessas_enviadas }}</div>
                 <div class="small text-muted">Remessas enviadas</div>
@@ -127,7 +127,7 @@
     <!-- CT-07: Banner de conclusão do mês -->
     {% if mes_concluido %}
     <div class="alert alert-success d-flex align-items-center" role="alert">
-        <i class="fas fa-check-circle fa-lg me-2" style="line-height:1.5"></i>
+        <i class="fas fa-check-circle fa-lg me-2" style="line-height:1.5" aria-hidden="true"></i>
         <div>Remessa de {{ competencia_aviso|date:'F/Y'|capfirst }} concluída — {{ remessas_enviadas_comp }} arquivo{{ remessas_enviadas_comp|pluralize }} enviado{{ remessas_enviadas_comp|pluralize }} para {{ bancos_enviados }} banco{{ bancos_enviados|pluralize }}.</div>
     </div>
     {% endif %}
@@ -135,7 +135,7 @@
     <!-- CT-21: Validação pré-geração (Sugestão de Conciliação) -->
     {% if validacao_total %}
     <div class="alert alert-warning d-flex align-items-start" role="alert">
-        <i class="fas fa-wand-magic-sparkles fa-lg me-2 mt-1"></i>
+        <i class="fas fa-lightbulb fa-lg me-2 mt-1" aria-hidden="true"></i>
         <div class="flex-grow-1">
             <strong>Sugestão de Conciliação</strong> — detectamos {{ validacao_total }} possível(is) inconsistência(s) antes de gerar a remessa.
             <div class="small mt-1">
@@ -160,7 +160,7 @@
          Sem este aviso o corte é silencioso (gera N no Passo 1, vê 0 aqui). -->
     {% if boletos_vencidos_fora %}
     <div class="alert alert-warning d-flex align-items-start py-2" role="alert">
-        <i class="fas fa-calendar-xmark me-2 mt-1"></i>
+        <i class="fas fa-calendar-xmark me-2 mt-1" aria-hidden="true"></i>
         <div class="small">
             <strong>{{ boletos_vencidos_fora }} boleto{{ boletos_vencidos_fora|pluralize }} gerado{{ boletos_vencidos_fora|pluralize }}
             est{{ boletos_vencidos_fora|pluralize:"á,ão" }} com vencimento no passado</strong> e por isso não
@@ -174,7 +174,7 @@
     <!-- Boleto-API: cobrança registrada não entra no CNAB (informativo, não é erro) -->
     {% if boleto_api_count %}
     <div class="alert alert-info d-flex align-items-start py-2" role="alert">
-        <i class="fas fa-cloud-arrow-up me-2 mt-1"></i>
+        <i class="fas fa-info-circle me-2 mt-1" aria-hidden="true"></i>
         <div class="small">
             <strong>{{ boleto_api_count }} boleto{{ boleto_api_count|pluralize }} de cobrança registrada (C6/Sicoob via Boleto-API)</strong>
             não {{ boleto_api_count|pluralize:'entra,entram' }} na remessa CNAB — o registro é feito online no banco e a baixa
@@ -255,7 +255,7 @@
                     <div>
                         <div class="kpi-label">Valor Total</div>
                         <div class="h5 mb-0">R$ {{ g.valor_total|floatformat:2 }}</div>
-                        {% if g.vencimento_proximo %}<div class="small text-danger"><i class="fas fa-triangle-exclamation me-1"></i>{{ g.vencimento_proximo }} com vencimento muito próximo</div>{% endif %}
+                        {% if g.vencimento_proximo %}<div class="small text-danger"><i class="fas fa-exclamation-triangle me-1" aria-hidden="true"></i>{{ g.vencimento_proximo }} com vencimento muito próximo</div>{% endif %}
                     </div>
                     <button class="btn btn-primary btn-gerar-conta" data-conta="{{ g.conta.id }}">
                         <i class="fas fa-download me-1" aria-hidden="true"></i> Gerar e baixar o arquivo
@@ -267,17 +267,17 @@
     </div>
     {% else %}
     <div class="alert alert-light border text-center py-4 mb-4">
-        <i class="fas fa-inbox fa-2x text-muted mb-2 d-block"></i>
+        <i class="fas fa-inbox fa-2x text-muted mb-2 d-block" aria-hidden="true"></i>
         {% if boletos_vencidos_fora %}
         <p class="mb-2">Nenhum boleto elegível — os {{ boletos_vencidos_fora }} gerado{{ boletos_vencidos_fora|pluralize }} do período
             est{{ boletos_vencidos_fora|pluralize:"á,ão" }} com vencimento no passado (veja o aviso acima).</p>
         <a href="{% url 'financeiro:listar_parcelas' %}?status_boleto=GERADO" class="btn btn-sm btn-outline-warning">
-            <i class="fas fa-calendar-xmark me-1"></i> Tratar boletos vencidos
+            <i class="fas fa-calendar-xmark me-1" aria-hidden="true"></i> Tratar boletos vencidos
         </a>
         {% else %}
         <p class="mb-2">Nenhum boleto pronto para remessa neste filtro.</p>
         <a href="{% url 'financeiro:boletos_painel' %}?imobiliaria={{ filtro_imobiliaria|default:''|urlencode }}&mes={{ filtro_mes|default:''|urlencode }}&ano={{ filtro_ano|default:''|urlencode }}" class="btn btn-sm btn-outline-primary">
-            <i class="fas fa-plus me-1"></i> Gerar Boletos do Mês
+            <i class="fas fa-plus me-1" aria-hidden="true"></i> Gerar Boletos do Mês
         </a>
         {% endif %}
     </div>
@@ -300,7 +300,7 @@
                 <tbody>
                     {% for arq in arquivos_recentes %}
                     <tr>
-                        <td><i class="fas fa-file-lines text-muted me-1"></i><span class="mono">{{ arq.nome_arquivo }}</span></td>
+                        <td><i class="fas fa-file-alt text-muted me-1" aria-hidden="true"></i><span class="mono">{{ arq.nome_arquivo }}</span></td>
                         <td>
                             <div>{{ arq.conta_bancaria.banco_nome }} <span class="text-muted">{{ arq.layout }}</span></div>
                             <div class="small text-muted">{{ arq.data_geracao|date:'d/m/Y H:i' }}</div>
@@ -325,7 +325,7 @@
                             <button class="btn btn-sm btn-outline-success btn-marcar-enviada btn-com-texto" data-hid="{{ arq.id|hashid }}" data-nome="{{ arq.nome_arquivo }}"><i class="fas fa-paper-plane me-1" aria-hidden="true"></i>Marquei como enviado ao banco</button>
                             {% endif %}
                             {% if arq.pode_reenviar %}
-                            <button class="btn btn-sm btn-outline-secondary btn-regenerar" data-hid="{{ arq.id|hashid }}" title="Regenerar arquivo" aria-label="Regenerar o arquivo {{ arq.nome_arquivo }}"><i class="fas fa-rotate" aria-hidden="true"></i></button>
+                            <button class="btn btn-sm btn-outline-secondary btn-regenerar" data-hid="{{ arq.id|hashid }}" title="Regenerar arquivo" aria-label="Regenerar o arquivo {{ arq.nome_arquivo }}"><i class="fas fa-sync-alt" aria-hidden="true"></i></button>
                             <button class="btn btn-sm btn-outline-danger btn-excluir" data-hid="{{ arq.id|hashid }}" title="Excluir arquivo" aria-label="Excluir o arquivo {{ arq.nome_arquivo }}"><i class="fas fa-trash" aria-hidden="true"></i></button>
                             {% endif %}
                         </div></td>
@@ -379,7 +379,7 @@
         if (!f) return;
         const div = document.createElement('div');
         div.className = 'alert alert-' + f.tipo + ' alert-dismissible d-flex align-items-start';
-        div.innerHTML = '<i class="fas fa-circle-info me-2 mt-1"></i><div>' + f.html + '</div>' +
+        div.innerHTML = '<i class="fas fa-info-circle me-2 mt-1" aria-hidden="true"></i><div>' + f.html + '</div>' +
             '<button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Fechar"></button>';
         const app = document.getElementById('remessaApp');
         app.insertBefore(div, app.children[1]);

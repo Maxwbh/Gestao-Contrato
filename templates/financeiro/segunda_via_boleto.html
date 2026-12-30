@@ -23,7 +23,7 @@
             <!-- Cabeçalho -->
             <div class="card shadow-sm mb-4">
                 <div class="card-header bg-warning text-dark d-flex align-items-center gap-2">
-                    <i class="fas fa-file-invoice-dollar fa-lg"></i>
+                    <i class="fas fa-file-invoice-dollar fa-lg" aria-hidden="true"></i>
                     <h5 class="mb-0">Segunda Via de Boleto</h5>
                 </div>
                 <div class="card-body">
@@ -51,7 +51,7 @@
             <!-- Valores atualizados -->
             <div class="card shadow-sm mb-4">
                 <div class="card-header bg-primary text-white">
-                    <h6 class="mb-0"><i class="fas fa-calculator me-2"></i>Valores Atualizados para Hoje{% if mudancas.registrado_por_api %} (informativo){% endif %}</h6>
+                    <h6 class="mb-0"><i class="fas fa-calculator me-2" aria-hidden="true"></i>Valores Atualizados para Hoje{% if mudancas.registrado_por_api %} (informativo){% endif %}</h6>
                 </div>
                 <div class="card-body">
                     <table class="table table-sm mb-0">
@@ -85,7 +85,7 @@
             <!-- D40: boleto registrado no banco — sem 2ª via local -->
             <div class="card shadow-sm mb-4" id="cardBoletoRegistrado">
                 <div class="card-header">
-                    <h6 class="mb-0"><i class="fas fa-building-columns me-2" aria-hidden="true"></i>Boleto registrado no banco</h6>
+                    <h6 class="mb-0"><i class="fas fa-university me-2" aria-hidden="true"></i>Boleto registrado no banco</h6>
                 </div>
                 <div class="card-body">
                     <p class="mb-2">
@@ -108,7 +108,7 @@
                     {% endif %}
                     {% if not mudancas.anterior_valido %}
                     <div class="alert alert-danger mb-0 mt-2" role="alert">
-                        <i class="fas fa-triangle-exclamation me-2" aria-hidden="true"></i>
+                        <i class="fas fa-exclamation-triangle me-2" aria-hidden="true"></i>
                         <strong>O boleto não está ativo</strong> (situação: {{ mudancas.situacao_anterior }}) e não deve ser enviado ao comprador.
                         Gere um novo boleto pela parcela.
                     </div>
@@ -147,13 +147,13 @@
                     </ul>
                     {% if mudancas.anterior_valido %}
                     <div class="alert alert-success mb-0" role="status">
-                        <i class="fas fa-circle-check me-2" aria-hidden="true"></i>
+                        <i class="fas fa-check-circle me-2" aria-hidden="true"></i>
                         <strong>O boleto anterior continua válido.</strong> A segunda via não o substitui no banco:
                         os dois documentos se referem ao mesmo título (mesmo nosso número) e o comprador deve pagar só um deles.
                     </div>
                     {% else %}
                     <div class="alert alert-danger mb-0" role="alert">
-                        <i class="fas fa-triangle-exclamation me-2" aria-hidden="true"></i>
+                        <i class="fas fa-exclamation-triangle me-2" aria-hidden="true"></i>
                         <strong>O boleto anterior não está ativo</strong> (situação: {{ mudancas.situacao_anterior }}).
                         A segunda via reimprime o mesmo título e também não deve ser enviada ao comprador.
                         Gere um novo boleto pela parcela.
@@ -167,24 +167,24 @@
             <div class="card shadow-sm">
                 <div class="card-body d-flex flex-wrap gap-2 justify-content-between">
                     <a href="{% url 'financeiro:detalhe_parcela' parcela.pk|hashid %}" class="btn btn-outline-secondary">
-                        <i class="fas fa-arrow-left me-1"></i> Voltar
+                        <i class="fas fa-arrow-left me-1" aria-hidden="true"></i> Voltar
                     </a>
                     <div class="d-flex flex-wrap gap-2">
                         {% if parcela.tem_boleto and mudancas.registrado_por_api %}
                         {% if mudancas.anterior_valido %}
                         <a href="{% url 'financeiro:segunda_via_boleto' parcela.pk|hashid %}?download=1"
                            class="btn btn-primary fw-semibold" id="btnBaixarBoletoRegistrado">
-                            <i class="fas fa-file-pdf me-1"></i> Baixar boleto registrado
+                            <i class="fas fa-file-pdf me-1" aria-hidden="true"></i> Baixar boleto registrado
                         </a>
                         {% endif %}
                         {% elif parcela.tem_boleto %}
                         <a href="{% url 'financeiro:download_boleto' parcela.pk|hashid %}" class="btn btn-outline-primary">
-                            <i class="fas fa-download me-1"></i> Baixar boleto original
+                            <i class="fas fa-download me-1" aria-hidden="true"></i> Baixar boleto original
                         </a>
                         {% if mudancas.anterior_valido %}
                         <a href="{% url 'financeiro:segunda_via_boleto' parcela.pk|hashid %}?download=1"
                            class="btn btn-warning text-dark fw-semibold" id="btnBaixarSegundaVia">
-                            <i class="fas fa-file-pdf me-1"></i> Baixar 2ª via do mesmo boleto ({{ valor_total|moeda }})
+                            <i class="fas fa-file-pdf me-1" aria-hidden="true"></i> Baixar 2ª via do mesmo boleto ({{ valor_total|moeda }})
                         </a>
                         {% endif %}
                         {% endif %}

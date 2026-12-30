@@ -15,7 +15,7 @@
 {% block content %}
 <div class="container-fluid py-4 px-3">
     <div class="mb-3">
-        <h2 class="mb-1"><i class="fab fa-whatsapp text-success me-2"></i>Atendimentos WhatsApp</h2>
+        <h2 class="mb-1"><i class="fab fa-whatsapp text-success me-2" aria-hidden="true"></i>Atendimentos WhatsApp</h2>
         <p class="text-muted mb-0">
             Enquanto o comprador aguarda ou está em atendimento, as respostas automáticas ficam pausadas.
             Depois que a equipe responde (botão “Registrar resposta ao comprador”), se o comprador não
@@ -24,10 +24,10 @@
         </p>
     </div>
 
-    {% include 'notificacoes/_atendimentos_secao.html' with titulo='Aguardando atendente' lista=aguardando icone='fa-hourglass-half' cor='warning' vazio='Ninguém aguardando atendente.' %}
+    {% include 'notificacoes/_atendimentos_secao.html' with titulo='Aguardando atendente' lista=aguardando icone='fa-clock' cor='warning' vazio='Ninguém aguardando atendente.' %}
     {% include 'notificacoes/_atendimentos_secao.html' with titulo='Em atendimento' lista=em_atendimento icone='fa-headset' cor='primary' vazio='Nenhum atendimento em andamento.' %}
 
-    <h5 class="mt-4"><i class="fas fa-check-circle text-success me-2"></i>Encerrados recentemente</h5>
+    <h5 class="mt-4"><i class="fas fa-check-circle text-success me-2" aria-hidden="true"></i>Encerrados recentemente</h5>
     {% if encerrados %}
     <ul class="list-group">
         {% for at in encerrados %}

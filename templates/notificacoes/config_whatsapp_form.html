@@ -12,7 +12,7 @@
             <div class="d-flex justify-content-between align-items-center mb-4">
                 <div>
                     <h4 class="mb-0 text-dark">
-                        <i class="fab fa-whatsapp me-2 text-success"></i>
+                        <i class="fab fa-whatsapp me-2 text-success" aria-hidden="true"></i>
                         {% if object %}Editar: {{ object.nome }}{% else %}Nova Configuração WhatsApp{% endif %}
                     </h4>
                     <small class="text-muted">
@@ -20,7 +20,7 @@
                     </small>
                 </div>
                 <a href="{% url 'notificacoes:listar_config_whatsapp' %}" class="btn btn-outline-secondary btn-sm">
-                    <i class="fas fa-list me-1"></i>Ver Lista
+                    <i class="fas fa-list me-1" aria-hidden="true"></i>Ver Lista
                 </a>
             </div>
 
@@ -33,9 +33,9 @@
             <!-- Painel Webhook Evolution -->
             <div class="card mt-4 border-info">
                 <div class="card-header bg-info text-white py-2 d-flex justify-content-between align-items-center">
-                    <span><i class="fas fa-plug me-2"></i><strong>Webhook de Entrega</strong></span>
+                    <span><i class="fas fa-plug me-2" aria-hidden="true"></i><strong>Webhook de Entrega</strong></span>
                     <button type="button" class="btn btn-light btn-sm" id="btn-configurar-webhook">
-                        <i class="fas fa-satellite-dish me-1"></i>Configurar Webhook na Instância
+                        <i class="fas fa-satellite-dish me-1" aria-hidden="true"></i>Configurar Webhook na Instância
                     </button>
                 </div>
                 <div class="card-body py-3">
@@ -56,12 +56,12 @@
             <!-- Dicas por Provedor -->
             <div class="card mt-4 border-success">
                 <div class="card-header bg-success text-white py-2">
-                    <i class="fas fa-lightbulb me-2"></i>Guia de Configuração por Provedor
+                    <i class="fas fa-lightbulb me-2" aria-hidden="true"></i>Guia de Configuração por Provedor
                 </div>
                 <div class="card-body">
                     <div class="row">
                         <div class="col-md-6 mb-3">
-                            <h6><i class="fas fa-server text-success me-1"></i>Evolution API (self-hosted)</h6>
+                            <h6><i class="fas fa-server text-success me-1" aria-hidden="true"></i>Evolution API (self-hosted)</h6>
                             <ul class="small mb-0">
                                 <li>API URL: <code>http://servidor:8080</code></li>
                                 <li>API Key: chave definida em <code>AUTHENTICATION_API_KEY</code></li>
@@ -70,7 +70,7 @@
                             </ul>
                         </div>
                         <div class="col-md-6 mb-3">
-                            <h6><i class="fas fa-bolt text-warning me-1"></i>Z-API</h6>
+                            <h6><i class="fas fa-bolt text-warning me-1" aria-hidden="true"></i>Z-API</h6>
                             <ul class="small mb-0">
                                 <li>API URL: <code>https://api.z-api.io</code></li>
                                 <li>API Key: token da instância Z-API</li>
@@ -79,7 +79,7 @@
                             </ul>
                         </div>
                         <div class="col-md-6 mb-3">
-                            <h6><i class="fas fa-phone text-primary me-1"></i>Twilio</h6>
+                            <h6><i class="fas fa-phone text-primary me-1" aria-hidden="true"></i>Twilio</h6>
                             <ul class="small mb-0">
                                 <li>Account SID + Auth Token do console Twilio</li>
                                 <li>Número: <code>whatsapp:+5511999999999</code></li>
@@ -87,7 +87,7 @@
                             </ul>
                         </div>
                         <div class="col-md-6 mb-3">
-                            <h6><i class="fab fa-meta text-primary me-1"></i>Meta (WhatsApp Business API)</h6>
+                            <h6><i class="fab fa-meta text-primary me-1" aria-hidden="true"></i>Meta (WhatsApp Business API)</h6>
                             <ul class="small mb-0">
                                 <li>Account SID: ID da conta Meta Business</li>
                                 <li>API Key: token de acesso permanente</li>
@@ -145,9 +145,9 @@ document.addEventListener('DOMContentLoaded', function() {
             .then(data => {
                 MsProcessamento.restaurar(btnWebhook);
                 if (data.status === 'success') {
-                    resultado.innerHTML = '<div class="alert alert-success py-2 mb-0 small"><i class="fas fa-check-circle me-1"></i>' + data.message + '</div>';
+                    resultado.innerHTML = '<div class="alert alert-success py-2 mb-0 small"><i class="fas fa-check-circle me-1" aria-hidden="true"></i>' + data.message + '</div>';
                 } else {
-                    resultado.innerHTML = '<div class="alert alert-danger py-2 mb-0 small"><i class="fas fa-times-circle me-1"></i>' + data.message + '</div>';
+                    resultado.innerHTML = '<div class="alert alert-danger py-2 mb-0 small"><i class="fas fa-times-circle me-1" aria-hidden="true"></i>' + data.message + '</div>';
                 }
             })
             .catch(err => {
@@ -163,7 +163,7 @@ document.addEventListener('DOMContentLoaded', function() {
     const testeResultado = document.getElementById('teste-conexao-resultado');
     function mostrarTeste(cls, icone, msg) {
         if (testeResultado) {
-            testeResultado.innerHTML = '<div class="alert alert-' + cls + ' py-2 mb-0 small"><i class="fas ' + icone + ' me-1"></i>' + msg + '</div>';
+            testeResultado.innerHTML = '<div class="alert alert-' + cls + ' py-2 mb-0 small"><i class="fas ' + icone + ' me-1" aria-hidden="true"></i>' + msg + '</div>';
         } else if (cls === 'danger') {
             MsAvisos.erro(msg);
         }
@@ -190,7 +190,7 @@ document.addEventListener('DOMContentLoaded', function() {
                     mostrarTeste('danger', 'fa-times-circle', 'Erro de conexão: ' + err.message);
                 });
             {% else %}
-            mostrarTeste('warning', 'fa-circle-info', 'Salve a configuração primeiro para poder testar.');
+            mostrarTeste('warning', 'fa-info-circle', 'Salve a configuração primeiro para poder testar.');
             {% endif %}
         });
     }

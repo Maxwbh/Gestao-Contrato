@@ -1,4 +1,4 @@
-<h5 class="mt-4"><i class="fas {{ icone }} text-{{ cor }} me-2"></i>{{ titulo }} <span class="badge bg-{{ cor }}">{{ lista|length }}</span></h5>
+<h5 class="mt-4"><i class="fas {{ icone }} text-{{ cor }} me-2" aria-hidden="true"></i>{{ titulo }} <span class="badge bg-{{ cor }}">{{ lista|length }}</span></h5>
 {% if lista %}
 <div class="row g-3">
     {% for at in lista %}

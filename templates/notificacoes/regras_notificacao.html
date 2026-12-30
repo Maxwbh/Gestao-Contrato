@@ -41,7 +41,7 @@
     </p>
     {% if modo_teste_ativo %}
     <div class="alert alert-warning" role="status">
-        <i class="fas fa-flask me-2" aria-hidden="true"></i>
+        <i class="fas fa-vial me-2" aria-hidden="true"></i>
         <strong>Modo de teste ativo:</strong> nenhuma mensagem vai para o comprador; todas vão só para os
         destinatários de teste do ambiente.
     </div>
@@ -56,7 +56,7 @@
             {% for linha in agenda %}{% with item=linha.item %}
             {% ifchanged item.antes %}{% if not item.antes and not forloop.first %}
             <li class="agenda-divisor text-muted small px-3 py-2" aria-hidden="true">
-                <i class="fas fa-flag-checkered me-1"></i>Vencimento da parcela
+                <i class="fas fa-flag-checkered me-1" aria-hidden="true"></i>Vencimento da parcela
             </li>
             {% endif %}{% endifchanged %}
             <li class="agenda-item px-3 py-3 {% if not item.ativo %}agenda-inativa{% endif %}" id="agenda-{{ item.chave }}">
@@ -130,7 +130,7 @@
     {% if regras %}
     <div class="card">
         <div class="card-header">
-            <strong><i class="fas fa-list me-2"></i>Regras Configuradas ({{ regras|length }})</strong>
+            <strong><i class="fas fa-list me-2" aria-hidden="true"></i>Regras Configuradas ({{ regras|length }})</strong>
         </div>
         <div class="card-body p-0">
             <div class="table-responsive">
@@ -154,11 +154,11 @@
                             </td>
                             <td>
                                 {% if regra.tipo_notificacao == 'EMAIL' %}
-                                    <i class="fas fa-envelope text-primary me-1"></i>E-mail
+                                    <i class="fas fa-envelope text-primary me-1" aria-hidden="true"></i>E-mail
                                 {% elif regra.tipo_notificacao == 'SMS' %}
-                                    <i class="fas fa-sms text-success me-1"></i>SMS
+                                    <i class="fas fa-sms text-success me-1" aria-hidden="true"></i>SMS
                                 {% else %}
-                                    <i class="fab fa-whatsapp text-success me-1"></i>WhatsApp
+                                    <i class="fab fa-whatsapp text-success me-1" aria-hidden="true"></i>WhatsApp
                                 {% endif %}
                             </td>
                             <td class="text-muted small">{{ regra.template.nome|default:"Padrão do sistema" }}</td>
@@ -170,7 +170,7 @@
                                         aria-pressed="{{ regra.ativo|yesno:'true,false' }}"
                                         aria-label="Regra {{ regra.nome }} ativa"
                                         title="Clique para {% if regra.ativo %}desativar{% else %}ativar{% endif %}">
-                                    <i class="fas {% if regra.ativo %}fa-check{% else %}fa-times{% endif %}"></i>
+                                    <i class="fas {% if regra.ativo %}fa-check{% else %}fa-times{% endif %}" aria-hidden="true"></i>
                                 </button>
                                 {% else %}
                                 <span class="badge {% if regra.ativo %}bg-success{% else %}bg-secondary{% endif %}">{% if regra.ativo %}Sim{% else %}Não{% endif %}</span>
@@ -223,10 +223,10 @@
 
     <div class="d-flex gap-2 mt-3">
         <a href="{% url 'notificacoes:listar_templates' %}" class="btn btn-outline-secondary">
-            <i class="fas fa-file-alt me-1"></i>Templates de Mensagem
+            <i class="fas fa-file-alt me-1" aria-hidden="true"></i>Templates de Mensagem
         </a>
         <a href="{% url 'notificacoes:listar' %}" class="btn btn-outline-secondary">
-            <i class="fas fa-history me-1"></i>Histórico de Envios
+            <i class="fas fa-history me-1" aria-hidden="true"></i>Histórico de Envios
         </a>
     </div>
 </div>
@@ -238,7 +238,7 @@
             <form method="post" action="{% url 'notificacoes:criar_regra' %}">
                 {% csrf_token %}
                 <div class="modal-header">
-                    <h5 class="modal-title"><i class="fas fa-plus me-2"></i>Nova Regra de Notificação</h5>
+                    <h5 class="modal-title"><i class="fas fa-plus me-2" aria-hidden="true"></i>Nova Regra de Notificação</h5>
                 </div>
                 <div class="modal-body">
                     {% include 'notificacoes/_regra_form_fields.html' with prefixo='nova' %}
@@ -259,7 +259,7 @@
             <form method="post" id="formEditarRegra" action="">
                 {% csrf_token %}
                 <div class="modal-header">
-                    <h5 class="modal-title"><i class="fas fa-edit me-2"></i>Editar Regra</h5>
+                    <h5 class="modal-title"><i class="fas fa-edit me-2" aria-hidden="true"></i>Editar Regra</h5>
                 </div>
                 <div class="modal-body">
                     {% include 'notificacoes/_regra_form_fields.html' with prefixo='editar' %}

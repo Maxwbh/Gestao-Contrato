@@ -22,7 +22,7 @@
     <div class="row mb-4">
         <div class="col">
             <h2>
-                <i class="fas fa-file-invoice-dollar me-2"></i>
+                <i class="fas fa-file-invoice-dollar me-2" aria-hidden="true"></i>
                 Parcela {{ parcela.numero_parcela }}/{{ parcela.contrato.numero_parcelas }}
                 {% if parcela.pago %}
                     <span class="badge badge-pago">Pago</span>
@@ -40,7 +40,7 @@
         <div class="col-md-6 mb-4">
             <div class="card h-100">
                 <div class="card-header">
-                    <strong><i class="fas fa-info-circle me-2"></i>Informações da Parcela</strong>
+                    <strong><i class="fas fa-info-circle me-2" aria-hidden="true"></i>Informações da Parcela</strong>
                 </div>
                 <div class="card-body">
                     <div class="row mb-3">
@@ -114,7 +114,7 @@
         <div class="col-md-6 mb-4">
             <div class="card h-100">
                 <div class="card-header">
-                    <strong><i class="fas fa-user me-2"></i>Comprador / Contrato</strong>
+                    <strong><i class="fas fa-user me-2" aria-hidden="true"></i>Comprador / Contrato</strong>
                 </div>
                 <div class="card-body">
                     <div class="row mb-3">
@@ -163,7 +163,7 @@
         <div class="col-12 mb-4">
             <div class="card">
                 <div class="card-header">
-                    <strong><i class="fas fa-sticky-note me-2"></i>Observações</strong>
+                    <strong><i class="fas fa-sticky-note me-2" aria-hidden="true"></i>Observações</strong>
                 </div>
                 <div class="card-body">
                     {{ parcela.observacoes }}
@@ -179,7 +179,7 @@
         <div class="col-12">
             <div class="card">
                 <div class="card-header">
-                    <strong><i class="fas fa-barcode me-2"></i>Dados do Boleto</strong>
+                    <strong><i class="fas fa-barcode me-2" aria-hidden="true"></i>Dados do Boleto</strong>
                 </div>
                 <div class="card-body">
                     {% if parcela.linha_digitavel %}
@@ -251,7 +251,7 @@
             <div class="mt-2">
                 <button type="button" class="btn btn-sm btn-outline-primary" id="btnConsultarSituacao"
                         onclick="consultarSituacaoBoleto()">
-                    <i class="fas fa-magnifying-glass me-1" aria-hidden="true"></i>Consultar situação
+                    <i class="fas fa-search me-1" aria-hidden="true"></i>Consultar situação
                 </button>
                 <span class="small text-muted ms-2" id="situacaoBoletoConsulta">A consulta não emite outro boleto.</span>
             </div>
@@ -278,26 +278,26 @@
     <div class="row">
         <div class="col-12 d-flex flex-wrap gap-2">
             <a href="{{ voltar_url }}" class="btn btn-secondary">
-                <i class="fas fa-arrow-left me-2"></i>Voltar
+                <i class="fas fa-arrow-left me-2" aria-hidden="true"></i>Voltar
             </a>
             {% if not parcela.pago %}
                 {% if not parcela.tem_boleto and situacao_boleto.pode_gerar %}
                 <button type="button" class="btn btn-outline-primary" id="btnGerarBoleto" onclick="gerarBoletoDetalhe()"
                         {% if bloqueado_reajuste %}title="Bloqueado: {{ motivo_bloqueio }}"{% endif %}>
-                    {% if bloqueado_reajuste %}<i class="fas fa-lock me-2"></i>{% else %}<i class="fas fa-barcode me-2"></i>{% endif %}Gerar Boleto
+                    {% if bloqueado_reajuste %}<i class="fas fa-lock me-2" aria-hidden="true"></i>{% else %}<i class="fas fa-barcode me-2" aria-hidden="true"></i>{% endif %}Gerar Boleto
                 </button>
                 {% elif parcela.tem_boleto %}
                 <a href="{% url 'financeiro:download_boleto' parcela.pk|hashid %}" class="btn btn-outline-primary" target="_blank">
-                    <i class="fas fa-barcode me-2"></i>Ver Boleto
+                    <i class="fas fa-barcode me-2" aria-hidden="true"></i>Ver Boleto
                 </a>
                 {% endif %}
             {% if parcela.tem_boleto %}
             <a href="{% url 'financeiro:segunda_via_boleto' parcela.pk|hashid %}" class="btn btn-outline-warning">
-                <i class="fas fa-file-invoice me-2"></i>Segunda Via
+                <i class="fas fa-file-invoice me-2" aria-hidden="true"></i>Segunda Via
             </a>
             {% endif %}
             <a href="{% url 'financeiro:registrar_pagamento' parcela.pk|hashid %}" class="btn btn-success">
-                <i class="fas fa-dollar-sign me-2"></i>Registrar Pagamento
+                <i class="fas fa-dollar-sign me-2" aria-hidden="true"></i>Registrar Pagamento
             </a>
             {% endif %}
             {% if ultimo_pagamento %}
@@ -306,11 +306,11 @@
             </a>
             {% endif %}
             <a href="{% url 'contratos:detalhe' parcela.contrato.pk|hashid %}" class="btn btn-outline-secondary">
-                <i class="fas fa-file-contract me-2"></i>Ver Contrato
+                <i class="fas fa-file-contract me-2" aria-hidden="true"></i>Ver Contrato
             </a>
             {% if not parcela.pago and parcela.esta_vencida %}
             <button type="button" class="btn btn-outline-danger" id="btnNotificar" onclick="notificarInadimplente()">
-                <i class="fas fa-bell me-2"></i>Notificar Comprador
+                <i class="fas fa-bell me-2" aria-hidden="true"></i>Notificar Comprador
             </button>
             {% endif %}
         </div>
@@ -440,7 +440,7 @@ function copiarCampo(id, btn) {
     if (!el) return;
     navigator.clipboard.writeText(el.value).then(function () {
         var orig = btn.innerHTML;
-        btn.innerHTML = '<i class="fas fa-check"></i>';
+        btn.innerHTML = '<i class="fas fa-check" aria-hidden="true"></i>';
         setTimeout(function () { btn.innerHTML = orig; }, 2000);
     });
 }

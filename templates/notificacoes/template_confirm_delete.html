@@ -9,7 +9,7 @@
             <div class="card shadow-sm border-danger">
                 <div class="card-header bg-danger text-white">
                     <h5 class="mb-0">
-                        <i class="fas fa-exclamation-triangle me-2"></i>
+                        <i class="fas fa-exclamation-triangle me-2" aria-hidden="true"></i>
                         Confirmar Exclusao
                     </h5>
                 </div>
@@ -22,18 +22,18 @@
                         </small>
                     </div>
                     <p class="text-danger small">
-                        <i class="fas fa-exclamation-circle me-1"></i>
+                        <i class="fas fa-exclamation-circle me-1" aria-hidden="true"></i>
                         Esta acao nao pode ser desfeita. As notificacoes que usam este template nao serao enviadas corretamente.
                     </p>
                 </div>
                 <div class="card-footer d-flex justify-content-between">
                     <a href="{% url 'notificacoes:listar_templates' %}" class="btn btn-secondary">
-                        <i class="fas fa-arrow-left me-1"></i>Cancelar
+                        <i class="fas fa-arrow-left me-1" aria-hidden="true"></i>Cancelar
                     </a>
                     <form method="post">
                         {% csrf_token %}
                         <button type="submit" class="btn btn-danger">
-                            <i class="fas fa-trash me-1"></i>Excluir Template
+                            <i class="fas fa-trash me-1" aria-hidden="true"></i>Excluir Template
                         </button>
                     </form>
                 </div>

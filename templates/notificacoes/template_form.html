@@ -32,7 +32,7 @@
     <div class="d-flex justify-content-between align-items-center mb-4">
         <div>
             <h4 class="mb-0 text-dark">
-                <i class="fas fa-file-alt me-2 text-success"></i>
+                <i class="fas fa-file-alt me-2 text-success" aria-hidden="true"></i>
                 {% if object %}Editar: {{ object.nome }}{% else %}Novo Template de Mensagem{% endif %}
             </h4>
             <small class="text-muted">
@@ -41,7 +41,7 @@
             </small>
         </div>
         <a href="{% url 'notificacoes:listar_templates' %}" class="btn btn-outline-secondary btn-sm">
-            <i class="fas fa-list me-1"></i>Ver Lista
+            <i class="fas fa-list me-1" aria-hidden="true"></i>Ver Lista
         </a>
     </div>
 
@@ -58,7 +58,7 @@
         <!-- ── CARD 1: Identificação ─────────────────────────────────── -->
         <div class="card mb-4 shadow-sm">
             <div class="card-header py-2 bg-success text-white">
-                <i class="fas fa-file-alt me-2"></i><strong>Identificação do Template</strong>
+                <i class="fas fa-file-alt me-2" aria-hidden="true"></i><strong>Identificação do Template</strong>
             </div>
             <div class="card-body py-3">
                 <div class="row g-3">
@@ -90,7 +90,7 @@
         <!-- ── CARD 2: E-mail ────────────────────────────────────────── -->
         <div class="card mb-4 shadow-sm channel-card email">
             <div class="card-header py-2 d-flex align-items-center gap-2">
-                <i class="fas fa-envelope text-primary"></i>
+                <i class="fas fa-envelope text-primary" aria-hidden="true"></i>
                 <strong>E-mail</strong>
                 <span class="channel-badge bg-primary text-white">Assunto + HTML</span>
                 <small class="text-muted ms-auto">Deixe em branco para não enviar e-mail</small>
@@ -98,14 +98,14 @@
             <div class="card-body py-3">
                 <div class="mb-3">
                     <label class="form-label fw-semibold">
-                        <i class="fas fa-heading me-1 text-primary"></i>Assunto
+                        <i class="fas fa-heading me-1 text-primary" aria-hidden="true"></i>Assunto
                     </label>
                     {{ form.assunto }}
                     {% if form.assunto.errors %}<div class="text-danger small mt-1">{{ form.assunto.errors.0 }}</div>{% endif %}
                 </div>
                 <div class="mb-0">
                     <label class="form-label fw-semibold">
-                        <i class="fas fa-code me-1 text-primary"></i>Corpo HTML
+                        <i class="fas fa-code me-1 text-primary" aria-hidden="true"></i>Corpo HTML
                         <span class="badge bg-primary ms-1">Editor Avançado</span>
                     </label>
                     {{ form.corpo_html }}
@@ -117,14 +117,14 @@
         <!-- ── CARD 3: SMS ───────────────────────────────────────────── -->
         <div class="card mb-4 shadow-sm channel-card sms">
             <div class="card-header py-2 d-flex align-items-center gap-2">
-                <i class="fas fa-sms text-info"></i>
+                <i class="fas fa-sms text-info" aria-hidden="true"></i>
                 <strong>SMS</strong>
                 <span class="channel-badge bg-info text-white">Texto simples</span>
                 <span class="ms-auto sms-counter ok" id="smsCounter">0 / 255</span>
             </div>
             <div class="card-body py-3">
                 <label class="form-label fw-semibold">
-                    <i class="fas fa-align-left me-1 text-info"></i>Corpo Texto (SMS)
+                    <i class="fas fa-align-left me-1 text-info" aria-hidden="true"></i>Corpo Texto (SMS)
                     <small class="text-muted fw-normal">— máx. 255 caracteres</small>
                 </label>
                 {{ form.corpo }}
@@ -136,14 +136,14 @@
         <!-- ── CARD 4: WhatsApp ──────────────────────────────────────── -->
         <div class="card mb-4 shadow-sm channel-card whats">
             <div class="card-header py-2 d-flex align-items-center gap-2">
-                <i class="fab fa-whatsapp text-success"></i>
+                <i class="fab fa-whatsapp text-success" aria-hidden="true"></i>
                 <strong>WhatsApp</strong>
                 <span class="channel-badge text-white" style="background:#25D366;">Texto / Markdown</span>
                 <small class="text-muted ms-auto">Deixe em branco para não enviar WhatsApp</small>
             </div>
             <div class="card-body py-3">
                 <label class="form-label fw-semibold">
-                    <i class="fas fa-comment-alt me-1" style="color:#25D366;"></i>Corpo Mensagem (WhatsApp)
+                    <i class="fas fa-comment-alt me-1" style="color:#25D366;" aria-hidden="true"></i>Corpo Mensagem (WhatsApp)
                 </label>
                 {{ form.corpo_whatsapp }}
                 {% if form.corpo_whatsapp.errors %}<div class="text-danger small mt-1">{{ form.corpo_whatsapp.errors.0 }}</div>{% endif %}
@@ -154,7 +154,7 @@
         <!-- ── CARD 5: TAGs disponíveis ──────────────────────────────── -->
         <div class="card mb-4 border-info tags-ref">
             <div class="card-header py-2 bg-info text-white d-flex justify-content-between align-items-center">
-                <span><i class="fas fa-tags me-2"></i><strong>TAGs Disponíveis</strong></span>
+                <span><i class="fas fa-tags me-2" aria-hidden="true"></i><strong>TAGs Disponíveis</strong></span>
                 <button type="button" class="btn btn-sm btn-light" data-bs-toggle="collapse" data-bs-target="#collapseTags" aria-controls="collapseTags" aria-expanded="false" aria-label="Mostrar TAGs disponíveis">
                     <i class="fas fa-chevron-down" aria-hidden="true"></i>
                 </button>
@@ -163,7 +163,7 @@
                 <div class="card-body py-3">
                     <div class="row">
                         <div class="col-md-4">
-                            <h6 class="text-primary"><i class="fas fa-user me-1"></i>Comprador</h6>
+                            <h6 class="text-primary"><i class="fas fa-user me-1" aria-hidden="true"></i>Comprador</h6>
                             <ul class="list-unstyled small mb-3">
                                 <li><code>%%NOMECOMPRADOR%%</code> — Nome completo</li>
                                 <li><code>%%CPFCOMPRADOR%%</code> — CPF</li>
@@ -171,7 +171,7 @@
                                 <li><code>%%CELULARCOMPRADOR%%</code> — Celular</li>
                                 <li><code>%%TELEFONECOMPRADOR%%</code> — Telefone</li>
                             </ul>
-                            <h6 class="text-primary"><i class="fas fa-building me-1"></i>Imobiliária</h6>
+                            <h6 class="text-primary"><i class="fas fa-building me-1" aria-hidden="true"></i>Imobiliária</h6>
                             <ul class="list-unstyled small">
                                 <li><code>%%NOMEIMOBILIARIA%%</code> — Nome</li>
                                 <li><code>%%TELEFONEIMOBILIARIA%%</code> — Telefone</li>
@@ -179,7 +179,7 @@
                             </ul>
                         </div>
                         <div class="col-md-4">
-                            <h6 class="text-primary"><i class="fas fa-file-contract me-1"></i>Contrato / Parcela</h6>
+                            <h6 class="text-primary"><i class="fas fa-file-contract me-1" aria-hidden="true"></i>Contrato / Parcela</h6>
                             <ul class="list-unstyled small mb-3">
                                 <li><code>%%NUMEROCONTRATO%%</code> — Nº contrato</li>
                                 <li><code>%%PARCELA%%</code> — Parcela (ex: 5/24)</li>
@@ -192,7 +192,7 @@
                             </ul>
                         </div>
                         <div class="col-md-4">
-                            <h6 class="text-primary"><i class="fas fa-barcode me-1"></i>Boleto</h6>
+                            <h6 class="text-primary"><i class="fas fa-barcode me-1" aria-hidden="true"></i>Boleto</h6>
                             <ul class="list-unstyled small mb-3">
                                 <li><code>%%NOSSONUMERO%%</code> — Nosso número</li>
                                 <li><code>%%LINHADIGITAVEL%%</code> — Linha digitável</li>
@@ -200,7 +200,7 @@
                                 <li><code>%%VALORBOLETO%%</code> — Valor boleto</li>
                                 <li><code>%%LINKBOLETO%%</code> — Link download</li>
                             </ul>
-                            <h6 class="text-primary"><i class="fas fa-clock me-1"></i>Sistema</h6>
+                            <h6 class="text-primary"><i class="fas fa-clock me-1" aria-hidden="true"></i>Sistema</h6>
                             <ul class="list-unstyled small">
                                 <li><code>%%DATAATUAL%%</code> — Data atual</li>
                                 <li><code>%%HORAATUAL%%</code> — Hora atual</li>
@@ -216,10 +216,10 @@
         <!-- ── Botões ────────────────────────────────────────────────── -->
         <div class="d-flex justify-content-between align-items-center pb-4">
             <a href="{% url 'notificacoes:listar_templates' %}" class="btn btn-outline-secondary">
-                <i class="fas fa-arrow-left me-2"></i>Voltar
+                <i class="fas fa-arrow-left me-2" aria-hidden="true"></i>Voltar
             </a>
             <button type="submit" class="btn btn-success btn-lg px-5" id="btnSalvar">
-                <i class="fas fa-save me-2"></i>Salvar Template
+                <i class="fas fa-save me-2" aria-hidden="true"></i>Salvar Template
             </button>
         </div>
 

@@ -222,7 +222,7 @@ def _preparar_pagamento(parcelas, hoje):
             }
             if vencida:
                 p.situacao = dict(p.situacao, rotulo='Vencida, sem boleto', cor='danger',
-                                  icone='fa-triangle-exclamation',
+                                  icone='fa-exclamation-triangle',
                                   titulo='Parcela vencida sem boleto emitido')
             elif impedimento is None:
                 p.situacao = dict(p.situacao, rotulo='Sem boleto')

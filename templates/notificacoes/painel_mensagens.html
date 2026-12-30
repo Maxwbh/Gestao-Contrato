@@ -24,21 +24,21 @@
     <div class="d-flex justify-content-between align-items-center mb-4">
         <div>
             <h2 class="mb-1">
-                <i class="fas fa-chart-bar text-primary me-2"></i>Painel de Mensagens
+                <i class="fas fa-chart-bar text-primary me-2" aria-hidden="true"></i>Painel de Mensagens
             </h2>
             <p class="text-muted mb-0">Controle de envio e confirmação de entrega — E-mail, SMS e WhatsApp</p>
         </div>
         <div>
             {% if pode_atender_whatsapp %}
             <a href="{% url 'notificacoes:atendimentos' %}" class="btn btn-outline-success me-2">
-                <i class="fab fa-whatsapp me-1"></i> Atendimentos WhatsApp
+                <i class="fab fa-whatsapp me-1" aria-hidden="true"></i> Atendimentos WhatsApp
             </a>
             {% endif %}
             <a href="{% url 'notificacoes:listar' %}" class="btn btn-outline-secondary me-2">
-                <i class="fas fa-list me-1"></i> Histórico
+                <i class="fas fa-list me-1" aria-hidden="true"></i> Histórico
             </a>
             <a href="{% url 'notificacoes:listar_config_email' %}" class="btn btn-outline-primary">
-                <i class="fas fa-cog me-1"></i> Configurações
+                <i class="fas fa-cog me-1" aria-hidden="true"></i> Configurações
             </a>
         </div>
     </div>
@@ -83,17 +83,17 @@
     <div class="d-flex flex-wrap gap-2 mb-4">
         {% if stats_tipo.EMAIL %}
         <span class="badge bg-primary py-2 px-3 fs-6">
-            <i class="fas fa-envelope me-1"></i>E-mail: {{ stats_tipo.EMAIL }}
+            <i class="fas fa-envelope me-1" aria-hidden="true"></i>E-mail: {{ stats_tipo.EMAIL }}
         </span>
         {% endif %}
         {% if stats_tipo.SMS %}
         <span class="badge bg-info text-dark py-2 px-3 fs-6">
-            <i class="fas fa-sms me-1"></i>SMS: {{ stats_tipo.SMS }}
+            <i class="fas fa-sms me-1" aria-hidden="true"></i>SMS: {{ stats_tipo.SMS }}
         </span>
         {% endif %}
         {% if stats_tipo.WHATSAPP %}
         <span class="badge bg-success py-2 px-3 fs-6">
-            <i class="fab fa-whatsapp me-1"></i>WhatsApp: {{ stats_tipo.WHATSAPP }}
+            <i class="fab fa-whatsapp me-1" aria-hidden="true"></i>WhatsApp: {{ stats_tipo.WHATSAPP }}
         </span>
         {% endif %}
         {% for status_key, count in stats_entrega.items %}
@@ -106,7 +106,7 @@
     <!-- Filtros -->
     <div class="card mb-4">
         <div class="card-header py-2">
-            <i class="fas fa-filter me-1"></i><strong>Filtros</strong>
+            <i class="fas fa-filter me-1" aria-hidden="true"></i><strong>Filtros</strong>
         </div>
         <div class="card-body py-2">
             <form method="get" class="row g-2 align-items-end">
@@ -154,10 +154,10 @@
                 </div>
                 <div class="col-12 d-flex gap-2">
                     <button type="submit" class="btn btn-sm btn-primary">
-                        <i class="fas fa-search me-1"></i>Filtrar
+                        <i class="fas fa-search me-1" aria-hidden="true"></i>Filtrar
                     </button>
                     <a href="{% url 'notificacoes:painel_mensagens' %}" class="btn btn-sm btn-outline-secondary">
-                        <i class="fas fa-times me-1"></i>Limpar
+                        <i class="fas fa-times me-1" aria-hidden="true"></i>Limpar
                     </a>
                 </div>
             </form>
@@ -168,7 +168,7 @@
     <div class="card shadow-sm">
         <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
             <div>
-                <i class="fas fa-table me-1"></i>
+                <i class="fas fa-table me-1" aria-hidden="true"></i>
                 <strong>Mensagens</strong>
                 <span class="badge bg-secondary ms-2">{{ paginator.count }} registro(s)</span>
             </div>
@@ -178,7 +178,7 @@
                        oninput="if(window.painelGridApi) window.painelGridApi.setGridOption('quickFilterText', this.value)">
                 <button type="button" class="btn btn-sm btn-outline-success" title="Exportar CSV"
                         onclick="window.painelGridApi && window.painelGridApi.exportDataAsCsv({fileName:'mensagens.csv'})">
-                    <i class="fas fa-file-csv me-1"></i>CSV
+                    <i class="fas fa-file-csv me-1" aria-hidden="true"></i>CSV
                 </button>
             </div>
         </div>
@@ -197,7 +197,7 @@
     <div class="modal-dialog modal-lg">
         <div class="modal-content">
             <div class="modal-header">
-                <h5 class="modal-title"><i class="fas fa-envelope me-2"></i>Conteúdo da Mensagem</h5>
+                <h5 class="modal-title"><i class="fas fa-envelope me-2" aria-hidden="true"></i>Conteúdo da Mensagem</h5>
                 <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
             </div>
             <div class="modal-body">
@@ -218,7 +218,7 @@
             </div>
             <div class="modal-footer">
                 <button type="button" id="btnReenviar" class="btn btn-warning me-auto">
-                    <i class="fas fa-redo me-1"></i>Reenviar
+                    <i class="fas fa-redo me-1" aria-hidden="true"></i>Reenviar
                 </button>
                 <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Fechar</button>
             </div>
@@ -256,9 +256,9 @@ const painelRowData = [
 
 function tipoRenderer(params) {
     const icons = {
-        'EMAIL':    '<i class="fas fa-envelope text-primary me-1"></i>E-mail',
-        'SMS':      '<i class="fas fa-sms text-info me-1"></i>SMS',
-        'WHATSAPP': '<i class="fab fa-whatsapp text-success me-1"></i>WhatsApp',
+        'EMAIL':    '<i class="fas fa-envelope text-primary me-1" aria-hidden="true"></i>E-mail',
+        'SMS':      '<i class="fas fa-sms text-info me-1" aria-hidden="true"></i>SMS',
+        'WHATSAPP': '<i class="fab fa-whatsapp text-success me-1" aria-hidden="true"></i>WhatsApp',
     };
     return icons[params.value] || params.value;
 }

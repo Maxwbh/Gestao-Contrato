@@ -20,7 +20,7 @@
         <div class="card">
             <div class="card-header">
                 <h4 class="mb-0">
-                    <i class="fas fa-file-contract"></i>
+                    <i class="fas fa-file-contract" aria-hidden="true"></i>
                     {% if form.instance.pk %}
                         Editar Contrato: {{ form.instance.numero_contrato }}
                     {% else %}
@@ -32,7 +32,7 @@
                 <!-- Exibir erros gerais do formulario -->
                 {% if form.non_field_errors %}
                 <div class="alert alert-danger">
-                    <i class="fas fa-exclamation-circle"></i>
+                    <i class="fas fa-exclamation-circle" aria-hidden="true"></i>
                     {% for error in form.non_field_errors %}
                         {{ error }}{% if not forloop.last %}<br>{% endif %}
                     {% endfor %}

@@ -812,7 +812,7 @@
                         proc.atualizar(btnEl, `Iniciando serviço… ${remaining}s`);
                     } else if (btnEl) {
                         btnEl.innerHTML =
-                            `<i class="fas fa-power-off fa-spin me-2"></i>Iniciando serviço... ${remaining}s`;
+                            `<span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>Iniciando serviço... ${remaining}s`;
                     }
                 };
                 update();
@@ -825,7 +825,7 @@
                             proc.atualizar(btnEl, 'Gerando…');
                         } else if (btnEl) {
                             btnEl.innerHTML =
-                                '<i class="fas fa-spinner fa-spin me-2"></i>Gerando...';
+                                '<i class="spinner-border spinner-border-sm me-2"></i>Gerando...';
                         }
                         resolve();
                     }
