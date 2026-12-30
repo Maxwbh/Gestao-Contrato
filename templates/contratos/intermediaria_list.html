@@ -2,6 +2,7 @@
 {% load humanize %}
 {% load hashid_tags %}
 {% load financeiro_tags %}
+{% load permissoes_tags %}
 
 {% block title %}Parcelas adicionais — {{ contrato.numero_contrato }}{% endblock %}
 
@@ -154,13 +155,13 @@
                                     data-mes="{{ inter.mes_vencimento }}"
                                     data-valor="{{ inter.valor|floatformat:2 }}"
                                     data-obs="{{ inter.observacoes|default:'' }}"
-                                    title="Editar" aria-label="Editar">
+                                    title="Editar" aria-label="Editar"{% somente_leitura inter 'editar' %}>
                                 <i class="fas fa-edit" aria-hidden="true"></i>
                             </button>
                             <button class="btn btn-sm btn-outline-danger btn-excluir-inter"
                                     data-inter-id="{{ inter.pk|hashid }}"
                                     data-seq="{{ inter.numero_sequencial }}"
-                                    title="Excluir" aria-label="Excluir">
+                                    title="Excluir" aria-label="Excluir"{% somente_leitura inter 'excluir' %}>
                                 <i class="fas fa-trash" aria-hidden="true"></i>
                             </button>
                             {% else %}

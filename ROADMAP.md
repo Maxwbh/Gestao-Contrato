@@ -3467,6 +3467,7 @@ Após gatilho:
 | R3 | Avisos (toast, modal de erro, erro de campo) | P3 | ✅ Concluído (`static/js/ms-avisos.js`) |
 | R4 | Dicas (tooltips) e nome acessível | P3 | ✅ Concluído (`static/js/ms-dicas.js`) |
 | R5 | Ícones conforme a tabela | P3 | ✅ Concluído (`tests/unit/test_icones.py`) |
+| R6 | Somente leitura: editar/excluir em cinza + recusa no servidor | P2 | ✅ Concluído (`static/js/ms-permissao.js`) |
 
 ### 37.1 R1 — Botões de processamento (P2)
 
@@ -3554,6 +3555,21 @@ remessa em duplicidade.
   próprio ganharam `role="img"` e `aria-label`
 - [x] Aceite: `tests/unit/test_icones.py` (sinônimo, `fa-spin`, ícone sem `aria-hidden`/
   `aria-label`, ícones do menu); prints antes/depois do menu e da lista de contratos
+
+### 37.5a R6 — Somente leitura (P2) — concluído em 30/12/2026
+
+Decisão de 30/12/2026: para quem só tem leitura, os ícones de editar e excluir
+ficam visíveis em cinza (read-only), porque invisíveis dão a impressão de falta
+ou erro; e são duas barreiras, a visual e a de execução no servidor.
+
+- [x] Tag `somente_leitura` / `permite` (`core/templatetags/permissoes_tags.py`) com a mesma
+  regra do servidor, calculada uma vez por requisição; `ms-permissao.js` bloqueia clique,
+  teclado e envio e mostra o motivo; a dica mostra o mesmo texto
+- [x] Telas: lista e detalhe de contrato (editar, cancelar, desfazer reajuste, remover faixa
+  de juros), intermediárias, compradores, imóveis (lista, mapa, loteamento), imobiliárias
+  (o excluir deixou de ser escondido), reajustes (alterar índice) e minutas
+- [x] Aceite: `tests/unit/test_somente_leitura.py` (marca na tela e recusa no servidor, ação por
+  ação); prints antes/depois do detalhe do contrato e da lista de imóveis
 
 ### 37.6 Ordem de execução
 

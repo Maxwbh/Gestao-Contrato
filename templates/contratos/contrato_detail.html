@@ -2,6 +2,7 @@
 {% load static %}
 {% load format_filters %}
 {% load hashid_tags %}
+{% load permissoes_tags %}
 
 {% block title %}Contrato {{ contrato.numero_contrato }} - Gestao de Contratos{% endblock %}
 
@@ -337,7 +338,7 @@
                     <a href="{{ voltar_url }}" class="btn btn-sm btn-secondary">
                         <i class="fas fa-arrow-left" aria-hidden="true"></i> Voltar
                     </a>
-                    <a href="{% url 'contratos:editar' contrato.pk|hashid %}" class="btn btn-sm btn-primary">
+                    <a href="{% url 'contratos:editar' contrato.pk|hashid %}" class="btn btn-sm btn-primary"{% somente_leitura contrato 'editar' %}>
                         <i class="fas fa-edit" aria-hidden="true"></i> Editar contrato
                     </a>
                     {% if contrato.status != 'CANCELADO' %}
@@ -384,7 +385,7 @@
                                 <span>Simular rescisão<small>Não altera o contrato</small></span>
                             </a>
                             <hr>
-                            <button type="button" class="ct-menu-perigo" onclick="confirmarCancelamento()">
+                            <button type="button" class="ct-menu-perigo" onclick="confirmarCancelamento()"{% somente_leitura contrato 'excluir' %}>
                                 <i class="fas fa-ban" aria-hidden="true"></i><span>Cancelar contrato</span>
                             </button>
                         </div>
@@ -1173,7 +1174,7 @@
                                             {% if reajuste.usuario %}{{ reajuste.usuario.get_short_name|default:reajuste.usuario.username }}{% else %}—{% endif %}
                                         </td>
                                         <td>
-                                            <button type="button" class="btn btn-sm btn-outline-danger"
+                                            <button type="button" class="btn btn-sm btn-outline-danger"{% somente_leitura contrato 'excluir' %}
                                                     onclick="excluirReajuste('{{ reajuste.pk|hashid }}', '{{ reajuste.ciclo }}', '{{ reajuste.percentual|floatformat:2 }}')"
                                                     title="Desfazer reajuste e reverter parcelas" aria-label="Desfazer reajuste e reverter parcelas">
                                                 <i class="fas fa-undo" aria-hidden="true"></i>
@@ -1252,7 +1253,7 @@
                                         <td class="text-muted small">{{ faixa.observacoes|default:"—" }}</td>
                                         <td class="text-center">
                                             <button type="button" class="btn btn-xs btn-outline-danger"
-                                                    onclick="excluirFaixaJuros('{{ faixa.pk|hashid }}')"
+                                                    onclick="excluirFaixaJuros('{{ faixa.pk|hashid }}')"{% somente_leitura contrato 'excluir' %}
                                                     title="Remover faixa" aria-label="Remover faixa">
                                                 <i class="fas fa-trash" aria-hidden="true"></i>
                                             </button>

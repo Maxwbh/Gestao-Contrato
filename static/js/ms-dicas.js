@@ -41,6 +41,14 @@
 
   // Texto da dica do elemento (ou null). Converte o title na primeira vez.
   function textoDe(el) {
+    // Botão desativado por permissão: a dica diz o motivo (ms-permissao.js)
+    if (el.hasAttribute('data-somente-leitura')) {
+      if (el.hasAttribute('title')) {
+        if (!temNome(el)) el.setAttribute('aria-label', el.getAttribute('title').trim());
+        el.removeAttribute('title');
+      }
+      return el.getAttribute('data-somente-leitura');
+    }
     if (el.hasAttribute('title')) {
       var t = el.getAttribute('title').trim();
       el.removeAttribute('title');
@@ -61,7 +69,7 @@
 
   function candidato(no) {
     if (!no || !no.closest) return null;
-    var el = no.closest('[title], [data-ms-dica], button[aria-label], a[aria-label], [role="button"][aria-label]');
+    var el = no.closest('[data-somente-leitura], [title], [data-ms-dica], button[aria-label], a[aria-label], [role="button"][aria-label]');
     if (!el || el === document.body || el.closest('.ms-dica')) return null;
     // O menu lateral recolhido tem a dica própria (data-rotulo, base.html)
     if (el.hasAttribute('data-rotulo')) return null;

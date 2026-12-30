@@ -1537,7 +1537,7 @@ def _imob_ids_escrita(user):
 def _imovel_para_mapa(im, editaveis=None):
     """Dados de um imóvel para o marcador do mapa (HU-22/D28). `editaveis`:
     ids das imobiliárias em que o usuário edita (None = todas); fora delas o
-    marcador não leva o link de edição."""
+    marcador leva `podeEditar: False` e o botão aparece desativado."""
     return {
         'id': im.pk,
         'lat': float(im.latitude),
@@ -1550,8 +1550,10 @@ def _imovel_para_mapa(im, editaveis=None):
         'disponivel': bool(im.disponivel),
         'cidade': im.cidade or '',
         'estado': im.estado or '',
-        'editUrl': (reverse('core:editar_imovel', args=[im.pk])
-                    if editaveis is None or im.imobiliaria_id in editaveis else ''),
+        # Somente leitura: o botão aparece desativado (decisão de 30/12/2026);
+        # a edição continua recusada pela ImovelUpdateView.
+        'editUrl': reverse('core:editar_imovel', args=[im.pk]),
+        'podeEditar': editaveis is None or im.imobiliaria_id in editaveis,
         'poligonoUrl': reverse('core:api_poligono_imovel', args=[im.pk]),
     }
 

@@ -1,5 +1,6 @@
 {% extends 'base.html' %}
 {% load crispy_forms_tags %}
+{% load permissoes_tags %}
 
 {% block title %}Compradores - Gestão de Contratos{% endblock %}
 
@@ -131,6 +132,8 @@ const compradoresRowData = [
     cadastro: "{{ comprador.criado_em|date:'d/m/Y' }}",
     edit_url: "{% url 'core:editar_comprador' comprador.pk %}",
     del_url: "{% url 'core:excluir_comprador' comprador.pk %}",
+    pode_editar: {% permite comprador 'editar' %},
+    pode_excluir: {% permite comprador 'excluir' %},
 },
 {% endfor %}
 ];
@@ -160,8 +163,8 @@ function emailRenderer(params) {
 function acoesRenderer(params) {
     const d = params.data;
     return `<div class="ag-grid-actions">
-        <a href="${d.edit_url}" class="btn btn-sm btn-outline-primary" title="Editar" aria-label="Editar"><i class="fas fa-edit" aria-hidden="true"></i></a>
-        <button class="btn btn-sm btn-outline-danger" title="Excluir"
+        <a href="${d.edit_url}" class="btn btn-sm btn-outline-primary" title="Editar" aria-label="Editar"${MsPermissao.attrs(d.pode_editar)}><i class="fas fa-edit" aria-hidden="true"></i></a>
+        <button class="btn btn-sm btn-outline-danger" title="Excluir" aria-label="Excluir"${MsPermissao.attrs(d.pode_excluir, 'excluir')}
             onclick="confirmarExclusao('${d.nome.replace(/'/g,"\\'")}', '${d.del_url}')">
             <i class="fas fa-trash" aria-hidden="true"></i>
         </button>

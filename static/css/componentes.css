@@ -172,3 +172,13 @@
 .ms-dica[data-lado="abaixo"] { transform: translateY(-0.25rem); }
 .ms-dica.is-visivel { opacity: 1; transform: none; }
 .ms-dica[hidden] { display: none; }
+
+/* ── Permissão de escrita: botão de quem só tem leitura (ms-permissao.js) ──── */
+[data-somente-leitura],
+[data-somente-leitura]:hover,
+[data-somente-leitura]:focus {
+  filter: grayscale(1);
+  opacity: 0.45;
+  cursor: not-allowed;
+  box-shadow: none;
+}

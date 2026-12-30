@@ -247,16 +247,11 @@ class TestCadastros:
         assert im.identificacao == 'Lote Fictício 99'
 
     def test_lista_de_imoveis_sem_acoes_de_escrita(self, client, cenario):
+        # Decisão de 30/12/2026: editar e excluir aparecem em cinza, desativados
+        # (tests/unit/test_somente_leitura.py); o cadastro novo segue escondido.
         _logar(client, cenario)
-        im = cenario['imovel_livre']
         html = client.get(reverse('core:listar_imoveis')).content.decode()
-        assert reverse('core:editar_imovel', kwargs={'pk': im.pk}) not in html
-        assert reverse('core:excluir_imovel', kwargs={'pk': im.pk}) not in html
         assert reverse('core:criar_imovel') not in html
-        _logar(client, cenario, editar=True)
-        html = client.get(reverse('core:listar_imoveis')).content.decode()
-        assert reverse('core:editar_imovel', kwargs={'pk': im.pk}) in html
-        assert reverse('core:excluir_imovel', kwargs={'pk': im.pk}) not in html
 
     def test_botoes_de_cadastro_escondidos(self, client, cenario):
         _logar(client, cenario)
