@@ -43,6 +43,20 @@
     if (el) bloquear(e, el);
   }, true);
 
+  // Áreas marcadas pela tag {% area_somente_leitura %}: os botões de envio de
+  // dentro (ex.: o "Salvar" que o crispy desenha) ficam desativados.
+  function marcarAreas() {
+    document.querySelectorAll('[data-ms-area-somente-leitura]').forEach(function (area) {
+      var acao = area.getAttribute('data-ms-area-somente-leitura') || 'editar';
+      area.querySelectorAll('button[type=submit], input[type=submit], button:not([type])').forEach(function (b) {
+        b.setAttribute('aria-disabled', 'true');
+        b.setAttribute('data-somente-leitura', MENSAGEM[acao] || MENSAGEM.editar);
+      });
+    });
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', marcarAreas);
+  else marcarAreas();
+
   function escapar(s) {
     return String(s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
   }
@@ -52,6 +66,18 @@
     attrs: function (permitido, acao) {
       if (permitido !== false) return '';
       return ' aria-disabled="true" data-somente-leitura="' + escapar(MENSAGEM[acao || 'editar']) + '"';
+    },
+    // Liga/desliga o estado em botões já na página (ex.: ações em massa conforme a seleção)
+    aplicar: function (elementos, permitido, acao) {
+      Array.prototype.forEach.call(elementos, function (el) {
+        if (permitido === false) {
+          el.setAttribute('aria-disabled', 'true');
+          el.setAttribute('data-somente-leitura', MENSAGEM[acao || 'editar']);
+        } else {
+          el.removeAttribute('aria-disabled');
+          el.removeAttribute('data-somente-leitura');
+        }
+      });
     },
   };
 })();

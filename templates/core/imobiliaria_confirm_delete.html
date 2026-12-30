@@ -1,4 +1,5 @@
 {% extends 'base.html' %}
+{% load permissoes_tags %}
 
 {% block title %}Excluir Imobiliária - Gestão de Contratos{% endblock %}
 
@@ -13,7 +14,7 @@
                 <div class="card-body">
                     <p>Tem certeza que deseja excluir a imobiliária <strong>{{ object.nome }}</strong>?</p>
                     <p class="text-danger"><small>Esta ação não pode ser desfeita.</small></p>
-                    <form method="post">
+                    <form method="post"{% area_somente_leitura object 'excluir' %}>
                         {% csrf_token %}
                         <a href="{% url 'core:listar_imobiliarias' %}" class="btn btn-secondary">Cancelar</a>
                         <button type="submit" class="btn btn-danger">Excluir</button>

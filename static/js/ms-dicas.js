@@ -44,7 +44,10 @@
     // Botão desativado por permissão: a dica diz o motivo (ms-permissao.js)
     if (el.hasAttribute('data-somente-leitura')) {
       if (el.hasAttribute('title')) {
-        if (!temNome(el)) el.setAttribute('aria-label', el.getAttribute('title').trim());
+        var original = el.getAttribute('title').trim();
+        if (!temNome(el)) el.setAttribute('aria-label', original);
+        // Guarda a dica original para quando o botão voltar a ser permitido
+        if (original) el.setAttribute('data-ms-dica', original);
         el.removeAttribute('title');
       }
       return el.getAttribute('data-somente-leitura');

@@ -1,5 +1,6 @@
 {% extends 'base.html' %}
 {% load crispy_forms_tags %}
+{% load permissoes_tags %}
 
 {% block title %}
     {% if object %}Editar Comprador{% else %}Novo Comprador{% endif %} - Gestão de Contratos
@@ -131,7 +132,7 @@
             </div>
 
             <!-- Formulário -->
-            <form method="post" novalidate class="comprador-form">
+            <form method="post" novalidate class="comprador-form"{% area_somente_leitura object 'editar' %}>
                 {% csrf_token %}
                 {% crispy form %}
             </form>

@@ -3467,7 +3467,7 @@ Após gatilho:
 | R3 | Avisos (toast, modal de erro, erro de campo) | P3 | ✅ Concluído (`static/js/ms-avisos.js`) |
 | R4 | Dicas (tooltips) e nome acessível | P3 | ✅ Concluído (`static/js/ms-dicas.js`) |
 | R5 | Ícones conforme a tabela | P3 | ✅ Concluído (`tests/unit/test_icones.py`) |
-| R6 | Somente leitura: editar/excluir em cinza + recusa no servidor | P2 | ✅ Concluído (`static/js/ms-permissao.js`) |
+| R6 | Somente leitura: ações de gravação em cinza + recusa no servidor | P2 | ✅ Concluído (`static/js/ms-permissao.js`) |
 
 ### 37.1 R1 — Botões de processamento (P2)
 
@@ -3568,8 +3568,15 @@ ou erro; e são duas barreiras, a visual e a de execução no servidor.
 - [x] Telas: lista e detalhe de contrato (editar, cancelar, desfazer reajuste, remover faixa
   de juros), intermediárias, compradores, imóveis (lista, mapa, loteamento), imobiliárias
   (o excluir deixou de ser escondido), reajustes (alterar índice) e minutas
+- [x] Extensão (decisão de 30/12/2026): todas as ações de gravação — boleto (gerar, atualizar,
+  cancelar, enviar por e-mail, novo link), pagamento (parcela, intermediária, em massa,
+  antecipação), carnê, renegociação, faixa de juros, minuta e intermediária novas, contas
+  bancárias, Boleto-API, notificar inadimplente, remessa/retorno CNAB, OFX e o "Salvar" dos
+  formulários de edição; ficam ativas as que o servidor libera (simular, reimprimir, baixar,
+  aplicar reajuste — HU-06)
 - [x] Aceite: `tests/unit/test_somente_leitura.py` (marca na tela e recusa no servidor, ação por
-  ação); prints antes/depois do detalhe do contrato e da lista de imóveis
+  ação, 12 rotas de gravação); prints antes/depois do contrato, parcelas, ações em massa,
+  imóveis, reajustes, minutas e intermediárias
 
 ### 37.6 Ordem de execução
 

@@ -1,5 +1,6 @@
 {% extends 'base.html' %}
 {% load crispy_forms_tags %}
+{% load permissoes_tags %}
 
 {% block title %}
     {% if object %}Editar Imóvel{% else %}Novo Imóvel{% endif %} - Gestão de Contratos
@@ -174,7 +175,7 @@
             </div>
 
             <!-- Formulário -->
-            <form method="post" novalidate class="imovel-form">
+            <form method="post" novalidate class="imovel-form"{% area_somente_leitura object 'editar' %}>
                 {% csrf_token %}
                 {% crispy form %}
             </form>

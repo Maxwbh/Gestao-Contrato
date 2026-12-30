@@ -1,5 +1,6 @@
 {% extends 'base.html' %}
 {% load crispy_forms_tags %}
+{% load permissoes_tags %}
 
 {% block title %}{% if form.instance.pk %}Editar{% else %}Novo{% endif %} Contrato - Gestao de Contratos{% endblock %}
 
@@ -39,7 +40,7 @@
                 </div>
                 {% endif %}
 
-                <form method="post" novalidate>
+                <form method="post" novalidate{% area_somente_leitura object 'editar' %}>
                     {% csrf_token %}
                     {% crispy form %}
                 </form>

@@ -2,6 +2,7 @@
 {% load static %}
 {% load hashid_tags %}
 {% load format_filters %}
+{% load permissoes_tags %}
 
 {% block title %}Registrar Pagamento - Parcela {{ parcela.numero_parcela }}{% endblock %}
 
@@ -170,7 +171,7 @@
                                 <i class="fas fa-times me-1" aria-hidden="true"></i> Cancelar
                             </a>
                             <button type="submit" class="btn btn-success btn-lg" id="btnConfirmarPagamento"
-                                    data-processando="Registrando pagamento…">
+                                    data-processando="Registrando pagamento…"{% somente_leitura parcela 'editar' %}>
                                 <i class="fas fa-check me-2" aria-hidden="true"></i>
                                 <span id="rotuloConfirmar">Registrar pagamento de {{ valor_informado|moeda }}</span>
                             </button>

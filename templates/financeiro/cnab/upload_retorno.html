@@ -58,7 +58,7 @@
                             <a href="{% url 'financeiro:listar_retornos' %}" class="btn btn-secondary">
                                 <i class="fas fa-times" aria-hidden="true"></i> Cancelar
                             </a>
-                            <button type="submit" class="btn btn-primary">
+                            <button type="submit" class="btn btn-primary"{% include "includes/_sem_edicao.html" %}>
                                 <i class="fas fa-upload" aria-hidden="true"></i> Enviar Arquivo
                             </button>
                         </div>

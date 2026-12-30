@@ -226,3 +226,106 @@ def test_componente_carregado_e_estilizado():
         assert trecho in js
     css = (raiz / 'static/css/componentes.css').read_text()
     assert '[data-somente-leitura]' in css and 'not-allowed' in css
+
+
+# =============================================================================
+# Todas as ações de gravação (decisão de 30/12/2026, extensão)
+# =============================================================================
+
+def _rotas_de_gravacao(c):
+    """(rota, kwargs, dados) que o servidor recusa para quem só tem leitura."""
+    contrato, parcela = c['contrato'], c['contrato'].parcelas.order_by('numero_parcela').first()
+    ph, ch = encode_id(parcela.pk), encode_id(contrato.pk)
+    return [
+        ('financeiro:gerar_boleto', {'hid': ph}, {}),
+        ('financeiro:cancelar_boleto', {'hid': ph}, {}),
+        ('financeiro:boleto_email', {'hid': ph}, {}),
+        ('financeiro:gerar_novo_link_publico', {'hid': ph}, {}),
+        ('financeiro:notificar_inadimplente', {'hid': ph}, {}),
+        ('financeiro:registrar_pagamento', {'hid': ph}, {'valor_pago': '1.00', 'data_pagamento': '2026-01-10'}),
+        ('financeiro:gerar_carne', {'contrato_id': contrato.pk}, {}),
+        ('financeiro:renegociar_parcelas', {'contrato_id': contrato.pk}, {'acao': 'previa'}),
+        ('financeiro:simulador_antecipacao', {'contrato_id': contrato.pk}, {'action': 'aplicar'}),
+        ('contratos:minutas_criar', {'hid': ch}, {'versao': 'v9', 'titulo': 'X', 'conteudo': 'X'}),
+        ('contratos:intermediarias_criar', {'contrato_hid': ch}, {'mes_vencimento': 6, 'valor': '10.00'}),
+        ('contratos:api_tabela_juros', {'hid': ch}, {}),
+    ]
+
+
+class TestTodasAsGravacoes:
+    def test_servidor_recusa_cada_gravacao(self, client, cenario):
+        from financeiro.models import Parcela
+        _logar(client, cenario)
+        parcela = cenario['contrato'].parcelas.order_by('numero_parcela').first()
+        antes = Parcela.objects.filter(pk=parcela.pk).values().first()
+        for rota, kw, dados in _rotas_de_gravacao(cenario):
+            r = client.post(reverse(rota, kwargs=kw), dados, HTTP_X_REQUESTED_WITH='XMLHttpRequest')
+            assert r.status_code == 403, (rota, r.status_code)
+        assert Parcela.objects.filter(pk=parcela.pk).values().first() == antes
+        assert not cenario['contrato'].minutas.exists()
+        assert not cenario['contrato'].intermediarias.exists()
+
+    def test_detalhe_do_contrato_marca_cada_gravacao(self, client, cenario):
+        _logar(client, cenario)
+        html = client.get(reverse('contratos:detalhe', kwargs={'hid': encode_id(cenario['contrato'].pk)})).content.decode()
+        for gatilho in ('onclick="abrirModalCarne()"', 'onclick="salvarFaixaJuros()"',
+                        'onclick="enviarBoletoEmailServidor(this)"', 'onclick="gerarNovoLinkCompartilhar(this)"',
+                        'data-bs-target="#formAddJuros"', 'aria-label="Registrar Pagamento"'):
+            assert MARCA_EDITAR in _botao(html, gatilho), gatilho
+        renegociar = reverse('financeiro:renegociar_parcelas', kwargs={'contrato_id': cenario['contrato'].pk})
+        assert MARCA_EDITAR in _botao(html, f'href="{renegociar}"')
+        # Leitura continua ativa: simular antecipação
+        simular = reverse('financeiro:simulador_antecipacao', kwargs={'contrato_id': cenario['contrato'].pk})
+        assert 'data-somente-leitura' not in _botao(html, f'href="{simular}"')
+
+    def test_com_edicao_nada_fica_cinza_no_detalhe(self, client, cenario):
+        _logar(client, cenario, editar=True, excluir=True)
+        html = client.get(reverse('contratos:detalhe', kwargs={'hid': encode_id(cenario['contrato'].pk)})).content.decode()
+        assert 'data-somente-leitura="' not in html
+
+    def test_parcela_detalhe_e_pagamento(self, client, cenario):
+        _logar(client, cenario)
+        ph = encode_id(cenario['contrato'].parcelas.order_by('numero_parcela').first().pk)
+        html = client.get(reverse('financeiro:detalhe_parcela', kwargs={'hid': ph})).content.decode()
+        pagar = reverse('financeiro:registrar_pagamento', kwargs={'hid': ph})
+        assert MARCA_EDITAR in _botao(html, f'href="{pagar}" class="btn btn-success"')
+        for condicional in ('id="btnGerarBoleto"', 'id="btnNotificar"'):  # dependem da situação da parcela
+            if condicional in html:
+                assert MARCA_EDITAR in _botao(html, condicional)
+        html = client.get(reverse('financeiro:registrar_pagamento', kwargs={'hid': ph})).content.decode()
+        assert MARCA_EDITAR in _botao(html, 'id="btnConfirmarPagamento"')
+
+    def test_lista_de_parcelas_manda_a_permissao(self, client, cenario):
+        _logar(client, cenario)
+        html = client.get(reverse('financeiro:listar_parcelas')).content.decode()
+        assert 'pode_editar: false' in html
+        assert 'MsPermissao.aplicar(barra.querySelectorAll' in html
+        assert html.count('data-ms-gravacao onclick=') == 3
+
+    def test_formularios_de_edicao_marcam_a_area(self, client, cenario):
+        _logar(client, cenario)
+        for url in (reverse('contratos:editar', kwargs={'hid': encode_id(cenario['contrato'].pk)}),
+                    reverse('core:editar_imovel', kwargs={'pk': cenario['imovel'].pk}),
+                    reverse('core:editar_comprador', kwargs={'pk': cenario['comprador'].pk}),
+                    reverse('contratos:minutas_criar', kwargs={'hid': encode_id(cenario['contrato'].pk)})):
+            html = client.get(url).content.decode()
+            assert 'data-ms-area-somente-leitura="editar"' in html, url
+        html = client.get(reverse('core:excluir_imovel', kwargs={'pk': cenario['imovel'].pk})).content.decode()
+        assert 'data-ms-area-somente-leitura="excluir"' in html
+
+    def test_paineis_sem_imobiliaria_editavel(self, client, cenario):
+        _logar(client, cenario)
+        marca = 'data-somente-leitura="Somente leitura: seu acesso não permite gravar em nenhuma imobiliária."'
+        for rota, gatilho in (('financeiro:upload_ofx', 'id="btnImportarDeVerdade"'),
+                              ('financeiro:retorno_painel', 'id="btnConfirmarUpload"')):
+            html = client.get(reverse(rota)).content.decode()
+            assert marca in _botao(html, gatilho), rota
+        _logar(client, cenario, editar=True)
+        html = client.get(reverse('financeiro:upload_ofx')).content.decode()
+        assert marca not in html
+
+    def test_reajuste_em_lote_segue_a_hu06(self, client, cenario):
+        """HU-06: aplicar reajuste exige só o acesso ativo — nada de cinza ali."""
+        _logar(client, cenario)
+        html = client.get(reverse('financeiro:reajustes_pendentes')).content.decode()
+        assert r'data-somente-leitura="' not in html

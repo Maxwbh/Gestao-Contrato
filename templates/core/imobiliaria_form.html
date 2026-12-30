@@ -1,5 +1,6 @@
 {% extends 'base.html' %}
 {% load crispy_forms_tags %}
+{% load permissoes_tags %}
 
 {% block title %}
     {% if object %}Editar Imobiliária{% else %}Nova Imobiliária{% endif %} - Gestão de Contratos
@@ -153,7 +154,7 @@
             {% endif %}
 
             <!-- Formulário Principal -->
-            <form method="post" enctype="multipart/form-data" novalidate class="imobiliaria-form">
+            <form method="post" enctype="multipart/form-data" novalidate class="imobiliaria-form"{% area_somente_leitura object 'editar' %}>
                 {% csrf_token %}
                 <fieldset class="imobiliaria-campos" {% if somente_leitura %}disabled{% endif %}>
 
@@ -464,7 +465,7 @@
                         <span>
                             <i class="fas fa-university me-2" aria-hidden="true"></i><strong>Contas Bancárias</strong>
                         </span>
-                        <button type="button" class="btn btn-light btn-sm" onclick="abrirModalConta()">
+                        <button type="button" class="btn btn-light btn-sm" onclick="abrirModalConta()"{% if object %}{% somente_leitura object 'editar' %}{% endif %}>
                             <i class="fas fa-plus me-1" aria-hidden="true"></i>Nova Conta
                         </button>
                     </div>
@@ -524,7 +525,7 @@
                 <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
             </div>
             <div class="modal-body">
-                <form id="formContaBancaria">
+                <form id="formContaBancaria"{% area_somente_leitura object 'editar' %}>
                     <input type="hidden" id="conta_id" name="conta_id">
                     <input type="hidden" id="imobiliaria_id" name="imobiliaria_id" value="{{ object.pk|default:'' }}">
 
@@ -807,11 +808,11 @@
                             <div class="small mb-2" id="boletoapi_integracao_status" aria-live="polite"></div>
                             <div class="d-flex flex-wrap gap-2">
                                 <button type="button" class="btn btn-sm btn-outline-primary" id="btn_bapi_recadastrar"
-                                        onclick="boletoApiAcao('recadastrar')">
+                                        onclick="boletoApiAcao('recadastrar')"{% if object %}{% somente_leitura object 'editar' %}{% endif %}>
                                     <i class="fas fa-sync-alt me-1" aria-hidden="true"></i>Recadastrar no serviço
                                 </button>
                                 <button type="button" class="btn btn-sm btn-outline-primary" id="btn_bapi_eventos"
-                                        onclick="boletoApiAcao('inscrever-eventos')">
+                                        onclick="boletoApiAcao('inscrever-eventos')"{% if object %}{% somente_leitura object 'editar' %}{% endif %}>
                                     <i class="fas fa-bell me-1" aria-hidden="true"></i>Inscrever eventos e testar
                                 </button>
                             </div>
@@ -905,7 +906,7 @@
                 <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">
                     <i class="fas fa-times me-1" aria-hidden="true"></i>Cancelar
                 </button>
-                <button type="button" class="btn btn-primary" onclick="salvarConta()">
+                <button type="button" class="btn btn-primary" onclick="salvarConta()"{% if object %}{% somente_leitura object 'editar' %}{% endif %}>
                     <i class="fas fa-save me-1" aria-hidden="true"></i>Salvar Conta
                 </button>
             </div>
@@ -916,6 +917,9 @@
 
 {% block extra_js %}
 <script>
+// Somente leitura (ms-permissao.js): permissão do usuário nesta imobiliária
+const PODE_EDITAR_IMOB = {% if object %}{% permite object 'editar' %}{% else %}true{% endif %};
+const PODE_EXCLUIR_IMOB = {% if object %}{% permite object 'excluir' %}{% else %}true{% endif %};
 // F2-02: Accordion collapsível com persistência no localStorage
 function toggleAccordion(id) {
     var body = document.getElementById(id);
@@ -1255,10 +1259,10 @@ async function carregarContas() {
                     <td>${_modoBadge(conta)}</td>
                     <td>${_meioBadges(conta)}</td>
                     <td class="text-center">
-                        <button type="button" class="btn btn-sm btn-outline-primary me-1" onclick="editarConta(${conta.id})" title="Editar" aria-label="Editar">
+                        <button type="button" class="btn btn-sm btn-outline-primary me-1" onclick="editarConta(${conta.id})" title="Editar" aria-label="Editar"${MsPermissao.attrs(PODE_EDITAR_IMOB)}>
                             <i class="fas fa-edit" aria-hidden="true"></i>
                         </button>
-                        <button type="button" class="btn btn-sm btn-outline-danger" onclick="excluirConta(${conta.id})" title="Excluir" aria-label="Excluir">
+                        <button type="button" class="btn btn-sm btn-outline-danger" onclick="excluirConta(${conta.id})" title="Excluir" aria-label="Excluir"${MsPermissao.attrs(PODE_EXCLUIR_IMOB, 'excluir')}>
                             <i class="fas fa-trash" aria-hidden="true"></i>
                         </button>
                     </td>

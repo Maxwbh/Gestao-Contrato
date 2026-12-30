@@ -16,6 +16,7 @@ que o servidor recusaria, com a MESMA regra:
 Uso:
     {% load permissoes_tags %}
     <a href="…" class="btn …" {% somente_leitura contrato 'editar' %}>…</a>
+    <div{% area_somente_leitura object 'editar' %}>{% crispy form %}</div>  {# botões de envio da área #}
     pode_editar: {% permite contrato 'editar' %},   {# true/false para o JS #}
 """
 import logging
@@ -79,6 +80,10 @@ def _imobiliaria_id(obj):
     contrato = getattr(obj, 'contrato', None)
     if contrato is not None and getattr(contrato, 'imobiliaria_id', None) is not None:
         return contrato.imobiliaria_id
+    # Remessa e retorno CNAB: pela conta bancária (como o middleware)
+    conta = getattr(obj, 'conta_bancaria', None)
+    if conta is not None and getattr(conta, 'imobiliaria_id', None) is not None:
+        return conta.imobiliaria_id
     return None
 
 
@@ -116,3 +121,12 @@ def somente_leitura(context, obj, acao='editar'):
     return format_html(
         ' aria-disabled="true" data-somente-leitura="{}"', MENSAGEM[acao]
     )
+
+
+@register.simple_tag(takes_context=True)
+def area_somente_leitura(context, obj, acao='editar'):
+    """Marca uma área (ex.: formulário do crispy) cujos botões de envio o
+    ms-permissao.js deixa desativados. Sem objeto (cadastro novo), não marca."""
+    if obj is None or getattr(obj, 'pk', None) is None or pode(context.get('request'), obj, acao):
+        return ''
+    return format_html(' data-ms-area-somente-leitura="{}"', acao)

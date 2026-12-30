@@ -15,7 +15,7 @@
         Minutas do Contrato {{ contrato.numero_contrato }}
       </h4>
       <div class="d-flex gap-2">
-        <a href="{% url 'contratos:minutas_criar' contrato.pk|hashid %}" class="btn btn-primary btn-sm">
+        <a href="{% url 'contratos:minutas_criar' contrato.pk|hashid %}" class="btn btn-primary btn-sm"{% somente_leitura contrato 'editar' %}>
           <i class="fas fa-plus me-1" aria-hidden="true"></i> Nova Minuta
         </a>
         <a href="{% url 'contratos:detalhe' contrato.pk|hashid %}" class="btn btn-outline-secondary btn-sm">

@@ -2,6 +2,7 @@
 {% load static %}
 {% load hashid_tags %}
 {% load format_filters %}
+{% load permissoes_tags %}
 
 {% block title %}Remessa {{ arquivo.numero_remessa }} - CNAB{% endblock %}
 
@@ -105,15 +106,15 @@
                     {% endif %}
                     {% if arquivo.pode_reenviar %}
                     {% if arquivo.arquivo %}
-                    <button type="button" class="btn btn-warning" onclick="marcarEnviada()">
+                    <button type="button" class="btn btn-warning" onclick="marcarEnviada()"{% somente_leitura arquivo 'editar' %}>
                         <i class="fas fa-paper-plane" aria-hidden="true"></i> Marcar como Enviado
                     </button>
                     {% endif %}
-                    <button type="button" class="btn btn-outline-primary" onclick="regenerarRemessa()">
+                    <button type="button" class="btn btn-outline-primary" onclick="regenerarRemessa()"{% somente_leitura arquivo 'editar' %}>
                         <i class="fas fa-redo" aria-hidden="true"></i> Regenerar Arquivo
                     </button>
                     <hr class="my-1">
-                    <button type="button" class="btn btn-outline-danger" onclick="excluirRemessa()">
+                    <button type="button" class="btn btn-outline-danger" onclick="excluirRemessa()"{% somente_leitura arquivo 'excluir' %}>
                         <i class="fas fa-trash me-1" aria-hidden="true"></i> Excluir Remessa
                     </button>
                     {% endif %}
