@@ -28,7 +28,6 @@ from tests.fixtures.factories import (
     ItemRetornoFactory,
     # Notificações
     ConfiguracaoEmailFactory,
-    ConfiguracaoSMSFactory,
     ConfiguracaoWhatsAppFactory,
     NotificacaoFactory,
     TemplateNotificacaoFactory,
@@ -60,7 +59,6 @@ register(ItemRemessaFactory)
 register(ItemRetornoFactory)
 # Notificações
 register(ConfiguracaoEmailFactory)
-register(ConfiguracaoSMSFactory)
 register(ConfiguracaoWhatsAppFactory)
 register(NotificacaoFactory)
 register(TemplateNotificacaoFactory)

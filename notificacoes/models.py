@@ -91,7 +91,7 @@ class StatusEntrega(models.TextChoices):
 
 
 class ConfiguracaoEmail(TimeStampedModel):
-    """Configurações de servidor de e-mail"""
+    """Servidor de e-mail da plataforma: cadastro único."""
     nome = models.CharField(max_length=100, verbose_name='Nome da Configuração')
     host = models.CharField(max_length=255, verbose_name='Servidor SMTP')
     porta = models.IntegerField(default=587, verbose_name='Porta')
@@ -106,6 +106,8 @@ class ConfiguracaoEmail(TimeStampedModel):
         verbose_name='Nome do Remetente'
     )
     ativo = models.BooleanField(default=True, verbose_name='Ativo')
+    # Cadastro único: a trava no banco impede um segundo registro.
+    unico = models.BooleanField(default=True, unique=True, editable=False)
 
     class Meta:
         verbose_name = 'Configuração de E-mail'
@@ -115,38 +117,9 @@ class ConfiguracaoEmail(TimeStampedModel):
         return self.nome
 
 
-class ConfiguracaoSMS(TimeStampedModel):
-    """Configurações de serviço de SMS"""
-    nome = models.CharField(max_length=100, verbose_name='Nome da Configuração')
-    provedor = models.CharField(
-        max_length=50,
-        choices=[
-            ('TWILIO', 'Twilio'),
-            ('NEXMO', 'Nexmo/Vonage'),
-            ('AWS_SNS', 'AWS SNS'),
-        ],
-        default='TWILIO',
-        verbose_name='Provedor'
-    )
-    account_sid = models.CharField(max_length=255, verbose_name='Account SID')
-    auth_token = models.CharField(max_length=255, verbose_name='Auth Token')
-    numero_remetente = models.CharField(
-        max_length=20,
-        verbose_name='Número Remetente',
-        help_text='Número de telefone do remetente (formato internacional)'
-    )
-    ativo = models.BooleanField(default=True, verbose_name='Ativo')
-
-    class Meta:
-        verbose_name = 'Configuração de SMS'
-        verbose_name_plural = 'Configurações de SMS'
-
-    def __str__(self):
-        return self.nome
-
-
 class ConfiguracaoWhatsApp(TimeStampedModel):
-    """Configurações de serviço de WhatsApp"""
+    """Provedor de WhatsApp da plataforma: cadastro único. Twilio sem credenciais
+    próprias usa os parâmetros TWILIO_* (tela de configurações)."""
     nome = models.CharField(max_length=100, verbose_name='Nome da Configuração')
     provedor = models.CharField(
         max_length=50,
@@ -216,6 +189,8 @@ class ConfiguracaoWhatsApp(TimeStampedModel):
         help_text='Meta Cloud API: token de acesso permanente do Meta Business.',
     )
     ativo = models.BooleanField(default=True, verbose_name='Ativo')
+    # Cadastro único: a trava no banco impede um segundo registro.
+    unico = models.BooleanField(default=True, unique=True, editable=False)
 
     class Meta:
         verbose_name = 'Configuração de WhatsApp'

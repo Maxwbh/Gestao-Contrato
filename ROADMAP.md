@@ -438,7 +438,7 @@ Auditoria identificou 4 histórias de usuário totalmente implementadas no siste
 ### 7.5 Infraestrutura de Testes ✅ CONCLUÍDO (P2)
 | Prioridade | Item | Status |
 |------------|------|--------|
-| P2 | 13 factories faltantes (notificacoes, portal, CNAB) | ✅ ConfiguracaoEmailFactory, ConfiguracaoSMSFactory, ConfiguracaoWhatsAppFactory, NotificacaoFactory, TemplateNotificacaoFactory, RegraNotificacaoFactory, AcessoCompradorFactory, LogAcessoCompradorFactory, ArquivoRemessaFactory, ItemRemessaFactory, ItemRetornoFactory, AcessoUsuarioFactory + registradas no conftest.py |
+| P2 | 13 factories faltantes (notificacoes, portal, CNAB) | ✅ ConfiguracaoEmailFactory, ConfiguracaoWhatsAppFactory (ConfiguracaoSMSFactory saiu com o modelo, §38), NotificacaoFactory, TemplateNotificacaoFactory, RegraNotificacaoFactory, AcessoCompradorFactory, LogAcessoCompradorFactory, ArquivoRemessaFactory, ItemRemessaFactory, ItemRetornoFactory, AcessoUsuarioFactory + registradas no conftest.py |
 | P2 | Mocks: Twilio SMS/WhatsApp, IBGE, SMTP | ✅ `mock_twilio_sms`, `mock_twilio_whatsapp`, `mock_twilio_error`, `mock_ibge_ipca`, `mock_ibge_inpc`, `mock_ibge_error`, `mock_smtp` fixtures no conftest.py |
 | P3 | CI/CD GitHub Actions | ✅ `.github/workflows/ci.yml` |
 | P4 | Badge de cobertura no README | — |
@@ -3586,3 +3586,28 @@ ou erro; e são duas barreiras, a visual e a de execução no servidor.
 R1 Processamento  →  R2 Confirmação  →  R3 Avisos  →  R4 Dicas  →  R5 Ícones
 (risco de duplicidade)  (ações destrutivas)  (118 pop-ups nativos)  (troca mecânica, por partes)
 ```
+
+---
+
+## 38. CONFIGURAÇÕES — PARÂMETROS POR DOMÍNIO E CADASTROS ÚNICOS — concluído em 30/12/2026
+
+Decisões do usuário (P6): "o usuário só altera o Valor"; nome com prefixo para
+agrupar; tabela única com divisão por grupo; E-mail e WhatsApp com cadastro único,
+como o SMTP; SMS (Twilio) vai para os parâmetros.
+
+| # | Item | Situação |
+|---|------|----------|
+| C-01 | Tela de parâmetros: tabela única (Nome / Descrição / Domínio / Valor), grupo como linha divisória, busca | ✅ |
+| C-02 | Domínios: Texto, Texto longo, Número, Sim / Não, Lista (opções do registro) e Senha / Token; validação por domínio na API | ✅ |
+| C-03 | Nome, domínio, grupo e descrição vêm do registro (`sync_params_from_env.PARAMETROS`); tela e admin só alteram o valor | ✅ |
+| C-04 | Senha / Token cifrado no banco (Fernet, `core.crypto`); nunca volta ao navegador; trocar exige digitar, apagar exige confirmação | ✅ migração `core/0051` |
+| C-05 | `TEST_MODE` e `TEST_RECIPIENT_*` fora da tela (somente ambiente, D01); a API recusa alterá-los | ✅ |
+| C-06 | Twilio / SMS pelos parâmetros `TWILIO_*`, com "Testar conexão" (consulta a conta, não envia) | ✅ |
+| C-07 | Modelo `ConfiguracaoSMS` removido; registro ativo copiado para os parâmetros vazios | ✅ migrações `notificacoes/0022` e `0023` |
+| C-08 | E-mail e WhatsApp com cadastro único: trava no banco (`unico`), lista e "novo" abrem o registro, admin sem "adicionar" | ✅ |
+| C-09 | Duplicados: fica o ativo alterado por último (sem ativo, o alterado por último); os outros são apagados com o nome no log da migração | ✅ |
+| C-10 | Pendente: senha do SMTP e segredos do WhatsApp ainda em texto puro no banco (o webhook BSP busca pela `api_key`, o que pede outra forma de conferir antes de cifrar) | ⏳ |
+
+Efeito do cadastro único no WhatsApp: o atendimento (D35) e o webhook BSP passam
+a ter um canal só; os testes de "outro canal" saíram.
+

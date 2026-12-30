@@ -278,7 +278,9 @@ class TestIntegracoesSoSuperusuario:
     @pytest.mark.parametrize('rota', ROTAS)
     def test_superusuario_abre(self, client, superusuario, rota):
         client.force_login(superusuario)
-        assert client.get(reverse(rota)).status_code == 200
+        resp = client.get(reverse(rota), follow=True)
+        # E-mail e WhatsApp: cadastro único; a "lista" abre o formulário.
+        assert resp.status_code == 200
 
     def test_modelos_de_mensagens_seguem_abertos(self, client, comum):
         client.force_login(comum)

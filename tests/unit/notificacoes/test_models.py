@@ -7,7 +7,6 @@ Desenvolvedor: Maxwell da Silva Oliveira <maxwbh@gmail.com>
 import pytest
 from notificacoes.models import (
     ConfiguracaoEmail,
-    ConfiguracaoSMS,
     ConfiguracaoWhatsApp,
     Notificacao,
     TemplateNotificacao,
@@ -53,39 +52,6 @@ class TestConfiguracaoEmail:
             email_remetente='noreply@example.com'
         )
         assert str(config) == 'SMTP Principal'
-
-
-# =============================================================================
-# TESTES DE CONFIGURACAO SMS
-# =============================================================================
-
-@pytest.mark.django_db
-class TestConfiguracaoSMS:
-    """Testes do modelo ConfiguracaoSMS"""
-
-    def test_criar_configuracao_sms(self):
-        """Criar configuração de SMS com sucesso"""
-        config = ConfiguracaoSMS.objects.create(
-            nome='Twilio SMS',
-            provedor='TWILIO',
-            account_sid='AC123456',
-            auth_token='token123',
-            numero_remetente='+5511999999999',
-            ativo=True
-        )
-        assert config.pk is not None
-        assert config.provedor == 'TWILIO'
-        assert config.numero_remetente == '+5511999999999'
-
-    def test_configuracao_sms_str(self):
-        """__str__ retorna o nome da configuração"""
-        config = ConfiguracaoSMS.objects.create(
-            nome='SMS Twilio',
-            account_sid='AC123',
-            auth_token='token',
-            numero_remetente='+55119999'
-        )
-        assert str(config) == 'SMS Twilio'
 
 
 # =============================================================================

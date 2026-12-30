@@ -37,9 +37,9 @@ class TestFluxoNotificacoes:
         assert resp.status_code == 200
 
     def test_listar_configuracoes_email(self, client_logado):
-        """Listagem de configurações de e-mail carrega"""
+        """Cadastro único: a lista de e-mail abre o formulário de cadastro."""
         url = reverse('notificacoes:listar_config_email')
-        resp = client_logado.get(url)
+        resp = client_logado.get(url, follow=True)
         assert resp.status_code == 200
 
     def test_notificar_inadimplente_parcela_paga_retorna_400(self, client_logado, contrato):

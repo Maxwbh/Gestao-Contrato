@@ -92,9 +92,8 @@ gestao_contrato/          # Configuração do projeto
 ### 3.4 Notificações (`notificacoes/models.py`)
 | Modelo | Descrição |
 |--------|-----------|
-| `ConfiguracaoEmail` | SMTP settings |
-| `ConfiguracaoSMS` | Twilio settings |
-| `ConfiguracaoWhatsApp` | Twilio WhatsApp settings |
+| `ConfiguracaoEmail` | Servidor SMTP (cadastro único) |
+| `ConfiguracaoWhatsApp` | Provedor de WhatsApp (cadastro único). SMS: parâmetros `TWILIO_*` |
 | `Notificacao` | Notificação enviada/pendente |
 | `TemplateNotificacao` | Templates personalizáveis |
 

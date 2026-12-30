@@ -9,8 +9,9 @@ import logging
 from uuid import uuid4
 from django.conf import settings
 from twilio.rest import Client
+from core.parametros import get_param
 from .models import (
-    ConfiguracaoEmail, ConfiguracaoSMS, ConfiguracaoWhatsApp,
+    ConfiguracaoEmail, ConfiguracaoWhatsApp,
     TipoNotificacao
 )
 from .modo_teste import (
@@ -136,21 +137,12 @@ class ServicoSMS:
             # Safeguard: em TEST_MODE redireciona para telefone de teste
             destinatario = _destinatario_telefone_teste(destinatario)
 
-            # Buscar configuração ativa
-            config = ConfiguracaoSMS.objects.filter(ativo=True).first()
-
-            if not config:
-                # Tentar usar configurações do settings
-                account_sid = settings.TWILIO_ACCOUNT_SID
-                auth_token = settings.TWILIO_AUTH_TOKEN
-                numero_remetente = settings.TWILIO_PHONE_NUMBER
-
-                if not all([account_sid, auth_token, numero_remetente]):
-                    raise ValueError("Configuração de SMS não encontrada")
-            else:
-                account_sid = config.account_sid
-                auth_token = config.auth_token
-                numero_remetente = config.numero_remetente
+            # Credenciais: parâmetros TWILIO_* da tela de configurações.
+            account_sid = get_param('TWILIO_ACCOUNT_SID', '')
+            auth_token = get_param('TWILIO_AUTH_TOKEN', '')
+            numero_remetente = get_param('TWILIO_PHONE_NUMBER', '')
+            if not all([account_sid, auth_token, numero_remetente]):
+                raise ValueError("Twilio não configurado: preencha os parâmetros TWILIO_* em Configurações")
 
             # Enviar via Twilio
             client = Client(account_sid, auth_token)
@@ -161,7 +153,7 @@ class ServicoSMS:
                 'to': destinatario,
             }
             # Registrar callback de status se configurado (para rastreamento de entrega)
-            status_callback = getattr(settings, 'TWILIO_STATUS_CALLBACK_URL', '')
+            status_callback = get_param('TWILIO_STATUS_CALLBACK_URL', '')
             if status_callback:
                 kwargs['status_callback'] = status_callback
 
@@ -200,12 +192,12 @@ class ServicoWhatsApp:
             config = ConfiguracaoWhatsApp.objects.filter(ativo=True).first()
 
             if not config:
-                # Fallback para Twilio via settings
+                # Sem cadastro de WhatsApp: Twilio pelos parâmetros TWILIO_*
                 return ServicoWhatsApp._enviar_twilio(
                     destinatario, mensagem,
-                    account_sid=getattr(settings, 'TWILIO_ACCOUNT_SID', ''),
-                    auth_token=getattr(settings, 'TWILIO_AUTH_TOKEN', ''),
-                    numero_remetente=getattr(settings, 'TWILIO_WHATSAPP_NUMBER', ''),
+                    account_sid=get_param('TWILIO_ACCOUNT_SID', ''),
+                    auth_token=get_param('TWILIO_AUTH_TOKEN', ''),
+                    numero_remetente=get_param('TWILIO_WHATSAPP_NUMBER', ''),
                 )
 
             provedor = config.provedor
@@ -333,7 +325,7 @@ class ServicoWhatsApp:
         client = Client(account_sid, auth_token)
 
         kwargs = {'body': mensagem, 'from_': numero_remetente, 'to': destinatario}
-        status_callback = getattr(settings, 'TWILIO_STATUS_CALLBACK_URL', '')
+        status_callback = get_param('TWILIO_STATUS_CALLBACK_URL', '')
         if status_callback:
             kwargs['status_callback'] = status_callback
 

@@ -863,7 +863,7 @@ Log de eventos PIX recebidos via webhook do PSP. Garante idempotência por `EndT
 
 ### 4.2 ConfiguracaoEmail
 
-Configuração de servidor SMTP (escopo global — sem FK para imobiliária).
+Servidor SMTP da plataforma: **cadastro único** (escopo global, sem FK para imobiliária). A trava fica no banco (`unico`, `unique=True`); a lista e o "novo" abrem o registro existente.
 
 | Campo | Tipo | Regras |
 |---|---|---|
@@ -877,29 +877,23 @@ Configuração de servidor SMTP (escopo global — sem FK para imobiliária).
 | `email_remetente` | EmailField | — |
 | `nome_remetente` | CharField(100) | default='Sistema de Gestão de Contratos' |
 | `ativo` | BooleanField | — |
+| `unico` | BooleanField | default=True, unique, não editável — trava do cadastro único |
 | *(TimeStampedModel)* | | `criado_em`, `atualizado_em` |
 
 ---
 
-### 4.3 ConfiguracaoSMS
+### 4.3 ConfiguracaoSMS (removido)
 
-Configuração de serviço de SMS via Twilio, Nexmo ou AWS SNS.
-
-| Campo | Tipo | Regras |
-|---|---|---|
-| `nome` | CharField(100) | — |
-| `provedor` | CharField(50) | choices: TWILIO / NEXMO / AWS_SNS |
-| `account_sid` | CharField(255) | — |
-| `auth_token` | CharField(255) | — |
-| `numero_remetente` | CharField(20) | Formato internacional |
-| `ativo` | BooleanField | — |
-| *(TimeStampedModel)* | | `criado_em`, `atualizado_em` |
+Removido na migração `notificacoes/0023`. O SMS usa os parâmetros do sistema
+`TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN` (Senha / Token, cifrado) e
+`TWILIO_PHONE_NUMBER`, editados em Configurações → Twilio / SMS. A migração
+`0022` copiou o registro Twilio ativo para esses parâmetros onde estavam vazios.
 
 ---
 
 ### 4.4 ConfiguracaoWhatsApp
 
-Configuração de serviço de WhatsApp (múltiplos provedores).
+Provedor de WhatsApp da plataforma: **cadastro único** (vários provedores possíveis, um registro). Trava no banco pelo campo `unico`. Sem registro, o envio usa Twilio pelos parâmetros `TWILIO_*`.
 
 | Campo | Tipo | Regras |
 |---|---|---|
@@ -1137,9 +1131,8 @@ ParametroSistema        (configurações globais do sistema)
 AcessoNegado            (log de segurança — varredura de IDs)
 RegistroUsoIA           (histórico de consumo de tokens por chamada de IA)
 LimiteUsoIA             (limites configuráveis de tokens/R$ por modelo/operação/período)
-ConfiguracaoEmail       (SMTP — escopo global)
-ConfiguracaoSMS         (SMS — escopo global)
-ConfiguracaoWhatsApp    (WA — escopo global)
+ConfiguracaoEmail       (SMTP — cadastro único)
+ConfiguracaoWhatsApp    (WA — cadastro único; SMS usa os parâmetros TWILIO_*)
 RegraNotificacao        (régua de cobrança)
 IndiceReajuste          (tabela IPCA/IGP-M/INCC/etc.)
 ```
