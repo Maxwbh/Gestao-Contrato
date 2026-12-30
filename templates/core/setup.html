@@ -53,7 +53,7 @@
             border-radius: 12px;
             border: 2px solid transparent;
             cursor: pointer;
-            transition: transform 0.15s, box-shadow 0.15s;
+            transition: transform var(--mov-curta), box-shadow var(--mov-curta);
             text-decoration: none;
             color: inherit;
         }
@@ -93,7 +93,9 @@
             border-bottom: 1px solid #eee;
             display: flex;
             align-items: center;
-            transition: all 0.3s ease;
+            transition-property: color, background-color, border-color, box-shadow, opacity, transform;
+            transition-duration: var(--mov-longa);
+            transition-timing-function: var(--mov-curva);
         }
         .step-item:last-child { border-bottom: none; }
         .step-item.pending { color: #5F6C88; }
@@ -125,7 +127,7 @@
             padding: 1rem;
             border-radius: 10px;
             background: #F4F7FC;
-            transition: transform 0.2s;
+            transition: transform var(--mov-media);
         }
         .result-card:hover { transform: translateY(-3px); }
         .result-card .number {
@@ -605,7 +607,7 @@
                     <!-- Progress Bar -->
                     <div class="px-4 pt-3">
                         <div class="progress" style="height: 10px; border-radius: 5px;">
-                            <div id="progressBar" class="progress-bar progress-bar-striped progress-bar-animated bg-primary" style="width: 0%; transition: width 0.3s ease;"></div>
+                            <div id="progressBar" class="progress-bar progress-bar-striped progress-bar-animated bg-primary" style="width: 0%; transition: width var(--mov-longa) var(--mov-curva);"></div>
                         </div>
                         <div class="d-flex justify-content-between mt-2">
                             <span class="d-flex align-items-center gap-2">
@@ -992,7 +994,7 @@
                         step2Card.classList.remove('d-none');
                         const sel2 = document.getElementById('bancoBoletos2');
                         if (sel2) sel2.value = banco || '';
-                        setTimeout(() => step2Card.scrollIntoView({ behavior: 'smooth', block: 'start' }), 700);
+                        setTimeout(() => step2Card.scrollIntoView({ behavior: (matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'), block: 'start' }), 700);
                     }
                 }
                 setTimeout(() => showResult(success, data, duration), 400);
@@ -1183,9 +1185,9 @@
             const card = document.getElementById(id);
             if (!card) return;
             card.classList.remove('d-none');
-            card.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            card.scrollIntoView({ behavior: (matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'), block: 'start' });
             const color = glowColor || '#1D4ED8';
-            card.style.transition = 'box-shadow 0.3s';
+            card.style.transition = 'box-shadow var(--mov-longa)';
             card.style.boxShadow = '0 0 0 3px ' + color;
             setTimeout(() => { card.style.boxShadow = ''; }, 1600);
         }

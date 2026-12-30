@@ -6,7 +6,7 @@
 {% block extra_css %}
 <style>
     .stat-card {
-        transition: transform 0.2s;
+        transition: transform var(--mov-media);
     }
     .stat-card:hover {
         transform: translateY(-2px);
@@ -50,7 +50,7 @@
         border: none;
         border-bottom: 3px solid transparent;
         margin-bottom: -2px;
-        transition: color .15s, background-color .15s, border-color .15s;
+        transition: color var(--mov-curta), background-color var(--mov-curta), border-color var(--mov-curta);
     }
     .nav-tabs .nav-link:hover {
         color: #212529;

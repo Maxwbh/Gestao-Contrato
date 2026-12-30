@@ -132,7 +132,7 @@
         box-shadow: 0 4px 12px rgba(0,0,0,0.15);
         display: flex;
         align-items: center;
-        animation: slideIn 0.3s ease-out;
+        animation: slideIn var(--mov-longa) var(--mov-curva-entrada);
     }
     .toast-notification.success {
         background: linear-gradient(135deg, #047857, #047857);
@@ -1509,7 +1509,7 @@
                  data-bs-toggle="collapse" data-bs-target="#relatorios-body" aria-expanded="false">
                 <span><i class="fas fa-chart-bar me-2"></i> Relatórios &amp; Exportações</span>
                 <i class="fas fa-chevron-down" id="relatorios-chevron"
-                   style="transition:transform 0.25s;"></i>
+                   style="transition:transform var(--mov-media);"></i>
             </div>
             <div class="collapse" id="relatorios-body">
                 <div class="card-body">
@@ -1597,7 +1597,7 @@
             <a href="{{ voltar_url }}" class="btn btn-secondary">
                 <i class="fas fa-arrow-left"></i> Voltar
             </a>
-            <a href="#" class="btn btn-outline-secondary btn-sm" onclick="window.scrollTo({top:0,behavior:'smooth'});return false;">
+            <a href="#" class="btn btn-outline-secondary btn-sm" onclick="window.scrollTo({top:0,behavior: (matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth')});return false;">
                 <i class="fas fa-arrow-up me-1"></i> Topo (ações do contrato)
             </a>
         </div>
@@ -3340,7 +3340,7 @@ function _bindReajusteModal(contratoId) {
         if (!destino) return;
         ativar(destino, true);
         var menu = a.closest('details.ct-menu'); if (menu) menu.open = false;
-        if (alvo) { ev.preventDefault(); alvo.scrollIntoView({behavior: 'smooth', block: 'start'}); }
+        if (alvo) { ev.preventDefault(); alvo.scrollIntoView({behavior: (matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'), block: 'start'}); }
     });
 
     var params = new URLSearchParams(window.location.search);

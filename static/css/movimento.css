@@ -1,0 +1,68 @@
+/*
+ * Movimento — tokens de duração e curva, e redução de movimento.
+ *
+ * Fica fora de ms-tokens.css porque aquele arquivo é gerado pelo kit da
+ * marca. Carregado em base.html e no portal do comprador, antes do CSS das
+ * telas.
+ *
+ * Uso:
+ *   transition: background-color var(--mov-curta) var(--mov-curva);
+ *   animation: entrar var(--mov-longa) var(--mov-curva-entrada);
+ *
+ * Qual duração usar:
+ *   --mov-curta  cor, fundo, borda, sombra e opacidade em hover/foco
+ *   --mov-media  deslocamento e escala (cartões), largura de barras e menus
+ *   --mov-longa  entrada e saída de avisos, painéis e blocos que abrem
+ * Laços infinitos (spinner, pulso) mantêm a própria velocidade.
+ *
+ * Indicador de carregamento novo que não use .spinner-border/.fa-spin: pôr a
+ * classe .mov-carregando nele, para continuar girando com movimento reduzido.
+ */
+:root {
+  --mov-curta: 150ms;
+  --mov-media: 200ms;
+  --mov-longa: 300ms;
+
+  /* Mudança de estado no lugar (hover, abrir/fechar sem sair da tela) */
+  --mov-curva: cubic-bezier(0.4, 0, 0.2, 1);
+  /* Algo entrando: começa rápido e assenta devagar */
+  --mov-curva-entrada: cubic-bezier(0.22, 1, 0.36, 1);
+  /* Algo saindo: começa devagar e acelera */
+  --mov-curva-saida: cubic-bezier(0.4, 0, 1, 1);
+}
+
+/*
+ * Redução de movimento: quem pediu ao sistema operacional menos animação vê
+ * o mesmo conteúdo e o mesmo estado final, só que sem o movimento. Nada fica
+ * escondido: as animações terminam no primeiro quadro.
+ */
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --mov-curta: 0.01ms;
+    --mov-media: 0.01ms;
+    --mov-longa: 0.01ms;
+  }
+
+  html:focus-within { scroll-behavior: auto !important; }
+
+  /* Indicadores de carregamento são informação, não enfeite: ficam fora da
+     regra e continuam girando, para a tela não parecer travada. */
+  :where(:not(.fa-spin, .spinner-border, .spinner-grow, .mov-carregando, .preloader-wrapper, .preloader-wrapper *)),
+  :where(:not(.fa-spin, .spinner-border, .spinner-grow, .mov-carregando, .preloader-wrapper, .preloader-wrapper *))::before,
+  :where(:not(.fa-spin, .spinner-border, .spinner-grow, .mov-carregando, .preloader-wrapper, .preloader-wrapper *))::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    animation-delay: 0ms !important;
+    transition-duration: 0.01ms !important;
+    transition-delay: 0ms !important;
+    scroll-behavior: auto !important;
+  }
+
+  /* O Font Awesome já para o .fa-spin com movimento reduzido; aqui ele volta
+     a girar, pela mesma razão acima. */
+  .fa-spin, .fa-pulse {
+    animation-delay: 0ms !important;
+    animation-duration: 2s !important;
+    animation-iteration-count: infinite !important;
+  }
+}

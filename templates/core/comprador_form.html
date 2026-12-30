@@ -81,7 +81,9 @@
 
     /* Transições suaves */
     #campos-pf, #campos-pj, #card-conjuge {
-        transition: all 0.3s ease;
+        transition-property: color, background-color, border-color, box-shadow, opacity, transform;
+        transition-duration: var(--mov-longa);
+        transition-timing-function: var(--mov-curva);
     }
 
     /* Validação */

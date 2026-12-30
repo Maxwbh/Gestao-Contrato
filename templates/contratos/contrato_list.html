@@ -16,7 +16,7 @@
         padding: 0.35em 0.65em;
     }
     .contrato-card {
-        transition: transform 0.2s, box-shadow 0.2s;
+        transition: transform var(--mov-media), box-shadow var(--mov-media);
     }
     .contrato-card:hover {
         transform: translateY(-2px);
@@ -31,7 +31,7 @@
     }
     .card-item-wrapper {
         box-sizing: border-box;
-        transition: width 0.2s ease;
+        transition: width var(--mov-media) var(--mov-curva);
         min-width: 0;
     }
     .card-item-wrapper .card {
@@ -50,7 +50,7 @@
         cursor: grab;
         padding: 0 6px;
         color: #adb5bd;
-        transition: color 0.2s;
+        transition: color var(--mov-media);
     }
     .card-drag-handle:hover { color: #1D4ED8; }
     .card-drag-handle:active { cursor: grabbing; }
@@ -112,7 +112,7 @@
         box-shadow: 0 4px 12px rgba(0,0,0,0.15);
         display: flex;
         align-items: center;
-        animation: slideIn 0.3s ease-out;
+        animation: slideIn var(--mov-longa) var(--mov-curva-entrada);
     }
     .toast-notification.success {
         background: linear-gradient(135deg, #047857, #047857);
@@ -502,7 +502,7 @@
         container.appendChild(toast);
 
         setTimeout(function() {
-            toast.style.animation = 'slideOut 0.3s ease-out forwards';
+            toast.style.animation = 'slideOut var(--mov-longa) var(--mov-curva-saida) forwards';
             setTimeout(function() { toast.remove(); }, 300);
         }, duration);
     }

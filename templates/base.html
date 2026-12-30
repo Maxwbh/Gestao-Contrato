@@ -17,6 +17,7 @@
     <link rel="stylesheet" href="{% static 'vendor/ag-grid/css/ag-theme-material.css' %}">
     <!-- Custom CSS -->
     <link rel="stylesheet" href="{% static 'css/ms-tokens.css' %}">
+    <link rel="stylesheet" href="{% static 'css/movimento.css' %}">
     <link rel="stylesheet" href="{% static 'css/custom.css' %}">
     <link rel="icon" type="image/svg+xml" href="{% static 'img/favicon.svg' %}">
     <link rel="alternate icon" href="{% static 'img/favicon.ico' %}" sizes="16x16 32x32 48x48">
@@ -533,7 +534,7 @@
             display: flex; align-items: flex-start; gap: 12px;
             padding: 14px 18px; border-radius: 8px; color: #fff;
             box-shadow: 0 4px 16px rgba(0,0,0,.2);
-            animation: toastIn .3s ease-out;
+            animation: toastIn var(--mov-longa) var(--mov-curva-entrada);
             cursor: pointer;
             pointer-events: all;
         }
@@ -685,7 +686,7 @@
             '<i class="fas fa-times toast-close" onclick="this.closest(\'.global-toast\').remove()"></i>';
         container.appendChild(toast);
         setTimeout(function() {
-            toast.style.animation = 'toastOut .3s ease-in forwards';
+            toast.style.animation = 'toastOut var(--mov-longa) var(--mov-curva-saida) forwards';
             setTimeout(function() { if (toast.parentNode) toast.remove(); }, 310);
         }, duration);
         toast.addEventListener('click', function() { toast.remove(); });
