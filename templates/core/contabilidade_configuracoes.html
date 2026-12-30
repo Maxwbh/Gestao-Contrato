@@ -125,8 +125,8 @@
               </div>
               <div class="d-flex gap-1">
                 <a href="{% url 'core:editar_imobiliaria' imob.pk %}"
-                   class="btn btn-sm btn-outline-secondary" title="Editar">
-                  <i class="fas fa-edit"></i>
+                   class="btn btn-sm btn-outline-secondary" title="Editar" aria-label="Editar">
+                  <i class="fas fa-edit" aria-hidden="true"></i>
                 </a>
               </div>
             </div>
@@ -167,8 +167,8 @@
                 {% endif %}
               </div>
               <a href="{% url 'core:editar_acesso' acesso.pk %}"
-                 class="btn btn-sm btn-outline-secondary" title="Editar">
-                <i class="fas fa-edit"></i>
+                 class="btn btn-sm btn-outline-secondary" title="Editar" aria-label="Editar">
+                <i class="fas fa-edit" aria-hidden="true"></i>
               </a>
             </div>
             {% endfor %}

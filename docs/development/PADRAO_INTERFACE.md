@@ -132,8 +132,21 @@ Componente: `static/js/ms-avisos.js` (carregado em `base.html`, no portal e nas 
 | Texto | Curto (até ~80 caracteres), sem ponto final quando for rótulo |
 | Explicação longa | Usar a ajuda contextual (`components/ajuda.html`), não a dica |
 
-- Uma dica leve no padrão da marca, gerada a partir do `title` existente.
-- Proibido: dica do Materialize (`tooltipped`) e dica como único lugar de uma informação.
+Componente: `static/js/ms-dicas.js` (carregado em `base.html`, no portal e nas páginas
+avulsas). Não precisa iniciar nada: basta o `title`, inclusive em elementos criados por JS.
+
+- A dica sai do `title`; em botão ou link só com ícone, do `aria-label`. O componente passa
+  o `title` para `data-ms-dica` (o navegador não mostra a dele por cima) e, se o elemento não
+  tiver outro nome, usa o texto como `aria-label`. Trocar o `title` pelo JS continua valendo.
+- Botão ou link só com ícone: `aria-label` escrito no template (e `aria-hidden="true"` no
+  ícone). O `tests/unit/test_dicas.py` falha sem ele; conteúdo montado em tempo de execução
+  fica de fora do teste, então confira esses à mão.
+- Botão que alterna estado (mostrar/ocultar senha) troca o `aria-label` e o `aria-pressed`.
+- No toque a dica não aparece: nada essencial pode depender dela.
+- `bootstrap.Tooltip` do shim não faz nada (a dica já vem do `title`).
+- O texto de ajuda dos campos (`help_text`) fica visível abaixo do campo.
+- Proibido: dica do Materialize (`tooltipped`, `M.Tooltip`) e dica como único lugar de uma
+  informação.
 
 ## 5. Ícones
 

@@ -259,8 +259,8 @@ input[type=range]    { width: 100%; accent-color: #1D4ED8; cursor: pointer; }
                 {% if m.lim_token_pk %}
                 <form method="post" action="{% url 'core:ia_limite_excluir' m.lim_token_pk %}" class="d-inline" data-confirmar-titulo="Remover o limite de tokens?" data-confirmar="O uso deixa de ter esse teto." data-confirmar-botao="Remover limite" data-confirmar-destrutivo>
                   {% csrf_token %}
-                  <button type="submit" class="btn btn-sm btn-outline-danger" title="Remover">
-                    <i class="fas fa-times"></i>
+                  <button type="submit" class="btn btn-sm btn-outline-danger" title="Remover" aria-label="Remover">
+                    <i class="fas fa-times" aria-hidden="true"></i>
                   </button>
                 </form>
                 {% endif %}
@@ -305,8 +305,8 @@ input[type=range]    { width: 100%; accent-color: #1D4ED8; cursor: pointer; }
                 {% if m.lim_reais_pk %}
                 <form method="post" action="{% url 'core:ia_limite_excluir' m.lim_reais_pk %}" class="d-inline" data-confirmar-titulo="Remover o limite em R$?" data-confirmar="O uso deixa de ter esse teto." data-confirmar-botao="Remover limite" data-confirmar-destrutivo>
                   {% csrf_token %}
-                  <button type="submit" class="btn btn-sm btn-outline-danger" title="Remover">
-                    <i class="fas fa-times"></i>
+                  <button type="submit" class="btn btn-sm btn-outline-danger" title="Remover" aria-label="Remover">
+                    <i class="fas fa-times" aria-hidden="true"></i>
                   </button>
                 </form>
                 {% endif %}

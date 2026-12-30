@@ -118,8 +118,8 @@
                         <button type="button" class="btn btn-outline-secondary" data-size="12" onclick="setAllCardsSize(12)" title="1 por linha">12</button>
                     </div>
                     <button type="button" class="btn btn-outline-secondary btn-toggle-view" id="btnToggleView"
-                            onclick="toggleCardView()" title="Alternar visualização em cards">
-                        <i class="fas fa-th-large"></i>
+                            onclick="toggleCardView()" title="Alternar visualização em cards" aria-label="Alternar visualização em cards">
+                        <i class="fas fa-th-large" aria-hidden="true"></i>
                     </button>
                     <button type="button" class="btn btn-success me-2" id="btnGerarLote" style="display: none;" onclick="abrirModalGerarLote()">
                         <i class="fas fa-barcode"></i> Gerar Boletos (<span id="qtdSelecionados">0</span>)
@@ -145,12 +145,12 @@
                             <input type="text" name="search" class="form-control me-2"
                                    placeholder="Buscar por numero, comprador, imovel..."
                                    value="{{ search }}">
-                            <button type="submit" class="btn btn-primary">
-                                <i class="fas fa-search"></i>
+                            <button type="submit" class="btn btn-primary" aria-label="Buscar">
+                                <i class="fas fa-search" aria-hidden="true"></i>
                             </button>
                             {% if search %}
-                                <a href="{% url 'contratos:listar' %}" class="btn btn-secondary ms-2">
-                                    <i class="fas fa-times"></i>
+                                <a href="{% url 'contratos:listar' %}" class="btn btn-secondary ms-2" aria-label="Limpar busca">
+                                    <i class="fas fa-times" aria-hidden="true"></i>
                                 </a>
                             {% endif %}
                         </form>
@@ -239,11 +239,11 @@
                                     {% endwith %}
                                 </div>
                                 <div class="card-footer py-1 px-2 d-flex justify-content-end" style="gap:4px;">
-                                    <a href="{% url 'contratos:detalhe' contrato.pk|hashid %}" class="btn btn-sm btn-outline-info" title="Ver detalhes">
-                                        <i class="fas fa-eye"></i>
+                                    <a href="{% url 'contratos:detalhe' contrato.pk|hashid %}" class="btn btn-sm btn-outline-info" title="Ver detalhes" aria-label="Ver detalhes">
+                                        <i class="fas fa-eye" aria-hidden="true"></i>
                                     </a>
-                                    <a href="{% url 'contratos:editar' contrato.pk|hashid %}" class="btn btn-sm btn-outline-primary" title="Editar">
-                                        <i class="fas fa-edit"></i>
+                                    <a href="{% url 'contratos:editar' contrato.pk|hashid %}" class="btn btn-sm btn-outline-primary" title="Editar" aria-label="Editar">
+                                        <i class="fas fa-edit" aria-hidden="true"></i>
                                     </a>
                                 </div>
                             </div>
@@ -484,8 +484,8 @@
     function acoesContratoRenderer(params) {
         const d = params.data;
         let html = `<div class="ag-grid-actions">
-            <a href="${d.detalhe_url}" class="btn btn-sm btn-outline-info" title="Ver Detalhes"><i class="fas fa-eye"></i></a>
-            <a href="${d.editar_url}" class="btn btn-sm btn-outline-primary" title="Editar"><i class="fas fa-edit"></i></a>`;
+            <a href="${d.detalhe_url}" class="btn btn-sm btn-outline-info" title="Ver Detalhes" aria-label="Ver Detalhes"><i class="fas fa-eye" aria-hidden="true"></i></a>
+            <a href="${d.editar_url}" class="btn btn-sm btn-outline-primary" title="Editar" aria-label="Editar"><i class="fas fa-edit" aria-hidden="true"></i></a>`;
         if (d.status !== 'CANCELADO') {
             html += `<button class="btn btn-sm btn-outline-danger" title="Cancelar"
                 onclick="confirmarCancelamento('${d.numero.replace(/'/g,"\\'")}', '${d.cancelar_url}')">

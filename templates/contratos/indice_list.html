@@ -456,11 +456,11 @@
                 if (d.utilizado) {
                     html += '<span class="badge bg-secondary me-1" title="Já utilizado em reajuste aplicado: não pode ser editado nem excluído">Em uso</span>';
                     if (PODE_RETIFICAR_INDICES) {
-                        html += `<a href="${d.retificar_url}" class="btn btn-sm btn-outline-warning" title="Retificar (com histórico)"><i class="fas fa-history"></i></a>`;
+                        html += `<a href="${d.retificar_url}" class="btn btn-sm btn-outline-warning" title="Retificar (com histórico)" aria-label="Retificar (com histórico)"><i class="fas fa-history" aria-hidden="true"></i></a>`;
                     }
                 } else {
                     if (PODE_ALTERAR_INDICES) {
-                        html += `<a href="${d.edit_url}" class="btn btn-sm btn-outline-primary" title="Editar"><i class="fas fa-edit"></i></a>`;
+                        html += `<a href="${d.edit_url}" class="btn btn-sm btn-outline-primary" title="Editar" aria-label="Editar"><i class="fas fa-edit" aria-hidden="true"></i></a>`;
                     }
                     if (PODE_EXCLUIR_INDICES) {
                         html += `<button class="btn btn-sm btn-outline-danger" title="Excluir"

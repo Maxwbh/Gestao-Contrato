@@ -520,11 +520,6 @@
 (function () {
   var IMOVEIS_URL = '{% url "contratos:wizard_imoveis" %}';
 
-  // ── Inicializa tooltips Bootstrap nos elementos com [title] ───────────────
-  document.querySelectorAll('[title]').forEach(function (el) {
-    new bootstrap.Tooltip(el, { trigger: 'hover focus', placement: 'top' });
-  });
-
   // ── Valor financiado ──────────────────────────────────────────────────────
   var elTotal   = document.getElementById('{{ form.valor_total.id_for_label }}');
   var elEntrada = document.getElementById('{{ form.valor_entrada.id_for_label }}');

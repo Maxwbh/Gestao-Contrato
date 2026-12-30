@@ -723,8 +723,8 @@ function acoesRenderer(params) {
     const d = params.data;
     const sp = "event.stopPropagation();";
     let html = '<div class="ag-grid-actions">';
-    html += `<button class="btn btn-sm btn-outline-secondary" title="Quick-view" onclick="${sp}abrirQuickview('${d.hid}')"><i class="fas fa-eye"></i></button>`;
-    html += `<a href="/contratos/${d.contrato_hid}/" class="btn btn-sm btn-outline-info" title="Ver contrato" onclick="${sp}"><i class="fas fa-file-contract"></i></a>`;
+    html += `<button class="btn btn-sm btn-outline-secondary" title="Visualização rápida" aria-label="Visualização rápida" onclick="${sp}abrirQuickview('${d.hid}')"><i class="fas fa-eye" aria-hidden="true"></i></button>`;
+    html += `<a href="/contratos/${d.contrato_hid}/" class="btn btn-sm btn-outline-info" title="Ver contrato" aria-label="Ver contrato" onclick="${sp}"><i class="fas fa-file-contract" aria-hidden="true"></i></a>`;
     if (!d.pago) {
         const tituloBoleto = d.bloqueio_ciclo ? `Boleto bloqueado: reajuste do ciclo ${d.bloqueio_ciclo} pendente` : 'Gerar boleto';
         html += `<button class="btn btn-sm btn-outline-primary" title="${tituloBoleto}" aria-label="${tituloBoleto}" onclick="${sp}abrirModalBoleto('${d.hid}', '${d.contrato.replace(/'/g,"\\'")}', ${d.numero_parcela})"><i class="fas fa-barcode"></i></button>`;

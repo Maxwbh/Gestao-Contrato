@@ -69,8 +69,8 @@
             <i class="fas fa-search me-1"></i>{{ btn_label|default:'Filtrar' }}
         </button>
         {% if inicio_val or fim_val %}
-        <a href="{{ action|default:'' }}" class="btn btn-outline-secondary btn-sm ms-1" title="Limpar período">
-            <i class="fas fa-times"></i>
+        <a href="{{ action|default:'' }}" class="btn btn-outline-secondary btn-sm ms-1" title="Limpar período" aria-label="Limpar período">
+            <i class="fas fa-times" aria-hidden="true"></i>
         </a>
         {% endif %}
     </div>

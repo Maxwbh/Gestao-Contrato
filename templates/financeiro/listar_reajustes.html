@@ -233,11 +233,11 @@ function statusRenderer(params) {
 function acoesRenderer(params) {
     const hid = params.data.hid;
     return `<div class="ag-grid-actions">
-        <button class="btn btn-sm btn-outline-info" onclick="abrirVisualizar('${hid}')" title="Visualizar detalhes">
-            <i class="fas fa-eye"></i>
+        <button class="btn btn-sm btn-outline-info" onclick="abrirVisualizar('${hid}')" title="Visualizar detalhes" aria-label="Visualizar detalhes">
+            <i class="fas fa-eye" aria-hidden="true"></i>
         </button>
-        <button class="btn btn-sm btn-outline-warning ms-1" onclick="abrirAlterar('${hid}')" title="Alterar índice">
-            <i class="fas fa-edit"></i>
+        <button class="btn btn-sm btn-outline-warning ms-1" onclick="abrirAlterar('${hid}')" title="Alterar índice" aria-label="Alterar índice">
+            <i class="fas fa-edit" aria-hidden="true"></i>
         </button>
     </div>`;
 }

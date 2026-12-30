@@ -63,15 +63,15 @@
             </div>
             <div class="acoes-lista ms-3 flex-shrink-0">
               <a href="{% url 'contratos:minutas_editar' minuta.pk|hashid %}"
-                 class="btn btn-outline-secondary btn-sm" title="Editar">
-                <i class="fas fa-edit"></i>
+                 class="btn btn-outline-secondary btn-sm" title="Editar" aria-label="Editar">
+                <i class="fas fa-edit" aria-hidden="true"></i>
               </a>
               <button type="button"
                       class="btn btn-outline-danger btn-sm"
                       data-bs-toggle="modal"
                       data-bs-target="#modalExcluir{{ minuta.pk }}"
-                      title="Excluir">
-                <i class="fas fa-trash"></i>
+                      title="Excluir" aria-label="Excluir">
+                <i class="fas fa-trash" aria-hidden="true"></i>
               </button>
             </div>
           </div>

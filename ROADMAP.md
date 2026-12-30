@@ -3530,12 +3530,17 @@ remessa em duplicidade.
 - Fica para depois (vinda da R2): os modais próprios de cancelar contrato, excluir minuta e
   cancelar boleto em `visualizar_boleto` ainda não usam `MsConfirmar`
 
-### 37.4 R4 — Dicas e nome acessível (P3)
+### 37.4 R4 — Dicas e nome acessível (P3) — concluído em 30/12/2026
 
-- [ ] Dica leve no padrão da marca a partir do `title` (mouse e foco, atraso ~300 ms, Esc fecha)
-- [ ] `aria-label` nos 27 botões só com ícone que não têm nome acessível
-- [ ] Remover o `tooltipped` do Materialize (2 usos)
-- **Aceite:** teste que falha em botão/link só com ícone sem `aria-label`; navegação por teclado mostra a dica
+- [x] Dica leve no padrão da marca `static/js/ms-dicas.js`, a partir do `title` ou do
+  `aria-label` (mouse e foco, ~300 ms, Esc fecha, some no clique e na rolagem, nada no toque)
+- [x] `aria-label` nos botões e links só com ícone: 17 sem nome nenhum (busca, paginação,
+  voltar, remover, mostrar valor, recolher) e 79 que só tinham `title`; nomes em inglês
+  (Preview, Quick-view, Download) passaram para PT-BR
+- [x] Sem dica do Materialize: saíram o `tooltipped`, o `M.Tooltip` do shim `bootstrap.Tooltip`
+  e o script que escondia o `help_text` dos campos dentro da dica do rótulo
+- [x] Aceite: `tests/unit/test_dicas.py` (botão só com ícone sem `aria-label` falha; teste de
+  navegador com mouse, teclado, Esc, troca de `title` e elemento criado depois)
 
 ### 37.5 R5 — Ícones (P3)
 

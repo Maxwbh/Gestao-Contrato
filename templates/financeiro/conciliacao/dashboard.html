@@ -158,8 +158,8 @@
                                         {% endif %}
                                     </td>
                                     <td>
-                                        <a href="{% url 'financeiro:detalhe_parcela' p.pk|hashid %}" class="btn btn-sm btn-outline-secondary" title="Detalhe">
-                                            <i class="fas fa-eye"></i>
+                                        <a href="{% url 'financeiro:detalhe_parcela' p.pk|hashid %}" class="btn btn-sm btn-outline-secondary" title="Detalhe" aria-label="Detalhe">
+                                            <i class="fas fa-eye" aria-hidden="true"></i>
                                         </a>
                                     </td>
                                 </tr>

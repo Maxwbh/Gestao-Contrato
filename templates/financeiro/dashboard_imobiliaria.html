@@ -150,8 +150,8 @@
                                     <td>{{ parcela.contrato.comprador.nome|truncatechars:20 }}</td>
                                     <td class="text-end"><strong>{{ parcela.valor_atual|moeda }}</strong></td>
                                     <td>
-                                        <a href="{% url 'financeiro:registrar_pagamento' parcela.pk|hashid %}" class="btn btn-sm btn-success" title="Pagar">
-                                            <i class="fas fa-dollar-sign"></i>
+                                        <a href="{% url 'financeiro:registrar_pagamento' parcela.pk|hashid %}" class="btn btn-sm btn-success" title="Pagar" aria-label="Pagar">
+                                            <i class="fas fa-dollar-sign" aria-hidden="true"></i>
                                         </a>
                                     </td>
                                 </tr>
@@ -193,8 +193,8 @@
                                     <td>{{ parcela.contrato.comprador.nome|truncatechars:20 }}</td>
                                     <td class="text-end"><strong>{{ parcela.valor_atual|moeda }}</strong></td>
                                     <td>
-                                        <a href="{% url 'financeiro:detalhe_parcela' parcela.pk|hashid %}" class="btn btn-sm btn-outline-primary" title="Ver">
-                                            <i class="fas fa-eye"></i>
+                                        <a href="{% url 'financeiro:detalhe_parcela' parcela.pk|hashid %}" class="btn btn-sm btn-outline-primary" title="Ver" aria-label="Ver">
+                                            <i class="fas fa-eye" aria-hidden="true"></i>
                                         </a>
                                     </td>
                                 </tr>

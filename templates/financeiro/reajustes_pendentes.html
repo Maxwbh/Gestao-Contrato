@@ -59,8 +59,8 @@
                 <span class="badge bg-warning text-dark">{{ grupo.contratos|length }} pendente{{ grupo.contratos|length|pluralize }}</span>
                 <button type="button" class="btn btn-xs btn-outline-secondary btn-sm"
                         onclick="selecionarGrupo('{{ grupo.imobiliaria|escapejs }}', true)"
-                        title="Selecionar todos desta imobiliária">
-                    <i class="fas fa-check-double"></i>
+                        title="Selecionar todos desta imobiliária" aria-label="Selecionar todos desta imobiliária">
+                    <i class="fas fa-check-double" aria-hidden="true"></i>
                 </button>
             </div>
         </div>
@@ -174,7 +174,7 @@
                                 {% endif %}
                                 <button type="button"
                                         class="btn btn-warning btn-editar"
-                                        title="Editar: informar percentual manualmente"
+                                        title="Editar: informar percentual manualmente" aria-label="Editar: informar percentual manualmente"
                                         onclick="editarUnico({{ item.contrato.pk }}, '{{ item.contrato.numero_contrato|escapejs }}', {{ item.ciclo }}, {
                                             percentual: '{% if item.percentual is not None %}{{ item.percentual|floatformat:4 }}{% endif %}',
                                             bruto: '{% if item.percentual_bruto is not None %}{{ item.percentual_bruto|floatformat:4 }}{% endif %}',
@@ -188,7 +188,7 @@
                                             prestacaoAtual: '{% if item.prestacao_atual %}{{ item.prestacao_atual|floatformat:2 }}{% endif %}',
                                             prestacaoNova: '{% if item.prestacao_nova %}{{ item.prestacao_nova|floatformat:2 }}{% endif %}'
                                         })">
-                                    <i class="fas fa-edit"></i>
+                                    <i class="fas fa-edit" aria-hidden="true"></i>
                                 </button>
                             </div>
                         </td>

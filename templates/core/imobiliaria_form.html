@@ -1208,11 +1208,11 @@ function atualizarTabelaLocal() {
                 <td>${_modoBadge(conta)}</td>
                 <td>${_meioBadges(conta)}</td>
                 <td class="text-center">
-                    <button type="button" class="btn btn-sm btn-outline-primary me-1" onclick="editarContaLocal(${index})" title="Editar">
-                        <i class="fas fa-edit"></i>
+                    <button type="button" class="btn btn-sm btn-outline-primary me-1" onclick="editarContaLocal(${index})" title="Editar" aria-label="Editar">
+                        <i class="fas fa-edit" aria-hidden="true"></i>
                     </button>
-                    <button type="button" class="btn btn-sm btn-outline-danger" onclick="excluirContaLocal(${index})" title="Excluir">
-                        <i class="fas fa-trash"></i>
+                    <button type="button" class="btn btn-sm btn-outline-danger" onclick="excluirContaLocal(${index})" title="Excluir" aria-label="Excluir">
+                        <i class="fas fa-trash" aria-hidden="true"></i>
                     </button>
                 </td>
             </tr>
@@ -1255,11 +1255,11 @@ async function carregarContas() {
                     <td>${_modoBadge(conta)}</td>
                     <td>${_meioBadges(conta)}</td>
                     <td class="text-center">
-                        <button type="button" class="btn btn-sm btn-outline-primary me-1" onclick="editarConta(${conta.id})" title="Editar">
-                            <i class="fas fa-edit"></i>
+                        <button type="button" class="btn btn-sm btn-outline-primary me-1" onclick="editarConta(${conta.id})" title="Editar" aria-label="Editar">
+                            <i class="fas fa-edit" aria-hidden="true"></i>
                         </button>
-                        <button type="button" class="btn btn-sm btn-outline-danger" onclick="excluirConta(${conta.id})" title="Excluir">
-                            <i class="fas fa-trash"></i>
+                        <button type="button" class="btn btn-sm btn-outline-danger" onclick="excluirConta(${conta.id})" title="Excluir" aria-label="Excluir">
+                            <i class="fas fa-trash" aria-hidden="true"></i>
                         </button>
                     </td>
                 </tr>
