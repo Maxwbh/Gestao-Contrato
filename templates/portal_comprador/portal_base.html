@@ -21,6 +21,7 @@
     <link rel="stylesheet" href="{% static 'vendor/materialize/css/materialize.min.css' %}">
     <link rel="stylesheet" href="{% static 'css/ms-tokens.css' %}">
     <link rel="stylesheet" href="{% static 'css/movimento.css' %}">
+    <link rel="stylesheet" href="{% static 'css/componentes.css' %}">
     <!-- Material Icons (fonte vendorizada — sem dependência de CDN) -->
     <link href="{% static 'vendor/material-icons/material-icons.css' %}" rel="stylesheet">
     <!-- Font Awesome (local) -->
@@ -469,6 +470,7 @@ document.querySelectorAll('.portal-bottom-nav a.active').forEach(function (a) { 
 
 <!-- Materialize JS (local) -->
 <script src="{% static 'vendor/materialize/js/materialize.min.js' %}"></script>
+<script src="{% static 'js/ms-processamento.js' %}"></script>
 {% block extra_js %}{% endblock %}
 
 <!-- 34.6.2/34.6.3 — Service Worker + Web Push registration -->

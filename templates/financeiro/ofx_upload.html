@@ -463,7 +463,7 @@ async function confirmarEscolha() {
     const r = ultimoResultado.resultados[escolhaAtual];
     const btn = document.getElementById('btnEscolhaConfirmar');
     const erro = document.getElementById('escolhaErro');
-    btn.disabled = true;
+    if (!MsProcessamento.iniciar(btn, {texto: 'Baixando parcela…'})) return;
     erro.classList.add('d-none');
     const body = new FormData();
     body.append('token', r.token_escolha);
@@ -477,9 +477,10 @@ async function confirmarEscolha() {
                 ? 'Parcela não encontrada para esta imobiliária.'
                 : 'Não foi possível baixar a parcela.');
             erro.classList.remove('d-none');
-            btn.disabled = false;
+            MsProcessamento.concluir(btn, false);
             return;
         }
+        MsProcessamento.restaurar(btn);
         r.reconciliada = true;
         r.confianca = 'MANUAL';
         r.grupo = 'IDENTIFICADO';
@@ -492,7 +493,7 @@ async function confirmarEscolha() {
     } catch (err) {
         erro.textContent = 'Erro de comunicação: ' + err.message;
         erro.classList.remove('d-none');
-        btn.disabled = false;
+        MsProcessamento.concluir(btn, false);
     }
 }
 
@@ -501,10 +502,9 @@ async function enviarArquivo(simular) {
     if (!form.reportValidity()) return;
     const btn = document.getElementById('btnProcessar');
     const btnReal = document.getElementById('btnImportarDeVerdade');
-    btn.disabled = true;
+    if (!MsProcessamento.iniciar(btn, {texto: simular ? 'Simulando…' : 'Importando e baixando…', longo: true})) return;
     btnReal.disabled = true;
-    btn.innerHTML = '<span class="spinner-border spinner-border-sm" aria-hidden="true"></span> '
-        + (simular ? 'Simulando…' : 'Importando e baixando…');
+    let ok = false;
 
     document.getElementById('resultado').classList.add('d-none');
     document.getElementById('loading').classList.remove('d-none');
@@ -525,12 +525,14 @@ async function enviarArquivo(simular) {
             return;
         }
         if (!simular) document.getElementById('modo_importar').checked = true;
+        ok = true;
         renderResultado(data);
     } catch (err) {
         document.getElementById('loading').classList.add('d-none');
         alert('Erro de comunicação: ' + err.message);
     } finally {
-        btn.disabled = false;
+        MsProcessamento.concluir(btn, ok);
+        if (ok) MsProcessamento.restaurar(btn);  // o rótulo muda conforme o modo
         btnReal.disabled = false;
         atualizarBotaoProcessar();
     }

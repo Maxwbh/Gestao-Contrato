@@ -250,7 +250,7 @@
                         {% for item in preview.itens %}
                         <input type="hidden" name="parcelas" value="{{ item.parcela.id|unlocalize }}">
                         {% endfor %}
-                        <button type="submit" class="btn btn-success w-100" id="btnRegistrar"
+                        <button type="submit" class="btn btn-success w-100" id="btnRegistrar" data-processando="Registrando…"
                                 data-confirmacao="Registrar pagamento de {{ preview.total_antecipado|moeda }} para {{ preview.qtd }} parcela(s), com {{ preview.desconto_perc }}% de desconto e data de hoje? As parcelas ficam pagas e esta ação não pode ser desfeita por esta tela.">
                             <i class="fas fa-check-circle" aria-hidden="true"></i>
                             Registrar pagamento de {{ preview.total_antecipado|moeda }}
@@ -388,9 +388,8 @@
         formRegistrar.addEventListener('submit', function (e) {
             if (btnRegistrar.disabled || !window.confirm(btnRegistrar.dataset.confirmacao)) {
                 e.preventDefault();
-                return;
             }
-            btnRegistrar.disabled = true;
+            // Sem preventDefault, a trava do duplo envio é a do data-processando.
         });
     }
 

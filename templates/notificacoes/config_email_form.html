@@ -81,8 +81,7 @@ document.addEventListener('DOMContentLoaded', function() {
         btnTestar.addEventListener('click', function() {
             {% if object %}
             const url = '{% url "notificacoes:testar_config_email" object.pk %}';
-            btnTestar.disabled = true;
-            btnTestar.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Testando...';
+            if (!MsProcessamento.iniciar(btnTestar, {texto: 'Testando…'})) return;
 
             fetch(url, {
                 method: 'GET',
@@ -92,8 +91,7 @@ document.addEventListener('DOMContentLoaded', function() {
             })
             .then(response => response.json())
             .then(data => {
-                btnTestar.disabled = false;
-                btnTestar.innerHTML = '<i class="fas fa-vial me-1"></i>Testar Conexao';
+                MsProcessamento.restaurar(btnTestar);
 
                 if (data.status === 'success') {
                     alert('Sucesso: ' + data.message);
@@ -102,8 +100,7 @@ document.addEventListener('DOMContentLoaded', function() {
                 }
             })
             .catch(error => {
-                btnTestar.disabled = false;
-                btnTestar.innerHTML = '<i class="fas fa-vial me-1"></i>Testar Conexao';
+                MsProcessamento.concluir(btnTestar, false);
                 alert('Erro: ' + error.message);
             });
             {% else %}

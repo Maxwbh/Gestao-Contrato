@@ -709,19 +709,8 @@
             });
         });
 
-        // ====================================================================
-        // FORM SUBMIT ANIMATION
-        // ====================================================================
-        const forms = document.querySelectorAll('form');
-        forms.forEach(form => {
-            form.addEventListener('submit', function(e) {
-                const submitBtn = form.querySelector('button[type="submit"]');
-                if (submitBtn && !form.classList.contains('no-loading')) {
-                    submitBtn.disabled = true;
-                    submitBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>Processando...';
-                }
-            });
-        });
+        // Envio de formulário (spinner e bloqueio do duplo envio):
+        // static/js/ms-processamento.js — padrão de interface §1.
 
         // ====================================================================
         // SEARCH WITH DEBOUNCE
@@ -849,8 +838,11 @@
         _countdown(seconds, btnEl) {
             return new Promise(resolve => {
                 let remaining = seconds;
+                const proc = window.MsProcessamento;
                 const update = () => {
-                    if (btnEl) {
+                    if (btnEl && proc && proc.emProcesso(btnEl)) {
+                        proc.atualizar(btnEl, `Iniciando serviço… ${remaining}s`);
+                    } else if (btnEl) {
                         btnEl.innerHTML =
                             `<i class="fas fa-power-off fa-spin me-2"></i>Iniciando serviço... ${remaining}s`;
                     }
@@ -861,7 +853,9 @@
                     update();
                     if (remaining <= 0) {
                         clearInterval(iv);
-                        if (btnEl) {
+                        if (btnEl && proc && proc.emProcesso(btnEl)) {
+                            proc.atualizar(btnEl, 'Gerando…');
+                        } else if (btnEl) {
                             btnEl.innerHTML =
                                 '<i class="fas fa-spinner fa-spin me-2"></i>Gerando...';
                         }

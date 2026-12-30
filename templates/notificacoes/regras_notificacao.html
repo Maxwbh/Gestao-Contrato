@@ -299,7 +299,7 @@ function enviarTeste(chave, btn) {
     const fd = new FormData();
     fd.append('csrfmiddlewaretoken', '{{ csrf_token }}');
     fd.append('item', chave);
-    btn.disabled = true;
+    if (!MsProcessamento.iniciar(btn, {texto: 'Enviando…'})) return;
     saida.className = 'small mt-2 text-muted';
     saida.textContent = 'Enviando teste…';
     fetch('{% url "notificacoes:testar_regra" %}', {method: 'POST', body: fd})
@@ -312,7 +312,7 @@ function enviarTeste(chave, btn) {
             saida.className = 'small mt-2 text-danger';
             saida.textContent = '✗ O teste não foi enviado: sem resposta do servidor. Tente de novo.';
         })
-        .finally(() => { btn.disabled = false; });
+        .finally(() => MsProcessamento.restaurar(btn));
 }
 
 function toggleRegra(pk, btn) {

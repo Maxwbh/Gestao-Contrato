@@ -127,7 +127,8 @@
     </div>
 
     <div class="d-grid">
-      <button type="submit" class="btn btn-primary btn-lg" id="btn-submit" disabled>
+      <button type="submit" class="btn btn-primary btn-lg" id="btn-submit" disabled
+              data-processando="Lendo o contrato…" data-processando-longo>
         <i class="fas fa-magic me-2"></i>Extrair dados com IA
       </button>
     </div>
@@ -200,7 +201,7 @@ zone.addEventListener('drop', e => {
 form.addEventListener('submit', e => {
     if (selectedFiles.length === 0) { e.preventDefault(); return; }
     spinner.style.display = 'flex';
-    btnSubmit.disabled = true;
+    // Trava do duplo envio: data-processando no botão (padrão de interface §1).
 });
 </script>
 {% endblock %}

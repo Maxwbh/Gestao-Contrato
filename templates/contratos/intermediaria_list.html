@@ -310,15 +310,10 @@
             body: JSON.stringify(body || {}),
         }).then(r => r.json());
     }
-    function lock(btn, txt) {
-        btn.dataset._html = btn.innerHTML;
-        btn.disabled = true;
-        btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>' + (txt || '');
-    }
-    function unlock(btn) {
-        btn.disabled = false;
-        if (btn.dataset._html) btn.innerHTML = btn.dataset._html;
-    }
+    // Padrão de interface §1 (static/js/ms-processamento.js). lock devolve
+    // false se o botão já está processando (clique repetido).
+    function lock(btn, txt) { return MsProcessamento.iniciar(btn, { texto: txt }); }
+    function unlock(btn) { MsProcessamento.restaurar(btn); }
     function showAlert(id, msg) {
         const el = document.getElementById(id);
         el.textContent = msg;
@@ -494,7 +489,7 @@
         if (!id && tipo !== '0') { corpo.intervalo_meses = intervalo; corpo.ocorrencias = qtd; }
 
         if (!previaPronta) {
-            lock(this, 'Calculando...');
+            if (!lock(this, 'Calculando…')) return;
             postJSON(url, Object.assign({}, corpo, { previa: true }))
                 .then(d => {
                     unlock(this);
@@ -510,7 +505,7 @@
             return;
         }
 
-        lock(this, 'Salvando...');
+        if (!lock(this, 'Salvando…')) return;
         postJSON(url, corpo)
             .then(data => {
                 if (data.sucesso) {
@@ -549,7 +544,7 @@
         const forma = document.getElementById('pagarForma').value;
         if (!forma) { showAlert('pagarAlert', 'Informe a forma de pagamento.'); return; }
 
-        lock(this, 'Registrando...');
+        if (!lock(this, 'Registrando…')) return;
         postJSON(`/contratos/intermediarias/${id}/pagar/`, {
             valor_pago: valor, data_pagamento: data, forma_pagamento: forma,
             observacoes: document.getElementById('pagarObs').value,
@@ -570,7 +565,7 @@
     document.querySelectorAll('.btn-excluir-inter').forEach(btn => {
         btn.addEventListener('click', () => {
             if (!confirm('Excluir a parcela adicional #' + btn.dataset.seq + '? Se o contrato abate os reforços do saldo, as prestações em aberto serão recalculadas (você verá a mudança antes de confirmar).')) return;
-            lock(btn, '');
+            if (!lock(btn, '')) return;
             const urlExcluir = `/contratos/intermediarias/${btn.dataset.interId}/excluir/`;
             confirmarRecalculo(urlExcluir)
                 .then(previa => previa || postJSON(urlExcluir))
@@ -593,7 +588,7 @@
     document.querySelectorAll('.btn-gerar-boleto-inter').forEach(btn => {
         btn.addEventListener('click', function () {
             if (!confirm('Gerar boleto para esta intermediária?')) return;
-            lock(this, '');
+            if (!lock(this, '')) return;
             fetch(`/contratos/intermediarias/${this.dataset.interId}/gerar-boleto/`, {
                 method: 'POST',
                 headers: { 'X-CSRFToken': CSRF, 'Content-Type': 'application/x-www-form-urlencoded' },

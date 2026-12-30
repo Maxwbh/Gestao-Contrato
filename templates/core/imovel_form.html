@@ -376,20 +376,17 @@ document.addEventListener('DOMContentLoaded', function() {
                 return;
             }
 
-            this.disabled = true;
-            this.innerHTML = '<i class="fas fa-spinner fa-spin"></i>';
+            if (!MsProcessamento.iniciar(this, {texto: 'Buscando…'})) return;
 
             navigator.geolocation.getCurrentPosition(
                 function(position) {
                     const lat = position.coords.latitude;
                     const lng = position.coords.longitude;
                     definirCoordenadas(lat, lng);
-                    btnMinhaLocalizacao.disabled = false;
-                    btnMinhaLocalizacao.innerHTML = '<i class="fas fa-crosshairs"></i> Usar meu GPS';
+                    MsProcessamento.restaurar(btnMinhaLocalizacao);
                 },
                 function(error) {
-                    btnMinhaLocalizacao.disabled = false;
-                    btnMinhaLocalizacao.innerHTML = '<i class="fas fa-crosshairs"></i> Usar meu GPS';
+                    MsProcessamento.restaurar(btnMinhaLocalizacao);
                     let mensagem = 'Erro ao obter localização: ';
                     switch(error.code) {
                         case error.PERMISSION_DENIED:
@@ -426,15 +423,13 @@ document.addEventListener('DOMContentLoaded', function() {
                 return;
             }
 
-            this.disabled = true;
-            this.innerHTML = '<i class="fas fa-spinner fa-spin"></i>';
+            if (!MsProcessamento.iniciar(this, {texto: 'Buscando…'})) return;
 
             // Usar Nominatim para geocodificação reversa
             fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}&addressdetails=1`, NOMINATIM_OPCOES)
                 .then(response => response.json())
                 .then(data => {
-                    btnPreencherEndereco.disabled = false;
-                    btnPreencherEndereco.innerHTML = '<i class="fas fa-map-signs"></i> Preencher endereço';
+                    MsProcessamento.restaurar(btnPreencherEndereco);
 
                     if (data && data.address) {
                         const addr = data.address;
@@ -498,8 +493,7 @@ document.addEventListener('DOMContentLoaded', function() {
                     }
                 })
                 .catch(error => {
-                    btnPreencherEndereco.disabled = false;
-                    btnPreencherEndereco.innerHTML = '<i class="fas fa-map-signs"></i> Preencher endereço';
+                    MsProcessamento.restaurar(btnPreencherEndereco);
                     console.error('Erro na geocodificação reversa:', error);
                     alert('Erro ao buscar endereço. Tente novamente.');
                 });

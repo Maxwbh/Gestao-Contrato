@@ -694,8 +694,7 @@ function confirmarAlterar() {
     if (percNum <= -100) { alert('Percentual deve ser maior que -100%.'); return; }
 
     const btn = document.getElementById('btnConfirmarAlterar');
-    btn.disabled = true;
-    btn.innerHTML = '<i class="fas fa-spinner fa-spin me-1"></i> Salvando...';
+    if (!MsProcessamento.iniciar(btn, {texto: 'Salvando…'})) return;
 
     const resultado = document.getElementById('altResultado');
     resultado.className = 'alert alert-info mb-3';
@@ -709,7 +708,7 @@ function confirmarAlterar() {
     })
     .then(r => r.json())
     .then(data => {
-        btn.disabled = false;
+        MsProcessamento.restaurar(btn);
         if (data.sucesso) {
             resultado.className = 'alert alert-success mb-3';
             const finalPerc = parseFloat(data.novo_percentual);
@@ -737,14 +736,13 @@ function confirmarAlterar() {
             btn.className = 'btn btn-secondary';
             btn.onclick = () => getMModal('modalAlterarReajuste').close();
         } else {
-            btn.innerHTML = '<i class="fas fa-save me-1"></i> Salvar Alteração';
+            MsProcessamento.concluir(btn, false);
             resultado.className = 'alert alert-danger mb-3';
             resultado.innerHTML = `<i class="fas fa-exclamation-triangle me-1"></i> ${data.erro || 'Erro desconhecido.'}`;
         }
     })
     .catch(err => {
-        btn.disabled = false;
-        btn.innerHTML = '<i class="fas fa-save me-1"></i> Salvar Alteração';
+        MsProcessamento.concluir(btn, false);
         resultado.className = 'alert alert-danger mb-3';
         resultado.innerHTML = `<i class="fas fa-exclamation-triangle me-1"></i> Erro: ${err.message}`;
     });

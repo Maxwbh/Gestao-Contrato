@@ -86,7 +86,8 @@
           </div>
 
           <div class="d-flex gap-2">
-            <button type="submit" class="btn btn-primary" id="btnEnviarComprovante">
+            <button type="submit" class="btn btn-primary" id="btnEnviarComprovante"
+                    data-processando="Enviando comprovante…" data-processando-longo>
               <i class="fas fa-paper-plane me-1" aria-hidden="true"></i> Enviar Comprovante
             </button>
             <a href="{% url 'portal_comprador:meus_boletos' %}" class="btn btn-outline-secondary">
@@ -100,14 +101,6 @@
   </div>
 </div>
 
-<script>
-// Upload de até 10 MB demora — trava o botão para não criar comprovantes duplicados na fila
-document.getElementById('formComprovante').addEventListener('submit', function (e) {
-  var btn = document.getElementById('btnEnviarComprovante');
-  if (btn.dataset.enviando === '1') { e.preventDefault(); return; }
-  btn.dataset.enviando = '1';
-  btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Enviando comprovante...';
-  setTimeout(function () { btn.disabled = true; }, 0);
-});
-</script>
+{# Upload de até 10 MB demora: a trava do duplo envio (comprovante duplicado na
+   fila) é a do padrão de interface — data-processando no botão. #}
 {% endblock %}

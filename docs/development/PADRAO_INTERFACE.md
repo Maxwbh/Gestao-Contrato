@@ -29,10 +29,29 @@ importar, aplicar, cancelar em lote) segue o mesmo ciclo:
 | Concluído | "✓ Pronto" por ~1,5 s, depois volta a Pronto (ou a página segue) | O resultado detalhado vai num aviso (seção 3) |
 | Erro | Tremor curto + volta a Pronto | A mensagem do erro vai num aviso; o botão fica liberado para tentar de novo |
 
-- Ativado por atributo no botão (texto do gerúndio), sem código por tela.
-- Formulários comuns ganham a mesma proteção contra duplo envio.
+Implementação: `static/js/ms-processamento.js` e `static/css/componentes.css`,
+carregados em `base.html`, `portal_comprador/portal_base.html` e nas páginas
+avulsas que os usam (`core/setup.html`, `financeiro/visualizar_boleto.html`).
+
+| Uso | Como |
+|---|---|
+| Formulário POST comum | Nada a fazer: todo envio sem `preventDefault` trava o botão (segundo envio é ignorado). O botão continua habilitado para o valor dele ir no POST |
+| Texto do gerúndio | `data-processando="Salvando…"` no botão de envio |
+| Operação longa | `data-processando-longo` no botão (aviso depois de 5 s) |
+| Formulário que baixa arquivo ou abre outra aba | `data-download` no `<form>` (o botão volta depois de 4 s) |
+| Formulário que não deve travar | `data-processando="false"` no `<form>` |
+| Operação por `fetch` | `if (!MsProcessamento.iniciar(btn, {texto: 'Gerando…', longo: true})) return;` e, no fim, `MsProcessamento.concluir(btn, sucesso)` |
+| Trocar o texto no meio | `MsProcessamento.atualizar(btn, 'Gerando 3 boleto(s)…')` |
+| Voltar sem "Pronto" | `MsProcessamento.restaurar(btn)` — obrigatório quando o modal ou a tela redesenha o botão sem passar pelo `concluir` |
+| Tudo de uma vez | `MsProcessamento.executar(btn, () => fetch(...), {texto})` (resultado `false` conta como erro) |
+
+- `iniciar` devolve `false` se o botão já está processando: é a trava do clique repetido.
+- Ao voltar pelo histórico do navegador, os botões presos são liberados.
 - Spinner padrão: `spinner-border spinner-border-sm` (não `fa-spinner fa-spin`).
-- Proibido: desabilitar à mão (`btn.disabled = true` + `innerHTML` com spinner) em código novo.
+- Proibido: desabilitar à mão (`btn.disabled = true` + `innerHTML` com spinner).
+  O teste `tests/unit/test_processamento.py` falha se o padrão voltar.
+- Não é processamento: desabilitar um botão por falta de condição (ex.: nenhuma
+  parcela selecionada) continua com `disabled` direto.
 
 ## 2. Confirmação
 
@@ -61,10 +80,13 @@ Cada tipo de mensagem tem um lugar só. Nunca `alert()` do navegador.
 |---|---|---|---|
 | Sucesso | Toast no canto | 4–8 s, proporcional ao texto; pausa com o mouse em cima | "12 boletos gerados." |
 | Informação | Toast no canto | Idem | "Nenhuma parcela no período." |
-| Erro do servidor / operação | Modal de erro (já existe, com "Copiar") | Até a pessoa fechar | "Falha ao registrar no banco: …" |
+| Erro já tratado pelo sistema (mensagem do servidor, validação, permissão) | Modal de erro, só com "OK" | Até a pessoa fechar | "Seu acesso é somente leitura: …" |
+| Erro não tratado (falha de conexão, exceção, HTTP inesperado) | Modal de erro com "Copiar" (copia a mensagem, a tela e o horário, para o suporte) | Até a pessoa fechar | "Erro de conexão: Failed to fetch" |
 | Erro de campo | Abaixo do campo, campo marcado | Até corrigir | "CPF inválido." |
 | Impedimento permanente | Faixa fixa na tela (alerta Bootstrap) | Enquanto valer | "Sem conta bancária ativa: não dá para gerar boletos." |
 
+- Modal de erro: `showErrorModal(mensagem)` para o erro tratado;
+  `showErrorModal(mensagem, null, {tecnico: true})` no `catch` (decisão de 30/12/2026).
 - Uma implementação de toast só (hoje são três). No máximo 3 empilhados.
 - Leitores de tela: toast em região `aria-live="polite"`; erro em `assertive`.
 - Ícone do aviso conforme a tabela de situação (seção 5.4), sempre com texto.

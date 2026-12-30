@@ -571,7 +571,7 @@ function toggleSecret(btn) {
 // ── Testar conexão Email ─────────────────────────────────────────────────
 function testarEmail(pk, btn) {
     const res = document.getElementById('test-result-email-' + pk);
-    btn.disabled = true; btn.innerHTML = '<i class="fas fa-spinner fa-spin me-1"></i>Testando...';
+    if (!MsProcessamento.iniciar(btn, {texto: 'Testando…'})) return;
     fetch('{% url "notificacoes:testar_config_email" 0 %}'.replace('/0/', '/' + pk + '/'), {
         method: 'POST', headers: {'X-CSRFToken': CSRF}
     })
@@ -587,15 +587,13 @@ function testarEmail(pk, btn) {
     }).catch(e => {
         res.style.display = 'block'; res.style.background = '#f8d7da'; res.style.color = '#721c24';
         res.innerHTML = '<i class="fas fa-times-circle me-1"></i>Erro: ' + e.message;
-    }).finally(() => {
-        btn.disabled = false; btn.innerHTML = '<i class="fas fa-paper-plane me-1"></i>Testar';
-    });
+    }).finally(() => MsProcessamento.restaurar(btn));
 }
 
 // ── Testar WhatsApp ──────────────────────────────────────────────────────
 function testarWhatsapp(pk, btn) {
     const res = document.getElementById('test-result-wa-' + pk);
-    btn.disabled = true; btn.innerHTML = '<i class="fas fa-spinner fa-spin me-1"></i>Testando...';
+    if (!MsProcessamento.iniciar(btn, {texto: 'Testando…'})) return;
     fetch('{% url "notificacoes:testar_config_whatsapp" 0 %}'.replace('/0/', '/' + pk + '/'), {
         method: 'POST', headers: {'X-CSRFToken': CSRF}
     })
@@ -608,16 +606,14 @@ function testarWhatsapp(pk, btn) {
     }).catch(e => {
         res.style.display = 'block'; res.style.background = '#f8d7da'; res.style.color = '#721c24';
         res.innerHTML = '<i class="fas fa-times-circle me-1"></i>' + e.message;
-    }).finally(() => {
-        btn.disabled = false; btn.innerHTML = '<i class="fas fa-vial me-1"></i>Testar';
-    });
+    }).finally(() => MsProcessamento.restaurar(btn));
 }
 
 // ── Health check BRCobrança ──────────────────────────────────────────────
 function testarBrcobranca(btn) {
     const res = document.getElementById('test-result-brcobranca');
     const badge = document.getElementById('brcobranca-status-badge');
-    btn.disabled = true; btn.innerHTML = '<i class="fas fa-spinner fa-spin me-1"></i>Verificando...';
+    if (!MsProcessamento.iniciar(btn, {texto: 'Verificando…'})) return;
     fetch('/financeiro/api/boletos/revalidar/', {
         method: 'POST', headers: {'X-CSRFToken': CSRF, 'Content-Type':'application/json'},
         body: JSON.stringify({ping: true})
@@ -633,9 +629,7 @@ function testarBrcobranca(btn) {
         res.style.display = 'block'; res.style.background = '#f8d7da'; res.style.color = '#721c24';
         res.innerHTML = '<i class="fas fa-times-circle me-1"></i>Erro de conexão com BRCobrança';
         badge.innerHTML = '<span class="pill-err"><i class="fas fa-times-circle"></i>Offline</span>';
-    }).finally(() => {
-        btn.disabled = false; btn.innerHTML = '<i class="fas fa-heartbeat me-1"></i>Health Check';
-    });
+    }).finally(() => MsProcessamento.restaurar(btn));
 }
 
 // ── Salvar grupo de parâmetros ───────────────────────────────────────────
@@ -645,8 +639,7 @@ function salvarParametros(grupo, btn) {
     panel.querySelectorAll('[data-param]').forEach(el => {
         params[el.dataset.param] = el.value;
     });
-    const orig = btn.innerHTML;
-    btn.disabled = true; btn.innerHTML = '<i class="fas fa-spinner fa-spin me-1"></i>Salvando...';
+    if (!MsProcessamento.iniciar(btn, {texto: 'Salvando…'})) return;
     fetch('{% url "core:api_parametros_salvar" %}', {
         method: 'POST',
         headers: {'X-CSRFToken': CSRF, 'Content-Type': 'application/json'},
@@ -656,9 +649,7 @@ function salvarParametros(grupo, btn) {
         if (window.showToast) showToast(data.mensagem || 'Salvo com sucesso!', data.sucesso ? 'success' : 'error');
     }).catch(() => {
         if (window.showToast) showToast('Erro ao salvar parâmetros', 'error');
-    }).finally(() => {
-        btn.disabled = false; btn.innerHTML = orig;
-    });
+    }).finally(() => MsProcessamento.restaurar(btn));
 }
 
 // ── Salvar parâmetro único ───────────────────────────────────────────────
@@ -667,8 +658,7 @@ function salvarParametroUnico(paramId, btn) {
     const input = row.querySelector('[data-param-id]');
     if (!input) return;
     const valor = input.value;
-    const orig = btn.innerHTML;
-    btn.disabled = true; btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i>';
+    if (!MsProcessamento.iniciar(btn, {texto: 'Salvando…'})) return;
     fetch('{% url "core:api_parametro_atualizar" 0 %}'.replace('/0/', '/' + paramId + '/'), {
         method: 'PATCH',
         headers: {'X-CSRFToken': CSRF, 'Content-Type': 'application/json'},
@@ -678,9 +668,7 @@ function salvarParametroUnico(paramId, btn) {
         if (window.showToast) showToast(data.mensagem || 'Salvo!', data.sucesso ? 'success' : 'error');
     }).catch(() => {
         if (window.showToast) showToast('Erro ao salvar', 'error');
-    }).finally(() => {
-        btn.disabled = false; btn.innerHTML = orig;
-    });
+    }).finally(() => MsProcessamento.restaurar(btn));
 }
 
 // ── Exportar configurações ───────────────────────────────────────────────

@@ -505,8 +505,7 @@ function confirmarLote() {
         url = '/financeiro/reajustes/aplicar-informado-lote/';
     }
 
-    btn.disabled = true;
-    btn.innerHTML = '<i class="fas fa-spinner fa-spin me-1"></i>Aplicando...';
+    if (!MsProcessamento.iniciar(btn, {texto: 'Aplicando…', longo: true})) return;
 
     fetch(url, {
         method: 'POST',
@@ -537,7 +536,10 @@ function confirmarLote() {
         var resultado = document.getElementById('lote_resultado');
         resultado.innerHTML = html;
         resultado.classList.remove('d-none');
-        btn.innerHTML = '<i class="fas fa-check me-1"></i>Concluído';
+        // Fica "Concluído" e desabilitado: reaplicar o mesmo lote não faz sentido.
+        MsProcessamento.restaurar(btn);
+        btn.disabled = true;
+        btn.innerHTML = '<i class="fas fa-check me-1" aria-hidden="true"></i>Concluído';
         // Recarrega só quando o usuário fechar o modal — a tabela de
         // resultados por contrato fica visível até ele terminar de ler.
         if (data.total_ok > 0) { _reajusteAplicado = true; }
@@ -546,8 +548,8 @@ function confirmarLote() {
         document.getElementById('lote_resultado').innerHTML =
             '<div class="alert alert-danger mt-2">Erro de conexão: ' + err + '</div>';
         document.getElementById('lote_resultado').classList.remove('d-none');
-        btn.disabled = false;
-        btn.innerHTML = '<i class="fas fa-bolt me-1"></i>Tentar Novamente';
+        MsProcessamento.concluir(btn, false);
+        btn.innerHTML = '<i class="fas fa-redo me-1" aria-hidden="true"></i>Tentar novamente';
     });
 }
 
@@ -628,8 +630,7 @@ function confirmarEditar() {
     document.getElementById('editar_percentual').classList.remove('is-invalid');
 
     var btn = document.getElementById('btnConfirmarEditar');
-    btn.disabled = true;
-    btn.innerHTML = '<i class="fas fa-spinner fa-spin me-1"></i>Aplicando...';
+    if (!MsProcessamento.iniciar(btn, {texto: 'Aplicando…'})) return;
 
     fetch('/financeiro/reajustes/aplicar-informado-lote/', {
         method: 'POST',
@@ -650,21 +651,21 @@ function confirmarEditar() {
         if (r && r.sucesso) {
             div.innerHTML = '<div class="alert alert-success mt-2">Aplicado: ' + r.percentual.toFixed(4) + '% — ' + r.parcelas_reajustadas + ' parcelas.</div>';
             div.classList.remove('d-none');
-            btn.innerHTML = '<i class="fas fa-check me-1"></i>Concluído';
+            MsProcessamento.restaurar(btn);
+            btn.disabled = true;
+            btn.innerHTML = '<i class="fas fa-check me-1" aria-hidden="true"></i>Concluído';
             _reajusteAplicado = true;  // recarrega quando o usuário fechar o modal
         } else {
             div.innerHTML = '<div class="alert alert-danger mt-2">Erro: ' + (r ? r.erro : 'desconhecido') + '</div>';
             div.classList.remove('d-none');
-            btn.disabled = false;
-            btn.innerHTML = '<i class="fas fa-check me-1"></i>Aplicar';
+            MsProcessamento.concluir(btn, false);
         }
     })
     .catch(function(err) {
         document.getElementById('editar_resultado').innerHTML =
             '<div class="alert alert-danger mt-2">Erro de conexão: ' + err + '</div>';
         document.getElementById('editar_resultado').classList.remove('d-none');
-        btn.disabled = false;
-        btn.innerHTML = '<i class="fas fa-check me-1"></i>Aplicar';
+        MsProcessamento.concluir(btn, false);
     });
 }
 

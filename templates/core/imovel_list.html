@@ -788,8 +788,7 @@ function mostrarPertoDeMim() {
         msg.textContent = 'Seu navegador não permite usar a localização. Encontre o imóvel pela busca por quadra e lote ou pela aba Lista.';
         return;
     }
-    btn.disabled = true;
-    btn.innerHTML = '<i class="fas fa-spinner fa-spin me-1"></i>Localizando...';
+    if (!MsProcessamento.iniciar(btn, {texto: 'Localizando…'})) return;
 
     navigator.geolocation.getCurrentPosition(
         function(pos) {
@@ -820,8 +819,8 @@ function mostrarPertoDeMim() {
                     if (distKm <= 50) proximos++;
                 });
 
-                btn.disabled = false;
-                btn.innerHTML = '<i class="fas fa-location-arrow me-1"></i>' +
+                MsProcessamento.restaurar(btn);
+                btn.innerHTML = '<i class="fas fa-location-arrow me-1" aria-hidden="true"></i>' +
                     (proximos > 0 ? proximos + ' lote(s) próximo(s)' : 'Perto de mim');
                 msg.className = 'small mb-2 text-muted';
                 msg.textContent = proximos > 0
@@ -830,8 +829,8 @@ function mostrarPertoDeMim() {
             }, 300);
         },
         function(err) {
-            btn.disabled = false;
-            btn.innerHTML = '<i class="fas fa-location-arrow me-1"></i>Perto de mim';
+            MsProcessamento.concluir(btn, false);
+            btn.innerHTML = '<i class="fas fa-location-arrow me-1" aria-hidden="true"></i>Perto de mim';
             const msgs = {
                 1: 'O acesso à sua localização foi negado.',
                 2: 'Não foi possível obter sua localização.',

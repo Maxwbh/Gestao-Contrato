@@ -282,15 +282,10 @@
     const CSRF = '{{ csrf_token }}';
     const URL_UPLOAD = "{% url 'financeiro:remessa_retorno_upload' %}";
 
-    function lockBtn(btn, txt) {
-        btn.dataset._html = btn.innerHTML;
-        btn.disabled = true;
-        btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>' + (txt || 'Processando...');
-    }
-    function unlockBtn(btn) {
-        btn.disabled = false;
-        if (btn.dataset._html) btn.innerHTML = btn.dataset._html;
-    }
+    // Padrão de interface §1 (static/js/ms-processamento.js). lockBtn devolve
+    // false se o botão já está processando (clique repetido).
+    function lockBtn(btn, txt) { return MsProcessamento.iniciar(btn, { texto: txt || 'Processando…', longo: true }); }
+    function unlockBtn(btn, sucesso) { MsProcessamento.concluir(btn, sucesso); }
 
     const modalEl = document.getElementById('modalUploadRetorno');
     const bsModal = modalEl ? new bootstrap.Modal(modalEl) : null;
@@ -343,7 +338,7 @@
                 return;
             }
 
-            lockBtn(btnConfirmar, 'Processando...');
+            if (!lockBtn(btnConfirmar, 'Processando retorno…')) return;
             alertEl.className = 'alert d-none';
 
             const fd = new FormData();
@@ -355,7 +350,7 @@
                 headers: { 'X-CSRFToken': CSRF },
                 body: fd,
             }).then(r => r.json()).then(data => {
-                unlockBtn(btnConfirmar);
+                unlockBtn(btnConfirmar, !!data.sucesso);
                 if (data.sucesso) {
                     document.getElementById('formUpload').classList.add('d-none');
                     btnConfirmar.classList.add('d-none');
@@ -387,7 +382,7 @@
                     alertEl.textContent = data.erro || 'Erro ao processar o retorno.';
                 }
             }).catch(() => {
-                unlockBtn(btnConfirmar);
+                unlockBtn(btnConfirmar, false);
                 alertEl.className = 'alert alert-danger';
                 alertEl.textContent = 'Erro de conexão ao enviar o arquivo.';
             });

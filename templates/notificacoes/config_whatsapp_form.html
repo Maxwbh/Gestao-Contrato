@@ -132,8 +132,7 @@ document.addEventListener('DOMContentLoaded', function() {
             {% if object and object.provedor == 'EVOLUTION' %}
             const url = '{% url "notificacoes:configurar_webhook_evolution" object.pk %}';
             const resultado = document.getElementById('webhook-resultado');
-            btnWebhook.disabled = true;
-            btnWebhook.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Configurando...';
+            if (!MsProcessamento.iniciar(btnWebhook, {texto: 'Configurando…'})) return;
 
             fetch(url, {
                 method: 'POST',
@@ -144,8 +143,7 @@ document.addEventListener('DOMContentLoaded', function() {
             })
             .then(r => r.json())
             .then(data => {
-                btnWebhook.disabled = false;
-                btnWebhook.innerHTML = '<i class="fas fa-satellite-dish me-1"></i>Configurar Webhook na Instância';
+                MsProcessamento.restaurar(btnWebhook);
                 if (data.status === 'success') {
                     resultado.innerHTML = '<div class="alert alert-success py-2 mb-0 small"><i class="fas fa-check-circle me-1"></i>' + data.message + '</div>';
                 } else {
@@ -153,8 +151,7 @@ document.addEventListener('DOMContentLoaded', function() {
                 }
             })
             .catch(err => {
-                btnWebhook.disabled = false;
-                btnWebhook.innerHTML = '<i class="fas fa-satellite-dish me-1"></i>Configurar Webhook na Instância';
+                MsProcessamento.concluir(btnWebhook, false);
                 resultado.innerHTML = '<div class="alert alert-danger py-2 mb-0 small">Erro: ' + err.message + '</div>';
             });
             {% endif %}
@@ -175,15 +172,13 @@ document.addEventListener('DOMContentLoaded', function() {
         btnTestar.addEventListener('click', function() {
             {% if object %}
             const url = '{% url "notificacoes:testar_config_whatsapp" object.pk %}';
-            btnTestar.disabled = true;
-            btnTestar.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Testando...';
+            if (!MsProcessamento.iniciar(btnTestar, {texto: 'Testando…'})) return;
             if (testeResultado) testeResultado.innerHTML = '';
 
             fetch(url, { method: 'GET', headers: { 'X-Requested-With': 'XMLHttpRequest' } })
                 .then(r => r.json())
                 .then(data => {
-                    btnTestar.disabled = false;
-                    btnTestar.innerHTML = '<i class="fab fa-whatsapp me-1"></i>Testar Conexao';
+                    MsProcessamento.restaurar(btnTestar);
                     if (data.status === 'success') {
                         mostrarTeste('success', 'fa-check-circle', data.message);
                     } else {
@@ -191,8 +186,7 @@ document.addEventListener('DOMContentLoaded', function() {
                     }
                 })
                 .catch(err => {
-                    btnTestar.disabled = false;
-                    btnTestar.innerHTML = '<i class="fab fa-whatsapp me-1"></i>Testar Conexao';
+                    MsProcessamento.concluir(btnTestar, false);
                     mostrarTeste('danger', 'fa-times-circle', 'Erro de conexão: ' + err.message);
                 });
             {% else %}

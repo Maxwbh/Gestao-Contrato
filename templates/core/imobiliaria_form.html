@@ -1511,7 +1511,9 @@ async function boletoApiAcao(acao) {
     const contaId = document.getElementById('conta_id').value;
     if (!contaId) return;
     const botoes = [document.getElementById('btn_bapi_recadastrar'), document.getElementById('btn_bapi_eventos')];
-    botoes.forEach(b => { if (b) b.disabled = true; });
+    const btn = botoes[acao === 'recadastrar' ? 0 : 1];
+    if (btn && !MsProcessamento.iniciar(btn, {texto: acao === 'recadastrar' ? 'Recadastrando…' : 'Inscrevendo…'})) return;
+    botoes.forEach(b => { if (b && b !== btn) b.disabled = true; });
     try {
         const resp = await fetch(`/api/contas/${contaId}/boleto-api/${acao}/`, {
             method: 'POST',
@@ -1527,10 +1529,11 @@ async function boletoApiAcao(acao) {
         const d = await r.json();
         if (d.status === 'success') _mostrarIntegracaoBoletoApi(d.conta);
     } catch (e) {
-        window.showErrorModal('Falha ao falar com o serviço de cobrança.');
+        window.showErrorModal('Falha ao falar com o serviço de cobrança.', null, {tecnico: true});
         console.error(e);
     } finally {
-        botoes.forEach(b => { if (b) b.disabled = false; });
+        if (btn) MsProcessamento.restaurar(btn);
+        botoes.forEach(b => { if (b && b !== btn) b.disabled = false; });
     }
 }
 
@@ -1587,7 +1590,7 @@ async function editarConta(contaId) {
             _getModalContaBancaria()?.open();
         }
     } catch (error) {
-        window.showErrorModal('Erro ao carregar dados da conta');
+        window.showErrorModal('Erro ao carregar dados da conta', null, {tecnico: true});
         console.error(error);
     }
 }
@@ -1688,7 +1691,7 @@ async function salvarConta() {
             window.showErrorModal(data.message);
         }
     } catch (error) {
-        window.showErrorModal('Erro ao salvar conta bancária');
+        window.showErrorModal('Erro ao salvar conta bancária', null, {tecnico: true});
         console.error(error);
     }
 }
@@ -1716,7 +1719,7 @@ async function excluirConta(contaId) {
             window.showErrorModal(data.message);
         }
     } catch (error) {
-        window.showErrorModal('Erro ao excluir conta bancária');
+        window.showErrorModal('Erro ao excluir conta bancária', null, {tecnico: true});
         console.error(error);
     }
 }

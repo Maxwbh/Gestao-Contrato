@@ -335,7 +335,8 @@
 function conciliarItem(itemId, parcelaId, btn) {
     if (!confirm('Confirmar este boleto?\n\nA ocorrência do retorno será aplicada somente nele.')) return;
     var botoes = document.querySelectorAll('#conciliar-item-' + itemId + ' button');
-    botoes.forEach(function (b) { b.disabled = true; });
+    if (btn && !MsProcessamento.iniciar(btn, {texto: 'Confirmando…'})) return;
+    botoes.forEach(function (b) { if (b !== btn) b.disabled = true; });
     var corpo = new FormData();
     corpo.append('parcela_id', parcelaId);
     fetch('{% url "financeiro:conciliar_item_retorno" 0 %}'.replace('/0/', '/' + itemId + '/'), {
@@ -350,12 +351,14 @@ function conciliarItem(itemId, parcelaId, btn) {
             location.reload();
         } else {
             alert(data.erro || 'Não foi possível concluir a conciliação.');
-            botoes.forEach(function (b) { b.disabled = false; });
+            if (btn) MsProcessamento.concluir(btn, false);
+            botoes.forEach(function (b) { if (b !== btn) b.disabled = false; });
         }
     })
     .catch(function (error) {
         alert('Erro de conexão: ' + error);
-        botoes.forEach(function (b) { b.disabled = false; });
+        if (btn) MsProcessamento.concluir(btn, false);
+        botoes.forEach(function (b) { if (b !== btn) b.disabled = false; });
     });
 }
 
@@ -368,9 +371,7 @@ function processarRetorno(repetir) {
     if (!confirm(aviso)) return;
 
     var btn = document.getElementById('btnProcessar');
-    var htmlOriginal = btn.innerHTML;
-    btn.disabled = true;
-    btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span> Processando...';
+    if (!MsProcessamento.iniciar(btn, {texto: 'Aplicando registros…', longo: true})) return;
 
     fetch('{% url "financeiro:processar_retorno" arquivo.pk|hashid %}', {
         method: 'POST',
@@ -391,14 +392,12 @@ function processarRetorno(repetir) {
             location.reload();
         } else {
             alert('Não foi possível processar: ' + data.erro);
-            btn.disabled = false;
-            btn.innerHTML = htmlOriginal;
+            MsProcessamento.concluir(btn, false);
         }
     })
     .catch(error => {
         alert('Erro de conexão. Nada foi confirmado; confira a lista antes de tentar de novo. (' + error + ')');
-        btn.disabled = false;
-        btn.innerHTML = htmlOriginal;
+        MsProcessamento.concluir(btn, false);
     });
 }
 </script>

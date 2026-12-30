@@ -737,8 +737,7 @@
         }
 
         var btn = document.getElementById('btnConfirmarGerarLote');
-        btn.disabled = true;
-        btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Gerando boletos...';
+        if (!MsProcessamento.iniciar(btn, {texto: 'Gerando boletos…', longo: true})) return;
 
         fetch('/financeiro/api/boletos/gerar-lote/', {
             method: 'POST',
@@ -789,9 +788,7 @@
 
                 showToast(data.mensagem, 'success');
 
-                btn.innerHTML = '<i class="fas fa-check"></i> Concluido';
-                btn.classList.remove('btn-success');
-                btn.classList.add('btn-secondary');
+                MsProcessamento.concluir(btn, true, {duracao: 2000});
 
                 // Recarregar pagina apos 2 segundos
                 setTimeout(function() {
@@ -800,14 +797,12 @@
 
             } else {
                 showToast('Erro: ' + data.erro, 'error');
-                btn.disabled = false;
-                btn.innerHTML = '<i class="fas fa-barcode"></i> Gerar Boletos';
+                MsProcessamento.concluir(btn, false);
             }
         })
         .catch(function(error) {
-            showToast('Erro de conexao: ' + error, 'error');
-            btn.disabled = false;
-            btn.innerHTML = '<i class="fas fa-barcode"></i> Gerar Boletos';
+            showToast('Erro de conexão: ' + error, 'error');
+            MsProcessamento.concluir(btn, false);
         });
     }
 

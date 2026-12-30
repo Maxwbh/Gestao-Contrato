@@ -154,8 +154,13 @@
         if (b) b.addEventListener('click', function () { opcoes.baixar(comBoleto); });
         var rp = el.querySelector('[data-acao="repetir"]');
         if (rp) rp.addEventListener('click', function () {
-            rp.disabled = true;
-            rp.innerHTML = '<i class="fas fa-spinner fa-spin me-1" aria-hidden="true"></i>Repetindo ' + falhas.length + ' parcela(s)...';
+            var texto = 'Repetindo ' + falhas.length + ' parcela(s)…';
+            if (global.MsProcessamento) {
+                if (!global.MsProcessamento.iniciar(rp, { texto: texto, longo: true })) return;
+            } else {
+                rp.disabled = true;
+                rp.textContent = texto;
+            }
             opcoes.repetir(falhas);
         });
         var at = el.querySelector('[data-acao="atualizar"]');

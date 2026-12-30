@@ -355,15 +355,10 @@
         }).then(r => r.json().then(j => ({ ok: r.ok, data: j })));
     }
 
-    function lockBtn(btn, txt) {
-        btn.dataset._html = btn.innerHTML;
-        btn.disabled = true;
-        btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>' + (txt || 'Processando...');
-    }
-    function unlockBtn(btn) {
-        btn.disabled = false;
-        if (btn.dataset._html) btn.innerHTML = btn.dataset._html;
-    }
+    // Padrão de interface §1 (static/js/ms-processamento.js). lockBtn devolve
+    // false se o botão já está processando (clique repetido).
+    function lockBtn(btn, txt) { return MsProcessamento.iniciar(btn, { texto: txt || 'Processando…', longo: true }); }
+    function unlockBtn(btn, sucesso) { MsProcessamento.concluir(btn, sucesso); }
 
     function notify(msg, type) {
         if (window.showToast) window.showToast(msg, type || 'info');
@@ -395,11 +390,11 @@
 
     function gerar(escopo, extra, btn) {
         // Pode aguardar o cooldown da operadora (logo após gerar boletos) + retries.
-        lockBtn(btn, 'Gerando remessa…');
+        if (!lockBtn(btn, 'Gerando remessa…')) return;
         post(URL_GERAR, Object.assign({ escopo: escopo }, extra || {})).then(({ ok, data }) => {
             if (!ok || !data.sucesso) {
                 notify(data.erro || 'Falha ao gerar remessa.', 'error');
-                unlockBtn(btn);
+                unlockBtn(btn, false);
                 return;
             }
             // Dispara download(s)
@@ -423,7 +418,7 @@
             flashAposReload(resumo, tipo);
             // Espera o download iniciar antes de recarregar (evita corrida)
             setTimeout(() => window.location.reload(), baixou ? 2500 : 800);
-        }).catch(() => { notify('Erro de conexão com o servidor. Tente novamente.', 'error'); unlockBtn(btn); });
+        }).catch(() => { notify('Erro de conexão com o servidor. Tente novamente.', 'error'); unlockBtn(btn, false); });
     }
 
     document.querySelectorAll('.btn-gerar-conta').forEach(btn => {
@@ -489,7 +484,7 @@
         btn.addEventListener('click', () => {
             if (!confirm('Confirmar que o arquivo ' + (btn.dataset.nome || '') + ' já foi enviado ao banco?\n' +
                          'A marcação fica registrada em seu nome e libera a etapa de resposta do banco.')) return;
-            lockBtn(btn, '');
+            if (!lockBtn(btn, '')) return;
             post(URL_MARCAR_BASE + btn.dataset.hid + '/marcar-enviada/', {}).then(({ ok, data }) => {
                 if (ok && data.sucesso) {
                     // Próximo passo do ciclo: importar a resposta deste banco
@@ -501,36 +496,36 @@
                     );
                     window.location.reload();
                 }
-                else { notify(data.erro || 'Falha ao marcar como enviada.', 'error'); unlockBtn(btn); }
-            }).catch(() => { notify('Erro de conexão com o servidor. Tente novamente.', 'error'); unlockBtn(btn); });
+                else { notify(data.erro || 'Falha ao marcar como enviada.', 'error'); unlockBtn(btn, false); }
+            }).catch(() => { notify('Erro de conexão com o servidor. Tente novamente.', 'error'); unlockBtn(btn, false); });
         });
     });
 
     document.querySelectorAll('.btn-regenerar').forEach(btn => {
         btn.addEventListener('click', () => {
             if (!confirm('Regenerar este arquivo de remessa? O conteúdo será refeito.')) return;
-            lockBtn(btn, '');
+            if (!lockBtn(btn, '')) return;
             post(URL_MARCAR_BASE + btn.dataset.hid + '/regenerar/', {}).then(({ ok, data }) => {
                 if (ok && data.sucesso) {
                     flashAposReload('<strong>Arquivo de remessa regenerado.</strong> Baixe novamente antes de enviar ao banco.', 'success');
                     window.location.reload();
                 }
-                else { notify(data.erro || 'Falha ao regenerar.', 'error'); unlockBtn(btn); }
-            }).catch(() => { notify('Erro de conexão com o servidor. Tente novamente.', 'error'); unlockBtn(btn); });
+                else { notify(data.erro || 'Falha ao regenerar.', 'error'); unlockBtn(btn, false); }
+            }).catch(() => { notify('Erro de conexão com o servidor. Tente novamente.', 'error'); unlockBtn(btn, false); });
         });
     });
 
     document.querySelectorAll('.btn-excluir').forEach(btn => {
         btn.addEventListener('click', () => {
             if (!confirm('Excluir esta remessa? Os boletos voltam a ficar disponíveis.')) return;
-            lockBtn(btn, '');
+            if (!lockBtn(btn, '')) return;
             post(URL_MARCAR_BASE + btn.dataset.hid + '/excluir/', {}).then(({ ok, data }) => {
                 if (ok && data.sucesso) {
                     flashAposReload('<strong>Remessa excluída.</strong> Os boletos voltaram a ficar elegíveis para nova remessa.', 'success');
                     window.location.reload();
                 }
-                else { notify(data.erro || 'Falha ao excluir.', 'error'); unlockBtn(btn); }
-            }).catch(() => { notify('Erro de conexão com o servidor. Tente novamente.', 'error'); unlockBtn(btn); });
+                else { notify(data.erro || 'Falha ao excluir.', 'error'); unlockBtn(btn, false); }
+            }).catch(() => { notify('Erro de conexão com o servidor. Tente novamente.', 'error'); unlockBtn(btn, false); });
         });
     });
 })();

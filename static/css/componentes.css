@@ -1,0 +1,48 @@
+/*
+ * Componentes do padrão de interface (docs/development/PADRAO_INTERFACE.md).
+ * Carregado no sistema e no portal do comprador, depois de movimento.css.
+ */
+
+/* ---------------------------------------------- §1 Botões de processamento */
+.ms-proc.is-processando,
+.ms-proc.is-concluido {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5em;
+}
+.ms-proc.is-processando {
+  cursor: progress;
+  pointer-events: none;      /* segundo clique não chega ao botão */
+  user-select: none;         /* o duplo clique não seleciona o rótulo */
+  opacity: 0.85;
+}
+.ms-proc.is-concluido { pointer-events: none; }
+
+/* Spinner próprio: o portal não carrega o custom.css. */
+.ms-proc__spinner {
+  display: inline-block;
+  flex: none;
+  width: 1em;
+  height: 1em;
+  border: 0.15em solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: ms-girar 0.75s linear infinite;
+}
+@keyframes ms-girar { to { transform: rotate(360deg); } }
+
+.ms-proc__aviso {
+  margin-top: 0.35rem;
+  font-size: 0.85rem;
+  color: var(--ms-apoio);
+}
+
+/* Erro: tremor curto. Com movimento reduzido, movimento.css zera a duração. */
+.mov-tremor { animation: ms-tremor var(--mov-longa) var(--mov-curva); }
+@keyframes ms-tremor {
+  20% { transform: translateX(-4px); }
+  40% { transform: translateX(4px); }
+  60% { transform: translateX(-3px); }
+  80% { transform: translateX(2px); }
+}

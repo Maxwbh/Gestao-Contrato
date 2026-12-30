@@ -19,6 +19,7 @@
     <link rel="stylesheet" href="{% static 'css/ms-tokens.css' %}">
     <link rel="stylesheet" href="{% static 'css/movimento.css' %}">
     <link rel="stylesheet" href="{% static 'css/custom.css' %}">
+    <link rel="stylesheet" href="{% static 'css/componentes.css' %}">
     <link rel="icon" type="image/svg+xml" href="{% static 'img/favicon.svg' %}">
     <link rel="alternate icon" href="{% static 'img/favicon.ico' %}" sizes="16x16 32x32 48x48">
     <link rel="apple-touch-icon" href="{% static 'img/icon-180.png' %}">
@@ -384,11 +385,13 @@
                 <p id="errorModalMessage" style="white-space: pre-wrap; user-select: text; cursor: text;"></p>
             </div>
             <div class="modal-footer" style="display:flex; justify-content:space-between; align-items:center;">
-                <button type="button" class="btn btn-outline waves-effect" style="font-size:0.85rem;"
-                    onclick="navigator.clipboard && navigator.clipboard.writeText(document.getElementById('errorModalMessage').textContent.trim()).then(function(){this.innerHTML='<i class=\'fas fa-check me-1\'></i> Copiado!';}.bind(this))">
-                    <i class="fas fa-copy me-1"></i> Copiar
+                {# Só no erro não tratado: showErrorModal(msg, titulo, {tecnico: true}) #}
+                <button type="button" class="btn btn-outline waves-effect" style="font-size:0.85rem; display: none;"
+                    id="errorModalCopiar"
+                    onclick="copiarErroTecnico(this)">
+                    <i class="fas fa-copy me-1" aria-hidden="true"></i> Copiar
                 </button>
-                <a href="#!" class="modal-close btn btn-danger waves-effect waves-light">
+                <a href="#!" class="modal-close btn btn-danger waves-effect waves-light" style="margin-left: auto;">
                     <i class="fas fa-check me-1"></i> OK
                 </a>
             </div>
@@ -485,6 +488,7 @@
     <script src="{% static 'vendor/ag-grid/js/ag-grid-community.min.js' %}"></script>
     <!-- Custom JS -->
     <script src="{% static 'js/custom.js' %}"></script>
+    <script src="{% static 'js/ms-processamento.js' %}"></script>
     <!-- Máscaras de entrada numérica -->
     <script src="{% static 'js/numeric-masks.js' %}"></script>
     <!-- Máscaras de CPF, CNPJ, telefone e CEP -->
@@ -660,13 +664,32 @@
     // ================================================================
     // GLOBAL TOAST & ERROR MODAL
     // ================================================================
-    window.showErrorModal = function(message, title) {
+    // Padrão de interface §3: erro já tratado pelo sistema (mensagem do servidor,
+    // validação) mostra só a mensagem e o OK. "Copiar" aparece apenas no erro
+    // não tratado (falha de conexão, exceção, HTTP inesperado): opcoes.tecnico.
+    window.showErrorModal = function(message, title, opcoes) {
         var modal = document.getElementById('errorModal');
         if (!modal) return;
+        opcoes = opcoes || {};
         document.getElementById('errorModalTitle').textContent = title || 'Erro';
         document.getElementById('errorModalMessage').textContent = message || '';
+        var copiar = document.getElementById('errorModalCopiar');
+        if (copiar) {
+            copiar.style.display = opcoes.tecnico ? '' : 'none';
+            copiar.innerHTML = '<i class="fas fa-copy me-1" aria-hidden="true"></i> Copiar';
+        }
         var instance = M.Modal.getInstance(modal) || M.Modal.init(modal);
         instance.open();
+    };
+
+    // Copia a mensagem com a tela e o horário, para enviar ao suporte.
+    window.copiarErroTecnico = function(btn) {
+        var texto = document.getElementById('errorModalMessage').textContent.trim() +
+            '\n\nTela: ' + location.pathname + '\nHorário: ' + new Date().toLocaleString('pt-BR');
+        if (!navigator.clipboard) return;
+        navigator.clipboard.writeText(texto).then(function() {
+            btn.innerHTML = '<i class="fas fa-check me-1" aria-hidden="true"></i> Copiado';
+        });
     };
 
     window.showToast = function(message, type, duration) {

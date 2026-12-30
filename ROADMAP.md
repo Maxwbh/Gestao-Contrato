@@ -3462,7 +3462,7 @@ Após gatilho:
 | Rodada | Tema | Prioridade | Situação |
 |---|---|---|---|
 | R0 | Tokens de movimento e redução de movimento | P2 | ✅ Concluído (`static/css/movimento.css`) |
-| R1 | Botões de processamento | P2 | ⬜ Pendente |
+| R1 | Botões de processamento | P2 | ✅ Concluído (`static/js/ms-processamento.js`) |
 | R2 | Confirmação | P2 | ⬜ Pendente |
 | R3 | Avisos (toast, modal de erro, erro de campo) | P3 | ⬜ Pendente |
 | R4 | Dicas (tooltips) e nome acessível | P3 | ⬜ Pendente |
@@ -3473,15 +3473,23 @@ Após gatilho:
 Motivo da prioridade: o duplo clique hoje depende de cada tela, com risco de boleto e
 remessa em duplicidade.
 
-- [ ] Componente único ativado por atributo (texto no gerúndio): Pronto → Processando →
+- [x] Componente único ativado por atributo (texto no gerúndio): Pronto → Processando →
   Concluído/Erro, com largura fixa, `aria-busy` e bloqueio do segundo clique
-- [ ] Aviso "pode levar até 1 minuto" nas operações longas (> 5 s)
-- [ ] Proteção contra duplo envio em todo formulário com POST
-- [ ] Migrar primeiro as operações financeiras: gerar boletos (seleção, lote, painel),
-  carnê, remessa, retorno, OFX, reajuste em lote, importação por PDF
-- [ ] Depois os ~70 pontos restantes (`disabled = true` manual)
-- **Aceite:** duplo clique rápido gera uma única requisição (teste E2E); nenhum
-  `btn.disabled = true` com spinner manual em template; prints antes/depois do painel de boletos
+- [x] Aviso "pode levar até 1 minuto" nas operações longas (> 5 s), abaixo da fileira de botões
+- [x] Proteção contra duplo envio em todo formulário com POST (substitui o handler antigo do
+  `custom.js`, que travava também formulários GET e com `preventDefault` e não voltava pelo histórico)
+- [x] Operações financeiras: gerar boletos (seleção, lote, painel, detalhe da parcela), carnê,
+  remessa, retorno, OFX, reajuste (lote, informado, aplicar), renegociação, pagamento,
+  intermediárias, importação por PDF
+- [x] Demais pontos: configurações, notificações, assistente de contrato, imóveis,
+  imobiliária, portal do comprador, setup
+- [x] Modal de erro: "Copiar" só no erro não tratado; mensagem já tratada mostra só o OK
+  (decisão de 30/12/2026)
+- Ficam de fora, de propósito: a importação de índices (tem barra de progresso própria) e os
+  botões de PDF do portal (já têm estado próprio com `aria-busy`)
+- **Aceite (atendido):** duplo clique rápido gera uma única requisição (teste de navegador em
+  `tests/unit/test_processamento.py`); nenhum spinner manual em template (teste estático);
+  prints antes/depois do botão "Gerar boleto" no detalhe da parcela, com contrato fictício
 
 ### 37.2 R2 — Confirmação (P2)
 

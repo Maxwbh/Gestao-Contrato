@@ -927,10 +927,9 @@ async function gerarBoletosSelecionados(force) {
     const btn = force
         ? document.querySelector('[onclick="gerarBoletosSelecionados(true)"]')
         : document.querySelector('[onclick="gerarBoletosSelecionados(false)"]');
-    const btnLabel = force ? '<i class="fas fa-redo me-1"></i> Forçar Regeneração' : '<i class="fas fa-barcode me-1"></i> Gerar Boletos';
-    const restoreBtn = () => { if (btn) { btn.disabled = false; btn.innerHTML = btnLabel; } };
+    const restoreBtn = (sucesso) => { if (btn) MsProcessamento.concluir(btn, sucesso); };
 
-    if (btn) { btn.disabled = true; btn.innerHTML = '<i class="fas fa-spinner fa-spin me-1"></i> Verificando...'; }
+    if (btn && !MsProcessamento.iniciar(btn, {texto: 'Verificando…', longo: true})) return;
 
     const resultado = document.getElementById('bulkResultado');
     resultado.className = 'alert alert-info';
@@ -940,7 +939,7 @@ async function gerarBoletosSelecionados(force) {
         await GestaoContratos.BrcobrancaQueue.prepararApi(btn);
 
         resultado.innerHTML = '<i class="fas fa-spinner fa-spin me-1"></i> Gerando ' + ids.length + ' boleto(s)...';
-        if (btn) btn.innerHTML = '<i class="fas fa-spinner fa-spin me-1"></i> Gerando...';
+        if (btn) MsProcessamento.atualizar(btn, 'Gerando ' + ids.length + ' boleto(s)…');
 
         const timeoutMs = Math.min(300000, 60000 + ids.length * 10000);
         const controller = new AbortController();
@@ -955,7 +954,7 @@ async function gerarBoletosSelecionados(force) {
         clearTimeout(tid);
         const data = await r.json();
 
-        restoreBtn();
+        restoreBtn(!(data.gerados === 0 && data.erros > 0));
         let cls = data.erros > 0 ? 'alert-warning' : 'alert-success';
         let msg = `<strong><i class="fas fa-check-circle me-1"></i>${data.gerados} gerado(s)</strong>`;
         // HU-06: bloqueio por reajuste — a orientação (ciclo, quem libera) está no aviso da página
@@ -967,7 +966,7 @@ async function gerarBoletosSelecionados(force) {
             ' <button class="btn btn-sm btn-outline-secondary ms-2" onclick="location.reload()">Recarregar</button>';
         window.parcelasGridApi.deselectAll();
     } catch (err) {
-        restoreBtn();
+        restoreBtn(false);
         resultado.className = 'alert alert-danger';
         resultado.innerHTML = err.name === 'AbortError'
             ? '<i class="fas fa-clock me-1"></i> Tempo esgotado. Tente novamente.'
@@ -990,8 +989,7 @@ function abrirModalBoleto(parcelaId, contrato, numParcela) {
 
 async function confirmarGerarBoleto() {
     const btn = document.getElementById('btnConfirmarBoleto');
-    btn.disabled = true;
-    btn.innerHTML = '<i class="fas fa-spinner fa-spin me-1"></i> Verificando...';
+    if (!MsProcessamento.iniciar(btn, {texto: 'Verificando…', longo: true})) return;
 
     const force = document.getElementById('boletoForce').checked;
     const res = document.getElementById('modalBoletoResultado');
@@ -999,7 +997,7 @@ async function confirmarGerarBoleto() {
     try {
         await GestaoContratos.BrcobrancaQueue.prepararApi(btn);
 
-        btn.innerHTML = '<i class="fas fa-spinner fa-spin me-1"></i> Gerando...';
+        MsProcessamento.atualizar(btn, 'Gerando…');
         const formData = new FormData();
         formData.append('csrfmiddlewaretoken', CSRF_TOKEN);
         if (force) formData.append('force', 'true');
@@ -1009,8 +1007,7 @@ async function confirmarGerarBoleto() {
         });
         const data = await r.json();
 
-        btn.disabled = false;
-        btn.innerHTML = '<i class="fas fa-barcode me-1"></i> Gerar Boleto';
+        MsProcessamento.concluir(btn, !!data.sucesso);
         res.classList.remove('d-none');
         if (data.sucesso) {
             res.className = 'alert alert-success';
@@ -1028,8 +1025,7 @@ async function confirmarGerarBoleto() {
             res.innerHTML = '<i class="fas fa-exclamation-triangle me-1"></i> ' + (data.erro || 'Erro ao gerar boleto.');
         }
     } catch (err) {
-        btn.disabled = false;
-        btn.innerHTML = '<i class="fas fa-barcode me-1"></i> Gerar Boleto';
+        MsProcessamento.concluir(btn, false);
         res.className = 'alert alert-danger';
         res.innerHTML = '<i class="fas fa-exclamation-triangle me-1"></i> Erro: ' + err.message;
         res.classList.remove('d-none');
@@ -1096,8 +1092,7 @@ function confirmarPagar() {
         alert('Valor a pagar inválido. Verifique a data e o desconto.');
         return;
     }
-    btn.disabled = true;
-    btn.innerHTML = '<i class="fas fa-spinner fa-spin me-1"></i> Registrando...';
+    if (!MsProcessamento.iniciar(btn, {texto: 'Registrando…'})) return;
 
     const formData = new FormData();
     formData.append('csrfmiddlewaretoken', CSRF_TOKEN);
@@ -1116,6 +1111,7 @@ function confirmarPagar() {
     .then(r => r.json())
     .then(resp => {
         if (resp.sucesso) {
+            MsProcessamento.restaurar(btn);
             getMModal('modalPagar').close();
             // F4-01: atualizar a linha no grid sem recarregar a página
             if (window.parcelasGridApi) {
@@ -1133,14 +1129,12 @@ function confirmarPagar() {
                 window.location.reload();
             }
         } else {
-            btn.disabled = false;
-            btn.innerHTML = '<i class="fas fa-check me-1"></i> Confirmar Pagamento';
+            MsProcessamento.concluir(btn, false);
             alert('Erro: ' + (resp.erro || 'Erro ao registrar pagamento.'));
         }
     })
     .catch(err => {
-        btn.disabled = false;
-        btn.innerHTML = '<i class="fas fa-check me-1"></i> Confirmar Pagamento';
+        MsProcessamento.concluir(btn, false);
         alert('Erro: ' + err.message);
     });
 }
@@ -1297,8 +1291,7 @@ function confirmarGerarCnab() {
     }
     const layout = document.getElementById('cnabLayout').value;
     const btn = document.getElementById('btnConfirmarCnab');
-    btn.disabled = true;
-    btn.innerHTML = '<i class="fas fa-spinner fa-spin me-1"></i> Gerando...';
+    if (!MsProcessamento.iniciar(btn, {texto: 'Gerando remessa…', longo: true})) return;
 
     fetch('/financeiro/api/cnab/remessas/gerar/', {
         method: 'POST',
@@ -1307,8 +1300,7 @@ function confirmarGerarCnab() {
     })
     .then(r => r.json())
     .then(data => {
-        btn.disabled = false;
-        btn.innerHTML = '<i class="fas fa-file-code me-1"></i> Gerar Remessa';
+        MsProcessamento.concluir(btn, !!data.sucesso);
         const res = document.getElementById('cnabResultado');
         res.classList.remove('d-none');
         if (data.sucesso) {
@@ -1322,8 +1314,7 @@ function confirmarGerarCnab() {
         }
     })
     .catch(err => {
-        btn.disabled = false;
-        btn.innerHTML = '<i class="fas fa-file-code me-1"></i> Gerar Remessa';
+        MsProcessamento.concluir(btn, false);
         const res = document.getElementById('cnabResultado');
         res.className = 'alert alert-danger';
         res.innerHTML = '<i class="fas fa-exclamation-triangle me-1"></i> Erro: ' + err.message;
@@ -1372,8 +1363,7 @@ function confirmarPagamentoMassa() {
     }
 
     const btn = document.getElementById('btnConfirmarMassa');
-    btn.disabled = true;
-    btn.innerHTML = '<i class="fas fa-spinner fa-spin me-1"></i> Registrando...';
+    if (!MsProcessamento.iniciar(btn, {texto: 'Registrando ' + naoPagas.length + ' pagamento(s)…', longo: true})) return;
 
     const obs = document.getElementById('massaObs').value || '';
     const promessas = naoPagas.map(r => {
@@ -1393,9 +1383,8 @@ function confirmarPagamentoMassa() {
     });
 
     Promise.all(promessas).then(resultados => {
-        btn.disabled = false;
-        btn.innerHTML = '<i class="fas fa-check me-1"></i> Confirmar Pagamentos';
         const ok = resultados.filter(r => r.sucesso).length;
+        MsProcessamento.concluir(btn, ok > 0);
         const falhas = resultados.filter(r => !r.sucesso);
         const res = document.getElementById('massaResultado');
         res.classList.remove('d-none');
@@ -1436,8 +1425,7 @@ function revalidarBoletos() {
     const resumoDiv = document.getElementById('revalidar-resumo');
     const detalhesDiv = document.getElementById('revalidar-detalhes');
 
-    btn.disabled = true;
-    btn.innerHTML = '<i class="fas fa-spinner fa-spin me-1"></i> Validando...';
+    if (!MsProcessamento.iniciar(btn, {texto: 'Validando…', longo: true})) return;
 
     // Obter IDs visíveis do AG Grid
     const parcela_ids = parcelasRowData.map(r => r.pk);
@@ -1449,8 +1437,7 @@ function revalidarBoletos() {
     })
     .then(resp => resp.json())
     .then(data => {
-        btn.disabled = false;
-        btn.innerHTML = '<i class="fas fa-sync-alt me-1"></i> Executar Re-validação';
+        MsProcessamento.concluir(btn, !!data.sucesso);
         resultadoDiv.classList.remove('d-none');
         if (!data.sucesso) {
             resumoDiv.innerHTML = '<div class="alert alert-danger">' + data.erro + '</div>';
@@ -1476,8 +1463,7 @@ function revalidarBoletos() {
         detalhesDiv.innerHTML = html;
     })
     .catch(err => {
-        btn.disabled = false;
-        btn.innerHTML = '<i class="fas fa-sync-alt me-1"></i> Executar Re-validação';
+        MsProcessamento.concluir(btn, false);
         resumoDiv.innerHTML = '<div class="alert alert-danger">Erro: ' + err.message + '</div>';
         resultadoDiv.classList.remove('d-none');
         detalhesDiv.innerHTML = '';
