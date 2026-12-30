@@ -3463,7 +3463,7 @@ Após gatilho:
 |---|---|---|---|
 | R0 | Tokens de movimento e redução de movimento | P2 | ✅ Concluído (`static/css/movimento.css`) |
 | R1 | Botões de processamento | P2 | ⬜ Pendente |
-| R2 | Confirmação | P2 | ⬜ Pendente — 1 decisão aberta |
+| R2 | Confirmação | P2 | ⬜ Pendente |
 | R3 | Avisos (toast, modal de erro, erro de campo) | P3 | ⬜ Pendente |
 | R4 | Dicas (tooltips) e nome acessível | P3 | ⬜ Pendente |
 | R5 | Ícones conforme a tabela | P3 | ⬜ Pendente |
@@ -3490,8 +3490,9 @@ remessa em duplicidade.
 - [ ] Botão com o verbo da ação; foco inicial em "Cancelar" nas destrutivas; Esc cancela
 - [ ] Ações em massa mostram quantidade e total
 - [ ] Trocar os 41 `confirm()` (9 deles em `onclick`/`onsubmit`) e as 4 cópias de `confirmarExclusao`
-- **Decisão pendente:** nas ações em massa irreversíveis (cancelar boletos em lote,
-  excluir remessa, aplicar reajuste em lote), exigir digitar a quantidade para confirmar?
+- **Decisão (2026-12-30):** nas ações em massa irreversíveis (cancelar boletos em lote,
+  excluir remessa, aplicar reajuste em lote) basta o botão com o nome da ação e a
+  quantidade ("Cancelar 12 boletos"); não se exige digitar para confirmar.
 - **Aceite:** nenhum `confirm(` em templates/JS (teste); prints antes/depois
 
 ### 37.3 R3 — Avisos (P3)

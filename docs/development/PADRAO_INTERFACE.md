@@ -46,7 +46,7 @@ Nunca `confirm()` do navegador.
 | Botão de confirmar | O verbo da ação ("Excluir contrato", "Cancelar 12 boletos"); vermelho (`--ms-erro`) se destrutivo |
 | Botão de cancelar | "Voltar" ou "Cancelar"; recebe o foco inicial em ação destrutiva |
 | Teclado | Esc cancela; Enter só confirma quando o foco está no botão de confirmar |
-| Ação em massa irreversível | Mostra a quantidade e o total ("12 boletos, R$ 8.400,00"); exigência de digitar para confirmar: **decisão pendente** (ROADMAP 37, R2) |
+| Ação em massa irreversível | Mostra a quantidade e o total ("12 boletos, R$ 8.400,00") e o botão leva a quantidade ("Cancelar 12 boletos"); não se exige digitar para confirmar (decisão de 30/12/2026) |
 
 - Componente único (`components/confirm_modal.html`), acionado por atributo no
   botão/link/formulário ou por uma função que devolve sim/não.
