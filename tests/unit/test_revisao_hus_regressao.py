@@ -273,7 +273,8 @@ class TestWebhookEvolutionMeta:
         from tests.fixtures.factories import ConfiguracaoWhatsAppFactory
         ConfiguracaoWhatsAppFactory(provedor='EVOLUTION', instancia='i1',
                                     api_key='chave-meta', ativo=True)
-        assert ConfiguracaoWhatsApp.objects.filter(api_key='chave-meta').exists()
+        # api_key fica cifrada no banco: confere pelo valor lido, não por filtro.
+        assert ConfiguracaoWhatsApp.objects.get(instancia='i1').api_key == 'chave-meta'
         r = client.post(reverse('notificacoes:webhook_evolution'),
                         json.dumps(self.PAYLOAD), content_type='application/json',
                         HTTP_APIKEY='chave-meta')

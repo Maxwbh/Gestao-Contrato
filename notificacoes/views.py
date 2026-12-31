@@ -522,6 +522,21 @@ _TWILIO_STATUS_MAP = {
 }
 
 
+def _config_evolution_pela_apikey(apikey, instancia=None):
+    """Configuração Evolution ativa cuja api_key confere com a recebida. A chave
+    fica cifrada no banco, então a conferência é em memória (tempo constante)."""
+    import hmac as _hmac
+    if not apikey:
+        return None
+    qs = ConfiguracaoWhatsApp.objects.filter(provedor='EVOLUTION', ativo=True)
+    if instancia is not None:
+        qs = qs.filter(instancia=instancia)
+    for config in qs:
+        if config.api_key and _hmac.compare_digest(config.api_key.encode(), str(apikey).encode()):
+            return config
+    return None
+
+
 @csrf_exempt
 def webhook_evolution(request):
     """
@@ -553,9 +568,7 @@ def webhook_evolution(request):
         # HU-19: o formato Meta também exige a apikey da instância — sem isso
         # qualquer POST anônimo alterava status de entrega e acionava o chatbot.
         apikey_meta = request.META.get('HTTP_APIKEY', '') or body.get('apikey', '')
-        if not apikey_meta or not ConfiguracaoWhatsApp.objects.filter(
-            provedor='EVOLUTION', api_key=apikey_meta, ativo=True
-        ).exists():
+        if not apikey_meta or not _config_evolution_pela_apikey(apikey_meta):
             logger.warning(
                 '[Webhook Evolution] payload Meta sem apikey válida rejeitado — ip=%s',
                 request.META.get('REMOTE_ADDR')
@@ -578,9 +591,7 @@ def webhook_evolution(request):
         )
         return HttpResponse('Forbidden', status=403)
 
-    config = ConfiguracaoWhatsApp.objects.filter(
-        provedor='EVOLUTION', instancia=instance_name, api_key=apikey, ativo=True
-    ).first()
+    config = _config_evolution_pela_apikey(apikey, instancia=instance_name)
     if not config:
         logger.warning(
             '[Webhook Evolution] apikey invalida — instance=%s ip=%s',

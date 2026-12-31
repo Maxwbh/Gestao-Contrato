@@ -3594,7 +3594,7 @@ como o SMTP; SMS (Twilio) vai para os parâmetros.
 | C-07 | Modelo `ConfiguracaoSMS` removido; registro ativo copiado para os parâmetros vazios | ✅ migrações `notificacoes/0022` e `0023` |
 | C-08 | E-mail e WhatsApp com cadastro único: trava no banco (`unico`), lista e "novo" abrem o registro, admin sem "adicionar" | ✅ |
 | C-09 | Duplicados: fica o ativo alterado por último (sem ativo, o alterado por último); os outros são apagados com o nome no log da migração | ✅ |
-| C-10 | Pendente: senha do SMTP e segredos do WhatsApp ainda em texto puro no banco (o webhook BSP busca pela `api_key`, o que pede outra forma de conferir antes de cifrar) | ⏳ |
+| C-10 | Senha do SMTP e segredos do WhatsApp (`auth_token`, `api_key`, `client_token`, `meta_access_token`) cifrados no banco por `core.fields.SegredoCifradoField` (Fernet, `CREDENTIALS_ENCRYPTION_KEY`); o código lê o texto claro, os webhooks conferem a chave em memória (sem filtro no banco), a migração `notificacoes` 0024 cifra os valores existentes e o admin não devolve o segredo (em branco mantém) | ✅ |
 
 Efeito do cadastro único no WhatsApp: o atendimento (D35) e o webhook BSP passam
 a ter um canal só; os testes de "outro canal" saíram.

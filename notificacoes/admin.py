@@ -15,8 +15,37 @@ from .models import AtendimentoWhatsApp, EventoAtendimentoWhatsApp
 from .tasks import reenviar_notificacao
 
 
+class MantemSegredosMixin:
+    """Segredos cifrados (core.fields.SegredoCifradoField) nunca voltam à tela:
+    na edição, campo em branco mantém o valor salvo."""
+
+    def _campos_segredo(self):
+        from core.fields import SegredoCifradoField
+        return [f.name for f in self.model._meta.fields if isinstance(f, SegredoCifradoField)]
+
+    def get_form(self, request, obj=None, **kwargs):
+        form = super().get_form(request, obj, **kwargs)
+        if obj is not None:
+            for nome in self._campos_segredo():
+                campo = form.base_fields.get(nome)
+                if campo is not None:
+                    campo.required = False
+                    campo.help_text = ((campo.help_text + ' ') if campo.help_text else '') + (
+                        'Já cadastrado: deixe em branco para manter.' if getattr(obj, nome, '')
+                        else '')
+        return form
+
+    def save_model(self, request, obj, form, change):
+        if change and obj.pk:
+            salvo = type(obj).objects.get(pk=obj.pk)
+            for nome in self._campos_segredo():
+                if nome in form.cleaned_data and not form.cleaned_data.get(nome):
+                    setattr(obj, nome, getattr(salvo, nome))
+        super().save_model(request, obj, form, change)
+
+
 @admin.register(ConfiguracaoEmail)
-class ConfiguracaoEmailAdmin(admin.ModelAdmin):
+class ConfiguracaoEmailAdmin(MantemSegredosMixin, admin.ModelAdmin):
     list_display = ['nome', 'host', 'porta', 'email_remetente', 'ativo']
     list_filter = ['ativo', 'usar_tls', 'usar_ssl']
     search_fields = ['nome', 'host', 'email_remetente']
@@ -28,7 +57,7 @@ class ConfiguracaoEmailAdmin(admin.ModelAdmin):
 
 
 @admin.register(ConfiguracaoWhatsApp)
-class ConfiguracaoWhatsAppAdmin(admin.ModelAdmin):
+class ConfiguracaoWhatsAppAdmin(MantemSegredosMixin, admin.ModelAdmin):
     list_display = ['nome', 'provedor', 'numero_remetente', 'instancia', 'ativo']
     list_filter = ['provedor', 'ativo']
     search_fields = ['nome', 'numero_remetente', 'instancia']

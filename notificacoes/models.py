@@ -8,6 +8,7 @@ Empresa: M&S do Brasil LTDA
 from django.db import models
 from django.utils import timezone
 from core.models import TimeStampedModel
+from core.fields import SegredoCifradoField
 
 
 class TipoNotificacao(models.TextChoices):
@@ -96,7 +97,7 @@ class ConfiguracaoEmail(TimeStampedModel):
     host = models.CharField(max_length=255, verbose_name='Servidor SMTP')
     porta = models.IntegerField(default=587, verbose_name='Porta')
     usuario = models.CharField(max_length=255, verbose_name='Usuário')
-    senha = models.CharField(max_length=255, verbose_name='Senha')
+    senha = SegredoCifradoField(verbose_name='Senha')  # cifrada no banco
     usar_tls = models.BooleanField(default=True, verbose_name='Usar TLS')
     usar_ssl = models.BooleanField(default=False, verbose_name='Usar SSL')
     email_remetente = models.EmailField(verbose_name='E-mail Remetente')
@@ -135,7 +136,7 @@ class ConfiguracaoWhatsApp(TimeStampedModel):
     )
     # Twilio / Meta fields
     account_sid = models.CharField(max_length=255, blank=True, verbose_name='Account SID')
-    auth_token = models.CharField(max_length=255, blank=True, verbose_name='Auth Token')
+    auth_token = SegredoCifradoField(blank=True, verbose_name='Auth Token')  # cifrado
     numero_remetente = models.CharField(
         max_length=30,
         blank=True,
@@ -148,8 +149,7 @@ class ConfiguracaoWhatsApp(TimeStampedModel):
         verbose_name='URL da API',
         help_text='Evolution: http://seu-servidor:8080. Z-API: https://api.z-api.io.'
     )
-    api_key = models.CharField(
-        max_length=255,
+    api_key = SegredoCifradoField(  # cifrado no banco
         blank=True,
         verbose_name='API Key / Token',
         help_text='Evolution: apikey do cabeçalho. Z-API: token da instância.'
@@ -161,8 +161,7 @@ class ConfiguracaoWhatsApp(TimeStampedModel):
         help_text='Evolution: nome da instância. Z-API: ID da instância.'
     )
     # Z-API additional field
-    client_token = models.CharField(
-        max_length=255,
+    client_token = SegredoCifradoField(  # cifrado no banco
         blank=True,
         verbose_name='Client-Token (Z-API)',
         help_text='Cabeçalho Client-Token exigido pela Z-API.'
@@ -182,8 +181,7 @@ class ConfiguracaoWhatsApp(TimeStampedModel):
         verbose_name='Phone Number ID (Cloud API)',
         help_text='Meta Cloud API: ID do número de telefone no Meta Business.',
     )
-    meta_access_token = models.CharField(
-        max_length=512,
+    meta_access_token = SegredoCifradoField(  # cifrado no banco
         blank=True,
         verbose_name='Access Token Meta (Cloud API)',
         help_text='Meta Cloud API: token de acesso permanente do Meta Business.',
